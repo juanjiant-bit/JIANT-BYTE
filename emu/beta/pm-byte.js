@@ -62,7 +62,10 @@ async function projList(side) {
   const a = await side.request([95, []], { timeout: 1500, retries: 1 });
   if (!a || a[0] || a[1] !== NSONG || a.length < 2 + 15 * NSONG) throw new PMError("noreply", "PROJ_LIST");
   return Array.from({ length: a[1] }, (_, i) => {
-    const b = 2 + i * 15, parts = a[b + 1];
+    const b = 2 + i * 15, parts = a[b + 1], draft = !!(a[b + 2] & 2);
+    /* the generator's piece playing, nothing of it stored yet: a row of its own, "PLAYING · NOT SAVED", its SAVE at hand
+       (pm-ui.js draws an unused slot as "Empty" with nothing under it; this one is the music playing) */
+    if (draft && !parts) return { n: a[b], used: true, unsaved: true, parts: 0, name: "", open: true, draft: true, detail: "PLAYING · NOT SAVED" };
     return { n: a[b], used: !!parts, parts, name: String.fromCharCode(...a.slice(b + 3, b + 15).filter((c) => c)),
              open: !!(a[b + 2] & 1), draft: !!(a[b + 2] & 2), detail: [0, 1, 2, 3].map((k) => parts & (1 << k) ? "ABCD"[k] : "-").join(""),
              chips: [0, 1, 2, 3].map((k) => ({ label: "ABCD"[k], on: !!(parts & (1 << k)) })) };
@@ -156,6 +159,7 @@ export const byteAdapter = {
       return;
     }
     if (!side.pm) throw new PMError("noSave");
+    if ((await projList(side))[n]?.unsaved) throw new PMError("isOpen", String(n + 1));   // (the piece playing: nothing to load)
     const [rc] = await side.pm("load", n);
     if (rc === 255) throw new PMError("noSave");
     if (rc === 5) throw new PMError("isOpen", String(n + 1));
@@ -205,7 +209,7 @@ export const byteAdapter = {
       return { format: "jiant-preset", version: 1, firmware, created, name: e.name, slot: n, engine: e.engine, engineName: e.engineName, objects: e.objects };
     }
     const list = await projList(side), p = list[n];
-    if (!p || !p.used) throw new PMError("empty", `project ${n + 1}`);
+    if (!p || !p.parts) throw new PMError("empty", `project ${n + 1}`);   // (the piece playing unsaved: SAVE it first)
     const gen = p.open ? await genOf(side) : null;
     const backup = await X.backupFile(side, onProgress);
     backup.firmware = firmware;
