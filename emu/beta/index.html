@@ -97,6 +97,11 @@ footer small { font-size: 11px; opacity: .8; }
 :root[data-skin] a { color:inherit; }
 :root[data-skin] button.go, :root[data-skin] #go { background:var(--fg); color:var(--bg); border-radius:var(--sk-rs); font:600 16px/1 var(--sk-body); }
 :root[data-skin="byte"] #go { background:var(--sk-accent); color:#000; }
+/* (pm) the project manager (pm-ui.js, JIANT FM's) and the FM-1 panel (transfer-ui.js) in BYTE's accent; a user preset
+   goes through the project manager (BYTE has no FM6 patch object: transfer-ui.js's own preset job is FM's) */
+:root[data-skin="byte"] .pm-body { --pm-acc:#a77bff; }
+:root[data-skin="byte"] .pm-body .pm-row.sel { background:rgba(167,123,255,.10); }
+#xfer fieldset label:has(input[value="preset"]) { display:none; }
 /*SKIN-END*/
 </style>
 </head>
@@ -119,11 +124,10 @@ footer small { font-size: 11px; opacity: .8; }
 
 <details class="stems" id="func-editor">
   <summary>FUNC · compose music from equations</summary>
-  <div class="row"><label>Track <select id="func-track"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="5">6</option></select></label><label>Run <select id="func-run"><option value="1">SONG · PLAY/STOP</option><option value="0">NOTE · keyboard</option></select></label><button type="button" id="func-read">Read track</button><button type="button" id="func-apply">Apply to FUNC</button></div>
-  <textarea id="func-code" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="FUNC program" style="box-sizing:border-box;width:100%;background:#121116;color:#efedf6;border:1px solid #73658d;padding:10px;font:14px monospace"></textarea>
-  <p id="func-status" role="status">Start the emulator, then read a track. Up to 255 characters. Save with the project.</p>
-  <p>func { state q; let z = ...; fn tone(z) = ...; q = ...; return ...; }<br>SONG follows PLAY/STOP; NOTE starts from a key. State starts at zero on each note. A/B/C/D: controls · P: musical beats · w: note phase · T: seconds · freq: note Hz · sr: sample rate. <a href="https://github.com/juanjiant-bit/JIANT-BYTE/blob/codex/byte-identity-generator/docs/funcbeat.md" target="_blank" rel="noopener">Language and examples</a></p>
 </details>
+<details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
+<details class="stems" id="pm"><summary>Project manager</summary></details>
+<details class="stems" id="xfer-box"><summary>FM-1 ⇄ emulator: backups</summary></details>
 <details class="stems" id="stems">
   <summary>Stems: a backup's song or section as separate WAV tracks (ZIP)</summary>
   <p>Back up the FM-1 from the editor or the installer ("Back up": a <code>JIANT-backup-….json</code> file), then load it here.
@@ -142,7 +146,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.1b4 · <a href="build.json">efb4b29</a></small><br>
+  <small class="version">BYTE v1.1b6 · <a href="build.json">fcf69e4</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a></nav>
@@ -206,11 +210,6 @@ angle.MASTER = -135 + 270 * masterValue / 1023;
 const knobs = [], buttons = [], keys = [];
 const btnBy = new Map(), keyBy = new Map();                   // pointer / key code -> label bit or key
 const send = (m) => { if (node) node.port.postMessage(m); };
-for(const [id,type] of [["func-read","func-get"],["func-apply","func-apply"]])document.getElementById(id).addEventListener("click",()=>{
- if(!node){document.querySelector("#func-status").textContent="Start the emulator first.";return;}
- send({type,track:+document.querySelector("#func-track").value,text:document.querySelector("#func-code").value,run:+document.querySelector("#func-run").value});
-});
-
 function build(name) {
   const L = LAYOUTS[name];
   layout = name;
@@ -551,7 +550,9 @@ window.jiantEmu = {
      (0 A: the whole piece); null: the state alone. Every reply has state: the generator's whole state (19 numbers,
      felucca_web.c web_gen_state; v1.1b4: 44, the 19 then the regenerations since the piece, [19] their count (-1 past
      8), a triple each: kind 5 / 6, index, salt); opt.state (the 19 or the 44) sets it first, opt.regen the piece made
-     again from it, its regenerations replayed in order (rc 0, 1 refused, 2 made without them: the log was full) */
+     again from it, its regenerations replayed in order (rc 0, 1 refused, 2 made without them: the log was full);
+     (v1.1b5) cmd 10 RESOUND with seed arg (0..9999; rc 0 done, 1 nothing to resound, 2 a part not packed), 11 its undo
+     (rc 0, 1 nothing to undo); every reply has resound (the build has it) and rs (the last RESOUND's seed, null none) */
   gen: (cmd, arg, genres, opt) => new Promise((res, rej) => {
     if (!node) { rej(new Error("emulator off")); return; }
     const id = ++genId;
@@ -570,6 +571,65 @@ window.jiantEmu = {
   }),
 };
 
+// ------------------------------------------------------------------ the project manager and the FM-1 panel
+// pm-ui.js with BYTE's adapter (pm-byte.js), transfer-ui.js: JIANT FM's panels, imported when first opened (closed,
+// nothing of them is loaded or run); attached to the emulator once it is on
+const lazyPanel = (box, load) => {
+  let p = null;
+  box.addEventListener("toggle", () => {
+    if (!box.open || p) return;
+    p = load().then((x) => { if (node) x.attach(node); return x; })
+      .catch((e) => { p = null; console.warn("JIANT: a panel did not load", e); return null; });
+  });
+  return { attach: () => p?.then((x) => x?.attach(node)) };
+};
+/* (func panel) the worklet's formula messages (worklet.js: func-get, formula-*, formulas), each answered by its id */
+const ASKED = new Set(["func-result", "formulas", "formula-check", "formula-gen", "preview"]);
+const askWait = new Map(); let askId = 0;
+function askPort(port, m) {
+  return new Promise((res, rej) => {
+    const id = ++askId, t = setTimeout(() => { askWait.delete(id); rej(new Error("the emulator did not answer")); }, 8000);
+    askWait.set(id, (r) => { clearTimeout(t); res(r); });
+    port.postMessage({ ...m, id });
+  });
+}
+const ask = (m) => node ? askPort(node.port, m) : Promise.reject(new Error("switch the emulator on first"));
+/* the preview's own emulator: a second Felucca processor in the same AudioContext, its flash empty, its output alone
+   (its gain and an analyser for the oscilloscope; not the recording's stream, not the device's limiter) */
+let previewing = null;
+function preview() {
+  if (previewing) return previewing;
+  return (previewing = (async () => {
+    if (!audio.ac || !audio.wasm) throw new Error("switch the emulator on first");
+    const pn = new AudioWorkletNode(audio.ac, "felucca", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    const analyser = audio.ac.createAnalyser(), gain = audio.ac.createGain();
+    analyser.fftSize = 2048; gain.gain.value = 2;
+    pn.connect(analyser); analyser.connect(gain); gain.connect(audio.ac.destination);
+    await new Promise((res, rej) => {
+      pn.port.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === "ready") res(); else if (m.type === "error") rej(new Error(m.message));
+        else if (m.id && askWait.has(m.id)) { const w = askWait.get(m.id); askWait.delete(m.id); w(m); }
+      };
+      pn.port.postMessage({ type: "load", wasm: audio.wasm.slice(0), sectors: {}, master: 1023, preview: true });
+    });
+    return { node: pn, analyser, ask: (m) => askPort(pn.port, m) };
+  })().catch((e) => { previewing = null; throw e; }));
+}
+const audio = { ac: null, wasm: null };
+const panels = [
+  lazyPanel(document.getElementById("roll"), () => Promise.all([import("./roll-ui.js"), import("./transfer.js")]).then(([ui, X]) => ui.mountRoll(document.getElementById("roll"), {
+    edSide: (n) => { const ch = new MessageChannel(); n.port.postMessage({ type: "edport", port: ch.port2 }, [ch.port2]); return X.emuSideFromPort(ch.port1); },
+    transport: (on) => window.jiantEmu.gen(4, on ? 1 : 0),
+  }))),
+  lazyPanel(document.getElementById("func-editor"), () => import("./func-ui.js").then((ui) => {
+    const f = ui.mountFunc(document.getElementById("func-editor"), { ask, preview });
+    return { attach: () => f.attach() };
+  })),
+  lazyPanel(document.getElementById("pm"), () => Promise.all([import("./pm-ui.js"), import("./pm-byte.js")]).then(([ui, b]) => ui.mountPM(document.getElementById("pm"), b.byteAdapter))),
+  lazyPanel(document.getElementById("xfer-box"), () => import("./transfer-ui.js").then((ui) => { const x = ui.mountTransfer(document.getElementById("xfer-box")); return x; })),
+];
+
 // ------------------------------------------------------------------ switching on
 const status = document.getElementById("status");
 const say = (t) => { status.textContent = t; status.hidden = !t; };
@@ -583,6 +643,7 @@ async function switchOn() {
       fetch("felucca.wasm", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`felucca.wasm: ${r.status}`); return r.arrayBuffer(); }),
       ac.audioWorklet.addModule("worklet.js?v=" + Date.now())]);
     node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    audio.ac = ac; audio.wasm = wasm.slice(0);                    // (func panel: the preview's own instance, later)
     /* (the owner: the emulator quiet at full volume next to the phone's other sound) the speakers' path only: +8 dB and a
      * limiter (the firmware's master peaks near -9 dBFS, as the device's DAC wants); the recording stream and stems as
      * the device's (as JIANT FM bf02830c) */
@@ -599,10 +660,7 @@ async function switchOn() {
         const m = e.data;
         if (m.type === "ready") res();
         else if (m.type === "error") rej(new Error(m.message));
-        else if(m.type==="func-result") {
-          document.querySelector("#func-status").textContent=m.error|| (m.applied?"Applied. SONG: press PLAY; NOTE: play a key. Save the project to keep its code.":"Track loaded into the editor.");
-          if(!m.error){document.querySelector("#func-code").value=m.text;document.querySelector("#func-run").value=String(m.run||0);}
-        }
+        else if (m.id && askWait.has(m.id) && ASKED.has(m.type)) { const w = askWait.get(m.id); askWait.delete(m.id); w(m); }
         else if (m.type === "sysex") sysexListeners.forEach((f) => m.msgs.forEach(f));
         else if (m.type === "tap-chunk") tapListeners.forEach((f) => f(m));
         else if (m.type === "vis") {
@@ -611,7 +669,7 @@ async function switchOn() {
         }
         else if (m.type === "gen") {
           const w = genWait.get(m.id);
-          if (w) { genWait.delete(m.id); if (m.error) w.rej(new Error(m.error)); else w.res({ info: m.info, genres: m.genres, state: m.state, rc: m.rc }); }
+          if (w) { genWait.delete(m.id); if (m.error) w.rej(new Error(m.error)); else w.res({ info: m.info, genres: m.genres, state: m.state, rc: m.rc, resound: m.resound, rs: m.rs }); }
         }
         else if (m.type === "frame") {
           if (m.sysex) sysexListeners.forEach((f) => m.sysex.forEach(f));
@@ -632,6 +690,7 @@ async function switchOn() {
     syncButtons();
     syncKeys();
     send({ type: "visible", on: !document.hidden });
+    panels.forEach((p) => p.attach());
     midiOn();
   } catch (err) {
     node = null;
