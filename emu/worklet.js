@@ -30,6 +30,96 @@ export function restoreSectors(nor, sectors) {
 
 export const HOLD_MS = 24;
 
+/* (pm, as JIANT FM's worklet) the editor protocol's requests into the emulator (editor-api.h web_ed: the firmware's own
+ * editor.c): a request [cmd, ...args] (7-bit bytes) in, the device's reply [...] out, null when it sends none. The page's
+ * panels (the project manager pm-ui.js / pm-byte.js, the FUNC panel, the piano roll) talk to it over a MessagePort of
+ * their own ("edport"), so the page's own messages stay as they are. A flash write goes out with the next frame's
+ * sectors, as a save on the device does. */
+export function edServe(ex, req) {
+  if (!ex.web_ed || !Array.isArray(req) || !req.length || req.length > 400) return null;
+  new Uint8Array(ex.memory.buffer, ex.web_ed_buf(), req.length).set(req.map((v) => v & 255));
+  const n = ex.web_ed(req.length);
+  return n ? Array.from(new Uint8Array(ex.memory.buffer, ex.web_ed_reply(), n)) : null;
+}
+/* (pm) the project manager's device actions the editor protocol has no command for (pm-api.h): { pm: "save", n, name }
+ * (SAVE > PROJECT n of the music playing), { pm: "load", n } (PROJECT n opened), { pm: "cur" }: the reply [rc] (pm-api.h's
+ * codes; "cur": [the open project | 128 for a generator draft]), [255] when this build has neither. (BYTE) { pm: "gen" }:
+ * the generator's info and whole state (web_gen_info, web_gen_state), [255] without them: [rc 0, ...9 info, ...state] */
+export function pmServe(ex, q) {
+  if (q.pm === "cur") return ex.web_pm_cur ? [ex.web_pm_cur() & 255] : ex.web_song_cur ? [ex.web_song_cur() & 127] : [255];
+  if (q.pm === "load") return ex.web_pm_load ? [ex.web_pm_load(q.n >>> 0)] : [255];
+  if (q.pm === "save") {
+    if (!ex.web_pm_save) return [255];
+    const nm = new Uint8Array(ex.memory.buffer, ex.web_pm_name(), 13), s = String(q.name || "").slice(0, 12);
+    nm.fill(0);
+    for (let i = 0; i < s.length; i++) nm[i] = s.charCodeAt(i) & 127;
+    return [ex.web_pm_save(q.n >>> 0)];
+  }
+  if (q.pm === "gen") {
+    if (!ex.web_gen_info || !ex.web_gen_state) return [255];
+    const glen = ex.web_gen_state_len ? ex.web_gen_state_len() : 19;
+    const st = Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen));
+    return [0, ...Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9)), ...st];
+  }
+  return [255];
+}
+/* (func panel) a formula as the firmware takes it: printable ASCII on one line. A phone's keyboard puts in what looks the
+ * same and is not (smart quotes, dashes, a no-break space, an ellipsis, full-width signs, CR LF): those made ASCII,
+ * anything else left for the compiler to point at */
+export function asciiFormula(s) {
+  return String(s || "").normalize("NFKC")
+    .replace(/[‘’‚‛′´`]/g, "'").replace(/[“”„‟″«»]/g, '"')
+    .replace(/[‐-―−]/g, "-").replace(/…/g, "...").replace(/[×∗⋅]/g, "*").replace(/÷/g, "/")
+    .replace(/[​-‍⁠﻿]/g, "").replace(/[\s  -   　]+/g, " ");
+}
+export const FE_NAMES = ["", "Syntax", "Unknown name", "Arguments", "Too long", "Too deep", "Too complex", "Table full",
+  "More than two states (or a state set to non-zero)", "Empty"];
+const ENGINE_NAMES = { 3: "MATH", 7: "MATH", 12: "MATH", 14: "MATH", 15: "MATH", 10: "DRUM-W", 17: "HIVE", 18: "FUNC" };
+export const engineName = (e) => ENGINE_NAMES[e] || ([0, 2, 5, 8, 11, 13, 16].includes(e) ? "WAVE" : `ENG ${e}`);
+export const KIND_NAMES = ["", "FUNC", "BYTE", "FLOAT", "USER", "WAVE"];
+const cstr = (ex, p, max = 256) => { const b = new Uint8Array(ex.memory.buffer, p, max); let s = ""; for (let i = 0; i < max && b[i]; i++) s += String.fromCharCode(b[i]); return s; };
+const putText = (ex, s) => { const b = new Uint8Array(ex.memory.buffer, ex.web_func_buffer(), 256); b.fill(0); for (let i = 0; i < s.length && i < 255; i++) b[i] = s.charCodeAt(i); };
+/* part t's formula (formula-api.h web_formula): { track, engine, engineName, kind, kindName, float, run, form, bank, max, text } */
+export function formulaOf(ex, t) {
+  if (!ex.web_formula) {
+    const text = ex.web_func_get ? cstr(ex, ex.web_func_get(t)) : "";
+    return { track: t, engine: -1, engineName: "", kind: 1, kindName: "FUNC", float: 1, run: ex.web_func_mode ? ex.web_func_mode(t, -1) : 0, form: 0, bank: -1, max: 255, text };
+  }
+  const o = Array.from(new Int32Array(ex.memory.buffer, ex.web_formula(t), 8));
+  const kindName = o[1] === 4 ? (o[2] ? "USER FLOAT" : "USER BYTE") : KIND_NAMES[o[1]] || "";
+  return { track: t, engine: o[0], engineName: engineName(o[0]), kind: o[1], kindName, float: o[2], run: o[3], form: o[4], bank: o[5], max: o[6],
+           text: cstr(ex, ex.web_formula_text()) };
+}
+/* a text checked (formula-api.h web_fvm_check): { rc, pos, float, func, states, length, error } */
+export function checkFormula(ex, text) {
+  putText(ex, text);
+  if (!ex.web_fvm_check) return { rc: 0, pos: 0, error: "" };
+  const o = new Int32Array(ex.memory.buffer, ex.web_fvm_check(), 6);
+  return { rc: o[0], pos: o[1], float: o[2], func: o[3], states: o[4], length: o[5], error: o[0] ? `${FE_NAMES[o[0]] || "Compile error"} at ${o[1] + 1}` : "" };
+}
+/* part t given a formula: a func{} program to FUNC (web_func_apply, RUN run), any other to MATH USER (web_math_apply).
+ * { applied, error, pos, text } */
+export function applyFormula(ex, t, raw, run = null) {
+  const text = asciiFormula(raw).trim();
+  const isFunc = /^func\s*\{/.test(text);
+  const max = isFunc ? 255 : 63;
+  if (!text) return { applied: false, error: "Empty", pos: 0, text };
+  if (text.length > max) return { applied: false, error: `Up to ${max} characters (${text.length})`, pos: max, text };
+  if (/[^\x20-\x7e]/.test(text)) { const pos = text.search(/[^\x20-\x7e]/); return { applied: false, error: `Not ASCII at ${pos + 1}`, pos, text }; }
+  if (!isFunc && !ex.web_math_apply) return { applied: false, error: "This emulator takes only func{} programs", pos: 0, text };
+  putText(ex, text);
+  const rc = isFunc ? ex.web_func_apply(t) : ex.web_math_apply(t);
+  const pos = ex.web_func_error_pos();
+  if (rc) return { applied: false, error: `${FE_NAMES[rc] || "Compile error"} at ${pos + 1}`, pos, text };
+  if (isFunc && run != null && ex.web_func_mode) ex.web_func_mode(t, run | 0);
+  return { applied: true, error: "", pos: -1, text };
+}
+export function edVersion(ex) {
+  if (!ex.web_version) return "";
+  const m = new Uint8Array(ex.memory.buffer, ex.web_version(), 64), z = m.indexOf(0);
+  return String.fromCharCode(...m.subarray(0, z < 0 ? 64 : z));
+}
+
 if (typeof registerProcessor === "function") {
   const clock = globalThis.performance ? () => globalThis.performance.now() : () => Date.now();
   /* (studio) the editor's replies and pushes waiting in the device (editor-api.h), each a whole F0..F7 message */
@@ -66,6 +156,9 @@ class Felucca extends AudioWorkletProcessor {
           if (ex.web_seed) ex.web_seed((Math.random() * 4294967296) >>> 0);   // (JIANT 0.4) this session's macros
           ex.web_boot();
           this.ex = ex;
+          this.preview = !!m.preview;                  // (func panel) a second instance: the preview's alone, silent
+          this.idle = this.preview;                    // until a formula is given, no screen, no flash, no LEDs out
+          this.boot = this.preview ? 97020 : 0;        // (its splash run through, four quanta a quantum: ~0.6 s)
           this.sentWrites = ex.web_flash_writes_count();
           this.port.postMessage({ type: "ready", rate: ex.web_sample_rate() });
         } catch (err) {
@@ -75,19 +168,51 @@ class Felucca extends AudioWorkletProcessor {
       }
       const ex = this.ex;
       if (!ex) return;
-      if (m.type === "func-get" || m.type === "func-apply") {
-        if (!ex.web_func_get) { this.port.postMessage({type:"func-result",error:"This engine does not support FUNC."}); return; }
-        const track=Math.max(0,Math.min(5,m.track|0));let rc=0;
-        if(m.type==="func-apply") {
-          const text=String(m.text||"").replace(/[\r\n\t]/g," ");
-          if(text.length>255 || /[^\x20-\x7e]/.test(text)){this.port.postMessage({type:"func-result",error:"Use up to 255 ASCII characters."});return;}
-          const b=new Uint8Array(ex.memory.buffer,ex.web_func_buffer(),256);b.fill(0);for(let i=0;i<text.length;i++)b[i]=text.charCodeAt(i);
-          rc=ex.web_func_apply(track);
-          if(!rc&&ex.web_func_mode)ex.web_func_mode(track,m.run?1:0);
-        }
-        const b=new Uint8Array(ex.memory.buffer,ex.web_func_get(track),256);let text="";for(let i=0;i<255&&b[i];i++)text+=String.fromCharCode(b[i]);
-        const names=["","Syntax","Unknown/reserved name","Arguments","Too complex","Too deep","Too complex","Table full","State budget (2), or nonzero initialization","Empty"];
-        this.port.postMessage({type:"func-result",track,text,run:ex.web_func_mode?ex.web_func_mode(track,-1):0,applied:m.type==="func-apply"&&!rc,error:rc?(names[rc]||"Compile error")+" at "+(ex.web_func_error_pos()+1):""});return;
+      /* (func panel, func-ui.js) the parts' formulas: read, applied (FUNC or MATH USER), checked, made, previewed. Every
+         reply says what it answers (id) and, for a part, its formula as it is after (the text that plays) */
+      if (m.type === "func-get" || m.type === "func-apply" || m.type === "formula-apply") {
+        if (!ex.web_func_get) { this.port.postMessage({ type: "func-result", id: m.id, error: "This engine does not support FUNC." }); return; }
+        const track = Math.max(0, Math.min(5, m.track | 0));
+        let r = { applied: false, error: "", pos: -1 };
+        if (m.type !== "func-get") r = applyFormula(ex, track, m.text, m.run == null ? null : +m.run);
+        const f = formulaOf(ex, track);
+        /* a failed apply keeps the person's text (normalised), not the part's: the error's place is in it */
+        this.port.postMessage({ type: "func-result", id: m.id, ...f, text: r.error ? r.text : f.text, partText: f.text,
+          applied: r.applied, error: r.error, pos: r.pos });
+        return;
+      }
+      if (m.type === "formulas") {                 // (func panel) every part: its engine and the formula it plays
+        const n = ex.web_trk_live ? ex.web_trk_live() : 6, tracks = [];
+        for (let t = 0; t < 6; t++) tracks.push({ ...formulaOf(ex, t), live: t < n });
+        this.port.postMessage({ type: "formulas", id: m.id, tracks, playing: ex.web_playing() });
+        return;
+      }
+      if (m.type === "formula-check") {
+        this.port.postMessage({ type: "formula-check", id: m.id, ...checkFormula(ex, asciiFormula(m.text).trim()) });
+        return;
+      }
+      if (m.type === "formula-gen") {             // (func panel) the firmware's own generators and banks
+        let text = "", name = "", error = "";
+        if (!ex.web_fvm_invent) error = "This emulator has no generator.";
+        else if (m.engine === "byte") { ex.web_fvm_invent(m.seed >>> 0, m.band | 0); text = cstr(ex, ex.web_func_buffer()); }
+        else if (m.engine === "move") { putText(ex, asciiFormula(m.text).trim().slice(0, 63)); ex.web_fvm_move(m.seed >>> 0, m.vary | 0); text = cstr(ex, ex.web_func_buffer()); }
+        else if (m.engine === "bank") { ex.web_fvm_bank(m.float ? 1 : 0, m.index | 0); text = cstr(ex, ex.web_func_buffer()); }
+        else if (m.engine === "form") { ex.web_func_form(m.index | 0); text = cstr(ex, ex.web_func_buffer()); name = cstr(ex, ex.web_formula_text()); }
+        this.port.postMessage({ type: "formula-gen", id: m.id, text, name, error, ...(text ? checkFormula(ex, text) : {}) });
+        return;
+      }
+      if (m.type === "preview") {                  // (func panel) the preview instance: one formula alone, a func{} on
+        let r = { applied: false, error: "" };     // part 1 (FREE: its own clock), MATH's on part 2 (a held note): never
+        if (this.note != null) { ex.web_midi(0x81, this.note, 0); this.note = null; }   // one part switched between them
+        if (ex.web_func_mode) ex.web_func_mode(0, 0);
+        if (m.stop) { this.idle = true; this.port.postMessage({ type: "preview", id: m.id, stopped: true }); return; }
+        const isFunc = /^func\s*\{/.test(asciiFormula(m.text).trim());
+        if (ex.web_mix_skip) ex.web_mix_skip(isFunc ? 0x3E : 0x3D);   // (the other parts left out of the mix)
+        r = applyFormula(ex, isFunc ? 0 : 1, m.text, 2);
+        if (r.applied && !isFunc) { this.note = (m.note | 0) || 60; ex.web_midi(0x91, this.note, 100); }
+        this.idle = !r.applied;
+        this.port.postMessage({ type: "preview", id: m.id, ...r });
+        return;
       }
       if (m.type === "buttons" || m.type === "keys") this.queue.push(m);
       else if (m.type === "enc") ex.web_enc(m.role, m.n | 0);
@@ -106,6 +231,17 @@ class Felucca extends AudioWorkletProcessor {
         ex.web_sysex(m.data.length);
         const out = sysexOut(ex);
         if (out.length) this.port.postMessage({ type: "sysex", msgs: out });
+      }
+      else if (m.type === "edport" && m.port) {        // (pm) a panel's own channel to the editor protocol
+        const port = m.port;
+        port.onmessage = (e) => {
+          const q = e.data || {}, x = this.ex;
+          let reply = null, error = "";
+          try { reply = !x ? null : q.pm ? pmServe(x, q) : edServe(x, q.req); } catch (err) { error = String(err && err.message || err); }
+          port.postMessage({ seq: q.seq, reply, error, version: x ? edVersion(x) : "" });
+          if (x) this.sentDraws = -1;                   // (the screen after a write, at once)
+        };
+        port.postMessage({ seq: 0, reply: null, version: edVersion(ex) });
       }
       else if (m.type === "visible") this.period = m.on ? 1 / 30 : 1 / 4;
       else if (m.type === "vis") {                 // (visgen) JIANT Studio's VIS: the song's recipe inputs, the music now
@@ -182,7 +318,11 @@ class Felucca extends AudioWorkletProcessor {
         const out = sysexOut(ex);
         if (out.length) msg.sysex = out;
       }
-      if (msg.leds || msg.fb || msg.sectors || msg.sysex || msg.load !== undefined) this.port.postMessage(msg, transfer);
+      if (ex.web_play_state) {                        // (piano roll) the playhead: the step of each part, the part, the row
+        const ps = Array.from(new Int32Array(mem, ex.web_play_state(), 10)), k = ps.join(",");
+        if (k !== this.sentPlay) { this.sentPlay = k; msg.play = { playing: !!ps[0], part: ps[1], song: !!ps[2], row: ps[3], steps: ps.slice(4) }; }
+      }
+      if (msg.leds || msg.fb || msg.sectors || msg.sysex || msg.play || msg.load !== undefined) this.port.postMessage(msg, transfer);
     }
 
     // A click's down and up can arrive within one render quantum, but the FM-1's contacts never close for less than
@@ -220,6 +360,12 @@ class Felucca extends AudioWorkletProcessor {
       if (!ex) return true;
       if (this.queue.length) this.input();
       const out = outputs[0], n = out[0].length;
+      if (this.boot > 0) {                             // (the preview's power-on, silent, a few quanta at a time)
+        for (let k = 0; k < 4 && this.boot > 0; k++, this.boot -= 128) ex.web_render(128);
+        for (const ch of out) ch.fill(0);
+        return true;
+      }
+      if (this.idle) { for (const ch of out) ch.fill(0); return true; }   // (the preview stopped: nothing run, silence)
       const t0 = clock();
       ex.web_render(n);
       if (this.tap) this.tapBlock(ex, n);
@@ -228,7 +374,7 @@ class Felucca extends AudioWorkletProcessor {
       this.frames += n;
       out[0].set(new Float32Array(ex.memory.buffer, ex.web_out_l(), n));
       if (out[1]) out[1].set(new Float32Array(ex.memory.buffer, ex.web_out_r(), n));
-      if (currentTime - this.lastFrame >= this.period) {
+      if (!this.preview && currentTime - this.lastFrame >= this.period) {
         this.lastFrame = currentTime;
         this.publish();
       }
