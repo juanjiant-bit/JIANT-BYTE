@@ -21,10 +21,14 @@ const CSS = `
 .ro-tabs button[aria-pressed="true"] { background:var(--h-acc); color:#000; border-color:var(--h-acc); box-shadow:none; }
 .ro-tabs button[aria-pressed="true"] small { color:#000; }
 .ro-tabs button.empty { opacity:.45; }
-.ro-roll { display:grid; grid-template-columns:38px minmax(0,1fr); border:1px solid var(--h-line); border-radius:3px; height:min(56vh, 400px); overflow:hidden; background:#000; }
+.ro-roll { position:relative; display:grid; grid-template-columns:38px minmax(0,1fr); border:1px solid var(--h-line); border-radius:3px; height:min(56vh, 400px); overflow:hidden; background:#000; }
 .ro-keys { width:38px; height:100%; display:block; border-right:1px solid var(--h-line); }
 .ro-grid { overflow:auto; position:relative; touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
 .ro-grid canvas { display:block; }
+.ro-ph { position:absolute; top:0; left:0; width:0; pointer-events:none; background:rgba(255,194,26,.22); box-shadow:inset 2px 0 0 var(--h-acc); display:none; }
+.ro-empty { position:absolute; left:46px; right:8px; top:40%; padding:10px 12px; background:rgba(11,9,18,.92); border:1px solid var(--h-vio);
+  border-radius:3px; font-size:12px; line-height:1.45; color:var(--h-fg); pointer-events:none; }
+.ro-empty b { color:var(--h-acc); font:14px "DotGothic16", monospace; display:block; }
 .ro-velw { display:grid; grid-template-columns:38px minmax(0,1fr); border:1px solid var(--h-line); border-top:0; border-radius:0 0 3px 3px; }
 .ro-vel { overflow:hidden; height:46px; }
 .ro-vel canvas { display:block; }
@@ -43,15 +47,18 @@ export function mountRoll(root, env) {
   useCss("hud-css", HUD_CSS); useCss("ro-css", CSS);
   for (const ev of ["keydown", "keyup"]) root.addEventListener(ev, (e) => e.stopPropagation());
   const S = { side: null, engines: [], tracks: [], t: 0, steps: {}, len: {}, part: 0, partsUsed: [false, false, false, false], song: null,
-              sel: null, cw: 26, lo: 36, hi: 84, busy: false, playing: false };
+              sel: null, cw: (globalThis.innerWidth || 1000) <= 480 ? 22 : 26, ph: null, follow: true, lo: 36, hi: 84, busy: false, playing: false };
   const body = h("div", { class: "hud" });
   const songEl = h("div", { class: "ro-song", "aria-label": "Song rows" }), partTabs = h("div", { class: "ro-tabs", role: "group", "aria-label": "Part" });
   const trkTabs = h("div", { class: "ro-tabs", role: "group", "aria-label": "Track" });
   const keys = h("canvas", { class: "ro-keys" }), grid = h("div", { class: "ro-grid" }), cv = h("canvas", { "aria-label": "Piano roll" });
   const velBox = h("div", { class: "ro-vel" }), velCv = h("canvas", { "aria-label": "Velocity" });
+  const phEl = h("div", { class: "ro-ph", "aria-hidden": "true" });
+  const emptyEl = h("div", { class: "ro-empty", role: "note", hidden: true }, h("b", {}, "NO NOTES"),
+    "Nothing in this part yet: generate a piece (HOME > GEN, OCT+; or RADIO) or load a project (the project manager below), then READ.");
   const insp = h("div", { class: "ro-insp" }), status = h("p", { class: "ro-status", role: "status" });
   const lenVal = h("span", { class: "hud-val" }, "--");
-  grid.append(cv); velBox.append(velCv);
+  grid.append(cv, phEl); velBox.append(velCv);
   const btn = (label, fn, cls = "", act = "") => h("button", { type: "button", class: cls, "data-act": act, onclick: () => run(fn) }, label);
   const bPlay = btn("▶ PLAY", () => transport(), "hot", "play");
   body.append(
@@ -59,7 +66,7 @@ export function mountRoll(root, env) {
     songEl,
     h("div", { class: "hud-head" }, h("span", { class: "hud-lab" }, "PART"), h("span", { class: "hud-dim" }, "the one playing; another is loaded to edit it")),
     partTabs, trkTabs,
-    h("div", { class: "ro-roll" }, keys, grid),
+    h("div", { class: "ro-roll" }, keys, grid, emptyEl),
     h("div", { class: "ro-velw" }, h("span", { class: "hud-dim", style: "font-size:10px;padding:2px" }, "VEL"), velBox),
     insp, status,
     h("div", { class: "hud-g3" },
@@ -122,7 +129,34 @@ export function mountRoll(root, env) {
       }
       x.shadowBlur = 0;
     }
-    drawKeys(); drawVel();
+    drawKeys(); drawVel(); drawEmpty(); drawPh();
+  }
+  /* no note in any part read: the hint over the roll */
+  function drawEmpty() {
+    const any = S.tracks.some((_, t) => S.steps[t] && S.steps[t].slice(0, S.len[t] || 16).some((p) => (p.time === 0 && p.notes.length) || p.hit));
+    emptyEl.hidden = !S.tracks.length || any;
+  }
+  /* the playhead: the selected part's step while it plays (web_play_state, published with the frames), kept in view */
+  function drawPh() {
+    const p = S.ph, on = p && p.playing && (p.part < 0 || p.part === S.part || !S.partsUsed[p.part]);
+    if (!on) { phEl.style.display = "none"; return; }
+    const st = p.steps[S.t] ?? 0, x = (st % L()) * S.cw;
+    Object.assign(phEl.style, { display: "block", left: x + "px", width: S.cw + "px", height: rows() * RH() + "px" });
+    if (S.follow && (x < grid.scrollLeft || x + S.cw > grid.scrollLeft + grid.clientWidth)) grid.scrollLeft = Math.max(0, x - S.cw * 2);
+  }
+  /* what plays (index.html onPlay): the playhead; the song's part changed: that part read (the steps TRACK_STEP reads
+     are the part playing), its row lit */
+  let rereading = false;
+  async function onPlay(p) {
+    const was = S.ph; S.ph = p;
+    if (!!p.playing !== S.playing) { S.playing = !!p.playing; drawTabs(); }
+    if (S.song && (p.row !== was?.row || p.song !== was?.song)) { S.song.running = p.song; S.song.row = p.row; drawTabs(); }
+    if (p.playing && p.part >= 0 && p.part !== S.part && S.side && !rereading && !S.busy) {
+      rereading = true; S.part = p.part;
+      try { await run(readSteps); } finally { rereading = false; }
+      return;
+    }
+    drawPh();
   }
   function laneOf(n) { const i = R.LANE_NOTE.indexOf(n); if (i >= 0) return i; const m = 36 + ((n - 36) % 12 + 12) % 12; const j = R.LANE_NOTE.indexOf(m); return j >= 0 ? j : 7; }
   function drawKeys() {
@@ -248,6 +282,10 @@ export function mountRoll(root, env) {
     if (!S.steps[i]) await readTrack(i);
     fitRange(); renderAll(); center();
   }
+  async function readSteps() {
+    for (let t = 0; t < S.tracks.length; t++) await readTrack(t);
+    renderAll();
+  }
   async function readAll() {
     say("Reading…");
     const T = await R.tracks(S.side);
@@ -296,7 +334,11 @@ export function mountRoll(root, env) {
   addEventListener("resize", () => { if (S.side) draw(); });
   renderAll(); say("Switch the emulator on, then open this panel.");
   return {
-    attach(node) { S.side = env.edSide(node); setTimeout(() => run(readAll), 300); },
+    attach(node) {
+      S.side = env.edSide(node);
+      if (env.onPlay && !S.unplay) S.unplay = env.onPlay((p) => { onPlay(p); });
+      setTimeout(() => run(readAll), 300);
+    },
     refresh: () => run(readAll),
     state: S,
   };

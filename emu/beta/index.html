@@ -129,7 +129,7 @@ footer small { font-size: 11px; opacity: .8; }
 </details>
 <details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
 <details class="stems" id="pm"><summary>Project manager</summary></details>
-<details class="stems" id="xfer-box"><summary>FM-1 ⇄ emulator: backups</summary></details>
+<details class="stems" id="xfer-box"><summary>BYTE ⇄ emulator: backups, everything at once</summary></details>
 <details class="stems" id="stems">
   <summary>Stems: a backup's song or section as separate WAV tracks (ZIP)</summary>
   <p>Back up the FM-1 from the editor or the installer ("Back up": a <code>JIANT-backup-….json</code> file), then load it here.
@@ -148,7 +148,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.1b7 · <a href="build.json">140d87d</a></small><br>
+  <small class="version">BYTE v1.1b7 · <a href="build.json">2688b9f</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a></nav>
@@ -528,6 +528,7 @@ async function midiOn() {
 /* (studio) JIANT Studio's editor talks to this emulator as to an FM-1 (web/emu/editor-api.h): a frame in (sysex), the
  * replies and the live pushes out to each listener; on() says whether the emulator runs */
 const sysexListeners = new Set(), tapListeners = new Set();
+const playListeners = new Set(); let lastPlay = null;   /* (piano roll) web_play_state as the worklet publishes it */
 const genWait = new Map(); let genId = 0;
 window.jiantEmu = {
   on: () => !!node,
@@ -619,17 +620,34 @@ function preview() {
   })().catch((e) => { previewing = null; throw e; }));
 }
 const audio = { ac: null, wasm: null };
+/* (pm) transfer-ui.js (JIANT FM's, unchanged) names the hardware "FM-1" and JIANT FM's versions, and takes no label
+   option: its texts said as BYTE's here, as it draws them (a text node with "FM-1" rewritten; nothing else touched) */
+function bytePanelWords(box) {
+  const say = (s) => s.replace(/JIANT V10\.6p or later|JIANT V10\.6p o posterior/g, "JIANT BYTE").replace(/\bFM-1\b/g, "BYTE");
+  const fix = (root) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) if (/FM-1|V10\.6p/.test(n.data)) n.data = say(n.data);
+  };
+  fix(box);
+  new MutationObserver((ms) => { for (const m of ms) fix(m.type === "characterData" ? m.target.parentNode || box : m.target); })
+    .observe(box, { childList: true, subtree: true, characterData: true });
+}
 const panels = [
   lazyPanel(document.getElementById("roll"), () => Promise.all([import("./roll-ui.js"), import("./transfer.js")]).then(([ui, X]) => ui.mountRoll(document.getElementById("roll"), {
     edSide: (n) => { const ch = new MessageChannel(); n.port.postMessage({ type: "edport", port: ch.port2 }, [ch.port2]); return X.emuSideFromPort(ch.port1); },
     transport: (on) => window.jiantEmu.gen(4, on ? 1 : 0),
+    onPlay: (f) => { playListeners.add(f); if (lastPlay) f(lastPlay); return () => playListeners.delete(f); },
   }))),
   lazyPanel(document.getElementById("func-editor"), () => import("./func-ui.js").then((ui) => {
     const f = ui.mountFunc(document.getElementById("func-editor"), { ask, preview });
     return { attach: () => f.attach() };
   })),
   lazyPanel(document.getElementById("pm"), () => Promise.all([import("./pm-ui.js"), import("./pm-byte.js")]).then(([ui, b]) => ui.mountPM(document.getElementById("pm"), b.byteAdapter))),
-  lazyPanel(document.getElementById("xfer-box"), () => import("./transfer-ui.js").then((ui) => { const x = ui.mountTransfer(document.getElementById("xfer-box")); return x; })),
+  lazyPanel(document.getElementById("xfer-box"), () => import("./transfer-ui.js").then((ui) => {
+    const box = document.getElementById("xfer-box"), x = ui.mountTransfer(box);
+    bytePanelWords(box);
+    return x;
+  })),
 ];
 
 // ------------------------------------------------------------------ switching on
@@ -675,6 +693,7 @@ async function switchOn() {
         }
         else if (m.type === "frame") {
           if (m.sysex) sysexListeners.forEach((f) => m.sysex.forEach(f));
+          if (m.play) { lastPlay = m.play; playListeners.forEach((f) => f(m.play)); }
           if (m.fb) drawScreen(m.fb);
           if (m.leds) drawLights(lastLeds = m.leds, m.anim);
           if (m.sectors && !saveFlash(m.sectors) && !warned) {

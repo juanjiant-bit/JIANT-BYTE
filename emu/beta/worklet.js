@@ -318,7 +318,11 @@ class Felucca extends AudioWorkletProcessor {
         const out = sysexOut(ex);
         if (out.length) msg.sysex = out;
       }
-      if (msg.leds || msg.fb || msg.sectors || msg.sysex || msg.load !== undefined) this.port.postMessage(msg, transfer);
+      if (ex.web_play_state) {                        // (piano roll) the playhead: the step of each part, the part, the row
+        const ps = Array.from(new Int32Array(mem, ex.web_play_state(), 10)), k = ps.join(",");
+        if (k !== this.sentPlay) { this.sentPlay = k; msg.play = { playing: !!ps[0], part: ps[1], song: !!ps[2], row: ps[3], steps: ps.slice(4) }; }
+      }
+      if (msg.leds || msg.fb || msg.sectors || msg.sysex || msg.play || msg.load !== undefined) this.port.postMessage(msg, transfer);
     }
 
     // A click's down and up can arrive within one render quantum, but the FM-1's contacts never close for less than
