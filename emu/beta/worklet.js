@@ -114,6 +114,29 @@ export function applyFormula(ex, t, raw, run = null) {
   if (isFunc && run != null && ex.web_func_mode) ex.web_func_mode(t, run | 0);
   return { applied: true, error: "", pos: -1, text };
 }
+/* the bank formula a text is (BYTE's f 0, FLOAT's f 1): its index 0..47, -1 none */
+export function bankIndex(ex, text, flt) {
+  if (!ex.web_fvm_bank) return -1;
+  const s = asciiFormula(text).trim();
+  for (let i = 0; i < 48; i++) { ex.web_fvm_bank(flt ? 1 : 0, i); if (asciiFormula(cstr(ex, ex.web_func_buffer())).trim() === s) return i; }
+  return -1;
+}
+/* (func panel) part t given a formula as the panel's tab asks (mode FUNC, BYTE, FLOAT or MATH): a func{} to FUNC; a
+ * bank's text on BYTE / FLOAT (or one longer than USER's 63, which only its bank plays) to MATH BYTE / FLOAT with that
+ * bank formula (web_math_bank); any other to MATH USER (its own text: a bytebeat or, FIX, a floatbeat).
+ * { applied, error, pos, text, bank } */
+export function applyAs(ex, t, raw, run = null, mode = "") {
+  const text = asciiFormula(raw).trim();
+  if (text && !/^func\s*\{/.test(text) && ex.web_math_bank) {
+    const long = text.length > 63;
+    const order = mode === "FLOAT" ? (long ? [1, 0] : [1]) : mode === "BYTE" ? (long ? [0, 1] : [0]) : long ? [0, 1] : [];
+    for (const f of order) {
+      const i = bankIndex(ex, text, f);
+      if (i >= 0 && !ex.web_math_bank(t, f, i)) return { applied: true, error: "", pos: -1, text, bank: i, bankFloat: f };
+    }
+  }
+  return { ...applyFormula(ex, t, raw, run), bank: -1 };
+}
 export function edVersion(ex) {
   if (!ex.web_version) return "";
   const m = new Uint8Array(ex.memory.buffer, ex.web_version(), 64), z = m.indexOf(0);
@@ -173,12 +196,14 @@ class Felucca extends AudioWorkletProcessor {
       if (m.type === "func-get" || m.type === "func-apply" || m.type === "formula-apply") {
         if (!ex.web_func_get) { this.port.postMessage({ type: "func-result", id: m.id, error: "This engine does not support FUNC." }); return; }
         const track = Math.max(0, Math.min(5, m.track | 0));
-        let r = { applied: false, error: "", pos: -1 };
-        if (m.type !== "func-get") r = applyFormula(ex, track, m.text, m.run == null ? null : +m.run);
+        let r = { applied: false, error: "", pos: -1 }, was = null;
+        if (m.type !== "func-get") { was = formulaOf(ex, track); r = applyAs(ex, track, m.text, m.run == null ? null : +m.run, m.mode || ""); }
         const f = formulaOf(ex, track);
-        /* a failed apply keeps the person's text (normalised), not the part's: the error's place is in it */
+        /* a failed apply keeps the person's text (normalised), not the part's: the error's place is in it; was: the
+           part before (its engine and kind: the panel says when they change) */
         this.port.postMessage({ type: "func-result", id: m.id, ...f, text: r.error ? r.text : f.text, partText: f.text,
-          applied: r.applied, error: r.error, pos: r.pos });
+          applied: r.applied, error: r.error, pos: r.pos, bank: r.bank ?? -1,
+          was: was && { engine: was.engine, engineName: was.engineName, kind: was.kind, kindName: was.kindName } });
         return;
       }
       if (m.type === "formulas") {                 // (func panel) every part: its engine and the formula it plays
@@ -188,7 +213,9 @@ class Felucca extends AudioWorkletProcessor {
         return;
       }
       if (m.type === "formula-check") {
-        this.port.postMessage({ type: "formula-check", id: m.id, ...checkFormula(ex, asciiFormula(m.text).trim()) });
+        const text = asciiFormula(m.text).trim(), func = /^func\s*\{/.test(text);   // (and the bank formula it is, if one)
+        const bankByte = func ? -1 : bankIndex(ex, text, 0), bankFloat = func ? -1 : bankIndex(ex, text, 1);
+        this.port.postMessage({ type: "formula-check", id: m.id, ...checkFormula(ex, text), bankByte, bankFloat });
         return;
       }
       if (m.type === "formula-gen") {             // (func panel) the firmware's own generators and banks
@@ -208,7 +235,7 @@ class Felucca extends AudioWorkletProcessor {
         if (m.stop) { this.idle = true; this.port.postMessage({ type: "preview", id: m.id, stopped: true }); return; }
         const isFunc = /^func\s*\{/.test(asciiFormula(m.text).trim());
         if (ex.web_mix_skip) ex.web_mix_skip(isFunc ? 0x3E : 0x3D);   // (the other parts left out of the mix)
-        r = applyFormula(ex, isFunc ? 0 : 1, m.text, 2);
+        r = applyAs(ex, isFunc ? 0 : 1, m.text, 2, m.mode || "");   // (a bank's text in its own mode, as APPLY plays it)
         if (r.applied && !isFunc) { this.note = (m.note | 0) || 60; ex.web_midi(0x91, this.note, 100); }
         this.idle = !r.applied;
         this.port.postMessage({ type: "preview", id: m.id, ...r });

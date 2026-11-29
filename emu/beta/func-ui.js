@@ -10,11 +10,17 @@
 //              hides
 //   PREVIEW    the formula heard alone, before it is applied, in a second emulator of its own (worklet.js "preview": a
 //              func{} FREE, any other on a held C4), its own output and oscilloscope: what plays is not touched
-//   APPLY      onto the emulator's part (a func{} to FUNC with its RUN, any other to MATH USER); SEND onto the same part
-//              of a real BYTE over Web MIDI (formula-dev.js; the link shared with the project manager)
-//   GENERATE   per engine: FUNC func-gen.js (styles) and the firmware's FORM recipes; BYTE / FLOAT the banks; MATH the
-//              firmware's own generator (fvm_invent, CAOS bands); NEXT a new one, VARY the one there moved (FUNC:
-//              func-gen.js funcVary; the others fvm_move), each checked by the compiler before it is shown
+//   APPLY      onto the emulator's part as the GENERATE tab asks (worklet.js applyAs): a func{} to FUNC with its RUN; on
+//              BYTE / FLOAT a bank's formula to MATH BYTE / FLOAT (that formula, its own mode); any other to MATH USER
+//              (its own text: a bytebeat, or with decimals / sin() a floatbeat); a notice when the part's engine or mode
+//              changes, or the text is not the tab's kind. SEND the same onto the same part of a real BYTE over Web
+//              MIDI (formula-dev.js; the link shared with the project manager)
+//   GENERATE   per tab, the tab the person chose (a part tapped never changes it): FUNC func-gen.js (styles) and the
+//              firmware's FORM recipes; BYTE / FLOAT the banks; MATH MATH USER's own generator (fvm_invent: TONAL its
+//              floatbeats in tune, CLASSIC the bytebeat families, WILD the operator trees). NEXT a new one, VARY the
+//              one there moved within the tab's kind (FUNC: func-gen.js funcVary; the others fvm_move, which keeps a
+//              bytebeat a bytebeat, a floatbeat a floatbeat); a text of another kind there: a new one of the tab's.
+//              Each checked by the compiler before it is shown
 //   const f = mountFunc(detailsElement, env);  f.attach();   env: { ask(msg) -> reply, preview() -> { node, analyser } }
 import { HUD_CSS, useCss, h, fitCanvas } from "./hud.js";
 import { FUNC_STYLES, funcProgram, funcVary } from "./func-gen.js";
@@ -42,14 +48,15 @@ const CSS = `
 `;
 const KEYS = ["(", ")", "{", "}", ";", "*", "+", "-", "/", "%", "<", ">", "&", "|", "^", "=", '"', "[", "]", ".", "t", "w", "P", "A", "B", "C", "D", "sin(", "⌫"];
 const GEN = ["FUNC", "BYTE", "FLOAT", "MATH"];
-const BANDS = ["CALM", "MID", "WILD"];
+const BANDS = ["CALM", "MID", "WILD"];                      // (fvm_invent's CAOS bands: 20 64 106)
+const BAND_NAMES = { CALM: "TONAL · floatbeats in tune", MID: "CLASSIC · bytebeats", WILD: "WILD · operator trees" };
 const RUNS = [["0", "NOTE · a key"], ["1", "PLAY · the transport"], ["2", "FREE · always"]];
 
 export function mountFunc(root, env) {
   useCss("hud-css", HUD_CSS); useCss("fu-css", CSS);
   for (const ev of ["keydown", "keyup"]) root.addEventListener(ev, (e) => e.stopPropagation());   // (the page's keys play the emulator)
   const midi = typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
-  const S = { on: false, tracks: [], sel: 0, gen: "FUNC", style: { FUNC: "ANY", BYTE: "BANK", FLOAT: "BANK", MATH: "MID" }, seed: (Date.now() % 9973) + 1,
+  const S = { on: false, tracks: [], sel: 0, gen: "FUNC", style: { FUNC: "ANY", BYTE: "BANK", FLOAT: "BANK", MATH: "CALM" }, seed: (Date.now() % 9973) + 1,
               forms: [], playing: false, prev: null, hw: null, busy: false, check: null, run: 0 };
   const body = h("div", { class: "hud" });
   const ta = h("textarea", { class: "fu-code", rows: "6", spellcheck: "false", autocomplete: "off", autocorrect: "off", autocapitalize: "off",
@@ -77,7 +84,7 @@ export function mountFunc(root, env) {
     status,
     h("div", { class: "fu-h4" }, "GENERATE"), genSeg,
     h("div", { class: "fu-gen" }, styleSel, bNext, bVary),
-    h("p", { class: "hud-dim" }, "func{ … } (up to 255 characters) plays as FUNC: P beats, n the note, w its phase, A–D the knobs, note() chord() kick() snare() hat(). Anything else (up to 63) plays as MATH: t the time, a bytebeat or, with decimals or sin(), a floatbeat. ",
+    h("p", { class: "hud-dim" }, "func{ … } (up to 255 characters) plays as FUNC: P beats, n the note, w its phase, A–D the knobs, note() chord() kick() snare() hat(). Anything else (up to 63) plays as MATH USER: t the time, a bytebeat or, with decimals or sin(), a floatbeat; a bank's formula from BYTE / FLOAT plays as MATH BYTE / FLOAT. The tab chosen below is the one APPLY plays in. ",
       h("a", { href: "https://github.com/juanjiant-bit/JIANT-BYTE/blob/main/docs/funcbeat.md", target: "_blank", rel: "noopener" }, "The language")));
   root.append(body);
 
@@ -92,8 +99,10 @@ export function mountFunc(root, env) {
     }));
   }
   function drawMeter() {
-    const s = ta.value, func = /^\s*func\s*\{/.test(s), max = func ? 255 : 63, c = S.check;
-    const what = !s.trim() ? "" : func ? "FUNC program" : c && !c.rc ? (c.float ? "MATH · FIX floatbeat" : "MATH · INT bytebeat") : "MATH formula";
+    const s = ta.value, func = /^\s*func\s*\{/.test(s), c = S.check, bank = bankOf(c);
+    const max = func ? 255 : bank ? Math.max(63, s.length) : 63;
+    const what = !s.trim() ? "" : func ? "FUNC program" : bank ? `MATH ${bank.name} · bank formula ${bank.index + 1}` :
+      c && !c.rc ? (c.float ? "MATH · FIX floatbeat" : "MATH · INT bytebeat") : "MATH formula";
     meter.replaceChildren(h("span", {}, what), h("span", { class: s.length > max ? "hud-bad" : "" }, `${s.length} / ${max}`));
     if (c && c.rc && s.trim()) {
       const p = Math.max(0, Math.min(c.pos, c.text.length)), a = Math.max(0, p - 24);
@@ -111,11 +120,19 @@ export function mountFunc(root, env) {
     void t;
   }
   function drawGen() {
-    genSeg.replaceChildren(...GEN.map((g) => h("button", { type: "button", "aria-pressed": String(S.gen === g), "data-gen": g, onclick: () => { S.gen = g; drawGen(); } }, g)));
+    genSeg.replaceChildren(...GEN.map((g) => h("button", { type: "button", "aria-pressed": String(S.gen === g), "data-gen": g, onclick: () => { S.gen = g; drawGen(); drawMeter(); } }, g)));
     const opts = S.gen === "FUNC" ? [...FUNC_STYLES.map((s) => [s, `style: ${s}`]), ...S.forms.map(([i, n]) => [`FORM${i}`, `recipe: ${n}`])]
-      : S.gen === "MATH" ? BANDS.map((b) => [b, `chaos: ${b}`]) : [["BANK", "the bank"], ["VARY", "the bank, varied"]];
+      : S.gen === "MATH" ? BANDS.map((b) => [b, BAND_NAMES[b]]) : [["BANK", "the bank"], ["VARY", "the bank, varied"]];
     styleSel.replaceChildren(...opts.map(([v, n]) => h("option", { value: v, selected: S.style[S.gen] === v }, n)));
     styleSel.onchange = () => { S.style[S.gen] = styleSel.value; };
+  }
+  /* the bank formula the checked text is, as the tab asks it (BYTE / FLOAT; another tab: the one there is, if one) */
+  function bankOf(c) {
+    if (!c || c.rc || c.text !== asciiText(ta.value)) return null;
+    const b = c.bankByte ?? -1, f = c.bankFloat ?? -1;
+    const pick = S.gen === "FLOAT" ? (f >= 0 ? 1 : b >= 0 ? 0 : -1) : S.gen === "BYTE" ? (b >= 0 ? 0 : f >= 0 ? 1 : -1)
+      : ta.value.trim().length > 63 ? (b >= 0 ? 0 : f >= 0 ? 1 : -1) : -1;
+    return pick < 0 ? null : { float: pick, index: pick ? f : b, name: pick ? "FLOAT" : "BYTE" };
   }
   const say = (m, kind = "") => { status.textContent = m; status.className = "fu-status " + kind; };
   function render() { drawParts(); drawMeter(); }
@@ -157,10 +174,7 @@ export function mountFunc(root, env) {
   }
   async function pickPart(i) {
     S.sel = i;
-    await read();
-    const t = T();
-    S.gen = t.kind === 1 ? "FUNC" : t.kind === 3 || (t.kind === 4 && t.float) ? "FLOAT" : t.kind === 2 ? "BYTE" : t.kind === 4 ? "MATH" : S.gen;
-    drawGen();
+    await read();                     // (the GENERATE tab stays the person's: a part's kind never changes it)
   }
   async function read() {
     const r = await env.ask({ type: "func-get", track: S.sel });
@@ -177,12 +191,25 @@ export function mountFunc(root, env) {
   async function apply() {
     const text = ta.value;
     if (!text.trim()) { say("Write or generate a formula first.", "bad"); return; }
-    const r = await env.ask({ type: "formula-apply", track: S.sel, text, run: +runSel.value });
+    const r = await env.ask({ type: "formula-apply", track: S.sel, text, run: +runSel.value, mode: S.gen });
     if (r.error) { showError(r); say(`Not applied: ${r.error}. T${S.sel + 1} plays what it played.`, "bad"); return; }
     ta.value = r.text; S.check = null;
     S.tracks[S.sel] = { ...S.tracks[S.sel], ...r, text: r.partText ?? r.text };
-    say(`Applied to T${S.sel + 1} (${r.engineName} ${r.kindName}${r.kind === 1 ? ", " + ["NOTE: play a key", "PLAY: press PLAY", "FREE: it plays"][r.run] : ": play a key"}). Save the project to keep it.`, "good");
-    await list();
+    const notes = applyNotes(S.gen, r);
+    say(`Applied to T${S.sel + 1} (${r.engineName} ${r.kindName}${r.kind === 1 ? ", " + ["NOTE: play a key", "PLAY: press PLAY", "FREE: it plays"][r.run] : ": play a key"}).${notes.map((n) => " " + n).join("")} Save the project to keep it.`, "good");
+    await list(); changed();
+  }
+
+  /* what APPLY changed of the part, and a text not of the tab's kind: short, in the status line */
+  function applyNotes(tab, r) {
+    const out = [], w = r.was, now = `${r.engineName} ${r.kindName}`;
+    if (w && w.engineName !== r.engineName) out.push(`Engine ${w.engineName || "—"} → ${r.engineName}.`);
+    else if (w && w.kindName !== r.kindName) out.push(`Mode ${w.kindName || "—"} → ${r.kindName}.`);
+    const kind = r.kind === 1 ? "FUNC" : r.kind === 2 || (r.kind === 4 && !r.float) ? "BYTE" : "FLOAT";
+    if (tab === "FUNC" && kind !== "FUNC") out.push(`Not a func{ … } program: it plays as ${now}.`);
+    else if (tab !== "FUNC" && kind === "FUNC") out.push(`A func{ … } program: it plays as FUNC, not ${tab}.`);
+    else if ((tab === "BYTE" || tab === "FLOAT") && kind !== tab) out.push(kind === "FLOAT" ? "Decimals or sin(): it plays as a floatbeat." : "No decimals or sin(): it plays as a bytebeat.");
+    return out;
   }
 
   // ------------------------------------------------------------------ the preview (its own emulator, its own output)
@@ -193,7 +220,7 @@ export function mountFunc(root, env) {
     if (!text.trim()) { say("Nothing to preview.", "bad"); return; }
     say("Preview: starting its own instance…");
     S.prev = S.prev || await env.preview();
-    const r = await S.prev.ask({ type: "preview", text, note: 60 });
+    const r = await S.prev.ask({ type: "preview", text, note: 60, mode: S.gen });
     if (r.error) { showError(r); say(`Preview: ${r.error}.`, "bad"); return; }
     S.playing = true; say(`Preview: ${/^\s*func/.test(r.text) ? "FUNC, FREE" : "MATH on a held C4"} — alone; what plays is not touched.`, "good");
     drawMeter(); scopeLoop();
@@ -225,9 +252,21 @@ export function mountFunc(root, env) {
 
   // ------------------------------------------------------------------ the generators
   async function checked(text) { const c = await env.ask({ type: "formula-check", text }); return c.rc ? null : text; }
+  /* the kind a text is: FUNC (a func{}), BYTE (an INT bytebeat), FLOAT (a FIX floatbeat), "" (none, or it does not compile) */
+  async function kindOf(text) {
+    if (!text) return "";
+    const c = await env.ask({ type: "formula-check", text });
+    return c.rc ? "" : c.func ? "FUNC" : c.float ? "FLOAT" : "BYTE";
+  }
   async function generate(vary) {
     const g = S.gen, st = S.style[g], cur = ta.value.trim();
-    let text = null, label = "";
+    let text = null, label = "", other = "";
+    if (vary && cur) {                // (VARY within the tab's kind: a text of another kind there, a new one of the tab's)
+      const k = await kindOf(cur);
+      const fits = g === "FUNC" ? k === "FUNC" : g === "MATH" ? k === "BYTE" || k === "FLOAT" : k === g;
+      if (!fits) { other = k || "not compiling"; vary = false; }
+      else if (g !== "FUNC" && cur.length > 63) vary = false;   // (a bank's long text: fvm_move takes 63; another of the bank)
+    }
     for (let k = 0; k < 8 && !text; k++) {
       const seed = ++S.seed;
       if (g === "FUNC") {
@@ -241,7 +280,8 @@ export function mountFunc(root, env) {
         text = r.text && r.text !== cur && !r.rc ? r.text : null; label = "varied (the firmware's VAR)";
       } else if (g === "MATH") {
         const r = await env.ask({ type: "formula-gen", engine: "byte", seed: seed % 192, band: BANDS.indexOf(st) });
-        text = r.text && !r.rc ? r.text : null; label = `the firmware's generator, seed ${seed % 192}, ${st}`;
+        text = r.text && !r.rc ? r.text : null;
+        label = `MATH USER's generator, ${BAND_NAMES[st].split(" ·")[0]}, seed ${seed % 192}: ${r.float ? "a floatbeat" : "a bytebeat"}`;
       } else {
         const i = seed % 48, r = await env.ask({ type: "formula-gen", engine: "bank", float: g === "FLOAT" ? 1 : 0, index: i });
         text = r.text; label = `${g} bank ${i + 1}`;
@@ -250,8 +290,9 @@ export function mountFunc(root, env) {
     }
     if (!text) { say("Nothing new came out: try again.", "bad"); return; }
     ta.value = text; S.check = null; changed();
-    say(`${g}: ${label}.${S.playing ? "" : " PREVIEW to hear it, APPLY to keep it."}`, "good");
-    if (S.playing) { const r = await S.prev.ask({ type: "preview", text, note: 60 }); if (r.error) say(`Preview: ${r.error}`, "bad"); }
+    if (other) label += ` (a new one: the text there was ${other === "FUNC" ? "a func{}" : other}, not ${g})`;
+    say(`${g}: ${label}.${S.playing ? "" : ` PREVIEW to hear it, APPLY to put it on T${S.sel + 1}.`}`, "good");
+    if (S.playing) { const r = await S.prev.ask({ type: "preview", text, note: 60, mode: S.gen }); if (r.error) say(`Preview: ${r.error}`, "bad"); }
   }
 
   // ------------------------------------------------------------------ a real BYTE (Web MIDI)
@@ -263,7 +304,10 @@ export function mountFunc(root, env) {
     const c = await X.sharedFM1(S.access);
     if (!/BYTE|B1T3/i.test(c.info.version)) throw new Error(`that device runs ${c.info.version}, not JIANT BYTE`);
     const hw = root.querySelector("[data-hw]"); if (hw) hw.textContent = `${c.info.version}${c.bluetooth ? " (Bluetooth)" : ""}`;
-    const r = await D.applyOnDevice(c.side, S.sel, text, +runSel.value);
+    const chk = await env.ask({ type: "formula-check", text }).catch(() => null);
+    const b = chk ? (S.check = { ...chk, text }, bankOf(S.check)) : null;
+    const r = await D.applyOnDevice(c.side, S.sel, text, +runSel.value, { bank: b });
+    if (b) { say(`Sent to the BYTE's T${S.sel + 1}: MATH ${b.name}, bank formula ${b.index + 1}.`, "good"); return; }
     say(r.text === text ? `Sent to the BYTE's T${S.sel + 1}: it plays it (if it compiles there; a bad one keeps its previous program).` : `Sent, but the BYTE has "${r.text.slice(0, 40)}…"${r.cut ? " (cut)" : ""}.`, r.text === text ? "good" : "bad");
   }
 
