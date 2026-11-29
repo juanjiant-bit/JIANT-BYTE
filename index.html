@@ -286,6 +286,19 @@ h1 .fm{filter:none}
     </figure>
   </section>
 
+  <section id="video">
+    <div class="head plate">
+      <p class="eyebrow" data-i18n="vd_eb">Presentation</p>
+      <h2 data-i18n="vd_h2">Every sound is a formula of time</h2>
+    </div>
+    <div class="brk">
+      <video controls playsinline preload="metadata" poster="docs/video/jiant-byte-en.jpg" style="display:block;width:100%;max-width:1100px;aspect-ratio:16/9;background:#050409">
+        <source src="docs/video/jiant-byte-en.mp4" type="video/mp4">
+        <track kind="subtitles" src="docs/video/jiant-byte-en.vtt" srclang="en" label="EN">
+      </video>
+    </div>
+  </section>
+
   <section id="studio">
     <div class="head plate">
       <p class="eyebrow" data-i18n="sd_eb">JIANT Studio</p>
@@ -622,7 +635,7 @@ const energy=(k,t)=>reduce?.35:Math.exp(-(((t/BEAT)*DIV[k%9]/4)%1)*5);
 <script>
 /* languages: EN (the page's own text) and ES (Rioplatense); the browser's language at first, then the choice (when storage allows) */
 (function(){
-  const ES={doc_title:'JIANT BYTE · fórmulas para el M-VAVE FM-1',
+  const ES={vd_eb:"Presentación",vd_h2:"Cada sonido es una fórmula del tiempo",doc_title:'JIANT BYTE · fórmulas para el M-VAVE FM-1',
     live:'v1.0 · gratis · código abierto · GPL-3.0',kicker:'firmware de bytebeat, floatbeat y funcbeat para el M-VAVE FM-1',tag:'cada sonido es una fórmula del tiempo',down:'entrar a la fórmula',
     lede:'Un firmware gratis que convierte al FM-1 en un sintetizador de fórmulas: cada sonido, cada golpe, cada ser, cada punch-in y cada animación es una fórmula del tiempo. Una fórmula lee el tiempo t y devuelve una muestra: bytebeat en números enteros y bits, floatbeat en senos, fases y filtros. Cuatro motores, de lo más tonal y tocable a lo más salvaje, sobre las seis pistas, el secuenciador, las canciones y los efectos de JIANT FM, el firmware sobre el que está hecho.',
     cta_studio:'Abrir JIANT Studio',cta_install:'Instalar en tu FM-1',cta_emu:'Probarlo en el navegador',cta_editor:'Abrir el editor',ver:'Versión actual:',ver_st:'la primera versión, 27-11-2026',

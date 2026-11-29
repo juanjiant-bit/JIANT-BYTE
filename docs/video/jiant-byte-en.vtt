@@ -1,0 +1,139 @@
+WEBVTT
+
+00:00:00.800 --> 00:00:07.732
+This is JIANT BYTE, version one point one, beta six: JIANT FM's wild sibling, for the same little M-VAVE FM-1.
+
+00:00:08.012 --> 00:00:13.473
+It keeps FM's whole foundation, sequencer, songs and generator, and swaps the sounds for formulas.
+
+00:00:13.753 --> 00:00:15.640
+Every sound is a formula of time.
+
+00:00:20.533 --> 00:00:29.477
+MATH plays formulas as voices: forty-eight bytebeats, working on whole numbers, eight bits at a time, and forty-eight floatbeats, made of sines, phases and filters.
+
+00:00:29.757 --> 00:00:35.185
+They're compiled on the instrument and run on both of the FM-1's cores, with no floating point chip at all.
+
+00:00:36.065 --> 00:00:41.002
+CAOS takes a formula from exactly as written to broken: time folded, jumped, fed back.
+
+00:00:41.282 --> 00:00:44.758
+And TIME decides who owns the time: each note, or the song's clock.
+
+00:00:45.038 --> 00:00:48.682
+From tone to chaos: one continuous control from in tune to wild.
+
+00:00:49.562 --> 00:00:52.248
+And on USER, a generator invents formulas for you.
+
+00:00:52.528 --> 00:00:57.341
+Each one is run and judged before it plays, so silent or stuck formulas are thrown away.
+
+00:00:57.621 --> 00:00:59.959
+The same knobs always give the same formula.
+
+00:01:00.239 --> 00:01:03.639
+A synth that writes its own equations, and keeps them reproducible.
+
+00:01:08.533 --> 00:01:11.563
+WAVE is a wavetable synth where each table is a formula.
+
+00:01:11.843 --> 00:01:16.475
+Two oscillators, WARP to bend phase or spectrum, unison up to seven voices.
+
+00:01:16.755 --> 00:01:22.754
+Inspired by software wavetables, with a floatbeat twist: every piece that is fixed in those synths is an equation here.
+
+00:01:23.634 --> 00:01:26.508
+FUNC is funcbeat: small programs that play a whole part.
+
+00:01:26.788 --> 00:01:30.386
+Twenty-one recipes, from acid and reese to jungle and ambient.
+
+00:01:30.666 --> 00:01:37.475
+Live, the white keys jump to intro, groove, build, drop or break on the next bar, and the black keys hold momentary mutations.
+
+00:01:38.355 --> 00:01:47.639
+DRUM-W is an eight-pad kit where every pad is two wavetables joined by a structure: mix, FM, ring, sync or fold, each with its own envelope, body and noise.
+
+00:01:47.919 --> 00:01:50.437
+Twelve kits, from nine-oh-nine club to float kit.
+
+00:01:50.717 --> 00:01:59.576
+And its PLAY page is a drum kit drawn in wire: every hit heats its piece up the thermal ramp, inflates it and bends it like rubber, and the clap is two wire hands that close.
+
+00:01:59.856 --> 00:02:01.542
+A drum kit you can see breathing.
+
+00:02:02.422 --> 00:02:06.257
+And HIVE: four strings with feedback in two pairs, a drone that lives.
+
+00:02:06.537 --> 00:02:10.314
+Pluck it, bow it, let it rain, and HOLD keeps it sounding after you let go.
+
+00:02:15.200 --> 00:02:19.475
+Six tracks of sixty-four steps, on one exact clock, so nothing ever drifts.
+
+00:02:19.755 --> 00:02:23.596
+Euclidean rhythms play roles, melody, chords, bass or arp, on the scale.
+
+00:02:23.876 --> 00:02:29.230
+And the arpeggiator can follow a formula: the held notes are the material, the equation is the order.
+
+00:02:30.110 --> 00:02:34.160
+DRONE CLAY was born here: sound plasticine, a single sound that transforms.
+
+00:02:34.440 --> 00:02:42.020
+It comes from thinking of sound as something malleable, inspired by jams with analog semi-modular monosynths, like the MiniBrute 2S.
+
+00:02:42.900 --> 00:02:48.224
+GEN writes a whole song idea in twenty-seven genres, from minimal techno to dembow and jazz.
+
+00:02:48.504 --> 00:02:49.839
+Same seed, same song.
+
+00:02:50.119 --> 00:03:00.104
+RADIO keeps the pieces coming, MOOD runs from calm to dance, and RESOUND keeps the notes but gives every track new sounds, for when, in Juan's words, I like the song, but not its sounds.
+
+00:03:05.000 --> 00:03:10.744
+Hold FX and the punch-ins bend the formulas' own time: octave, half, wobble, bits, mirror, scramble.
+
+00:03:11.024 --> 00:03:15.063
+CAOS MAX pushes every formula to a hundred twenty-seven while you hold it.
+
+00:03:15.943 --> 00:03:23.624
+The distortion has formula types like ring, steps and XOR, and every track has a two-band OTT, at a hundred, much more extreme.
+
+00:03:24.504 --> 00:03:29.453
+And LIFE: the formulas sounding at the same time trade numbers, waveform fragments and phase.
+
+00:03:29.733 --> 00:03:34.280
+The original formulas are never rewritten, and at zero it's off, bit for bit.
+
+00:03:34.560 --> 00:03:36.419
+Formulas that listen to each other.
+
+00:03:41.300 --> 00:03:46.835
+The look is a flight recorder: a HUD of tags, thermal colours and telemetry that moves with the sound.
+
+00:03:47.115 --> 00:03:53.025
+HOME is an orbit, every track a satellite as large as it is loud, and VIS gives every song its own visual.
+
+00:03:53.305 --> 00:03:54.767
+Same seed, same visual.
+
+00:03:55.647 --> 00:04:00.268
+And all of it runs in your browser: the emulator is the firmware itself, with sound.
+
+00:04:00.548 --> 00:04:05.910
+There's a formulas page to write and hear your own, and JIANT Studio installs it, edits it and records it.
+
+00:04:06.190 --> 00:04:07.220
+That's JIANT BYTE.
+
+00:04:07.500 --> 00:04:10.309
+Free, open source, and every sound a formula of time.
+
+00:04:10.589 --> 00:04:11.284
+Have fun.
