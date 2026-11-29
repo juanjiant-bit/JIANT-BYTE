@@ -5,7 +5,7 @@
 // are; everything that is BYTE's is here, so a newer pm-ui.js drops in without touching this file.
 // BYTE's 6 projects and 32 user presets, on the emulator and on an FM-1 running JIANT BYTE, through the editor protocol
 // (web/EDITOR_PROTOCOL.md) as the firmware answers it (editor.c, editor_backup.c):
-//   projects  PROJ_LIST 95 (names, parts A..D, the open one), PROJ_NAME 96 (rename, live), PROJ_OP 97 (COPY / MOVE /
+//   projects  PROJ_LIST 95 (names, parts A..D: the panel's chips, the open one / a GEN draft: its tags), PROJ_NAME 96 (rename, live), PROJ_OP 97 (COPY / MOVE /
 //             DELETE); SAVE / LOAD: the device's own SAVE > PROJECT and LOAD (pm-api.h, the emulator only); files and the
 //             hardware: the backup objects (sections 40 + 4n + k, the song index 10: that project's rows)
 //   presets   UP_LIST 16, UP_STORE 19 (SAVE: the selected track's sound), UP_LOAD 20, UP_ERASE 21; RENAME, COPY, MOVE,
@@ -64,7 +64,8 @@ async function projList(side) {
   return Array.from({ length: a[1] }, (_, i) => {
     const b = 2 + i * 15, parts = a[b + 1];
     return { n: a[b], used: !!parts, parts, name: String.fromCharCode(...a.slice(b + 3, b + 15).filter((c) => c)),
-             open: !!(a[b + 2] & 1), draft: !!(a[b + 2] & 2), detail: [0, 1, 2, 3].map((k) => parts & (1 << k) ? "ABCD"[k] : "-").join("") };
+             open: !!(a[b + 2] & 1), draft: !!(a[b + 2] & 2), detail: [0, 1, 2, 3].map((k) => parts & (1 << k) ? "ABCD"[k] : "-").join(""),
+             chips: [0, 1, 2, 3].map((k) => ({ label: "ABCD"[k], on: !!(parts & (1 << k)) })) };
   });
 }
 async function presetList(side) {

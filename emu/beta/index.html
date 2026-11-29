@@ -99,8 +99,10 @@ footer small { font-size: 11px; opacity: .8; }
 :root[data-skin="byte"] #go { background:var(--sk-accent); color:#000; }
 /* (pm) the project manager (pm-ui.js, JIANT FM's) and the FM-1 panel (transfer-ui.js) in BYTE's accent; a user preset
    goes through the project manager (BYTE has no FM6 patch object: transfer-ui.js's own preset job is FM's) */
-:root[data-skin="byte"] .pm-body { --pm-acc:#a77bff; }
-:root[data-skin="byte"] .pm-body .pm-row.sel { background:rgba(167,123,255,.10); }
+/* (pm-ui.js's own HUD card, restyled with its --pm-* tokens: the emulator's BYTE look, as the FUNC panel and the roll) */
+:root[data-skin="byte"] #pm .pm-body { --pm-bg:#000; --pm-panel:#0b0912; --pm-field:#000; --pm-fg:#f2f0f7; --pm-dim:#9d94b8;
+  --pm-line:rgba(167,123,255,.32); --pm-hud:#ffc21a; --pm-acc:#ffc21a; --pm-sel:#a77bff; --pm-ok:#39ff6a; --pm-bad:#ff5468; --pm-on:#000;
+  --pm-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace; --pm-display:"DotGothic16", "IBM Plex Mono", monospace; }
 #xfer fieldset label:has(input[value="preset"]) { display:none; }
 /*SKIN-END*/
 </style>
@@ -146,7 +148,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.1b6 · <a href="build.json">fcf69e4</a></small><br>
+  <small class="version">BYTE v1.1b7 · <a href="build.json">140d87d</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a></nav>
