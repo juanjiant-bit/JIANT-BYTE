@@ -65,6 +65,17 @@ export function funcProgram(seed, style = "ANY") {
   return text.length > 255 ? "func{return sat(note(n,P%1,A)*.7+kick(P%1)*.7);}" : text;
 }
 
+/* (generator panel) the styles as the panel's controls: what each one's parts are (func-gen's STYLE: the drums a style
+ * plays at all are on) and its phrase lengths */
+export const FUNC_STYLE_HELP = { GROOVE: "groove: bajo en corcheas, acordes, lead", ACID: "acid: bajo en semicorcheas con secuencia",
+  DUB: "dub: acordes a contratiempo, hats suaves", HALFTIME: "halftime: caja en el 3, todo a la mitad", ARP: "arpegio: lead de cuatro notas por tiempo",
+  AMBIENT: "ambient: acordes largos, sin bombo", BROKEN: "broken: bajo quebrado con XOR" };
+export function funcStyleParts(style) {
+  const S = STYLE[style] || STYLE.GROOVE;
+  return { chord: !!S.chords, bass: !!S.bass, lead: !!S.lead, kick: S.drums[0] > 0, snare: S.drums[1] > 0, hat: S.drums[2] > 0 };
+}
+export const funcStyleLens = (style) => (STYLE[style] || STYLE.GROOVE).len;
+
 /* a program moved: some of its numbers nudged (a constant times 0.5..2, an integer by ±1), some of its digit tables
  * reshuffled; amt 0..1 how much. The strings and the names stay */
 export function funcVary(text, seed, amt = 0.3) {

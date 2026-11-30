@@ -137,6 +137,51 @@ export function applyAs(ex, t, raw, run = null, mode = "") {
   }
   return { ...applyFormula(ex, t, raw, run), bank: -1 };
 }
+/* (generator panel, func-ui.js) WAVE and DRUM-W take knobs, not a text: part t given WAVE's knobs ({ engine 13, e: the
+ * eight P_E0.. values, common: [[id, value]] (the LFO on SHP) }) or a DRUM-W pad ({ engine 10, pad, arr: web_dw_pad's
+ * int32[31] }), the part switched to the engine first when it plays another (as ENGINE does: its preset 0, then these).
+ * { applied, error, values (as the part has them after) } */
+export function applyKnobs(ex, t, k) {
+  if (!ex.web_trk_param || !ex.web_trk_engine) return { applied: false, error: "This emulator takes no knobs" };
+  if (ex.web_trk_engine(t, k.engine) !== k.engine) return { applied: false, error: "the part did not take the engine" };
+  const e0 = ex.web_p_e0(), values = {};
+  (k.e || []).forEach((v, i) => { values[e0 + i] = ex.web_trk_param(t, e0 + i, v | 0, 1); });
+  for (const [id, v] of k.common || []) values[id] = ex.web_trk_param(t, id, v | 0, 1);
+  if (k.arr && ex.web_dw_pad) {
+    new Int32Array(ex.memory.buffer, ex.web_dw_pad(k.pad & 7, 0), 32).set(k.arr.slice(0, 31).map((v) => v | 0));
+    values.pad = Array.from(new Int32Array(ex.memory.buffer, ex.web_dw_pad(k.pad & 7, 1), 31));
+  }
+  return { applied: true, error: "", values };
+}
+/* DRUM-W's kit as it is (op 0) or the factory's pads with the kit's patches (op 2): eight int32[31] */
+export const dwKit = (ex, op = 0) => ex.web_dw_pad ? Array.from({ length: 8 }, (_, p) => Array.from(new Int32Array(ex.memory.buffer, ex.web_dw_pad(p, op), 31))) : null;
+const RUNS = ["TRIG", "PLAY", "FREE"];
+/* (generator panel) every part as the destination list shows it: its formula (formulaOf), a word of what it plays (FUNC's
+ * recipe or CUSTOM and RUN, MATH's bank or USER, WAVE's tables), FUNC's ROOT; the part selected and the tempo */
+export function partsOf(ex) {
+  const n = ex.web_trk_live ? ex.web_trk_live() : 6, tracks = [], e0 = ex.web_p_e0 ? ex.web_p_e0() : -1;
+  const P = (t, k) => e0 >= 0 ? ex.web_trk_param(t, e0 + k, 0, 0) : 0;
+  for (let t = 0; t < 6; t++) {
+    const f = { ...formulaOf(ex, t), live: t < n };
+    let det = "";
+    if (f.kind === 1) {
+      let form = "CUSTOM";
+      if (f.form > 0 && ex.web_func_form) { ex.web_func_form(f.form); form = cstr(ex, ex.web_formula_text()) || `FORM ${f.form}`; }
+      det = `${form} · RUN ${RUNS[f.run] || "TRIG"}`; f.root = P(t, 6);
+    } else if (f.kind === 2 || f.kind === 3) det = `${f.kindName} · banco ${f.kindName[0]}${String(f.bank + 1).padStart(2, "0")}`;
+    else if (f.kind === 4) det = `USER · ${f.float ? "FIX" : "INT"} · texto propio`;
+    else if (f.engineName === "WAVE" && e0 >= 0) {
+      det = `${WAVE_TABLES[P(t, 0) & 15]}/${WAVE_TABLES[P(t, 4) & 15]}`;
+      const shp = ex.web_trk_param(t, 15, 0, 0), lr = ex.web_trk_param(t, 9, 0, 0);   // (P_LD_SHP, P_LRATE: the morph)
+      f.knobs = { A: P(t, 0) & 15, pos: P(t, 1), warp: P(t, 2), amt: P(t, 3), B: P(t, 4) & 15, mix: P(t, 5), det: P(t, 6), sub: P(t, 7),
+                  rate: shp > 0 ? +(0.05 * 800 ** (Math.max(0, lr) / 127)).toFixed(3) : 0, depth: Math.max(0, Math.min(63, shp)) };
+    }
+    else if (f.engineName === "DRUM-W") det = "el kit";
+    tracks.push({ ...f, detail: det });
+  }
+  return { tracks, bpm: ex.web_bpm ? ex.web_bpm(0) : 120, playing: ex.web_playing() };
+}
+const WAVE_TABLES = ["SINE", "FM2", "FMR", "TRISY", "SAWSQ", "DRIVE", "RING", "FOLD", "ODD", "PULSE", "STEP", "BITS", "FORMT", "NOISE", "SINTR", "SATUR"];
 export function edVersion(ex) {
   if (!ex.web_version) return "";
   const m = new Uint8Array(ex.memory.buffer, ex.web_version(), 64), z = m.indexOf(0);
@@ -241,6 +286,24 @@ class Felucca extends AudioWorkletProcessor {
         this.port.postMessage({ type: "preview", id: m.id, ...r });
         return;
       }
+      if (m.type === "gen-parts") { this.port.postMessage({ type: "gen-parts", id: m.id, ...partsOf(ex), kit: dwKit(ex, 0), factory: dwKit(ex, 2) }); return; }
+      if (m.type === "gen-apply") {                // (generator panel) APLICAR: a text (FUNC, MATH) or knobs (WAVE, DRUM-W)
+        const track = Math.max(0, Math.min(5, m.track | 0)), was = formulaOf(ex, track);
+        let r;
+        if (m.knobs) r = applyKnobs(ex, track, m.knobs);
+        else {
+          r = applyAs(ex, track, m.text, m.run == null ? null : +m.run, m.mode || "");
+          if (r.applied && m.root != null && ex.web_trk_param && /^func\s*\{/.test(r.text)) ex.web_trk_param(track, ex.web_p_e0() + 6, m.root | 0, 1);
+        }
+        const now = partsOf(ex).tracks[track];
+        this.port.postMessage({ type: "gen-apply", id: m.id, ...r, part: now, was: { engineName: was.engineName, kind: was.kind, kindName: was.kindName } });
+        return;
+      }
+      if (m.type === "gen-preview") {              // (generator panel) ESCUCHAR: the firmware alone in the preview instance:
+        const r = this.genPreview(ex, m);          // FUNC FREE on part 1, MATH on part 2 (a held note), WAVE on part 4 (a
+        this.port.postMessage({ type: "gen-preview", id: m.id, ...r });   // held note), a DRUM-W pad on part 3 (its pattern)
+        return;
+      }
       if (m.type === "buttons" || m.type === "keys") this.queue.push(m);
       else if (m.type === "enc") ex.web_enc(m.role, m.n | 0);
       else if (m.type === "master") ex.web_master(m.value | 0);
@@ -309,6 +372,47 @@ class Felucca extends AudioWorkletProcessor {
         this.port.postMessage({ type: "gen", id: m.id, info, genres, state, rc, resound: !!ex.web_gen_resound,
           rs: rs === 0xFFFFFFFF ? null : rs });
       }
+    }
+
+    /* (generator panel) the preview instance given what ESCUCHAR plays; a text keeps its held note when it stays on the
+       same part (solo / mute changing it: no new attack); { applied, error, text } */
+    genPreview(ex, m) {
+      const off = () => { if (this.held) { ex.web_midi(0x80 | this.held.ch, this.held.note, 0); this.held = null; } };
+      if (this.pat) { if (this.pat.on) ex.web_midi(0x80 | this.pat.ch, this.pat.note, 0); this.pat = null; }
+      if (m.stop) { off(); this.idle = true; return { stopped: true }; }
+      if (m.bpm && ex.web_bpm) ex.web_bpm(m.bpm | 0);
+      let part, r;
+      if (m.knobs) {
+        part = m.knobs.engine === 10 ? 2 : 3;
+        r = applyKnobs(ex, part, m.knobs);
+      } else {
+        part = /^func\s*\{/.test(asciiFormula(m.text).trim()) ? 0 : 1;
+        if (part === 0 && ex.web_func_mode) ex.web_func_mode(0, 0);
+        r = applyAs(ex, part, m.text, 2, m.mode || "");
+        if (r.applied && part === 0 && m.root != null && ex.web_trk_param) ex.web_trk_param(0, ex.web_p_e0() + 6, m.root | 0, 1);
+      }
+      if (ex.web_mix_skip) ex.web_mix_skip(0x3F & ~(1 << part));
+      const note = (m.note | 0) || 60;
+      if (!r.applied) { off(); this.idle = true; return r; }
+      if (m.knobs && m.knobs.engine === 10) {       // (a pad in its pattern: its note on the steps, the tempo's 1/16s)
+        off();
+        const steps = m.steps || [0, 4, 8, 12], len = Math.max(64, Math.round(ex.web_sample_rate() * 15 / ((m.bpm | 0) || 120)));
+        this.pat = { ch: part, note, steps, len, k: 0, next: 0, at: 0, on: false };
+      } else if (part !== 0 && !(this.held && this.held.ch === part && this.held.note === note)) {
+        off(); ex.web_midi(0x90 | part, note, 100); this.held = { ch: part, note };
+      } else if (part === 0) off();
+      this.idle = false;
+      return { ...r, part };
+    }
+    patTick(ex, n) {                                 // (the pad's pattern: note on at its steps, off half a step after)
+      const P = this.pat;
+      while (P.at + n > P.next) {
+        if (P.on && P.next >= P.offAt) { ex.web_midi(0x80 | P.ch, P.note, 0); P.on = false; }
+        if (P.steps.includes(P.k % 16)) { if (P.on) ex.web_midi(0x80 | P.ch, P.note, 0); ex.web_midi(0x90 | P.ch, P.note, 110); P.on = true; P.offAt = P.next + P.len / 2; }
+        P.k++; P.next += P.len;
+      }
+      if (P.on && P.at + n > P.offAt) { ex.web_midi(0x80 | P.ch, P.note, 0); P.on = false; }
+      P.at += n;
     }
 
     publish() {
@@ -394,6 +498,7 @@ class Felucca extends AudioWorkletProcessor {
       }
       if (this.idle) { for (const ch of out) ch.fill(0); return true; }   // (the preview stopped: nothing run, silence)
       const t0 = clock();
+      if (this.pat) this.patTick(ex, n);
       ex.web_render(n);
       if (this.tap) this.tapBlock(ex, n);
       this.pos = (this.pos || 0) + n;
