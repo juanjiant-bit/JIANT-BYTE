@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 // (generator panel) GENERADOR: the emulator page's formula panel, one generator a formula engine (FUNC, MATH BYTE,
-// MATH FLOAT, WAVE, DRUM-W), after the design Juan approved (phone first: one column, the actions in a bar at the
-// bottom; two columns on a wide screen). The words are Rioplatense Spanish, as the design's.
-//   GENERAR     gen-terms.js's generator for the tab, with explicit controls; the formula colored term by term, "En
-//               criollo", a card a term (what it does, a mini waveform, SOLO / MUTE / FIJAR / OTRO). Every text is
-//               checked by the firmware's compiler (worklet.js formula-check): terms taken out until it compiles
+// MATH FLOAT, WAVE, DRUM-W), after the designs Juan approved (phone first: one column, the actions in a bar at the
+// bottom; two columns on a wide screen). The words are Rioplatense Spanish, as the designs'.
+//   GENERAR     (generator v2, gen2-core.js) FUNC by sections: TIMBRE per part (11 timbres, envelope, filter, WILD),
+//               RITMO, MELODÍA, ARMONÍA, a die per row and per section and FIJAR; 12 candidates fitted into the 64
+//               instructions by tiers (never a part left out while a tier is left), the best three heard (offline, the
+//               JS port of the fvm) and the one farthest from the recent ones kept. MATH BYTE (7 families) and FLOAT (8)
+//               within MATH USER's 63 characters. CAOS 0..100, VARIAR 0..100 %, MORPH A <-> B, "10 seguidos" (the
+//               diversity check, measured offline). The formula colored term by term, its instruction budget drawn,
+//               "En criollo", a card a term (SOLO / MUTE / FIJAR / OTRO). Every text kept is checked by the firmware's
+//               compiler (worklet.js formula-check). WAVE and DRUM-W as before (gen-terms.js), knobs not text
 //   ESCUCHAR    the firmware itself, in the preview's own instance (worklet.js gen-preview): FUNC FREE, MATH on a held
 //               note, WAVE's knobs on a held note, a DRUM-W pad in its pattern; SOLO / MUTE rebuild what plays (the
 //               text with the terms that sound; WAVE / DRUM-W the knobs that do it)
@@ -18,10 +23,11 @@
 //   GUARDAR     the emulator's user presets (UP_STORE) for MATH and WAVE; FUNC and DRUM-W into the project (the presets
 //               keep neither a FUNC program nor the kit)
 //   const f = mountFunc(detailsElement, env);  f.attach();
-//   env: { ask(msg) -> reply, preview() -> { analyser, ask }, edSide() -> the editor protocol's side (presets, projects) }
+//   env: { ask(msg) -> reply, preview() -> { analyser, ask }, edSide() -> the editor protocol's side (presets, projects),
+//          random() (optional: 0..1, the seeds' source; a test gives a fixed one) }
 import { HUD_CSS, useCss, h, fitCanvas } from "./hud.js";
 import * as G from "./gen-terms.js";
-import { FUNC_STYLE_HELP, funcStyleParts, funcStyleLens } from "./func-gen.js";
+const { GEN, FVM } = G;
 
 const RAW_CSS = `
 .gp { --th:#ffc21a; --ac:#ff5468; --vio:#8f6bff; --surf:#07060b; --raise:#120f1a; --line:#2a2438; --dim:#8c84a6; --ink:#f2f0f7;
@@ -162,37 +168,128 @@ const RAW_CSS = `
   font:600 13px/1.35 "IBM Plex Mono", monospace; padding:9px 14px; border-radius:4px; max-width:min(92vw, 520px); box-shadow:0 4px 18px rgba(0,0,0,.6); opacity:0; pointer-events:none; transition:opacity .2s; }
 .gp-toast.on { opacity:1; } .gp-toast.ac { background:var(--ac); }
 @media (prefers-reduced-motion: reduce) { .gp-toast { transition:none; } }
+.gp-btn.gen { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; line-height:1.15; }
+.gp-btn.gen span { display:inline-flex; align-items:center; gap:8px; }
+.gp-btn.gen small { font-size:11px; font-weight:400; letter-spacing:0; opacity:.8; }
+.gp-die { width:20px; height:20px; flex:0 0 auto; display:inline-block; vertical-align:middle; }
+.gp-caos { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; margin-top:8px; }
+.gp-caos b { font:14px "DotGothic16", monospace; color:var(--th); }
+.gp-caos output { font:14px "DotGothic16", monospace; min-width:72px; text-align:right; }
+.gp-meter2 { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:var(--dim); margin-top:6px; }
+.gp-meter2 span b { color:var(--ink); font-weight:600; }
+.gp-meter2 .bad b { color:var(--ac); }
+.gp-budget { display:grid; grid-template-columns:repeat(32, minmax(0,1fr)); gap:2px; margin-top:8px; }
+.gp-budget i { height:12px; border-radius:1px; background:var(--raise); border:1px solid var(--line); }
+.gp-legend { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; margin-top:6px; }
+.gp-legend span { display:inline-flex; align-items:center; gap:5px; }
+.gp-legend i { width:10px; height:10px; border-radius:1px; display:inline-block; }
+.gp-sec { border:1px solid var(--line); border-radius:6px; padding:10px; background:#000; }
+.gp-sec.locked { border-color:var(--ac); box-shadow:inset 3px 0 0 var(--ac); }
+.gp-sech { display:flex; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+.gp-sech .gp-tag { margin-right:auto; }
+.gp-sbtn { min-height:40px; min-width:40px; padding:0 10px; border:1px solid var(--line); background:var(--raise); border-radius:4px; font-weight:600; font-size:12px; letter-spacing:.05em; display:inline-flex; align-items:center; gap:6px; }
+.gp-sbtn.dice { border-color:var(--th); color:var(--th); }
+.gp-sbtn[aria-pressed=true] { background:var(--ac); border-color:var(--ac); color:#000; }
+.gp-sbtn:disabled { opacity:.35; cursor:default; }
+.gp-row { display:grid; grid-template-columns:minmax(0,1fr) 40px; gap:6px; align-items:start; padding:6px 0; border-top:1px solid var(--line); }
+.gp-row .gp-lab { margin-bottom:4px; }
+.gp-row .gp-lab b { font-size:13px; }
+.gp-row .gp-lab output { font:12px "IBM Plex Mono", monospace; white-space:normal; text-align:right; }
+.gp-mini { width:40px; height:40px; border:1px solid var(--line); background:var(--raise); border-radius:4px; display:grid; place-items:center; padding:0; color:var(--th); }
+.gp-mini:disabled { opacity:.35; }
+.gp-opts button.d { font:13px "DotGothic16", monospace; }
+.gp-opts button.wild { border-style:dashed; }
+.gp-tims { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:5px; }
+.gp-tims button { min-height:52px; padding:3px 2px; border:1px solid var(--line); background:#000; border-radius:4px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.gp-tims canvas { width:100%; height:24px; display:block; }
+.gp-tims span { font:12px/1 "DotGothic16", monospace; }
+.gp-tims button[aria-pressed=true] { border-color:var(--th); box-shadow:inset 0 0 0 1px var(--th); }
+.gp-tims button[aria-pressed=true] span { color:var(--th); }
+.gp-ptabs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; margin-bottom:8px; }
+.gp-ptabs button { min-height:44px; border:1px solid var(--line); background:var(--raise); border-radius:4px; font:13px "DotGothic16", monospace; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:2px; }
+.gp-ptabs button small { font:10px/1 "IBM Plex Mono", monospace; color:var(--dim); }
+.gp-ptabs button[aria-pressed=true] { border-color:var(--th); color:var(--th); box-shadow:inset 0 -3px 0 var(--th); }
+.gp-ptabs button.offp { opacity:.55; }
+.gp-ptabs button.lk { border-color:var(--ac); }
+.gp-wildlab { display:flex; justify-content:space-between; font-size:11px; color:var(--dim); margin-top:-6px; }
+.gp-roll { width:100%; height:46px; display:block; background:#000; border:1px solid var(--line); border-radius:3px; margin-top:6px; }
+.gp-step { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+.gp-step button { min-width:40px; min-height:40px; border:0; background:var(--raise); font-weight:700; }
+.gp-step output { min-width:48px; text-align:center; font:14px "DotGothic16", monospace; }
+.gp-kn { display:flex; gap:8px; flex-wrap:wrap; }
+.gp-vm { display:grid; gap:10px; }
+.gp-slot { display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:8px; align-items:center; border:1px solid var(--line); border-radius:4px; padding:6px 8px; background:#000; }
+.gp-slot b { font:20px "DotGothic16", monospace; color:var(--th); text-align:center; }
+.gp-slot span { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); }
+.gp-slot span em { font-style:normal; color:var(--ink); }
+.gp-mrange { display:grid; grid-template-columns:28px minmax(0,1fr) 28px; align-items:center; gap:6px; }
+.gp-mrange b { font:16px "DotGothic16", monospace; text-align:center; color:var(--th); }
+.gp-ten { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin-top:8px; }
+@container (min-width: 560px) { .gp-ten { grid-template-columns:repeat(5, minmax(0,1fr)); } }
+.gp-tc { border:1px solid var(--line); border-radius:4px; background:#000; padding:6px; text-align:left; display:grid; gap:4px; min-height:44px; }
+.gp-tc canvas { width:100%; height:54px; display:block; border-radius:2px; background:#05040a; }
+.gp-tc .tn { display:flex; justify-content:space-between; gap:6px; align-items:baseline; }
+.gp-tc .tn b { font:14px "DotGothic16", monospace; color:var(--th); }
+.gp-tc .tn span { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gp-tc dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 6px; margin:0; font-size:11px; line-height:1.35; }
+.gp-tc dt { color:var(--dim); } .gp-tc dd { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gp-tc.near { border-color:var(--ac); }
+.gp-tc.cur { box-shadow:inset 0 0 0 1px var(--th); }
+.gp-verdict { font-size:13px; margin:8px 0 0; padding:8px 10px; border-left:3px solid #39ff6a; background:var(--raise); }
+.gp-verdict.bad { border-left-color:var(--ac); }
+.gp-matrix { display:grid; grid-template-columns:repeat(11, minmax(0,1fr)); gap:1px; margin-top:8px; max-width:250px; font-size:10px; text-align:center; }
+.gp-matrix i { aspect-ratio:1; display:block; border-radius:1px; }
+.gp-matrix span { color:var(--dim); font-family:"DotGothic16", monospace; }
+.gp-strip { position:fixed; left:0; right:0; top:0; z-index:40; display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:8px; align-items:center;
+  padding:calc(6px + env(safe-area-inset-top, 0px)) 16px 6px; background:rgba(0,0,0,.94); border-bottom:1px solid var(--line); backdrop-filter:blur(6px); }
+.gp-strip[hidden] { display:none; }
+.gp-strip .gp-btn { min-height:44px; }
+.gp-strip span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@container (min-width: 860px) { .gp-strip { display:none; } }
+@container (max-width: 600px) { .gp-btn.gen small { display:none; } }
+@container (max-width: 400px) { .gp-pads { grid-template-columns:repeat(4, minmax(0,1fr)); } }
 @container (max-width: 380px) { .gp-tabs button b { font-size:13px; } .gp-formula { font-size:14px; } .gp-bar .gp-btn { font-size:13px; } }
 `;
 /* (every .gp-* rule under .gp: the page's own ".stems button" (white) loses to them) */
 const CSS = RAW_CSS.replace(/(^|[,{}]\s*)\.gp-/gm, "$1.gp .gp-");
 const COLS = ["#39FF6A", "#FF2BD6", "#3FE0FF", "#FFC21A", "#A98BFF", "#FF8A3D", "#9DFFE0", "#FF6B8B"];
 const ENG_OF_TAB = { FUNC: "FUNC", BYTE: "MATH", FLOAT: "MATH", WAVE: "WAVE", DRUM: "DRUM-W" };
-const STORE = "jiant-byte-gen-v1";
-const SEEDS = { FUNC: 4021, BYTE: 77, FLOAT: 913, WAVE: 5, DRUM: 3 };
+const STORE = "jiant-byte-gen-v2", STORE_V1 = "jiant-byte-gen-v1";   // (v1: the generator before v2; its WAVE and DRUM-W kept)
+const SEEDS = { FUNC: 31, BYTE: 77, FLOAT: 913, WAVE: 5, DRUM: 3 };
+const TH = .2;                                          // ("10 seguidos": two clearly different at this distance or more)
 
 export function mountFunc(root, env) {
   useCss("hud-css", HUD_CSS); useCss("gp-css", CSS);
   for (const ev of ["keydown", "keyup"]) root.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === "keydown" && e.key === "Escape" && S.sheetOpen) closeSheet(); });   // (the page's keys play the emulator)
   const S = { on: false, eng: "FUNC", track: -1, tap: "solo", sel: null, playing: false, favs: [], ms: {}, hist: {}, parts: [], bpm: 120,
-              busy: false, prev: null, dev: null, edit: false, applied: {}, checks: new Map() };
+              busy: false, prev: null, dev: null, edit: false, applied: {}, checks: new Map(),
+              part: "lead", vary: 30, morph: {}, ten: {}, recent: { FUNC: [], BYTE: [], FLOAT: [] }, recentF: { FUNC: [], BYTE: [], FLOAT: [] } };
   const $ = {};
   const el = h;
   const btn = (cls, label, fn, attrs = {}) => el("button", { type: "button", class: cls, onclick: (e) => run(() => fn(e)), ...attrs }, ...[].concat(label));
+  const rnd = () => (((env.random || Math.random)() * 1e9) >>> 0) || 1;   // (a seed: the test gives env.random a fixed series)
+  let UIDN = Date.now() % 1e8;
+  const newId = () => ++UIDN;
+  const v2 = () => S.eng === "FUNC" || S.eng === "BYTE" || S.eng === "FLOAT";
 
   // ------------------------------------------------------------------ the page
   $.dest = el("button", { class: "gp-dest", type: "button", "aria-label": "Pista de destino", "data-act": "dest", onclick: () => pickTrack() });
   $.tabs = el("nav", { class: "gp-tabs", "aria-label": "Motor" });
   $.scope = el("canvas", { class: "gp-scope", "aria-label": "Osciloscopio" });
   $.play = btn("gp-btn ol", "▶ ESCUCHAR", () => togglePlay(), { "data-act": "play" });
-  $.gen = btn("gp-btn th", "GENERAR", () => generate(), { "data-act": "gen" });
+  $.gen = btn("gp-btn th gen", "GENERAR", () => generate(), { "data-act": "gen" });
   $.back = btn("gp-btn", "◀", () => histMove(-1), { "aria-label": "Atrás en el historial", "data-act": "back" });
   $.fwd = btn("gp-btn", "▶", () => histMove(1), { "aria-label": "Adelante en el historial", "data-act": "fwd" });
   $.star = btn("gp-btn gp-star", "★", () => toggleFav(), { "aria-label": "Favorito", "data-act": "star" });
   $.hpos = el("div", { class: "gp-pos" });
+  $.caosOut = el("output", {});
+  $.caos = el("input", { type: "range", min: 0, max: 100, step: 1, "aria-label": "CAOS: empuja todo de suave a radical", "data-range": "CAOS",
+    oninput: (e) => { $.caosOut.textContent = caosTxt(+e.target.value); }, onchange: (e) => run(() => setCaos(+e.target.value)) });
+  $.caosRow = el("div", { class: "gp-caos" }, el("b", {}, "CAOS"), $.caos, $.caosOut);
   $.dialect = el("span", { class: "gp-dim" });
   $.formula = el("p", { class: "gp-formula", "data-formula": "" });
   $.meter = el("div", { class: "gp-meter" });
+  $.budget = el("div", { "data-budget": "" });
   $.tapmode = el("div", { class: "gp-seg3", role: "group", "aria-label": "Qué hace tocar un término" });
   $.plain = el("div", { class: "gp-plain", role: "status" });
   $.editBox = el("div", { class: "gp-edit" });
@@ -200,6 +297,8 @@ export function mountFunc(root, env) {
   $.tcount = el("span", { class: "gp-dim" });
   $.ctl = el("div", { class: "gp-ctl" });
   $.ctlhint = el("span", { class: "gp-dim" });
+  $.vm = el("section", { class: "gp-card", "aria-label": "Variar y morph" });
+  $.ten = el("section", { class: "gp-card", "aria-label": "Diez seguidos" });
   $.favs = el("div", { class: "gp-favs" });
   $.favn = el("span", { class: "gp-dim" });
   $.apply = btn("gp-btn th", "APLICAR", () => apply(), { "data-act": "apply" });
@@ -208,22 +307,35 @@ export function mountFunc(root, env) {
   $.pan = el("div", { class: "gp-pan", role: "dialog", "aria-modal": "true" });
   $.sheet = el("div", { class: "gp-sheet", hidden: true, onclick: (e) => { if (e.target === $.sheet) closeSheet(); } }, $.pan);
   $.toast = el("div", { class: "gp-toast", role: "status" });
+  $.sPlay = btn("gp-btn ol", "▶", () => togglePlay(), { "aria-label": "Escuchar" });
+  $.sInfo = el("span", { class: "gp-dim" });
+  $.sGen = btn("gp-btn th", "GENERAR", () => generate(), { "aria-label": "Generar" });
+  $.strip = el("div", { class: "gp-strip", hidden: true }, $.sPlay, $.sInfo, $.sGen);
+  $.player = el("section", { class: "gp-card", "aria-label": "Escuchar y generar" }, $.scope, el("div", { class: "gp-play" }, $.play, $.gen),
+    el("div", { class: "gp-hist" }, $.back, $.hpos, $.fwd, $.star), $.caosRow);
+  $.ctlCard = el("section", { class: "gp-card", "aria-label": "Cómo se genera" }, el("div", { class: "gp-h" }, el("span", { class: "gp-tag" }, "CÓMO SE GENERA"), $.ctlhint), $.ctl);
   const body = el("div", { class: "gp" },
     el("header", { class: "gp-top" }, el("div", { class: "gp-brand" }, "GENERADOR", el("small", {}, "JIANT BYTE · fórmulas")), $.dest),
     $.tabs,
     el("div", { class: "gp-cols" },
       el("div", { class: "gp-col" },
-        el("section", { class: "gp-card", "aria-label": "Escuchar y generar" }, $.scope, el("div", { class: "gp-play" }, $.play, $.gen),
-          el("div", { class: "gp-hist" }, $.back, $.hpos, $.fwd, $.star)),
+        $.player,
         el("section", { class: "gp-card", "aria-label": "La fórmula" }, el("div", { class: "gp-h" }, el("span", { class: "gp-tag" }, "LA FÓRMULA"), $.dialect),
-          $.formula, $.meter, el("div", { class: "gp-taprow" }, el("span", { class: "gp-dim" }, "Tocar un término:"), $.tapmode), $.plain, $.editBox),
+          $.formula, $.meter, $.budget, el("div", { class: "gp-taprow" }, el("span", { class: "gp-dim" }, "Tocar un término:"), $.tapmode), $.plain, $.editBox),
         el("section", { class: "gp-card", "aria-label": "Términos" }, el("div", { class: "gp-h" }, el("span", { class: "gp-tag" }, "TÉRMINO POR TÉRMINO"), $.tcount), $.terms)),
       el("div", { class: "gp-col" },
-        el("section", { class: "gp-card", "aria-label": "Cómo se genera" }, el("div", { class: "gp-h" }, el("span", { class: "gp-tag" }, "CÓMO SE GENERA"), $.ctlhint), $.ctl),
+        $.ctlCard, $.vm, $.ten,
         el("section", { class: "gp-card", "aria-label": "Favoritos" }, el("div", { class: "gp-h" }, el("span", { class: "gp-tag ac" }, "★ FAVORITOS"), $.favn), $.favs))),
     el("div", { class: "gp-bar" }, el("div", { class: "in" }, $.apply, $.send, $.save)),
-    $.sheet, $.toast);
+    $.strip, $.sheet, $.toast);
   root.append(body);
+  /* (phone) the player out of view while the panel is: a slim strip on top keeps ESCUCHAR and GENERAR at hand */
+  if (typeof IntersectionObserver !== "undefined") {
+    const vis = { player: true, panel: false };
+    const io = new IntersectionObserver((es) => { for (const e of es) { if (e.target === $.player) vis.player = e.isIntersecting || e.boundingClientRect.top > 0; else vis.panel = e.isIntersecting; }
+      $.strip.hidden = vis.player || !vis.panel || !v2(); });
+    io.observe($.player); io.observe(body);
+  }
 
   // ------------------------------------------------------------------ state: the history, the favorites (this browser)
   const H = () => S.hist[S.eng];
@@ -232,38 +344,53 @@ export function mountFunc(root, env) {
   const msOf = () => { const s = cur(), k = s.eng === "DRUM" ? "DRUM:" + s.params.pad : s.eng; return S.ms[k] || (S.ms[k] = {}); };
   const act = () => G.actFn(cur().terms, msOf());
   const T = () => S.parts[S.track] || { engineName: "", detail: "", kind: 0 };
-  function pushSnap(s) { const hh = H(); hh.list = hh.list.slice(0, hh.i + 1); hh.list.push(s); if (hh.list.length > 30) hh.list.shift(); hh.i = hh.list.length - 1; persist(); }
+  function pushSnap(s) { const hh = S.hist[s.eng]; hh.list = hh.list.slice(0, hh.i + 1); hh.list.push(s); if (hh.list.length > 30) hh.list.shift(); hh.i = hh.list.length - 1; persist(); }
+  function replaceSnap(s) { const hh = S.hist[s.eng]; hh.list[hh.i] = s; persist(); }
+  /* a FUNC snapshot from a plan (gen2-core.js's params): its terms fitted (tiers) */
+  function makeFunc(P, how) { const s = { id: newId(), eng: "FUNC", seed: 0, params: P, how, terms: [], notes: [] }; G.ENGINES.FUNC.derive(s); return s; }
+  /* a MATH snapshot: a family made with a seed (keep: the locked terms, __fam the family), or one made already (g) */
+  function makeMath(eng, P, seed, keep = {}, how = "", avoid = []) { const s = { id: newId(), eng, seed, params: { ...P }, how, avoid, terms: [], notes: [] }; G.ENGINES[eng].gen(s, keep); return s; }
+  function mathSnap(eng, P, g, how, seed = 0) { const s = { id: newId(), eng, seed, params: { ...P }, how, terms: [], notes: [] }; G.ENGINES[eng].set(s, g); return s; }
+  /* what GENERAR remembers to move away from: the plan's signature (FUNC) or the family, and what was heard */
+  function remember(s, f) { const r = S.recent[s.eng]; if (!r || G.isHand(s)) return; r.push(s.eng === "FUNC" ? GEN.sig(s.params) : s.fam); if (r.length > 12) r.shift(); if (f) { const q = S.recentF[s.eng]; q.push(f); if (q.length > 9) q.shift(); } }
   function initSnap(k) {
-    const e = G.ENGINES[k], s = { id: Date.now() % 1e6 + k.length, eng: k, seed: SEEDS[k], params: e.defaults(), terms: [], notes: [] };
+    const e = G.ENGINES[k], s = { id: newId(), eng: k, seed: SEEDS[k], params: e.defaults(), terms: [], notes: [], how: "el ejemplo" };
     if (k === "DRUM" && S.kit) { s.params.pads = S.kit.map(G.padFromArray); s.params.factory = S.factory.map(G.padFromArray); }
-    if (k === "FUNC") s.params.bpm = S.bpm || 120;
+    if (k === "FUNC") { s.params.bpm = S.bpm || 120; s.params.caos = 30; }
     if (k === "WAVE" || k === "DRUM") e.derive(s); else e.gen(s, {});
     return s;
   }
+  /* a stored snapshot this generator can take (v1's FUNC, BYTE and FLOAT were another generator's: not) */
+  const takes = (s, k) => s && s.eng === k && Array.isArray(s.terms) && (s.hand || k === "WAVE" || k === "DRUM" || (k === "FUNC" ? !!(s.params && s.params.timbre && s.params.ritmo) : !!(s.params && Array.isArray(s.params.fams) && s.fam)));
+  const readStore = (k) => { try { return JSON.parse(globalThis.localStorage?.getItem(k) || "null"); } catch (_) { return null; } };
   function load() {
-    let d = null;
-    try { d = JSON.parse(globalThis.localStorage?.getItem(STORE) || "null"); } catch (_) { d = null; }
+    const d = readStore(STORE), d1 = d ? null : readStore(STORE_V1);
     for (const [k] of G.TABS) {
-      const hh = d && d.hist && d.hist[k];
-      S.hist[k] = hh && Array.isArray(hh.list) && hh.list.length && hh.list.every((s) => s && s.eng === k && Array.isArray(s.terms)) ? { list: hh.list, i: Math.min(hh.i | 0, hh.list.length - 1) } : { list: [initSnap(k)], i: 0 };
+      const hh = (d && d.hist && d.hist[k]) || (d1 && (k === "WAVE" || k === "DRUM") && d1.hist && d1.hist[k]);
+      S.hist[k] = hh && Array.isArray(hh.list) && hh.list.length && hh.list.every((s) => takes(s, k)) ? { list: hh.list, i: Math.max(0, Math.min(hh.i | 0, hh.list.length - 1)) } : { list: [initSnap(k)], i: 0 };
     }
-    S.favs = d && Array.isArray(d.favs) ? d.favs.filter((f) => f && f.snap && G.ENGINES[f.eng]) : [];
-    if (d && G.ENGINES[d.eng]) S.eng = d.eng;
-    if (d && ["solo", "mute", "lock"].includes(d.tap)) S.tap = d.tap;
-    if (d && d.track >= 0 && d.track < 6) S.track = d.track;
+    const dd = d || d1;
+    S.favs = dd && Array.isArray(dd.favs) ? dd.favs.filter((f) => f && f.snap && G.ENGINES[f.eng] && takes(f.snap, f.eng)) : [];
+    if (dd && G.ENGINES[dd.eng]) S.eng = dd.eng;
+    if (dd && ["solo", "mute", "lock"].includes(dd.tap)) S.tap = dd.tap;
+    if (dd && dd.track >= 0 && dd.track < 6) S.track = dd.track;
+    if (d && d.vary >= 0 && d.vary <= 100) S.vary = d.vary;
   }
   let saveT = 0;
   function persist() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
-      try { globalThis.localStorage?.setItem(STORE, JSON.stringify({ hist: S.hist, favs: S.favs.slice(0, 40), eng: S.eng, tap: S.tap, track: S.track })); } catch (_) {}
+      try { globalThis.localStorage?.setItem(STORE, JSON.stringify({ hist: S.hist, favs: S.favs.slice(0, 40), eng: S.eng, tap: S.tap, track: S.track, vary: S.vary })); } catch (_) {}
     }, 200);
   }
 
   // ------------------------------------------------------------------ the firmware: checks, the parts
   async function check(text) {
     if (S.checks.has(text)) return S.checks.get(text);
-    if (!S.on) return { rc: 0 };
+    if (!S.on) {                                       // (the emulator off: the port's word until attach() asks the firmware's)
+      const c = FVM.compile(text);
+      return { rc: c.rc, error: c.err, func: c.func, float: !c.rc && c.ty === FVM.FT_FIX ? 1 : 0, states: c.nstate, offline: true };
+    }
     const c = await env.ask({ type: "formula-check", text });
     if (S.checks.size > 300) S.checks.clear();
     S.checks.set(text, c);
@@ -277,28 +404,190 @@ export function mountFunc(root, env) {
   }
 
   // ------------------------------------------------------------------ generating
+  const SECS = Object.keys(GEN.SECTIONS);
+  const lockedTerms = (c) => Object.fromEntries(c.terms.filter((t) => t.locked).map((t) => [t.slot, G.clone(t)]));
+  /* GENERAR. FUNC: 12 candidates (the locked sections, rows and parts kept), each fitted by tiers, the best three heard
+     for 1.5 s and the farthest from the recent ones kept. MATH: candidates of the marked families, each heard, the
+     farthest kept. Then the firmware's compiler: a text it refused would be drawn again (it never is: the port is its
+     twin). WAVE, DRUM-W: their generators, as before */
   async function generate() {
-    const c = cur(), seed = (Math.random() * 1e9) | 0, n = G.snapNew(S.eng, seed, G.clone(c.params), G.keepMap(c));
-    await fit(n);
-    pushSnap(n); const kept = c.terms.filter((t) => t.locked).length;
-    toast(kept ? `Generado: ${kept} término${kept > 1 ? "s" : ""} fijo${kept > 1 ? "s" : ""} quedaron igual` : "Generado");
+    const c = cur(), eng = S.eng;
+    if (!v2()) {
+      const n = G.snapNew(eng, rnd(), G.clone(c.params), G.keepMap(c));
+      await fit(n);
+      pushSnap(n); const kept = c.terms.filter((t) => t.locked).length;
+      toast(kept ? `Generado: ${kept} término${kept > 1 ? "s" : ""} fijo${kept > 1 ? "s" : ""} quedaron igual` : "Generado");
+      refresh(true); return;
+    }
+    let s = null, feat = null;
+    for (let k = 0; k < 4 && (!s || s.bad); k++) {
+      if (eng === "FUNC") {
+        const b = GEN.generateFuncNovel(c.params, rnd(), SECS, S.recent.FUNC.slice(-9), S.recentF.FUNC);
+        s = makeFunc({ ...b.P, run: c.params.run ?? 1 }, "GENERAR"); feat = b.feat;
+      } else {
+        const keep = G.isHand(c) ? {} : lockedTerms(c);
+        if (!G.isHand(c) && (c.params.famLock || Object.keys(keep).length)) keep.__fam = c.fam;
+        const b = GEN.genMathNovel(eng, c.params, rnd(), keep, S.recent[eng].slice(-4), S.recentF[eng]);
+        s = mathSnap(eng, c.params, b.g, "GENERAR"); feat = b.f;
+      }
+      await fit(s);
+    }
+    if (s.bad) { toast("No salió una que el BYTE tome: probá de nuevo", true); return; }
+    pushSnap(s); remember(s, feat);
+    if (eng === "FUNC") { const lk = SECS.filter((k) => s.params.locks[k]); toast(lk.length ? `Generado: ${lk.map((k) => GEN.SECTIONS[k]).join(", ")} fijo${lk.length > 1 ? "s" : ""}` : "Generado: todo de nuevo"); }
+    else toast(`Generado: ${G.ENGINES[eng].famOf(s)}`);
     refresh(true);
   }
-  async function regenOne(slot) {
-    const c = cur(), keep = G.keepMap(c, Object.fromEntries(c.terms.filter((t) => t.slot !== slot).map((t) => [t.slot, 1])));
-    let n = null;
-    for (let k = 0; k < 8 && (!n || n.notes.length); k++) { n = G.snapNew(S.eng, (Math.random() * 1e9) | 0, G.clone(c.params), keep); await fit(n); }   // (one that fits as it is: OTRO changes one term only)
-    pushSnap(n); toast(`Otro ${(c.terms.find((t) => t.slot === slot) || { name: slot }).name.toLowerCase()}; el resto quedó igual`); refresh(true);
+  /* a section's die: n candidates of that section only (its locked rows kept), the rest as it is */
+  async function diceSection(sec) {
+    const c = cur();
+    if (c.params.locks[sec]) { toast(`${GEN.SECTIONS[sec]} está fijo: soltalo para tirar`, true); return; }
+    let s = null;
+    for (let k = 0; k < 4 && (!s || s.bad); k++) { const b = GEN.generateFunc(c.params, rnd(), [sec], S.recent.FUNC.slice(-6), 8); s = makeFunc(b.P, "dado " + GEN.SECTIONS[sec].toLowerCase()); await fit(s); }
+    if (s.bad) { toast("No salió uno que el BYTE tome: probá de nuevo", true); return; }
+    pushSnap(s); remember(s);
+    toast(`Otro ${GEN.SECTIONS[sec].toLowerCase()}; el resto quedó igual`); refresh(true);
   }
-  /* a control changed: the same seed, the same place in the history */
-  async function regenSame() {
-    const hh = H(), c = cur();
-    if (G.isHand(c)) return;
-    const n = G.snapNew(S.eng, c.seed, c.params, G.keepMap(c));
-    await fit(n);
-    hh.list[hh.i] = n; persist(); refresh(false);
+  /* a row's die: that row only (key "*": the whole part of TIMBRE) */
+  async function diceRow(sec, key, part) {
+    const c = cur(), P = G.clone(c.params), r = GEN.rng(rnd()), w = P.caos / 100;
+    if (P.locks[sec]) { toast(`${GEN.SECTIONS[sec]} está fijo`, true); return; }
+    if (sec === "timbre") {
+      if ((P.partLocks || {})[part]) { toast(`${G.PNAME[part]} está fijo`, true); return; }
+      if (key === "*") { const on = P.timbre[part].on; P.timbre[part] = GEN.rollTimbrePart(r, w, part, P.timbre[part]); P.timbre[part].on = on; }
+      else { const old = P.timbre[part][key]; for (let k = 0; k < 8 && P.timbre[part][key] === old; k++) P.timbre[part][key] = key === "wild" ? GEN.ROWS.timbre.wild(r, w) : key === "kit" ? GEN.ROWS.timbre.kit(r, w) : GEN.ROWS.timbre[key](r, w, part); }
+    } else { const old = P[sec][key]; for (let k = 0; k < 8 && P[sec][key] === old; k++) P[sec][key] = GEN.ROWS[sec][key](r, w); }
+    const s = makeFunc(P, "dado"); await fit(s);
+    if (s.bad) { toast("Ese dado no entró: probá de nuevo", true); return; }
+    pushSnap(s); refresh(true);
+  }
+  /* a control changed by hand: the same place in the history */
+  async function setP(fn, how = "a mano") {
+    const c = cur(); if (G.isHand(c)) return;
+    const P = G.clone(c.params); fn(P);
+    const s = makeFunc(P, how); await fit(s);
+    replaceSnap(s); refresh(true);
+  }
+  async function setMathP(fn) {
+    const c = cur(); if (G.isHand(c)) return;
+    const P = { ...c.params }; fn(P);
+    const keep = lockedTerms(c); if (P.famLock) keep.__fam = c.fam;
+    const s = makeMath(c.eng, P, c.seed, keep, "a mano"); await fit(s);
+    replaceSnap(s); refresh(true);
+  }
+  function caosTxt(v) { return v < 25 ? `suave ${v}` : v < 60 ? `medio ${v}` : v < 85 ? `fuerte ${v}` : `WILD ${v}`; }
+  async function setCaos(v) {
+    if (G.isHand(cur())) { toast("Escrita a mano: CAOS empuja lo que genere de ahora en más", true); return; }
+    if (S.eng === "FUNC") await setP((P) => { P.caos = v; }, "CAOS"); else await setMathP((P) => { P.caos = v; });
+    toast(`CAOS ${v}: empuja lo que tiren los dados de ahora en más`);
+  }
+  /* OTRO on a term. FUNC: a part's whole TIMBRE (its die), a definition's section; MATH: that slot made again from the
+     same family, the rest as it is; WAVE, DRUM-W: as before */
+  async function regenOne(slot) {
+    const c = cur();
+    if (S.eng === "FUNC") { const t = c.terms.find((x) => x.slot === slot); if (!t) return; if (t.kind === "voz") await diceRow("timbre", "*", slot); else await diceSection(t.sec); return; }
+    if (S.eng === "BYTE" || S.eng === "FLOAT") {
+      const name = (c.terms.find((t) => t.slot === slot) || { name: slot }).name.toLowerCase();
+      for (let k = 0; k < 4; k++) {
+        const r = GEN.regenMathTerm(S.eng, { fam: c.fam, P: c.params, terms: c.terms, text: G.textOf(c) }, slot, rnd());
+        if (!r) break;
+        const n = { ...G.clone(c), id: newId(), terms: r.terms.map((t) => ({ ...t, short: t.short || t.name.toLowerCase() })), how: "OTRO " + name, notes: [] };
+        await fit(n);
+        if (!n.bad) { pushSnap(n); toast(`Otro ${name}; el resto quedó igual`); refresh(true); return; }
+      }
+      toast("No salió otro que entre: probá de nuevo", true); return;
+    }
+    const keep = G.keepMap(c, Object.fromEntries(c.terms.filter((t) => t.slot !== slot).map((t) => [t.slot, 1])));
+    let n = null;
+    for (let k = 0; k < 40 && (!n || n.notes.length); k++) { n = G.snapNew(S.eng, rnd(), G.clone(c.params), keep); await fit(n); }   // (one that fits as it is: OTRO changes one term only)
+    const name = (c.terms.find((t) => t.slot === slot) || { name: slot }).name.toLowerCase();
+    if (!n || n.notes.length) { toast(`No entró otro ${name} sin tocar el resto: probá GENERAR o sacá un término`); return; }   // (never one that dropped another term)
+    pushSnap(n); toast(`Otro ${name}; el resto quedó igual`); refresh(true);
   }
   function histMove(d) { const hh = H(), i = hh.i + d; if (i < 0 || i >= hh.list.length) return; hh.i = i; S.sel = null; persist(); refresh(true); }
+
+  // ------------------------------------------------------------------ VARIAR (0..100 %) and MORPH A <-> B
+  /* FUNC: each unlocked row drawn again with the chance of the percentage (numbers moved part of the way); MATH: each
+     unlocked term remade with that chance, the numbers of the others nudged by it */
+  async function vary() {
+    const c = cur(), amt = S.vary / 100;
+    if (S.eng === "FUNC") {
+      if (G.isHand(c)) { toast("Escrita a mano: VARIAR necesita una del generador", true); return; }
+      let s = null;
+      for (let k = 0; k < 4 && (!s || s.bad); k++) { s = makeFunc(GEN.varyFunc(c.params, amt, rnd()), `VARIAR ${S.vary} %`); await fit(s); }
+      if (s.bad) { toast("No salió una variación que entre: probá de nuevo", true); return; }
+      pushSnap(s);
+    } else {
+      const text0 = G.textOf(c), snap = { fam: c.fam, P: c.params, terms: c.terms, text: text0 };
+      let best = null;
+      for (let k = 0; k < 10 && !best; k++) {
+        const r = GEN.rng(rnd());
+        let terms = c.terms.map((t) => t.locked ? t : r() < amt * .6 ? null : { ...t, d: GEN.varyMathText(t.d, amt, rnd()) });
+        terms = terms.map((t, i) => t || ((G.isHand(c) ? null : GEN.regenMathTerm(S.eng, snap, c.terms[i].slot, rnd())) || { terms: c.terms }).terms[i]);
+        const n = { ...G.clone(c), id: newId(), terms: G.clone(terms), how: `VARIAR ${S.vary} %`, notes: [] };
+        if (G.textOf(n) === text0 && amt > 0) continue;
+        await fit(n);
+        if (!n.bad) best = n;
+      }
+      if (!best) { toast("No salió una variación que compile: probá de nuevo", true); return; }
+      pushSnap(best);
+    }
+    toast(`Variada ${S.vary} %`); refresh(true);
+  }
+  /* the MORPH slots of the tab: A the one playing when first seen, B one generated from it (as the design's example) */
+  function morphOf(eng) {
+    if (!S.morph[eng]) {
+      const a = G.clone(cur()), M = S.morph[eng] = { A: G.isHand(a) && eng === "FUNC" ? null : a, B: null, m: 0 };
+      if (M.A && !G.isHand(M.A)) {
+        if (eng === "FUNC") M.B = makeFunc({ ...GEN.generateFunc(M.A.params, rnd(), SECS, [GEN.sig(M.A.params)], 12).P, run: M.A.params.run ?? 1 }, "B de ejemplo");
+        else M.B = makeMath(eng, M.A.params, rnd(), {}, "B de ejemplo", [M.A.fam]);
+      }
+    }
+    return S.morph[eng];
+  }
+  /* MORPH at m (0 A .. 1 B). FUNC: every row from A or B by its own threshold, the numbers in between; MATH: the same
+     shape, the numbers in between, else the terms crossed (within the 63 characters). commit: the firmware's word */
+  async function morphAt(m, commit) {
+    const M = morphOf(S.eng); if (!M || !M.A || !M.B) return;
+    M.m = m;
+    const pc = Math.round(m * 100);
+    let s;
+    if (S.eng === "FUNC") s = makeFunc(GEN.morphFunc(M.A.params, M.B.params, m), `MORPH ${pc} % de A a B`);
+    else {
+      const r = GEN.morphMath(S.eng, { text: G.textOf(M.A), terms: M.A.terms }, { text: G.textOf(M.B), terms: M.B.terms }, m, 63);
+      const base = G.clone(m < .5 ? M.A : M.B);
+      s = { ...base, id: newId(), hand: false, how: `MORPH ${pc} %: ${r.how}`, notes: [], terms: r.terms ? G.clone(r.terms) : [{ slot: "m", name: "MORPH", kind: "voz", d: r.text, op: "|", short: "morph", why: "Las dos fórmulas tienen la misma forma: cada número va de A a B.", pieces: [] }] };
+      if (m <= .02 || m >= .98) s = { ...G.clone(m < .5 ? M.A : M.B), id: newId(), how: `MORPH ${pc} %` };
+    }
+    if (commit) await fit(s);
+    const c = cur();
+    if (c.how && /^MORPH/.test(c.how)) replaceSnap(s); else pushSnap(s);
+    if (commit && s.bad) toast("Ese punto del MORPH no lo toma el BYTE: movelo un poco", true);
+    refresh(commit);
+  }
+  /* "10 seguidos": ten GENERAR in a row as the button makes them (the CAOS and the locks of now), each heard 3 s
+     (offline: the JS port of the fvm) and measured; their distances two by two */
+  async function tenInARow() {
+    const eng = S.eng; if (!v2()) return null;
+    const box = S.ten[eng] = { items: [], running: true }; drawTen();
+    let P = cur().params; const recent = S.recent[eng].slice(-9), recentF = S.recentF[eng].slice(-9);
+    for (let i = 0; i < 10; i++) {
+      let s;
+      if (eng === "FUNC") { const b = GEN.generateFuncNovel(P, rnd(), SECS, recent.slice(-9), recentF.slice(-9)); P = { ...b.P, run: cur().params.run ?? 1 }; s = makeFunc(P, `10 seguidos #${i + 1}`); recent.push(b.sg); recentF.push(b.feat); }
+      else { const b = GEN.genMathNovel(eng, P, rnd(), {}, recent.slice(-4), recentF.slice(-9)); s = mathSnap(eng, P, b.g, `10 seguidos #${i + 1}`); recent.push(s.fam); recentF.push(b.f); }
+      await new Promise((r) => setTimeout(r, 0));
+      const text = G.textOf(s), f = GEN.features(GEN.render(text, 3, eng === "FUNC" ? { bpm: s.params.bpm, note: 60 + s.params.root } : { bpm: 120, note: 60 }) || new Float32Array(2048));
+      f.fam = eng === "FUNC" ? GEN.sig(s.params).split("|")[0] : s.fam;
+      box.items.push({ s, f, text });
+      if (S.eng === eng) drawTen();
+    }
+    box.running = false;
+    const n = box.items.length, D = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) D[i][j] = D[j][i] = GEN.distance(box.items[i].f, box.items[j].f).d;
+    box.D = D;
+    if (S.eng === eng) drawTen();
+    return box;
+  }
 
   // ------------------------------------------------------------------ ESCUCHAR: the firmware in the preview's instance
   function heardMsg(full = false) {
@@ -333,7 +622,7 @@ export function mountFunc(root, env) {
     clearTimeout(pvT);
     pvT = setTimeout(async () => { if (pvBusy) return previewSoon(); pvBusy = true; try { await previewNow(); } catch (_) {} pvBusy = false; }, 120);
   }
-  function drawPlay() { $.play.textContent = S.playing ? "■ PARAR" : "▶ ESCUCHAR"; $.play.setAttribute("aria-pressed", String(S.playing)); }
+  function drawPlay() { $.play.textContent = S.playing ? "■ PARAR" : "▶ ESCUCHAR"; $.play.setAttribute("aria-pressed", String(S.playing)); $.sPlay.textContent = S.playing ? "■" : "▶"; $.sPlay.setAttribute("aria-pressed", String(S.playing)); }
 
   // ------------------------------------------------------------------ drawing
   function drawEnvelope(cv, fn, secs, sr, col) {
@@ -352,8 +641,8 @@ export function mountFunc(root, env) {
     cancelAnimationFrame(raf);
     const cv = $.scope, a = S.prev && S.prev.analyser;
     if (!S.playing || !a) {
-      const s = cur(), e = E(), fn = e.make(s, act(), 8000);
-      drawEnvelope(cv, fn, fn ? e.win(null, s) : 0, 8000, "#ffc21a");
+      const s = cur(), e = E(), secs = e.win(null, s), fn = e.make(s, act(), 8000, false, secs);
+      drawEnvelope(cv, fn, fn ? secs : 0, 8000, "#ffc21a");
       label(cv, fn ? "vista de la fórmula · ESCUCHAR para el firmware" : "ESCUCHAR para oírla en el firmware");
       return;
     }
@@ -398,6 +687,42 @@ export function mountFunc(root, env) {
   }
 
   // ------------------------------------------------------------------ the formula and its terms
+  /* the die (drawn: no emoji font needed) */
+  function die(n = 5) {
+    const d = globalThis.document;
+    if (!d || !d.createElementNS) return null;
+    const NS = "http://www.w3.org/2000/svg", sv = d.createElementNS(NS, "svg");
+    sv.setAttribute("viewBox", "0 0 20 20"); sv.setAttribute("class", "gp-die"); sv.setAttribute("aria-hidden", "true");
+    const r = d.createElementNS(NS, "rect"); for (const [k, v] of Object.entries({ x: 1.5, y: 1.5, width: 17, height: 17, rx: 3.5, fill: "none", stroke: "currentColor", "stroke-width": 1.6 })) r.setAttribute(k, v); sv.append(r);
+    const P = { 1: [[10, 10]], 2: [[6, 6], [14, 14]], 3: [[6, 6], [10, 10], [14, 14]], 4: [[6, 6], [14, 6], [6, 14], [14, 14]], 5: [[6, 6], [14, 6], [10, 10], [6, 14], [14, 14]], 6: [[6, 5.5], [14, 5.5], [6, 10], [14, 10], [6, 14.5], [14, 14.5]] }[n] || [];
+    for (const [x, y] of P) { const c = d.createElementNS(NS, "circle"); c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", 1.7); c.setAttribute("fill", "currentColor"); sv.append(c); }
+    return sv;
+  }
+  /* the instructions a part costs: the program with and without it (the firmware counts the same way; the port's count) */
+  function costs(s) {
+    const full = FVM.compile(G.textOf(s)), out = [];
+    if (s.eng !== "FUNC" || G.isHand(s)) return { full, out: [{ slot: "all", n: full.n }] };
+    let rest = full.n;
+    for (const t of s.terms.filter((x) => x.kind === "voz")) { const c = FVM.compile(G.textOf(s, (sl) => sl !== t.slot)); const n = c.rc ? 0 : Math.max(0, full.n - c.n); out.push({ slot: t.slot, n }); rest -= n; }
+    out.unshift({ slot: "defs", n: Math.max(0, rest) });
+    return { full, out };
+  }
+  /* the meter (characters, instructions, tables, states, voices, locals, stack) and the 64 cells of the budget */
+  function drawMeter(s, text) {
+    const c = FVM.compile(text), item = (lab, v, max, bad) => el("span", { class: bad ? "bad" : "" }, `${lab} `, el("b", {}, `${v}/${max}`));
+    $.meter.setAttribute("class", "gp-meter2");
+    if (S.eng === "FUNC") $.meter.replaceChildren(item("car.", text.length, 255, text.length > 255), item("instr.", c.n, 64, !!c.rc), item("tablas", c.npool, 32), item("estados", c.nstate, 2), item("voces", c.voices, 8), item("locales", c.nlocal, 6), item("pila", c.depth, 12));
+    else $.meter.replaceChildren(el("span", { class: text.length > 63 ? "bad" : "" }, "MATH USER ", el("b", {}, `${text.length}/63`)), item("instr.", c.n, 64, !!c.rc), item("tablas", c.npool, 32), item("estados", c.nstate, 2, c.nstate > 2), item("pila", c.depth, 12), el("span", {}, S.eng === "BYTE" ? "INT" : "FIX"));
+    if (c.rc) $.meter.append(el("span", { class: "bad" }, el("b", {}, `no compila: ${c.err}`)));
+    const k = costs(s), grid = el("div", { class: "gp-budget", role: "img", "aria-label": `Presupuesto: ${c.n} de 64 instrucciones` }), leg = el("div", { class: "gp-legend" });
+    let i = 0; const fill = (n, col) => { for (let j = 0; j < n && i < 64; j++, i++) grid.append(el("i", { style: `background:${col};border-color:${col}` })); };
+    if (S.eng === "FUNC" && !G.isHand(s)) for (const x of k.out) { const col = x.slot === "defs" ? "#8c84a6" : termColor(s, x.slot); fill(x.n, col); leg.append(el("span", {}, el("i", { style: `background:${col}` }), `${x.slot === "defs" ? "relojes y tablas" : G.PNAME[x.slot]} ${x.n}`)); }
+    else { fill(c.n, "#ffc21a"); leg.append(el("span", {}, el("i", { style: "background:#ffc21a" }), `la fórmula ${c.n}`)); }
+    while (i < 64) { grid.append(el("i")); i++; }
+    leg.append(el("span", { class: "gp-dim" }, `libres ${Math.max(0, 64 - c.n)}`));
+    $.budget.replaceChildren(grid, leg);
+    $.sInfo.textContent = `${S.eng} · ${G.isHand(s) ? "a mano" : E().famOf(s)} · ${text.length} car. · ${c.n}/64`;
+  }
   const termColor = (s, slot) => { const i = s.terms.findIndex((t) => t.slot === slot); return COLS[(i < 0 ? 0 : i) % COLS.length]; };
   function drawFormula() {
     const s = cur(), e = E(), ms = msOf(), a = act(), segs = G.segsOf(s);
@@ -410,16 +735,15 @@ export function mountFunc(root, env) {
     }));
     const text = G.textOf(s);
     $.dialect.textContent = e.dialect;
-    if (e.limit) {
-      const over = text.length > e.limit;
-      $.meter.replaceChildren(el("span", {}, S.eng === "FUNC" ? "FUNC · programa" : `MATH · USER · ${S.eng === "BYTE" ? "INT bytebeat" : "FIX floatbeat"}`), el("span", { class: over ? "bad" : "" }, `${text.length} / ${e.limit}${over ? " · se pasa" : ""}`));
-    } else $.meter.replaceChildren(el("span", {}, S.eng === "WAVE" ? "WAVE: 16 tablas, 128 puntos, hasta 8 cuadros" : `DRUM-W · pad ${s.params.pad}`), el("span", {}, "perillas, no texto"));
+    if (e.limit) drawMeter(s, text);
+    else { $.meter.setAttribute("class", "gp-meter"); $.meter.replaceChildren(el("span", {}, S.eng === "WAVE" ? "WAVE: 16 tablas, 128 puntos, hasta 8 cuadros" : `DRUM-W · pad ${s.params.pad}`), el("span", {}, "perillas, no texto")); $.budget.replaceChildren(); }
     const notes = [...(s.notes || [])];
     if (s.warn) notes.push(s.warn);
-    if (e.limit && text.length > e.limit) notes.push(`Tiene ${text.length} caracteres y ${S.eng === "FUNC" ? "FUNC acepta 255" : "MATH acepta 63"}: así no se puede aplicar. Sacá ${S.eng === "FUNC" ? "una parte" : "un término (menos osciladores, sin LFO)"} o aplicá solo lo que suena.`);
+    if (e.limit && text.length > e.limit) notes.push(`Tiene ${text.length} caracteres y ${S.eng === "FUNC" ? "FUNC acepta 255" : "MATH USER acepta 63"}: así no se puede aplicar. Sacá ${S.eng === "FUNC" ? "una parte" : "un término"} o aplicá solo lo que suena.`);
     if (S.eng === "WAVE" || S.eng === "DRUM") notes.push(S.eng === "WAVE" ? "WAVE no lee texto: A y B son dos de las 16 fórmulas de su banco (WAVE_BANK), elegidas con perillas. Las fórmulas de arriba son las del firmware, de solo lectura: el generador elige tablas y perillas, no escribe."
       : "Un pad de DRUM-W toca dos de las mismas 16 fórmulas de WAVE (su TABLE A y B son números de 0 a 15): el generador elige tablas y perillas del pad, no escribe texto.");
     if (S.eng === "DRUM") notes.push("ENVIAR no está en DRUM-W: ningún comando del USB llega al kit (vive en el proyecto). Para llevarlo al BYTE: APLICAR, GUARDAR el proyecto y pasarlo entero con «BYTE ⇄ emulator» (más abajo en la página).");
+    if (s.how && !G.isHand(s)) notes.push(`Viene de: ${s.how}.`);
     $.plain.replaceChildren(el("b", {}, "En criollo: "), e.plain(s), ...notes.map((n, i) => el("div", { class: "gp-note" + (i < (s.notes || []).length + (s.warn ? 1 : 0) || /no se puede|ENVIAR/.test(n) ? " ac" : "") }, n)));
     $.tapmode.replaceChildren(...[["solo", "SOLO"], ["mute", "MUTE"], ["lock", "FIJAR"]].map(([k, n]) => el("button", { type: "button", "aria-pressed": String(S.tap === k), "data-tap": k, onclick: () => { S.tap = k; persist(); drawFormula(); } }, n)));
     drawEdit();
@@ -473,19 +797,28 @@ export function mountFunc(root, env) {
   }
   function tapTerm(slot) {
     S.sel = slot;
-    if (S.tap === "lock") toggleLock(slot); else toggleMs(slot, S.tap);
+    if (S.tap === "lock") run(() => toggleLock(slot)); else toggleMs(slot, S.tap);
     const card = root.querySelector(`[data-slot="${slot}"]`); if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   function toggleMs(slot, k) {
     const s = cur(), t = s.terms.find((x) => x.slot === slot), ms = msOf(), m = ms[slot] || (ms[slot] = {});
     if (!t) return;
-    if (k === "mute" && t.kind === "def" && t.mute === "") { toast(`${t.name} es la salida: no se mutea`, true); return; }
+    if (k === "mute" && t.kind === "def" && t.mute === "") { toast(S.eng === "DRUM" ? `${t.name} es la salida: no se mutea` : `${t.name} define algo que usan los otros: no se mutea ni suena solo`, true); return; }
     if (k === "solo" && t.kind === "def") { toast(`${t.name} define algo que usan los otros: no suena solo. Probá MUTE.`, true); return; }
     m[k] = !m[k]; if (m[k]) m[k === "solo" ? "mute" : "solo"] = false;
     toast(m[k] ? `${k === "solo" ? "SOLO" : "MUTE"} ${t.name}${k === "mute" && t.mute ? " · " + t.mute : ""}` : `${t.name} vuelve a sonar con todo`);
     refresh(false);
   }
-  function toggleLock(slot) { const t = cur().terms.find((x) => x.slot === slot); if (!t) return; t.locked = !t.locked; persist(); toast(t.locked ? `${t.name} fijo: GENERAR no lo toca` : `${t.name} suelto`); drawFormula(); drawTerms(); }
+  /* FIJAR on a term. FUNC: a part's term locks the part (its TIMBRE), a definition's its section; the others the term */
+  async function toggleLock(slot) {
+    const c = cur(), t = c.terms.find((x) => x.slot === slot); if (!t) return;
+    if (S.eng === "FUNC" && !G.isHand(c)) {
+      if (t.kind === "voz") { await setP((P) => { P.partLocks = P.partLocks || {}; P.partLocks[slot] = !P.partLocks[slot]; }); toast(cur().params.partLocks[slot] ? `${G.PNAME[slot]} fijo: los dados no lo tocan` : `${G.PNAME[slot]} suelto`); }
+      else { const sec = t.sec; await setP((P) => { P.locks[sec] = !P.locks[sec]; }); toast(cur().params.locks[sec] ? `${GEN.SECTIONS[sec]} fijo` : `${GEN.SECTIONS[sec]} suelto`); }
+      return;
+    }
+    t.locked = !t.locked; persist(); toast(t.locked ? `${t.name} fijo: GENERAR no lo toca` : `${t.name} suelto`); drawFormula(); drawTerms();
+  }
   function drawTerms() {
     const s = cur(), e = E(), ms = msOf(), a = act();
     $.tcount.textContent = `${s.terms.length} término${s.terms.length === 1 ? "" : "s"} · ${s.terms.filter((t) => t.locked).length} fijos`;
@@ -493,17 +826,17 @@ export function mountFunc(root, env) {
       const col = termColor(s, t.slot), m = ms[t.slot] || {}, cv = el("canvas", { "aria-hidden": "true" });
       const card = el("article", { class: `gp-term${a(t.slot) ? "" : " off"}${S.sel === t.slot ? " sel" : ""}`, "data-slot": t.slot, style: `--c:${col}` },
         el("div", { class: "gp-tt" }, el("div", { class: "gp-nm" }, t.name, el("small", {}, { voz: "suena", mod: "modifica", def: "define" }[t.kind])), cv),
-        el("code", {}, t.d), el("p", { class: "gp-why" }, t.why),
+        el("code", {}, G.shown(t)), el("p", { class: "gp-why" }, t.why),
         el("ul", { class: "gp-pieces" }, (t.pieces || []).map(([c, w]) => el("li", {}, el("code", {}, c), el("span", {}, w)))),
         el("div", { class: "gp-tbtn" },
           el("button", { type: "button", "data-term": "solo", "aria-pressed": String(!!m.solo), disabled: t.kind === "def" || G.isHand(s), onclick: () => { S.sel = t.slot; toggleMs(t.slot, "solo"); } }, "SOLO"),
           el("button", { type: "button", class: "mu", "data-term": "mute", "aria-pressed": String(!!m.mute), disabled: (t.kind === "def" && t.mute === "") || G.isHand(s), onclick: () => { S.sel = t.slot; toggleMs(t.slot, "mute"); } }, "MUTE"),
-          el("button", { type: "button", "data-term": "lock", "aria-pressed": String(!!t.locked), disabled: G.isHand(s), onclick: () => toggleLock(t.slot) }, t.locked ? "FIJO" : "FIJAR"),
+          el("button", { type: "button", "data-term": "lock", "aria-pressed": String(!!t.locked), disabled: G.isHand(s), onclick: () => run(() => toggleLock(t.slot)) }, t.locked ? "FIJO" : "FIJAR"),
           el("button", { type: "button", "data-term": "other", disabled: !!t.locked || G.isHand(s), onclick: () => run(() => regenOne(t.slot)) }, "OTRO")));
       requestAnimationFrame(() => {
-        const sr = S.eng === "FLOAT" || S.eng === "WAVE" ? 22050 : 6000, solo = G.actFn(s.terms, { [t.slot]: { solo: true } });
-        const fn = t.kind === "def" && S.eng !== "DRUM" ? null : e.make(s, t.kind === "def" ? G.all : solo, sr, S.eng === "DRUM");
-        drawEnvelope(cv, fn, fn ? e.win(t, s) : 0, sr, col);
+        const sr = S.eng === "FLOAT" || S.eng === "WAVE" ? 22050 : 6000, solo = G.actFn(s.terms, { [t.slot]: { solo: true } }), secs = e.win(t, s);
+        const fn = t.kind === "def" && S.eng !== "DRUM" ? null : e.make(s, t.kind === "def" ? G.all : solo, sr, S.eng === "DRUM", secs);
+        drawEnvelope(cv, fn, fn ? secs : 0, sr, col);
       });
       return card;
     }));
@@ -529,9 +862,156 @@ export function mountFunc(root, env) {
       return el("button", { type: "button", "aria-pressed": String(sel === f), "data-table": `${cls || "a"}:${f}`, onclick: () => run(() => onPick(f)), title: G.WAVE_POS[f] }, cv, el("span", {}, n));
     }));
   }
+  /* ---- generator v2's controls: the sections (FUNC), the families (MATH) */
+  const isCode = (x) => /^[A-Z0-9 /+.:#&-]+$/.test(x);
+  const pct = (v) => `${Math.round(v * 100)} %`;
+  /* a row of choices: [value, name, help]; o.wildFrom: from there on, the wild ones (dashed); o.multi: several */
+  function chips(lab, list, val, onPick, o = {}) {
+    return el("div", { class: "gp-opts" + (o.multi ? " multi" : ""), role: "group", "aria-label": lab }, list.map(([v, n, help], i) => el("button", { type: "button",
+      class: (isCode(String(n)) ? "d" : "") + (o.wildFrom != null && i >= o.wildFrom ? " wild" : ""), title: help || null, "aria-pressed": String(o.multi ? val.includes(v) : val === v),
+      "data-opt": `${lab}:${v}`, onclick: () => run(() => onPick(v)) }, String(n))));
+  }
+  const miniDie = (label, key, fn, n = 3) => el("button", { type: "button", class: "gp-mini", "aria-label": `Dado: ${label.toLowerCase()}`, title: `Dado: ${label.toLowerCase()}`, "data-rowdie": key, onclick: () => run(fn) }, die(n) || "⚂");
+  /* a row: its label and what it is now, its choices, a help line, its own die */
+  function row(label, out, content, onDie, help, key) {
+    return el("div", { class: "gp-row", "data-row": key || label }, el("div", {}, el("div", { class: "gp-lab" }, el("b", {}, label), out != null ? el("output", {}, out) : null), content, help ? el("p", { class: "gp-help" }, help) : null),
+      onDie ? miniDie(label, key || label, onDie, (label.length % 6) + 1) : el("span", {}));
+  }
+  function range(lab, v, min, max, step, fmt, onEnd) {
+    const o = el("output", {}, fmt(v));
+    return [el("input", { type: "range", min, max, step, value: v, "aria-label": lab, "data-range": lab, oninput: (e) => { o.textContent = fmt(+e.target.value); }, onchange: (e) => run(() => onEnd(+e.target.value)) }), o];
+  }
+  function stepper(lab, v, lo, hi, on) {
+    return el("span", { class: "gp-step" }, el("button", { type: "button", "aria-label": `${lab} menos`, "data-step": `${lab}-`, onclick: () => run(() => on(Math.max(lo, v - 1))) }, "−"),
+      el("output", {}, `${lab} ${v}`), el("button", { type: "button", "aria-label": `${lab} más`, "data-step": `${lab}+`, onclick: () => run(() => on(Math.min(hi, v + 1))) }, "+"));
+  }
+  /* a section's card: its tag, its die, FIJAR */
+  function secCard(sec, title, sub, kids) {
+    const P = cur().params, locked = !!P.locks[sec];
+    return el("section", { class: "gp-sec" + (locked ? " locked" : ""), "aria-label": title, "data-sec": sec },
+      el("div", { class: "gp-sech" }, el("span", { class: "gp-tag" }, title),
+        el("button", { type: "button", class: "gp-sbtn dice", disabled: locked || null, "data-dice": sec, "aria-label": `Dado de ${title}`, onclick: () => run(() => diceSection(sec)) }, die(5), title),
+        el("button", { type: "button", class: "gp-sbtn", "aria-pressed": String(locked), "data-lock": sec, onclick: () => run(() => setP((Q) => { Q.locks[sec] = !Q.locks[sec]; })) }, locked ? "FIJO" : "FIJAR")),
+      sub ? el("p", { class: "gp-help", style: "margin:-2px 0 6px" }, sub) : null, ...kids);
+  }
+  /* the timbres drawn: one cycle, brightness .7, mid WILD (JS of the same shape as the text the generator writes) */
+  const fr1 = (x) => x - Math.floor(x), S1 = (x) => Math.sin(2 * Math.PI * x), SAW1 = (x) => 2 * fr1(x) - 1, SQR1 = (x) => fr1(x) < .5 ? 1 : -1;
+  const TSHAPE = { SENO: (x) => S1(x + S1(x) * .98), PULSO: (x) => (SQR1(x) - SQR1(x + .355)) * .6, SAW: (x) => (S1(x) + SAW1(x) * .7) * .7, SUPER: (x) => (SAW1(x) + SAW1(x * 1.01 + .3) + SAW1(x * .99 + .6)) * .4,
+    FM: (x) => S1(x + S1(x * 3) * 2.5), RUIDO: (x) => S1(x + (Math.sin(x * 9137.3) * 43758.5 % 1) * .5), FOLD: (x) => S1(S1(x) * 4), RING: (x) => S1(x) * S1(x * 5.3), SYNC: (x) => S1(fr1(x) * 3.4), CRUSH: (x) => Math.floor(S1(x) * 3) / 3, "S&H": (x) => SAW1(Math.floor(fr1(x) * 6) / 6) };
+  function drawTim(cv, f, col) { const w = cv.clientWidth || 60, hh = cv.clientHeight || 24, x = fitCanvas(cv, w, hh); x.clearRect(0, 0, w, hh); x.strokeStyle = col; x.lineWidth = 1.4; x.beginPath(); for (let i = 0; i <= 64; i++) { const v = f(i / 64), px = i / 64 * w, py = hh / 2 - Math.max(-1, Math.min(1, v)) * (hh / 2 - 2); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+  const wildFmt = (v) => v < .25 ? `suave ${pct(v)}` : v < .6 ? `medio ${pct(v)}` : v < .85 ? `fuerte ${pct(v)}` : `WILD ${pct(v)}`;
+  function timbreCard() {
+    const s = cur(), P = s.params, p = S.part, Tp = P.timbre[p], locked = !!(P.partLocks || {})[p], built = s.terms.find((t) => t.slot === p);
+    const tabs = el("div", { class: "gp-ptabs", role: "group", "aria-label": "Parte" }, GEN.PARTS.map(([k, n]) => el("button", { type: "button", class: (P.timbre[k].on ? "" : "offp") + ((P.partLocks || {})[k] ? " lk" : ""),
+      "aria-pressed": String(S.part === k), "data-part": k, onclick: () => { S.part = k; drawCtl(); } }, n, el("small", {}, P.timbre[k].on ? (P.timbre[k].tim || P.timbre[k].kit) : "calla"))));
+    const head = el("div", { class: "gp-sech", style: "margin:4px 0 0" },
+      el("button", { type: "button", class: "gp-sbtn", "aria-pressed": String(!Tp.on), "data-parton": p, onclick: () => run(() => setP((Q) => { Q.timbre[p].on = !Q.timbre[p].on; })) }, Tp.on ? "SUENA" : "CALLADA"),
+      el("button", { type: "button", class: "gp-sbtn dice", disabled: locked || P.locks.timbre || null, "data-partdie": p, onclick: () => run(() => diceRow("timbre", "*", p)) }, die(4), G.PNAME[p]),
+      el("button", { type: "button", class: "gp-sbtn", "aria-pressed": String(locked), "data-partlock": p, onclick: () => run(() => setP((Q) => { Q.partLocks = Q.partLocks || {}; Q.partLocks[p] = !Q.partLocks[p]; })) }, locked ? "FIJA" : "FIJAR PARTE"),
+      el("span", { class: "gp-dim", style: "margin-left:auto" }, !Tp.on ? "no suena" : built ? (built.ph ? "fase propia (ph)" : p === "drums" || p === "acordes" ? "helpers" : "note()") : "afuera"));
+    const rows = [], die1 = (key) => () => diceRow("timbre", key, p);
+    if (p === "drums") rows.push(row("KIT", Tp.kit, chips("KIT", GEN.KITS.map(([k, hh]) => [k, k, hh]), Tp.kit, (v) => setP((Q) => { Q.timbre.drums.kit = v; })), die1("kit"), Object.fromEntries(GEN.KITS)[Tp.kit], "timbre:kit"));
+    else {
+      const list = p === "acordes" ? GEN.CHORD_TIMS : GEN.TIMBRES.map((t) => t[0]);
+      const grid = el("div", { class: "gp-tims", role: "group", "aria-label": "Timbre" }, list.map((k) => {
+        const cv = el("canvas", { "aria-hidden": "true" });
+        requestAnimationFrame(() => drawTim(cv, TSHAPE[k], Tp.tim === k ? "#ffc21a" : "#5d5675"));
+        return el("button", { type: "button", "aria-pressed": String(Tp.tim === k), title: G.TIMB[k][2], "data-opt": `TIMBRE:${k}`, onclick: () => run(() => setP((Q) => { Q.timbre[p].tim = k; })) }, cv, el("span", {}, k));
+      }));
+      rows.push(row("TIMBRE", G.TIMB[Tp.tim][1], grid, die1("tim"), G.TIMB[Tp.tim][2] + (p !== "acordes" && built && !built.ph ? " · sin fase libre: sale con note()" : ""), "timbre:tim"));
+      rows.push(row("ENVOLVENTE", G.ENVTXT[Tp.env], chips("ENVOLVENTE", GEN.ENVS.map(([k, hh]) => [k, k, hh]), Tp.env, (v) => setP((Q) => { Q.timbre[p].env = v; })), die1("env"), null, "timbre:env"));
+      if (p !== "acordes") rows.push(row("FILTRO", G.FILTXT[Tp.filt], chips("FILTRO", GEN.FILTS.map(([k, hh]) => [k, k, hh]), Tp.filt, (v) => setP((Q) => { Q.timbre[p].filt = v; })), die1("filt"), Tp.filt === "LP" ? "Usa uno de los 2 estados: si las dos partes tienen fase propia, queda como BARRIDO." : null, "timbre:filt"));
+    }
+    const [rg, o] = range("WILD", Tp.wild, 0, 1, .01, wildFmt, (v) => setP((Q) => { Q.timbre[p].wild = v; }));
+    rows.push(row("WILD", o, el("div", {}, rg, el("div", { class: "gp-wildlab" }, el("span", {}, "suave"), el("span", {}, "radical"))), die1("wild"), "Lleva cada número del timbre de un extremo al otro: índice de FM, pliegues, niveles, desafinación.", "timbre:wild"));
+    return secCard("timbre", "TIMBRE", "Por parte: el timbre de verdad, su envolvente y su filtro.", [tabs, head, ...rows]);
+  }
+  const EUC = new Map();
+  function evalEu(st, seed) { const k = st + ":" + seed; if (!EUC.has(k)) { const c = FVM.compile(`eu(${st},${seed})`); EUC.set(k, c.rc ? 0 : FVM.machine(c)({ arr: [], u: [], t: 0 })); } return !!EUC.get(k); }
+  /* RITMO: a bar of 16 steps, what each part plays (the same formulas the text has) */
+  function rhythmGrid(P) {
+    const R = P.ritmo, cv = el("canvas", { class: "gp-roll", style: "height:78px", "aria-label": "Un compás: qué paso toca cada parte" });
+    requestAnimationFrame(() => {
+      const w = cv.clientWidth || 300, hh = cv.clientHeight || 78, x = fitCanvas(cv, w, hh), rows = [["LEAD", P.melodia.rate], ["BAJO", P.armonia.brate], ["BOMBO"], ["CAJA"], ["HATS"]], rh = hh / rows.length, cw = (w - 46) / 16;
+      x.clearRect(0, 0, w, hh); x.font = "10px 'DotGothic16', monospace";
+      const gate = (q, salt) => { switch (R.pat) { case "EUCLID": return (q * R.k) % R.n < Math.min(R.k, R.n - 1); case "SINCOPA": return ((q + 1 + (salt + R.seed) % 3) * R.k) % R.n < Math.min(R.k, R.n - 1); case "DENSO": return (FVM.hash((q + R.seed + salt) >>> 0) & 255) < Math.round(R.dens * 256); case "POLI3": return salt ? true : q % 3 < 1; case "POLI5": return salt ? true : (q * 5) % 8 < 5; default: return true; } };
+      rows.forEach(([n, rate], ri) => {
+        x.fillStyle = "#8c84a6"; x.fillText(n, 2, ri * rh + rh / 2 + 4);
+        for (let st = 0; st < 16; st++) {
+          let on = false;
+          if (rate) { const sp = 4 / rate; if (st % sp === 0) on = gate(Math.floor(st / sp), ri); }
+          else if (n === "BOMBO") on = { "4X4": st % 4 === 0, "MEDIO": st % 8 === 0, "3-3-2": st % 6 === 0, "EU": st % 2 === 0 && evalEu(st >> 1, R.seed), "EUK": st % 2 === 0 && ((st >> 1) * R.k) % R.n < Math.min(R.k, R.n - 1) }[R.kick];
+          else if (n === "CAJA") on = { "2Y4": st === 4 || st === 12, "EN3": st === 8, "EU": st % 2 === 0 && evalEu(st >> 1, R.seed + 3), "REDOBLE": st > 11, "NO": false }[R.snare];
+          else on = { "8VOS": st % 2 === 0, "CONTRA": st % 4 === 2, "16VOS": true, "AZAR": (FVM.hash((st + R.seed) >>> 0) & 3) < 1 + Math.round(R.dens * 2), "NO": false }[R.hat];
+          x.fillStyle = on ? (ri < 2 ? "#ffc21a" : "#8f6bff") : "#1a1526";
+          x.fillRect(46 + st * cw + 1, ri * rh + 2, Math.max(2, cw - 2), rh - 4);
+        }
+      });
+    });
+    return cv;
+  }
+  function ritmoCard() {
+    const P = cur().params, R = P.ritmo, dr = (key) => () => diceRow("ritmo", key);
+    const kn = el("div", { class: "gp-kn" }, stepper("k", R.k, 1, 15, (v) => setP((Q) => { Q.ritmo.k = v; })), stepper("n", R.n, 4, 16, (v) => setP((Q) => { Q.ritmo.n = v; })));
+    const [drg, dout] = range("DENSIDAD", R.dens, .1, 1, .05, pct, (v) => setP((Q) => { Q.ritmo.dens = v; }));
+    const [srg, sout] = range("SWING", R.swing, 0, .6, .05, (v) => v ? pct(v) : "recto", (v) => setP((Q) => { Q.ritmo.swing = v; }));
+    return secCard("ritmo", "RITMO", null, [rhythmGrid(P),
+      row("PATRÓN", G.rhythmTxt(R), chips("PATRÓN", GEN.PATS.map(([k, hh]) => [k, k, hh]), R.pat, (v) => setP((Q) => { Q.ritmo.pat = v; }), { wildFrom: 3 }), dr("pat"), "Qué pasos tocan el lead y el bajo.", "ritmo:pat"),
+      row("EUCLID K/N", `${R.k} en ${R.n}`, kn, dr("k"), "k golpes repartidos en n pasos: (paso*k)%n<k.", "ritmo:k"),
+      row("DENSIDAD", dout, drg, dr("dens"), null, "ritmo:dens"),
+      row("SWING", sout, srg, dr("swing"), "Atrasa la semicorchea del medio de cada corchea, para todo el programa.", "ritmo:swing"),
+      row("BOMBO", R.kick, chips("BOMBO", GEN.KICKS.map(([k, hh]) => [k, k, hh]), R.kick, (v) => setP((Q) => { Q.ritmo.kick = v; }), { wildFrom: 2 }), dr("kick"), null, "ritmo:kick"),
+      row("CAJA", R.snare, chips("CAJA", GEN.SNARES.map(([k, hh]) => [k, k, hh]), R.snare, (v) => setP((Q) => { Q.ritmo.snare = v; }), { wildFrom: 3 }), dr("snare"), null, "ritmo:snare"),
+      row("HATS", R.hat, chips("HATS", GEN.HATS.map(([k, hh]) => [k, k, hh]), R.hat, (v) => setP((Q) => { Q.ritmo.hat = v; }), { wildFrom: 4 }), dr("hat"), null, "ritmo:hat")]);
+  }
+  function pianoRoll(P) {
+    const cv = el("canvas", { class: "gp-roll", "aria-label": "Las notas de la tabla del lead" });
+    requestAnimationFrame(() => {
+      const w = cv.clientWidth || 300, hh = cv.clientHeight || 46, x = fitCanvas(cv, w, hh), notes = GEN.melodyNotes(P.melodia, .5), n = notes.length, cw = w / n, top = 22;
+      x.clearRect(0, 0, w, hh);
+      notes.forEach((v, i) => { const y = hh - 4 - v / top * (hh - 10); x.fillStyle = "#ffc21a"; x.fillRect(i * cw + 2, y, cw - 4, 5); x.fillStyle = "#8c84a6"; x.font = "10px 'IBM Plex Mono', monospace"; if (cw > 30) x.fillText(G.NOTE[(v + P.root) % 12], i * cw + 3, Math.max(10, y - 3)); });
+    });
+    return cv;
+  }
+  function melodiaCard() {
+    const P = cur().params, M = P.melodia, dm = (key) => () => diceRow("melodia", key);
+    return secCard("melodia", "MELODÍA", "El lead: de qué notas, en qué orden, cada cuánto.", [
+      row("ESCALA", M.escala, chips("ESCALA", GEN.SCALE_ORDER.map((k) => [k, k]), M.escala, (v) => setP((Q) => { Q.melodia.escala = v; }), { wildFrom: 8 }), dm("escala"), GEN.SCALES[M.escala].map((x) => G.NOTE[(x + P.root) % 12]).join(" "), "melodia:escala"),
+      row("ARPEGIO", M.arp, chips("ARPEGIO", GEN.ARPS.map(([k, hh]) => [k, k, hh]), M.arp, (v) => setP((Q) => { Q.melodia.arp = v; }), { wildFrom: 5 }), dm("arp"), Object.fromEntries(GEN.ARPS)[M.arp], "melodia:arp"),
+      row("NOTAS", `${M.largo} pasos`, pianoRoll(P), dm("notas"), "El dado de acá tira otras notas con la misma lógica.", "melodia:notas"),
+      row("LARGO DEL PATRÓN", `${M.largo} notas`, chips("LARGO", [3, 4, 5, 6, 7, 8].map((k) => [k, String(k)]), M.largo, (v) => setP((Q) => { Q.melodia.largo = v; })), dm("largo"), "3, 5, 6 o 7 contra el compás de 4: polimetría.", "melodia:largo"),
+      row("OCTAVAS", M.oct === 1 ? "una" : "dos", chips("OCTAVAS", [[1, "1"], [2, "2"]], M.oct, (v) => setP((Q) => { Q.melodia.oct = v; })), dm("oct"), null, "melodia:oct"),
+      row("NOTAS POR TIEMPO", G.RATETXT[M.rate], chips("NOTAS POR TIEMPO", GEN.RATES.map(([k]) => [k, k === .5 ? "1/2" : String(k)]), M.rate, (v) => setP((Q) => { Q.melodia.rate = v; })), dm("rate"), null, "melodia:rate"),
+      row("PREGUNTA Y RESPUESTA", M.cyr ? "sí" : "no", chips("PREGUNTA", [[0, "NO"], [1, "SÍ"]], M.cyr, (v) => setP((Q) => { Q.melodia.cyr = v; })), dm("cyr"), "El compás impar pregunta, el par responde con la frase al revés.", "melodia:cyr")]);
+  }
+  function armoniaCard() {
+    const P = cur().params, A = P.armonia, semis = GEN.progSemis(A.prog, P.melodia.escala), da = (key) => () => diceRow("armonia", key);
+    const [trg, tout] = range("TEMPO", P.bpm, 70, 170, 1, (v) => `${v} BPM`, (v) => setP((Q) => { Q.bpm = v; }));
+    return secCard("armonia", "ARMONÍA", "La progresión y el bajo que la toca.", [
+      row("PROGRESIÓN", semis.map((x) => G.NOTE[(x + P.root) % 12]).join(" → "), chips("PROGRESIÓN", GEN.PROGS.map(([k, n]) => [k, n]), A.prog, (v) => setP((Q) => { Q.armonia.prog = v; }), { wildFrom: 7 }), da("prog"), null, "armonia:prog"),
+      row("CAMBIA CADA", `${A.cada} tiempos`, chips("CAMBIA CADA", [[2, "2"], [4, "4"], [8, "8"]], A.cada, (v) => setP((Q) => { Q.armonia.cada = v; })), da("cada"), "La frase dura cuatro acordes.", "armonia:cada"),
+      row("BAJO", (GEN.BASSES.find((b) => b[0] === A.bajo) || GEN.BASSES[0])[1], chips("BAJO", GEN.BASSES.map(([k, hh]) => [k, k, hh]), A.bajo, (v) => setP((Q) => { Q.armonia.bajo = v; }), { wildFrom: 4 }), da("bajo"), null, "armonia:bajo"),
+      row("BAJO: NOTAS POR TIEMPO", G.RATETXT[A.brate], chips("BAJO POR TIEMPO", [[1, "1"], [2, "2"], [4, "4"]], A.brate, (v) => setP((Q) => { Q.armonia.brate = v; })), da("brate"), null, "armonia:brate"),
+      row("TÓNICA (la tecla n)", G.NOTE[P.root], chips("TÓNICA (la tecla n)", G.NOTE.map((n, i) => [i, n]), P.root, (v) => setP((Q) => { Q.root = v; })), null, `Al aplicar: ROOT ${rootOf(P.root) >= 0 ? "+" : ""}${rootOf(P.root)} (PLAY y FREE tocan desde C4 más ROOT).`, "armonia:root"),
+      row("TEMPO", tout, trg, null, `Para escuchar (el emulador de ESCUCHAR corre a este tempo). Al aplicar manda el del proyecto: ${S.bpm} BPM.`, "armonia:bpm")]);
+  }
+  function mathCard() {
+    const s = cur(), P = s.params, F = G.FAMS[s.eng], fam = F.find((f) => f[0] === s.fam) || F[0];
+    const newOne = async (keep, how, avoid) => { let n = null; for (let k = 0; k < 4 && (!n || n.bad); k++) { n = makeMath(s.eng, P, rnd(), keep, how, avoid); await fit(n); } if (n.bad) { toast("No salió una que el BYTE tome: probá de nuevo", true); return; } pushSnap(n); remember(n); refresh(true); };
+    return el("section", { class: "gp-sec", "aria-label": "Familia", "data-sec": "familia" },
+      el("div", { class: "gp-sech" }, el("span", { class: "gp-tag" }, "FAMILIA"),
+        el("button", { type: "button", class: "gp-sbtn dice", "data-dice": "same", onclick: () => run(() => newOne({ __fam: s.fam }, "dado: otra de " + fam[1].toLowerCase())) }, die(3), "OTRA ASÍ"),
+        el("button", { type: "button", class: "gp-sbtn dice", "data-dice": "other", onclick: () => run(() => newOne({}, "dado: otra familia", [s.fam, ...S.recent[s.eng].slice(-2)])) }, die(6), "OTRA FAMILIA"),
+        el("button", { type: "button", class: "gp-sbtn", "aria-pressed": String(!!P.famLock), "data-lock": "familia", onclick: () => run(() => setMathP((Q) => { Q.famLock = !Q.famLock; })) }, P.famLock ? "FIJA" : "FIJAR")),
+      el("p", { class: "gp-help", style: "margin:-2px 0 6px" }, "Familias de verdad distintas, no variaciones de una. GENERAR elige entre las marcadas y no repite las últimas."),
+      row("FAMILIAS", `${P.fams.length} de ${F.length}`, el("div", { class: "gp-opts multi", role: "group", "aria-label": "Familias" }, F.map(([k, n, hh]) => el("button", { type: "button", title: hh, "aria-pressed": String(P.fams.includes(k)), "data-fam": k,
+        onclick: () => run(() => setMathP((Q) => { Q.fams = Q.fams.includes(k) ? (Q.fams.length > 1 ? Q.fams.filter((x) => x !== k) : Q.fams) : [...Q.fams, k]; })) }, n))), null, `Ahora: ${fam[1]} · ${fam[2]}.`, "familias"),
+      row("LÍMITE", "63: MATH USER", el("p", { class: "gp-help", style: "margin:0" }, "MATH USER toma hasta 63 caracteres: todo lo que sale de acá entra en el BYTE tal cual (y si es una del banco, va a su banco)."), null, null, "limite"),
+      row("NOTA DEL PREVIEW", ["C3", "C4", "C5"][(P.note || 0) + 1], chips("NOTA DEL PREVIEW", [[-1, "C3"], [0, "C4"], [1, "C5"]], P.note || 0, async (v) => { const c = cur(); c.params.note = v; persist(); refresh(true); }), null, s.eng === "BYTE" ? "En el BYTE la tecla decide la velocidad de t: una octava arriba, el doble de rápido (ritmo incluido)." : null, "nota"));
+  }
   function drawCtl() {
     const s = cur(), P = s.params;
-    const set = async (k, v) => { P[k] = v; await regenSame(); drawCtl(); };
+    $.ctlCard.hidden = false;
     if (G.isHand(s)) {
       $.ctlhint.textContent = "a mano";
       $.ctl.replaceChildren(el("p", { class: "gp-help" }, "Esta fórmula está escrita a mano: GENERAR vuelve a armar una con estas perillas, desde la última generada."),
@@ -539,40 +1019,12 @@ export function mountFunc(root, env) {
       return;
     }
     if (S.eng === "FUNC") {
-      $.ctlhint.textContent = "cada cambio rearma el programa";
-      $.ctl.replaceChildren(
-        grp(opt("ESTILO", P.style, G.FUNC_STYLE_NAMES.map((k) => [k, k]), async (v) => { P.style = v; P.parts = funcStyleParts(v); if (!funcStyleLens(v).includes(P.len)) P.len = funcStyleLens(v)[0]; await regenSame(); drawCtl(); }, `${FUNC_STYLE_HELP[P.style]}. Elegir un estilo prende sus partes.`)),
-        grp(el("div", { class: "gp-lab" }, el("b", {}, "PARTES"), el("output", {}, `${G.FUNC_PARTS.filter(([k]) => P.parts[k]).length} de 6`)),
-          el("div", { class: "gp-opts multi", role: "group", "aria-label": "Partes" }, G.FUNC_PARTS.map(([k, n]) => el("button", { type: "button", "aria-pressed": String(!!P.parts[k]), "data-opt": `PARTES:${k}`, onclick: () => run(async () => { P.parts[k] = !P.parts[k]; await regenSame(); drawCtl(); }) }, n))),
-          el("p", { class: "gp-help" }, "Las que van a estar. Las que fijaste en los términos no cambian aunque regeneres. El motor toma 64 instrucciones: si no entra, se saca una parte (te avisa).")),
-        grp(slider("TEMPO", P.bpm, 70, 170, 1, (v) => `${v} BPM`, async (v, end) => { P.bpm = v; if (end) await regenSame(); }, `Para escuchar (el emulador de ESCUCHAR corre a este tempo). Al aplicar manda el del proyecto: ${S.bpm} BPM.`),
-          opt("LARGO DE LA FRASE", P.len, [[16, "16 t · 4 comp"], [32, "32 t · 8 comp"], [64, "64 t · 16 comp"]], (v) => set("len", v))),
-        grp(opt("ESCALA", P.scale, Object.keys(G.SCALES).map((k) => [k, G.SCALE_NAME[k]]), (v) => set("scale", v), `Las tablas de notas salen de acá: ${G.SCALES[P.scale].map((x) => G.INTV[x]).join(", ")}.`),
-          opt("TÓNICA (la tecla n)", P.root, G.NOTE.map((n, i) => [i, n]), (v) => set("root", v), `Al aplicar: ROOT ${rootOf(P.root) >= 0 ? "+" : ""}${rootOf(P.root)} (PLAY y FREE tocan desde C4 más ROOT).`)),
-        grp(opt("RUN al aplicar", P.run, [[0, "TRIG"], [1, "PLAY"], [2, "FREE"]], async (v) => { P.run = v; persist(); drawCtl(); drawBar(); }, ["TRIG: corre desde cada nota (instrumentos, texturas).", "PLAY: sigue al transporte, una voz por pista: la pieza entera.", "FREE: corre sola, con su reloj."][P.run])));
-    } else if (S.eng === "BYTE") {
-      $.ctlhint.textContent = "t corre a 8 kHz en C4";
-      $.ctl.replaceChildren(
-        grp(slider("TAMAÑO", P.size, 1, 4, 1, (v) => ["", "1 · melodía", "2 · + bajo", "3 · + ritmo", "4 · + textura"][v], async (v, end) => { P.size = v; if (end) await regenSame(); }, "Cuántos términos que suenan.")),
-        grp(slider("CAOS", P.chaos, 0, 3, 1, (v) => ["0 · limpio", "1 · con giro", "2 · + textura", "3 · + bits"][v], async (v, end) => { P.chaos = v; if (end) await regenSame(); }, "Agrega un XOR lento que da vuelta todo, otra textura y una máscara de bits.")),
-        grp(slider("RITMO", P.rhythm, 9, 14, 1, (v) => `t>>${v} · ${G.msTxt(2 ** v)}`, async (v, end) => { P.rhythm = v; if (end) await regenSame(); }, "El reloj principal: cada cuánto cambia la nota. Los otros relojes salen de este (×4, ×8).")),
-        grp(opt("OCTAVA", P.oct, [[-1, "−1"], [0, "0"], [1, "+1"], [2, "+2"]], (v) => set("oct", v), "Multiplica la t de la melodía: t, t*2, t*4 o t>>1.")),
-        grp(el("div", { class: "gp-lab" }, el("b", {}, "OPERADORES PERMITIDOS"), el("output", {}, `${P.ops.length} de ${G.BYTE_OPS.length}`)),
-          el("div", { class: "gp-opts multi ops", role: "group", "aria-label": "Operadores" }, G.BYTE_OPS.map((o) => el("button", { type: "button", "aria-pressed": String(P.ops.includes(o)), title: G.OP_HELP[o], "data-opt": `OPS:${o}`,
-            onclick: () => run(async () => { P.ops = P.ops.includes(o) ? P.ops.filter((x) => x !== o) : [...P.ops, o]; await regenSame(); drawCtl(); }) }, o === "-" ? "−" : o))),
-          el("ul", { class: "gp-pieces" }, G.BYTE_OPS.filter((o) => P.ops.includes(o)).map((o) => el("li", {}, el("code", { style: "color:#ffc21a" }, o), el("span", {}, G.OP_HELP[o]))))),
-        grp(opt("NOTA DEL PREVIEW", P.note || 0, [[-1, "C3"], [0, "C4"], [1, "C5"]], (v) => set("note", v), "En el BYTE la tecla decide la velocidad de t: una octava arriba, el doble de rápido (ritmo incluido).")));
-    } else if (S.eng === "FLOAT") {
-      $.ctlhint.textContent = "sobre una nota sostenida";
-      $.ctl.replaceChildren(
-        grp(opt("OSCILADORES", P.osc, [[1, "1"], [2, "2"], [3, "3"]], (v) => set("osc", v), "Senos sumados; el 2 y el 3 se afinan con la escala.")),
-        grp(opt("FM", P.fm, [[0, "NO"], [1, "SUAVE"], [2, "CLARO"], [3, "FUERTE"], [4, "METAL"]], (v) => set("fm", v), "Un seno que empuja la fase del oscilador 1: el índice da los armónicos.")),
-        grp(opt("ENVOLVENTE", P.env, [["sostenida", "SOSTENIDA"], ["golpe", "GOLPE"], ["crece", "CRECE"], ["pulso", "PULSO"]], (v) => set("env", v)),
-          P.env !== "sostenida" ? slider("CICLO", P.envLen, 9, 14, 1, (v) => `${2 ** v} muestras · ${G.msTxt(2 ** v)}`, async (v, end) => { P.envLen = v; if (end) await regenSame(); }, "Cada cuánto se repite, hecha con t (la nota sostenida igual rearma).") : null),
-        grp(opt("ESCALA / INTERVALOS", P.scale, Object.keys(G.FLOAT_SCALES).map((k) => [k, k.toUpperCase()]), (v) => set("scale", v), G.FLOAT_SCALES[P.scale].map((x) => x[1]).join(" · "))),
-        grp(opt("LFO", P.lfo, [["ninguno", "NO"], ["fm", "→ FM"], ["vol", "→ VOLUMEN"]], (v) => set("lfo", v)),
-          P.lfo !== "ninguno" ? opt("VELOCIDAD", P.lfoRate, Object.keys(G.LFO_RATES).map((k) => [k, k.toUpperCase()]), (v) => set("lfoRate", v), G.LFO_RATES[P.lfoRate][1]) : null),
-        grp(opt("NOTA DEL PREVIEW", P.note || 0, [[-1, "C3"], [0, "C4"], [1, "C5"]], (v) => set("note", v))));
+      $.ctlhint.textContent = "un dado por fila y por sección";
+      $.ctl.replaceChildren(timbreCard(), ritmoCard(), melodiaCard(), armoniaCard(),
+        grp(opt("RUN al aplicar", P.run ?? 1, [[0, "TRIG"], [1, "PLAY"], [2, "FREE"]], async (v) => { cur().params.run = v; persist(); drawCtl(); drawBar(); }, ["TRIG: corre desde cada nota (instrumentos, texturas).", "PLAY: sigue al transporte, una voz por pista: la pieza entera.", "FREE: corre sola, con su reloj."][P.run ?? 1])));
+    } else if (S.eng === "BYTE" || S.eng === "FLOAT") {
+      $.ctlhint.textContent = S.eng === "BYTE" ? "t corre a 8 kHz en C4" : "sobre una nota sostenida";
+      $.ctl.replaceChildren(mathCard());
     } else if (S.eng === "WAVE") {
       $.ctlhint.textContent = "las perillas de WAVE, en vivo";
       const c = P.cfg, ed = (k, v, end = true) => { c[k] = v; G.ENGINES.WAVE.derive(s); persist(); refresh(false); if (end) drawCtl(); };
@@ -620,6 +1072,65 @@ export function mountFunc(root, env) {
     }
   }
 
+  // ------------------------------------------------------------------ the VARIAR / MORPH card and "10 seguidos"
+  function drawVm() {
+    if (!v2()) { $.vm.hidden = true; return; }
+    $.vm.hidden = false;
+    const s = cur(), M = morphOf(S.eng), handF = S.eng === "FUNC" && G.isHand(s);
+    const vo = el("output", { style: "font:14px 'DotGothic16', monospace; min-width:52px; text-align:right" }, `${S.vary} %`);
+    const vb = btn("gp-btn th", `VARIAR ${S.vary} %`, () => vary(), { style: "width:100%", "data-act": "vary", disabled: handF || null });
+    const vr = el("input", { type: "range", min: 0, max: 100, step: 5, value: S.vary, "aria-label": "Cuánto variar", "data-range": "VARIAR",
+      oninput: (e) => { S.vary = +e.target.value; vo.textContent = `${S.vary} %`; vb.textContent = `VARIAR ${S.vary} %`; }, onchange: () => persist() });
+    const desc = (x) => x ? (x.eng === "FUNC" ? `${GEN.sig(x.params).split("|")[0]} · ${GEN.PARTS.filter(([p]) => x.params.timbre[p].on).map(([p]) => p).join(" ")}` : G.isHand(x) ? "a mano" : G.ENGINES[x.eng].famOf(x)) : "vacío";
+    const slotEl = (k) => { const x = M[k]; return el("div", { class: "gp-slot" }, el("b", {}, k), el("span", {}, el("em", {}, desc(x)), x ? ` ${G.textOf(x).slice(0, 48)}…` : ""),
+      el("button", { type: "button", class: "gp-sbtn", "data-morph": k, disabled: handF || null, onclick: () => { M[k] = G.clone(cur()); M[k].id = newId(); M.m = 0; toast(`${k} ← la que suena`); drawVm(); } }, `${k} ← ESTA`)); };
+    const pc = Math.round((M.m || 0) * 100), mo = el("output", { style: "font:14px 'DotGothic16', monospace" }, `${pc} %`);
+    const mr = el("input", { type: "range", min: 0, max: 100, step: 1, value: pc, "aria-label": "Morph de A a B", "data-range": "MORPH", disabled: !(M.A && M.B) || null,
+      oninput: (e) => { mo.textContent = `${e.target.value} %`; morphAt(+e.target.value / 100, false); }, onchange: (e) => run(() => morphAt(+e.target.value / 100, true)) });
+    $.vm.replaceChildren(el("div", { class: "gp-h" }, el("span", { class: "gp-tag" }, "VARIAR"), el("span", { class: "gp-dim" }, "0–20 % matices · 40–70 % otra versión · 100 % casi otra")),
+      el("div", { class: "gp-caos" }, el("b", {}, "%"), vr, vo), vb,
+      el("div", { class: "gp-h", style: "margin-top:14px" }, el("span", { class: "gp-tag" }, "MORPH A–B"), mo),
+      el("div", { class: "gp-vm" }, slotEl("A"), slotEl("B"), el("div", { class: "gp-mrange" }, el("b", {}, "A"), mr, el("b", {}, "B")),
+        el("p", { class: "gp-help", style: "margin:0" }, S.eng === "FUNC" ? "Cada fila de las secciones viene de A o de B según dónde esté la perilla; los números (WILD, swing, CAOS) pasan por el medio." : "Si las dos tienen la misma forma, cada número va de A a B; si no, se cruzan sus términos (siempre dentro de los 63 caracteres).")));
+  }
+  function drawSpec(cv, spec) {
+    const w = cv.clientWidth || 100, hh = cv.clientHeight || 54, x = fitCanvas(cv, w, hh); x.fillStyle = "#05040a"; x.fillRect(0, 0, w, hh); if (!spec || !spec.length) return;
+    let mx = 1e-9; for (const c of spec) for (const v of c) mx = Math.max(mx, v);
+    const cw = w / spec.length, bh = hh / 48;
+    spec.forEach((col, i) => col.forEach((v, b) => { const a = Math.pow(v / mx, .45); if (a < .05) return; x.fillStyle = `rgba(255,194,26,${a.toFixed(3)})`; x.fillRect(i * cw, hh - (b + 1) * bh, Math.ceil(cw), Math.ceil(bh)); }));
+  }
+  const comma = (x) => String(x).replace(".", ",");
+  function drawTen() {
+    if (!v2()) { $.ten.hidden = true; return; }
+    $.ten.hidden = false;
+    const Tn = S.ten[S.eng];
+    $.ten.replaceChildren(el("div", { class: "gp-h" }, el("span", { class: "gp-tag ac" }, "10 SEGUIDOS"),
+      el("button", { type: "button", class: "gp-btn ol", "data-act": "ten", disabled: (Tn && Tn.running) || null, onclick: () => tenInARow().catch((e) => toast(`Error: ${e && e.message || e}`, true)) }, die(6), Tn && Tn.running ? ` generando ${Tn.items.length}/10…` : " PROBAR 10 GENERAR")),
+      el("p", { class: "gp-help", style: "margin-top:0" }, `La prueba de aceptación: 10 GENERAR seguidos, como el botón (con el CAOS y lo fijo de ahora), escuchados 3 s cada uno (fuera de línea, con la copia del fvm en JS). Distancia de 0 a 1: brillo (centroide espectral), golpes por segundo, notas que suenan, ruido y la familia de timbre. Claramente distintas: todas las parejas a ${comma(TH)} o más.`));
+    if (!Tn || !Tn.items.length) { $.ten.append(el("p", { class: "gp-dim" }, "Todavía no se probó en este motor.")); return; }
+    const grid = el("div", { class: "gp-ten" });
+    Tn.items.forEach((it, i) => {
+      const near = Tn.D ? Math.min(...Tn.D[i].filter((_, j) => j !== i)) : null, nj = Tn.D ? Tn.D[i].indexOf(near) : -1, cv = el("canvas", { "aria-hidden": "true" });
+      grid.append(el("button", { type: "button", class: "gp-tc" + (near != null && near < TH ? " near" : "") + (cur().id === it.s.id ? " cur" : ""), "data-ten": i,
+        onclick: () => run(async () => { const n = G.clone(it.s); await fit(n); if (n.bad) { toast("Esa no la toma el BYTE", true); return; } pushSnap(n); refresh(true); if (!S.playing && S.on) await togglePlay(); }) },
+        el("div", { class: "tn" }, el("b", {}, `#${i + 1}`), el("span", {}, it.f.fam)), cv,
+        el("dl", {}, el("dt", {}, "brillo"), el("dd", {}, `${Math.round(it.f.centroid)} Hz`), el("dt", {}, "golpes"), el("dd", {}, `${comma(it.f.onsets.toFixed(1))}/s`),
+          el("dt", {}, "notas"), el("dd", {}, it.f.pcs.length ? it.f.pcs.map((k) => G.NOTE[k]).join(" ") : "—"),
+          el("dt", {}, "parecida"), el("dd", {}, near == null ? "…" : `#${nj + 1} a ${comma(near.toFixed(2))}`))));
+      requestAnimationFrame(() => drawSpec(cv, it.f.spec));
+    });
+    $.ten.append(grid);
+    if (Tn.D) {
+      const pairs = []; for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) pairs.push(Tn.D[i][j]);
+      const mn = Math.min(...pairs), bad = pairs.filter((d) => d < TH).length, mean = pairs.reduce((a, b) => a + b, 0) / pairs.length, fams = new Set(Tn.items.map((x) => x.f.fam)).size;
+      $.ten.append(el("p", { class: "gp-verdict" + (bad ? " bad" : ""), "data-verdict": bad ? "bad" : "ok" }, bad ? `${bad} de 45 parejas quedaron cerca (menos de ${comma(TH)}). La más parecida a ${comma(mn.toFixed(2))}.` : `Las 10 son claramente distintas: la pareja más parecida está a ${comma(mn.toFixed(2))} (media ${comma(mean.toFixed(2))}), ${fams} familias de timbre distintas.`));
+      const mx = el("div", { class: "gp-matrix", role: "img", "aria-label": "Distancias entre las 10" }, el("span", {}));
+      for (let j = 0; j < 10; j++) mx.append(el("span", {}, String(j + 1)));
+      for (let i = 0; i < 10; i++) { mx.append(el("span", {}, String(i + 1))); for (let j = 0; j < 10; j++) { const d = Tn.D[i][j], a = i === j ? 0 : Math.min(1, d); mx.append(el("i", { title: i === j ? "" : `#${i + 1} y #${j + 1}: ${d.toFixed(2)}`, style: `background:${i === j ? "transparent" : d < TH ? "#ff5468" : `color-mix(in srgb, #ffc21a ${Math.round(15 + a * 85)}%, #120f1a)`}` })); } }
+      $.ten.append(el("div", { class: "gp-h", style: "margin-top:10px;margin-bottom:0" }, el("span", { class: "gp-dim" }, "Distancias (más claro, más distinto; rojo: cerca)")), mx);
+    }
+  }
+
   // ------------------------------------------------------------------ favorites, the header, the bar
   function drawHist() {
     const hh = H(), s = cur();
@@ -635,7 +1146,7 @@ export function mountFunc(root, env) {
     const s = cur(), i = S.favs.findIndex((f) => f.id === s.id);
     if (i >= 0) { S.favs.splice(i, 1); toast("Sacado de favoritos"); }
     else { const n = S.favs.filter((f) => f.eng === S.eng).length + 1;
-      const name = S.eng === "FUNC" ? `${s.params.style} ${n}` : S.eng === "DRUM" ? `${s.params.pad} ${n}` : S.eng === "WAVE" ? `${G.WAVE_NAMES[s.params.cfg.A]}/${G.WAVE_NAMES[s.params.cfg.B]}` : `${S.eng} ${n}`;
+      const name = G.isHand(s) ? `A MANO ${n}` : v2() ? `${E().famOf(s)} ${n}` : S.eng === "DRUM" ? `${s.params.pad} ${n}` : `${G.WAVE_NAMES[s.params.cfg.A]}/${G.WAVE_NAMES[s.params.cfg.B]}`;
       S.favs.unshift({ id: s.id, eng: S.eng, name, text: G.textOf(s), snap: G.clone(s) }); toast(`★ ${name} en favoritos`); }
     persist(); drawHist();
   }
@@ -768,7 +1279,7 @@ export function mountFunc(root, env) {
     if (!S.on || !env.edSide) { toast("GUARDAR necesita el emulador prendido.", true); return; }
     const side = S.side || (S.side = env.edSide());
     const s = cur(), proj = S.eng === "FUNC" || S.eng === "DRUM";
-    const name0 = (S.eng === "FUNC" ? s.params.style || "FUNC" : S.eng === "DRUM" ? `KIT ${s.params.pad}` : S.eng === "WAVE" ? `${G.WAVE_NAMES[s.params.cfg.A]} ${G.WAVE_NAMES[s.params.cfg.B]}` : `${S.eng} GEN`).slice(0, 12);
+    const name0 = (S.eng === "FUNC" ? (G.isHand(s) ? "FUNC" : `${E().famOf(s)} GEN`) : S.eng === "DRUM" ? `KIT ${s.params.pad}` : S.eng === "WAVE" ? `${G.WAVE_NAMES[s.params.cfg.A]} ${G.WAVE_NAMES[s.params.cfg.B]}` : `${S.eng} GEN`).slice(0, 12);
     const inp = el("input", { type: "text", value: name0, maxlength: "12", "aria-label": proj ? "Nombre del proyecto" : "Nombre del preset", autocapitalize: "characters", autocomplete: "off", spellcheck: "false", "data-name": "" });
     let list = [], slot = 0;
     if (proj) {
@@ -826,8 +1337,12 @@ export function mountFunc(root, env) {
   function refresh(all) {
     const s = cur(), ms = msOf();
     for (const k of Object.keys(ms)) if (!s.terms.some((t) => t.slot === k)) delete ms[k];
+    $.caosRow.hidden = !v2();
+    if (v2()) { const cv = G.isHand(s) ? 30 : s.params.caos ?? 30; $.caos.value = cv; $.caosOut.textContent = caosTxt(cv); }
+    $.gen.replaceChildren(el("span", {}, die(5), "GENERAR"), el("small", {}, S.eng === "FUNC" ? "dado en todo lo suelto" : v2() ? "otra familia o la misma" : "con estas perillas"));
+    $.sGen.replaceChildren(die(5) || "", "GENERAR");
     drawFormula(); drawTerms(); drawHist(); drawBar();
-    if (all) drawCtl(); else if (S.eng === "WAVE") requestAnimationFrame(drawTable3d);
+    if (all) { drawCtl(); drawVm(); drawTen(); } else if (S.eng === "WAVE") requestAnimationFrame(drawTable3d);
     previewSoon();
     scopeLoop();
   }
@@ -863,5 +1378,7 @@ export function mountFunc(root, env) {
     refresh: () => run(async () => { await loadParts(); refresh(false); }),
     state: S,
     cur,
+    /* (tests) what the buttons do, awaited: the "10 seguidos" check, MORPH at a point, VARIAR */
+    tenInARow, morphAt: (m) => run(() => morphAt(m, true)), morphOf,
   };
 }
