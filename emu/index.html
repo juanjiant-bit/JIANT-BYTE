@@ -104,6 +104,8 @@ footer small { font-size: 11px; opacity: .8; }
   --pm-line:rgba(167,123,255,.32); --pm-hud:#ffc21a; --pm-acc:#ffc21a; --pm-sel:#a77bff; --pm-ok:#39ff6a; --pm-bad:#ff5468; --pm-on:#000;
   --pm-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace; --pm-display:"DotGothic16", "IBM Plex Mono", monospace; }
 #xfer fieldset label:has(input[value="preset"]) { display:none; }
+/* (generator panel) the formula generator wider than the other panels: two columns on a wide screen */
+#func-editor { max-width:100%; }
 /*SKIN-END*/
 </style>
 </head>
@@ -125,7 +127,7 @@ footer small { font-size: 11px; opacity: .8; }
 </p>
 
 <details class="stems" id="func-editor">
-  <summary>FUNC · compose music from equations</summary>
+  <summary>FUNC · GENERADOR: fórmulas para FUNC, MATH, WAVE y DRUM-W</summary>
 </details>
 <details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
 <details class="stems" id="pm"><summary>Project manager</summary></details>
@@ -148,7 +150,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.1b9 · <a href="build.json">af8f2ef</a></small><br>
+  <small class="version">BYTE v1.1b9 · <a href="build.json">1495526</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a></nav>
@@ -587,7 +589,7 @@ const lazyPanel = (box, load) => {
   return { attach: () => p?.then((x) => x?.attach(node)) };
 };
 /* (func panel) the worklet's formula messages (worklet.js: func-get, formula-*, formulas), each answered by its id */
-const ASKED = new Set(["func-result", "formulas", "formula-check", "formula-gen", "preview"]);
+const ASKED = new Set(["func-result", "formulas", "formula-check", "formula-gen", "preview", "gen-parts", "gen-apply", "gen-preview"]);
 const askWait = new Map(); let askId = 0;
 function askPort(port, m) {
   return new Promise((res, rej) => {
@@ -638,8 +640,10 @@ const panels = [
     transport: (on) => window.jiantEmu.gen(4, on ? 1 : 0),
     onPlay: (f) => { playListeners.add(f); if (lastPlay) f(lastPlay); return () => playListeners.delete(f); },
   }))),
-  lazyPanel(document.getElementById("func-editor"), () => import("./func-ui.js").then((ui) => {
-    const f = ui.mountFunc(document.getElementById("func-editor"), { ask, preview });
+  lazyPanel(document.getElementById("func-editor"), () => Promise.all([import("./func-ui.js"), import("./transfer.js")]).then(([ui, X]) => {
+    const emuSide = X.emuSideFromPort;
+    const f = ui.mountFunc(document.getElementById("func-editor"), { ask, preview,
+      edSide: () => { const ch = new MessageChannel(); node.port.postMessage({ type: "edport", port: ch.port2 }, [ch.port2]); return emuSide(ch.port1); } });
     return { attach: () => f.attach() };
   })),
   lazyPanel(document.getElementById("pm"), () => Promise.all([import("./pm-ui.js"), import("./pm-byte.js")]).then(([ui, b]) => ui.mountPM(document.getElementById("pm"), b.byteAdapter))),
