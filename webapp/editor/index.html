@@ -662,6 +662,7 @@ const parse = {
     o.syncCaps = 0;                               /* live sync: bit 0 WATCH while on keeps pending pushes, bit 1 no RELOAD */
     o.ratchet = 0;                                /* a step's ratchet (STEP_SET's byte after the chance), 0 = none */
     o.laneModes = 0;                              /* (JIANT 0.8.5) a step's DRUM lane modes (7: none x2 x4 x8 SHORT GHOST FLAM) */
+    o.studio = 0;                                 /* (1.6) INFO 44 01 caps: 0 = none */
     /* the tags after the backup's (editor.c ED_INFO): tag, version, value; 'F' (FM6 patches, 4 bytes), 'P' and 'V' of
        a firmware that had FM6 are stepped over (JIANT BYTE has none), as is 'C' 02 major minor */
     if (o.motionMax) for (let k = trailer[8] === 0x42 ? 11 : 8; k + 2 < trailer.length;) {
@@ -669,6 +670,8 @@ const parse = {
       if (tag === 0x53 && trailer[k + 1] === 1) o.syncCaps = val & 3;
       else if (tag === 0x52 && trailer[k + 1] === 1 && o.syncCaps) o.ratchet = val;   /* RATCH: max hits (after the sync tag) */
       else if (tag === 0x4F && trailer[k + 1] === 1) o.laneModes = val;               /* (0.8.5) 'O': the steps' lane modes */
+      else if (tag === 0x44 && trailer[k + 1] === 1) o.studio = val;                  /* (1.6) 'D': JIANT Studio's additions; bit 4
+                                                     the special ids (DESC 2, TRACK_PARAM 64 + track: OTT, GATE, EQ, TAPE ..) */
       k += tag === 0x46 || tag === 0x43 ? 4 : 3;
     }
     /* (JIANT 0.8.5) 'Y' 1 n, the last tag: LYRIC (cmd 39), a track's lyric of at most n bytes; 0 = none */
@@ -1528,6 +1531,17 @@ const BYTE_FORM_PAGES = [];
 const BYTE_ENGSEL = ["ANALOG", "-", "PHASE", "MATH", "-", "VOICE", "-", "WHEEL", "STRING", "-", "DRUM", "WEST", "FM6", "ADD", "ANIMAL", "EXT", "FORM", "HIVE", "FUNC"];
 const BYTE_IDS = {"P_ED_FLT": 5, "P_LRATE": 9, "P_LWAVE": 10, "P_LD_PIT": 13, "P_LD_FLT": 14, "P_DIST": 33, "P_VOICE": 37, "P_TVEL": 80, "P_LRTRG": 61, "P_DKEYMODE": 61, "V_LEGATO": 2, "V_POLY": 0, "PT_BASS": 1};
 const BYTE_TRK_DEF = [[13, 0, 0], [10, 5, 0], [13, 4, 0], [3, 3, 0], [13, 2, 0], [3, 0, 0]];
+/* (v1.1b9) the device's EDIT pages, each engine's (ui_lens.c CE_SYN / CE_DRM, ui.c page_visible: at its first preset),
+   and FX's (CE_FX): [group, page, scope (0 the track's, 1 global), four ids: a parameter, 128 + w a special id
+   (TRACK_PARAM / DESC 2, INFO 44 bit 4), -1 none the protocol reaches] */
+const BYTE_EDIT_PAGES = {
+  10: [["PLAY", "PLAY", 0, [-1, -1, -1, -1]], ["PAD", "WAVE", 0, [-1, -1, -1, -1]], ["PAD", "SHAPE", 0, [-1, -1, -1, -1]], ["PAD", "MOVE", 0, [-1, -1, -1, -1]], ["PAD", "BODY", 0, [-1, -1, -1, -1]], ["PAD", "NOISE", 0, [-1, -1, -1, -1]], ["KIT", "COLOR", 0, [-1, -1, -1, -1]], ["KIT", "MIX", 0, [-1, -1, -1, -1]]],
+  13: [["SOUND", "WAVE", 0, [115, 116, 117, 118]], ["SOUND", "OSC B", 0, [119, 120, 121, 122]], ["SOUND", "UNISON", 0, [71, 74, 61, 121]], ["SOUND", "FRAMES", 0, [75, 94, 78, -1]], ["SOUND", "WSEQ", 0, [-1, -1, 93, 95]], ["TONE", "FILTER", 0, [112, 113, 114, 83]], ["TONE", "TONE", 0, [85, 238, 239, -1]], ["FOCUS", "FOCUS", 0, [-1, -1, -1, -1]], ["PLAY", "PLAY", 0, [37, 38, 44, 80]], ["PLAY", "MORE", 0, [-1, -1, -1, 68]]],
+  3: [["SOUND", "FORMULA", 0, [115, 116, 117, 118]], ["SOUND", "MOTION", 0, [119, 120, 121, 122]], ["TONE", "FILTER", 0, [112, 113, 114, 83]], ["TONE", "TONE", 0, [85, 238, 239, -1]], ["FOCUS", "FOCUS", 0, [-1, -1, -1, -1]], ["PLAY", "PLAY", 0, [37, 38, 44, 80]], ["PLAY", "MORE", 0, [61, 41, 44, 68]]],
+  18: [["SOUND", "RECIPE", 0, [122, 115, 121, -1]], ["SOUND", "KNOBS", 0, [117, 118, 119, 120]], ["SOUND", "GROOVE", 0, [71, 78, 65, 74]], ["SOUND", "LAYERS", 0, [75, -1, -1, -1]], ["SOUND", "LAYER B", 0, [-1, -1, -1, -1]], ["SOUND", "MOTION", 0, [-1, -1, -1, -1]], ["TONE", "FILTER", 0, [112, 113, 114, 83]], ["TONE", "TONE", 0, [85, 238, 239, -1]], ["FOCUS", "FOCUS", 0, [-1, -1, -1, -1]], ["PLAY", "PLAY", 0, [37, 38, 44, 80]], ["PLAY", "MORE", 0, [61, 41, 44, 68]]],
+  17: [["SOUND", "STRING", 0, [115, 120, 118, 122]], ["SOUND", "TOUCH", 0, [74, 119, 121, 61]], ["SOUND", "COLONY", 0, [71, 116, 117, 75]], ["SOUND", "MOTION", 0, [9, 15, 14, 5]], ["TONE", "FILTER", 0, [112, 113, 114, 83]], ["TONE", "TONE", 0, [85, 238, 239, -1]], ["FOCUS", "FOCUS", 0, [-1, -1, -1, -1]], ["PLAY", "PLAY", 0, [37, 38, 44, 80]], ["PLAY", "MORE", 0, [-1, -1, -1, 68]]],
+};
+const BYTE_FX_PAGES = [["TRACK", "SENDS", 0, [33, 34, 35, 36]], ["TRACK", "DIST", 0, [91, 92, 237, 33]], ["TRACK", "AUTO PAN", 0, [45, 46, 48, 47]], ["TRACK", "OTT", 0, [208, 209, 210, 211]], ["BUSES", "BUSES", 1, [7, 8, 11, 40]], ["DELAY", "DELAY", 1, [4, 5, 6, 7]], ["DELAY", "DELAY 2", 1, [28, 34, 35, 66]], ["DELAY", "DELAY 3", 1, [67, 68, 71, 72]], ["REVERB", "REVERB", 1, [24, 8, 9, 31]], ["REVERB", "REVERB 2", 1, [29, 30, 32, 33]], ["REVERB", "GATE", 1, [212, 213, -1, -1]], ["CHORUS", "CHORUS", 1, [10, 11, 27, 228]], ["SLICER", "SLICER", 1, [37, 38, 39, 40]], ["SLICER", "SLICER IN", 1, [41, 42, 43, 44]], ["SLICER", "SLICER IN2", 1, [45, 46, 47, -1]], ["SLICER", "SL PITCH", 1, [-1, -1, 48, 49]], ["MASTER", "MASTER", 1, [21, 25, 26, 13]], ["MASTER", "TAPE", 1, [248, 249, -1, -1]], ["MASTER", "EQ", 1, [224, 225, 226, 227]]];
 /*BYTE-ENGINES-END*/
 function makeMockDevice(opt = {}) {
   const NDTIME = ["1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/2", "1/1", "2BAR", "4BAR", "5ms", "6ms", "7ms", "8ms", "9ms", "10ms", "11ms", "12ms", "13ms", "15ms", "17ms", "19ms", "21ms", "24ms", "27ms", "31ms", "35ms", "39ms", "44ms", "50ms", "56ms", "64ms", "72ms", "81ms", "91ms", "103ms", "116ms", "131ms", "148ms", "167ms", "189ms", "213ms", "241ms", "272ms", "307ms", "346ms", "391ms", "441ms", "498ms", "562ms", "634ms", "716ms", "808ms", "912ms", "1.03s", "1.16s", "1.31s", "1.48s", "1.67s", "1.89s", "2.13s", "2.40s", "2.71s", "2.95s", "1/8D", "1/16D", "1/4D"];   /* (JIANT 0.4) the delay's TIME: the divisions, then free times (0.8.4: to 2.95 s) */
@@ -2565,6 +2579,7 @@ function beginBusy() {
 }
 function resetBusy() { busyEpoch++; busy = 0; }
 let dragging = null;   /* key of the slider being dragged */
+let dragEl = null;     /* .. and the slider itself (a parameter on two pages: the one under the pointer) */
 let wantConnected = false;
 const ctl = new Map(); /* key "s:id" -> {input, out, desc, scope, id, row} */
 const sets = new Map(); /* key -> {last: time of the user's last change, sent: the value last requested} */
@@ -2595,6 +2610,8 @@ const LAYOUT = (pe0) => [
     ...(pe0 >= 112 ? [["STEP MOD", 0, [93, 95, 94]], ...[0, 1, 2, 3].map((k) => [`STEPS ${4 * k + 1}-${4 * k + 4}`, 0,
       [96 + 4 * k, 97 + 4 * k, 98 + 4 * k, 99 + 4 * k]])] : [])] },   /* (JIANT) the modulation sequence: LEN DIV SLEW, its 16 levels */
   ...(pe0 >= 61 ? [{ t: "MATRIX", mod: 49 }] : []),   /* the matrix: P_M1SRC 49 .. P_M4AMT 60, one row per slot */
+  devicePages(dev && dev.dump && BYTE_EDIT_PAGES[dev.dump.engine]) ? { t: "EDIT", engine: true, named: true,
+    pages: devicePages(BYTE_EDIT_PAGES[dev.dump.engine]) } :   /* (v1.1b9) the engine's pages as the device shows them */
   { t: "EDIT", engine: true, pages: [["EDIT 1", 0, [pe0, pe0 + 1, pe0 + 2, pe0 + 3]], ["EDIT 2", 0, [pe0 + 4, pe0 + 5, pe0 + 6, pe0 + 7]],
     ...(pe0 >= 91 && isDrumName(engName()) ? [["LANES", 0, P_LANES.slice(0, 4)], ["LANES 2", 0, P_LANES.slice(4)]] : [])] },   /* lane levels 83..90 */
   ...(engName() === "FORM" ? [{ t: "FORM", pages: BYTE_FORM_PAGES.map(([title, ids]) => [title, 0, ids]) }] : []),   /* (JIANT BYTE)
@@ -2606,6 +2623,7 @@ const LAYOUT = (pe0) => [
   { t: "VOICES", pages: [["LEVEL", 0, [0]], ["VOICES", 0, [37, 38, 41, 42]],   /* (V10.7.33: VOICES, the device's EDIT > VOICES; PLAY before, VOICE before it) */   /* (JIANT 0.4: no VOICE 2: PAN on MIXER, MUTE there and GLO) */
     ...(dev && dev.pdesc && dev.pdesc[80] && dev.pdesc[80].label === "VEL" ? [["VEL", 0, [80]]] : [])] },   /* (after V10.7.2) the sound's
                                                     velocity amount (P_TVEL 80), where the device names it so */
+  byteDevice() ? { t: "FX", pages: byteFxPages() } :   /* (v1.1b9) FX's pages as the device shows them (OTT, GATE, TAPE, EQ ..) */
   { t: "FX", pages: [["SENDS", 0, pe0 >= 112 ? [34, 35, 36] : [33, 34, 35, 36]],   /* (codex/coherence: the sends; DIST its page) */ ["MASTER", 1, [21, 25, 26, 13]], ...(dev && dev.gdesc && dev.gdesc[17] && dev.gdesc[17].label === "DJ FILT" ? [["DJ FILTER", 1, [17]]] : []),   /* (0.9.1, as the device names it) */ ...(pe0 >= 112 ? [["DIST", 0, [33, 91, 92]]] : []), ...(dev && dev.info && dev.info.gcount >= 66 ? [["AUTO PAN", 0, [45, 46, 48, 47]], ["SLICER", 1, [37, 38, 39, 40]], ["SLICER IN", 1, [41, 42, 43, 44]],
       ["SLICER IN2", 1, [45, 46, 47]], ["SL PITCH", 1, [48, 49]], ...[0, 1, 2, 3].map((k) => [`PITCH ${4 * k + 1}-${4 * k + 4}`, 1,
       [50 + 4 * k, 51 + 4 * k, 52 + 4 * k, 53 + 4 * k]])] : [["SLICER", 0, [45, 46, 47, 48]]]),   /* (0.6.3: one, on a bus) */
@@ -2618,6 +2636,50 @@ const LAYOUT = (pe0) => [
   { t: "SEQ PATTERN", tab: "seqgroups", pages: [["PATTERN", 0, [29, 30, 31, 32]], ...(pe0 >= 83 ? [["STRETCH · TRACK", 0, P_SHIFT]] : [])] },   /* ROTATE PITCH 81, 82 (SHIFT until 0.6.91) */
   { t: "GLOBAL", tab: "setgroups", pages: [["GLOBAL", 1, [0, 1, 2, 3]], ["SYSTEM", 1, [14]]] },   /* G_ROUTE: MIDI IN */
 ];
+/* (v1.1b9) the device's own pages (generated: BYTE_EDIT_PAGES, BYTE_FX_PAGES) for a JIANT BYTE of these tables: each id
+   as [scope, id] (128 + w: the special id w, scope 2, where INFO 44 bit 4 offers it); a page without one is left out,
+   and an engine whose pages hold none (DRUM-W's kit: no command reaches it) keeps EDIT 1 / EDIT 2 */
+const SPECIAL = 2;
+const byteDevice = (d = dev) => !!d && !!d.info && isByteNames(d.info.engines) && d.info.pcount === BYTE_LAYOUT.pcount &&
+  d.info.pe0 === BYTE_LAYOUT.pe0 && d.info.gcount === BYTE_LAYOUT.gcount;
+const hasSpecial = (d = dev) => byteDevice(d) && !!(d.info.studio & 16);
+function devicePages(pages) {
+  if (!pages || !byteDevice()) return null;
+  const out = pages.map(([, title, s, ids]) => [title, s, ids.filter((id) => id >= 0 && (id < 128 || hasSpecial()))
+    .map((id) => (id >= 128 ? [SPECIAL, id - 128] : [s, id]))]).filter(([, , ids]) => ids.length);
+  return out.length ? out : null;
+}
+function byteFxPages() {
+  const out = [];
+  for (const pg of devicePages(BYTE_FX_PAGES) || []) {
+    if (pg[0] === "SL PITCH")                       /* the slicer's pitch steps all (the device's KNOB 1 picks one) */
+      out.push(pg, ...[0, 1, 2, 3].map((k) => [`PITCH ${4 * k + 1}-${4 * k + 4}`, 1, [50 + 4 * k, 51 + 4 * k, 52 + 4 * k, 53 + 4 * k]]));
+    else out.push(pg);
+    if (pg[0] === "MASTER" && dev.gdesc[17] && dev.gdesc[17].label === "DJ FILT") out.push(["DJ FILTER", 1, [17]]);   /* (GLO > MIXER's) */
+  }
+  return out;
+}
+/* the special ids those pages show (DESC 2 once; their values with TRACK_PARAM 64 + the selected track) */
+function specialIds() {
+  const ids = new Set();
+  for (const pages of [...Object.values(BYTE_EDIT_PAGES), BYTE_FX_PAGES])
+    for (const [, , , a] of pages) for (const id of a) if (id >= 128) ids.add(id - 128);
+  return [...ids].sort((a, b) => a - b);
+}
+/* the track parameters whose meaning an engine's pages change (track_desc): read again with the engine */
+const engineParamIds = () => [...new Set(Object.values(BYTE_EDIT_PAGES).flatMap((pages) => pages.flatMap(([, , , a]) => a)))]
+  .filter((id) => id >= 0 && id < 128);
+async function readSpecials(d = dev) {
+  if (!hasSpecial(d)) return;
+  for (const w of Object.keys(d.sdesc).map(Number)) {
+    if (!d.sdesc[w] || touched(key(SPECIAL, w))) continue;
+    const r = parse[CMD.TRACK_PARAM](await sessionRequest(d, req.trackParam(64 + (d.sel || 0), w), { key: key(SPECIAL, w) }));
+    d.sval[w] = r.value;
+    if (d === dev) showValue(key(SPECIAL, w), r.value, false);
+  }
+}
+const descOf = (s, id) => (s === SPECIAL ? dev.sdesc[id] : s ? dev.gdesc[id] : dev.pdesc[id]);
+const valsOf = (s, d = dev) => (s === SPECIAL ? d.sval : s ? d.dump.g : d.dump.p);
 /* globals that are actions or placeholders on the device: buttons instead, or hidden */
 const G_SKIP = new Set(["SLOT", "NAME", "LOAD", "SAVE", "ENG", "SET", "CLRSQ", "INIT", "MIDI", "SYNC", "CPU", "CLK"]);
 const key = (s, id) => s + ":" + id;
@@ -2683,7 +2745,7 @@ async function connect() {
       onUnknown: f => console.debug("ignored reply", f), onTimeout: () => sayK("noreply"),
       onPush: f => onPush(f), onGap: () => { rewatch = true; },
     }, {input: $("midiinput").value, output: $("midioutput").value});
-    dev = { ...opened, pdesc: [], gdesc: [], names: [], dump: null, steps: [], slotUsed: [null, null, null, null],
+    dev = { ...opened, pdesc: [], gdesc: [], sdesc: {}, sval: {}, names: [], dump: null, steps: [], slotUsed: [null, null, null, null],
       keys: null, watch: false, bank: null };
     connectedDevice = dev;
     setLabel($("connect"), t("disconnect"));
@@ -2769,6 +2831,8 @@ async function load(d) {
     const total = d.info.pcount + d.info.gcount;
     for (let i = 0; i < d.info.pcount; i++) { sayK("reading", `${i + 1}/${total}`); d.pdesc[i] = await getDescOrNull(0, i, d); }
     for (let i = 0; i < d.info.gcount; i++) { sayK("reading", `${d.info.pcount + i + 1}/${total}`); d.gdesc[i] = await getDescOrNull(1, i, d); }
+    d.sdesc = {}; d.sval = {};                       /* (v1.1b9) the special ids the device's pages show (OTT, GATE, EQ, TAPE ..) */
+    if (hasSpecial(d)) for (const w of specialIds()) d.sdesc[w] = await getDescOrNull(2, w, d);
     d.titles = [];
     for (let e = 0; e < d.info.nengines; e++) {
       const r = parse[CMD.NAMES](await sessionRequest(d, req.names(e)));
@@ -2784,6 +2848,7 @@ async function load(d) {
     assertSession(d);
     if (d.info.ntrk) d.sel = parse[CMD.TRACK](await sessionRequest(d, req.track())).sel;   /* v3: the selected track */
     d.dump = await getDump(d);
+    await readSpecials(d);
     if (d.info.chainRows) d.song = parse[CMD.SONG](await sessionRequest(d, req.song()));
     buildUI();
     renderPanels();
@@ -2821,6 +2886,8 @@ async function rereadEngineDesc(d = dev) {
   for (let i = 0; i < 8 && pe0 + i < d.info.pcount; i++) d.pdesc[pe0 + i] = await getDescOrNull(0, pe0 + i, d);
   /* Shared slots change meaning with the selected engine: DRUM KEY MAP / LOFI RTRG (61), and DRUM IMAGE (74). */
   for (const i of [61, 74]) if (i < pe0 && i < d.info.pcount) d.pdesc[i] = await getDescOrNull(0, i, d);
+  if (byteDevice(d)) for (const i of engineParamIds()) if (i < pe0 && i !== 61 && i !== 74) d.pdesc[i] = await getDescOrNull(0, i, d);   /* (v1.1b9:
+                                                     the slots an engine's pages name its own: HIVE's TUNE TIME STRIKE HOLD, FUNC's GROOVE ..) */
   for (let i = 0; i < pe0; i++) if (/^(?:DEST|DST)\d$/.test(d.pdesc[i]?.label || "")) d.pdesc[i] = await getDescOrNull(0, i, d);
   if (d.built !== d.dump.engine || JSON.stringify(d.pdesc) !== before) buildGroups();
 }
@@ -2945,12 +3012,12 @@ function buildGroups() {
         continue;
       }
       /* (BYTE 0.17) FUNC's pages as the device has them: RECIPE FORM RUN ROOT, KNOBS A B C D (its WAVE fixed, not shown) */
-      const pages = g.engine && info.engines[dev.dump.engine] === "FUNC" ? [["EDIT 1", 0, [info.pe0 + 7, info.pe0, info.pe0 + 6]],
+      const pages = g.engine && !g.named && info.engines[dev.dump.engine] === "FUNC" ? [["EDIT 1", 0, [info.pe0 + 7, info.pe0, info.pe0 + 6]],
         ["EDIT 2", 0, [info.pe0 + 2, info.pe0 + 3, info.pe0 + 4, info.pe0 + 5]]] : g.pages;
       for (const [title, s, ids] of pages) {
-        const rows = ids.map((id) => paramRow(s, id)).filter(Boolean);
+        const rows = ids.map((id) => (Array.isArray(id) ? paramRow(id[0], id[1]) : paramRow(s, id))).filter(Boolean);
         if (!rows.length) continue;
-        const tt = g.engine && (dev.titles[dev.dump.engine] || [])[pages.findIndex((x) => x[0] === title)];
+        const tt = g.engine && !g.named && (dev.titles[dev.dump.engine] || [])[pages.findIndex((x) => x[0] === title)];
         if (pages.length > 1) div.append(el("h3", { ic: PAGE_IC[tt || title], text: tt || title }));
         div.append(...rows);
       }
@@ -2970,7 +3037,7 @@ function buildGroups() {
 }
 
 function paramRow(s, id) {
-  const d = s ? dev.gdesc[id] : dev.pdesc[id];
+  const d = descOf(s, id);
   if (!visible(d) || (s === 1 && G_SKIP.has(d.label))) return null;
   if (!s && d.label === "PHASE" && d.min === -1 && d.fmt === F.INT) return lfoModeRows(id, d);
   const k = key(s, id);
@@ -2991,7 +3058,7 @@ function paramRow(s, id) {
     input.addEventListener("change", () => userSet(s, id, +input.value, true));
   } else {
     input = el("input", { type: "range", min: d.min, max: d.max, step: 1 });
-    input.addEventListener("pointerdown", () => { dragging = k; });
+    input.addEventListener("pointerdown", () => { dragging = k; dragEl = input; });
     input.addEventListener("input", () => userSet(s, id, +input.value, false));
     input.addEventListener("change", () => userSet(s, id, +input.value, true));
     input.addEventListener("dblclick", () => { input.value = d.def; userSet(s, id, d.def, true); });
@@ -3018,8 +3085,8 @@ function paramRow(s, id) {
   input.title = d.label;
   const out = el("span", { class: "v" });
   const row = el("div", { class: "row" }, el("span", { text: d.label }), input, out);
-  ctl.set(k, { input, out, desc: d, scope: s, id, row });
-  showValue(k, s ? dev.dump.g[id] : dev.dump.p[id], true);
+  addCtl(k, { input, out, desc: d, scope: s, id, row });
+  showValue(k, valsOf(s)[id], true);
   return row;
 }
 
@@ -3040,7 +3107,7 @@ function lfoModeRows(id, d) {
     if (force || !touched(k)) ph.value = String(c.mem);
   };
   mode.addEventListener("change", () => userSet(0, id, +mode.value ? -1 : c.mem, true));
-  ph.addEventListener("pointerdown", () => { dragging = k; });
+  ph.addEventListener("pointerdown", () => { dragging = k; dragEl = ph; });
   ph.addEventListener("input", () => userSet(0, id, +ph.value, false));
   ph.addEventListener("change", () => userSet(0, id, +ph.value, true));
   mode.title = "MODE";
@@ -3048,39 +3115,52 @@ function lfoModeRows(id, d) {
   const rows = [el("div", { class: "row" }, el("span", { text: "MODE" }), mode, mout),
     el("div", { class: "row" }, el("span", { text: "PHASE" }), ph, out)];
   c.row = rows[1];
-  ctl.set(k, c);
+  addCtl(k, c);
   c.show(dev.dump.p[id], true);
   const f = document.createDocumentFragment();
   f.append(...rows);
   return f;
 }
 
+/* (v1.1b9) a parameter on two of the device's pages (WAVE's DETUNE on OSC B and UNISON, HIVE's MOTION and LFO): one
+   control the key's, the others its twins, all shown alike */
+function addCtl(k, c) {
+  const first = ctl.get(k);
+  if (first) (first.twins || (first.twins = [])).push(c);
+  else ctl.set(k, c);
+}
+const ctlAll = (c) => (c ? [c, ...(c.twins || [])] : []);
 function showValue(k, v, force) {
-  const c = ctl.get(k);
-  if (!c || v == null) return;
-  if (c.show) return c.show(v, force);
-  const [txt0, unit] = fmtValue(c.desc, v), txt = modDst(c.desc, txt0);
-  c.out.textContent = unit ? `${txt} ${unit}` : txt;
-  if (force || !touched(k)) c.input.value = String(v);
+  const c0 = ctl.get(k);
+  if (!c0 || v == null) return;
+  const busy = !force && touched(k);
+  for (const c of ctlAll(c0)) {
+    if (c.show) { c.show(v, force); continue; }
+    /* (v1.1b9) a list's value outside it (a slot another engine left: WAVE's FRAMES at 0) shown as its nearest */
+    const sv = c.desc.fmt === F.ENUM ? Math.max(c.desc.min, Math.min(c.desc.max, v)) : v;
+    const [txt0, unit] = fmtValue(c.desc, sv), txt = modDst(c.desc, txt0);
+    c.out.textContent = unit ? `${txt} ${unit}` : txt;
+    if (!busy || (c.input !== dragEl && document.activeElement !== c.input)) c.input.value = String(sv);
+  }
 }
 /* the user is working on this control: polling and pushes must not move it */
 function touched(k) {
   const c = ctl.get(k), st = sets.get(k);
   if (dragging === k) return true;
-  if (c && c.input.tagName === "SELECT" && document.activeElement === c.input) return true;
+  if (ctlAll(c).some((x) => x.input.tagName === "SELECT" && document.activeElement === x.input)) return true;
   if (st && performance.now() - st.last < 600) return true;
   return !!dev && (dev.link.hasQueued(k) || (!!dev.link.cur && dev.link.cur.key === k));
 }
 
-window.addEventListener("pointerup", () => { if (dragging) { const k = dragging; dragging = null; const c = ctl.get(k); if (c) userSet(c.scope, c.id, +c.input.value, true); } });
-window.addEventListener("pointercancel", () => { dragging = null; });
+window.addEventListener("pointerup", () => { if (dragging) { const k = dragging, e = dragEl; dragging = null; dragEl = null; const c = ctl.get(k); if (c) userSet(c.scope, c.id, +(e || c.input).value, true); } });
+window.addEventListener("pointercancel", () => { dragging = null; dragEl = null; });
 
 /* SET as fast as the device answers: one SET per control in flight and at most one queued, which
    always carries the latest value (Link coalesces by key), so a drag never builds a backlog */
 function userSet(s, id, v, final) {
   if (!dev) return;
   const k = key(s, id);
-  (s ? dev.dump.g : dev.dump.p)[id] = v;
+  valsOf(s)[id] = v;
   showValue(k, v, false);
   mixFromDump();
   let st = sets.get(k);
@@ -3092,12 +3172,13 @@ function userSet(s, id, v, final) {
 async function sendSet(s, id, k) {
   if (!dev) return;
   const st = sets.get(k);
-  const v = (s ? dev.dump.g : dev.dump.p)[id];
+  const v = valsOf(s)[id];
   st.sent = v;
   try {
-    const r = parse[CMD.SET](await rq(req.set(s, id, v), { key: k }));
+    const r = s === SPECIAL ? parse[CMD.TRACK_PARAM](await rq(req.trackParam(64 + (dev.sel || 0), id, v), { key: k }))   /* (v1.1b9) */
+      : parse[CMD.SET](await rq(req.set(s, id, v), { key: k }));
     if (dev && dragging !== k && st.sent === v && !dev.link.hasQueued(k)) {   /* the device's value after clamping */
-      (s ? dev.dump.g : dev.dump.p)[id] = r.value;
+      valsOf(s)[id] = r.value;
       showValue(k, r.value, false);
       mixFromDump();
     }
@@ -3123,6 +3204,7 @@ async function afterSoundChange(msg = "ready", d = dev) {
   needReload = false;                               /* this re-reads everything a RELOAD asks for */
   d.dump = await getDump(d);
   await rereadEngineDesc(d);
+  await readSpecials(d);
   updateBrowser();
   refreshAll();
   await loadSteps(d);                                /* (a sound load keeps them; read anyway after a RELOAD) */
@@ -3137,7 +3219,7 @@ $("init").addEventListener("click", async () => {
 });
 
 function refreshAll() {
-  for (const [k, c] of ctl) showValue(k, c.scope ? dev.dump.g[c.id] : dev.dump.p[c.id], false);
+  for (const [k, c] of ctl) showValue(k, valsOf(c.scope)[c.id], false);
   renderSteps();
 }
 function report(err) { if (err && err.message !== "closed") { console.warn(err); sayK("error", err.message); } }
@@ -3677,11 +3759,12 @@ function onPush(f) {
   } catch (e) { console.warn("bad push", f, e); }
 }
 function blink(k) {
-  const c = ctl.get(k);
-  if (!c || !c.row) return;
-  c.row.classList.add("pushed");
-  clearTimeout(c.blink);
-  c.blink = setTimeout(() => c.row.classList.remove("pushed"), 400);
+  for (const c of ctlAll(ctl.get(k))) {
+    if (!c.row) continue;
+    c.row.classList.add("pushed");
+    clearTimeout(c.blink);
+    c.blink = setTimeout(() => c.row.classList.remove("pushed"), 400);
+  }
 }
 async function refreshStep(i) {
   const d = dev;
@@ -3874,6 +3957,7 @@ setInterval(async () => {
                                                          * WAVE / MODE, whose knobs can change: rereadEngineDesc rebuilds only if they did) */
     const oldLen = d.dump.p[pSlen()];
     for (const [k, c] of ctl) {
+      if (c.scope === SPECIAL) continue;            /* (not in DUMP: readSpecials below) */
       const v = c.scope ? dump.g[c.id] : dump.p[c.id];
       if (touched(k)) { (c.scope ? dump.g : dump.p)[c.id] = c.scope ? d.dump.g[c.id] : d.dump.p[c.id]; continue; }
       showValue(k, v, false);
@@ -3881,6 +3965,7 @@ setInterval(async () => {
     d.dump = dump;
     if (engineChanged) await rereadEngineDesc();
     if (hasTracks()) await readMixer();             /* the strips (other tracks push nothing) */
+    await readSpecials(d);                          /* (v1.1b9: OTT, GATE, EQ .. push nothing) */
     if (soundChanged) { updateBrowser(); await loadSteps(); sayK("ready"); return; }
     if (dump.p[pSlen()] !== oldLen) { $("steptables").dataset.len = ""; renderSteps(); }
     if (d.watch) return;                            /* steps come as STEP_CHANGED */
