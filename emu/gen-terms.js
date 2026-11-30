@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 // (generator panel) The formula generator's five engines, term by term (func-ui.js draws them): what each term is, what
-// it does in words (Rioplatense Spanish, as the approved design) and the text or the knobs it becomes. No DOM, nothing
-// compiled or played here: the panel checks every text with the firmware's compiler (worklet.js formula-check) and plays
-// it on the firmware (the preview instance); fitSnap() takes out terms until the compiler takes it. Node tests use it.
-//   FUNC   a func{} program (func-gen.js's styles, in terms: the phrase, the progression, chords bass lead kick snare hat)
-//   BYTE   a MATH bytebeat (t, 8-bit integers) of terms joined by | ^ + -, the firmware's syntax (fvm_bank.c's)
-//   FLOAT  a MATH floatbeat (w the note's phase in turns, sin() in turns, t the samples)
+// it does in words (Rioplatense Spanish, as the approved designs) and the text or the knobs it becomes. No DOM, nothing
+// played here: the panel checks every text with the firmware's compiler (worklet.js formula-check) and plays it on the
+// firmware (the preview instance). Node tests use it.
+//   FUNC   (generator v2, gen2-core.js) a func{} program by sections: TIMBRE per part, RITMO, MELODÍA, ARMONÍA, fitted
+//          into the engine's 64 instructions by tiers
+//   BYTE   (generator v2) a MATH bytebeat (t, 8-bit integers) of one of seven families, up to 63 characters
+//   FLOAT  (generator v2) a MATH floatbeat (w the note's phase in turns, t the samples) of one of eight families
 //   WAVE   no text: the WAVE knobs (A and B, two of WAVE_BANK's 16 formulas, POS WARP AMT MIX DETUNE SUB) and the part's
 //          LFO on SHP (the morph); the tables' formulas shown read-only
 //   DRUM   no text: one DRUM-W pad of the kit (its tables A and B, POS, STRUCT, AMOUNT, RATIO, ENV, the body and the noise)
-//   ENGINES[key]: { key, fam, label, limit, dialect, defaults(), gen(s, keep), build(terms, act), text(s, act), plain(s),
-//                   win(t, s), make(s, act, sr, single), knobs(s, act) (WAVE / DRUM) }
-import { rng, FUNC_STYLE_HELP, funcStyleParts, funcStyleLens } from "./func-gen.js";
+//   ENGINES[key]: { key, fam, label, limit, dialect, defaults(), gen(s, keep), derive(s) (FUNC, WAVE, DRUM), build(terms,
+//                   act), plain(s), win(t, s), make(s, act, sr, single, secs), knobs(s, act) (WAVE / DRUM), famOf(s) }
+import { rng } from "./func-gen.js";
+import { GEN } from "./gen2-core.js";
+import { FVM } from "./gen2-fvm.js";
+export { GEN, FVM };
 
 const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 export const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -30,10 +34,6 @@ export const msTxt = (samples, rate = 8000) => { const v = samples / rate * 1000
 export const hzTxt = (f) => f >= 100 ? `${Math.round(f)} Hz` : `${comma(f.toFixed(1))} Hz`;
 const pct = (v, top = 127) => `${Math.round(v / top * 100)} %`;
 export const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-export const INTV = { 0: "tónica", 1: "2ª menor", 2: "2ª", 3: "3ª menor", 4: "3ª mayor", 5: "4ª", 6: "tritono", 7: "5ª", 8: "6ª menor", 9: "6ª", 10: "7ª menor", 11: "7ª" };
-export const SCALES = { menor: [0, 2, 3, 5, 7, 8, 10], mayor: [0, 2, 4, 5, 7, 9, 11], dórica: [0, 2, 3, 5, 7, 9, 10], frigia: [0, 1, 3, 5, 7, 8, 10], penta: [0, 3, 5, 7, 10] };
-export const SCALE_NAME = { menor: "MENOR", mayor: "MAYOR", dórica: "DÓRICA", frigia: "FRIGIA", penta: "PENTA" };
-const dig = (s) => String.fromCharCode(48 + s);            // (a semitone as a character: 10 is ':', 11 ';', as the firmware's tables)
 
 /* ================================================================== WAVE_BANK: the 16 formulas of WAVE and DRUM-W */
 /* (firmware/src/eng_wave.c WAVE_BANK, as written: shown read-only; drawn here with JS of the same shape) */
@@ -72,270 +72,128 @@ export function actFn(terms, ms) {
 export const all = () => true;
 const joinSegs = (segs) => segs.map((g) => g.d).join("");
 
-/* ================================================================== FUNC */
-export const FUNC_STYLE_NAMES = Object.keys(FUNC_STYLE_HELP);
-export const FUNC_PARTS = [["chord", "ACORDES"], ["bass", "BAJO"], ["lead", "LEAD"], ["kick", "BOMBO"], ["snare", "CAJA"], ["hat", "HAT"]];
+/* ================================================================== FUNC (generator v2: by sections) */
+/* the snapshot's params are gen2-core.js's FUNC plan (caos bpm root, the sections timbre ritmo melodia armonia, the
+   locks: locks a section, rowLocks a row, partLocks a part) plus run (RUN al aplicar). Its terms come from the plan,
+   fitted into the 64 instructions (GEN.fitFunc: tiers, never a part left out while a tier is left) */
 export const RUN_NAMES = ["TRIG", "PLAY", "FREE"];
-const ENG_FUNC = {
-  key: "FUNC", fam: "FUNC", label: "FUNC", limit: 255, dialect: "P: tiempos · n: la tecla · A: color",
-  drop: ["lead", "chord", "hat", "snare", "bass", "kick"],
-  defaults: () => ({ style: "GROOVE", bpm: 120, len: 32, scale: "menor", root: 0, run: 1, parts: funcStyleParts("GROOVE") }),
-  gen(s, keep) {
-    const P = s.params, st = P.style, L = P.len, sc = SCALES[P.scale], beat = 60 / P.bpm, terms = [];
-    const r = (i) => rng(s.seed * 13 + i * 389 + 11);
-    const bms = (b) => msTxt(b * beat * 1000, 1000);
-    const put = (slot, f) => { if (keep[slot]) terms.push(keep[slot]); else { const t = f(r(terms.length + slot.length * 7)); if (t) terms.push(Object.assign(t, { slot })); } };
-    const harm = P.parts.chord || P.parts.bass;
-    put("bt", () => ({ name: "FRASE", kind: "def", d: `let bt=P%${L}`, j: `let bt=P%${L}`, id: "let bt=P", short: `una frase de ${L / 4} compases`,
-      why: `bt es el tiempo dentro de la frase: cuenta tiempos y vuelve a 0 cada ${L} (${L / 4} compases, ${bms(L)} a ${P.bpm} BPM).`, mute: "Muteada: bt=P, nada vuelve a 0 (la frase no se repite).",
-      pieces: [["P", "los tiempos (beats) del transporte, al tempo del proyecto"], [`%${L}`, `vuelve a 0 cada ${L} tiempos`]] }));
-    if (harm) put("h", (q) => { const div = st === "AMBIENT" ? 16 : 8, pool = sc.filter((x) => x && x !== 1 && x !== 6), prog = [0, ...Array.from({ length: 3 }, () => pick(q, pool))];
-      const ps = prog.map(dig).join("");
-      return { name: "PROGRESIÓN", kind: "def", d: `let h="${ps}"[int(bt/${div})%4]-48`, j: `let h=tb("${ps}",int(bt/${div})%4)`, id: "let h=0", short: `una progresión ${prog.map((x) => INTV[x]).join(" → ")}`,
-        why: `h es la progresión: cada ${div} tiempos (${div / 4} compases) todo lo armónico se corre ${prog.join(", ")} semitonos.`, mute: "Muteada: h=0, todo queda en la tónica.",
-        pieces: [[`"${ps}"`, `una tabla de semitonos: ${prog.map((x) => `${x} (${INTV[x]})`).join(", ")}`], [`int(bt/${div})%4`, `qué casillero: avanza uno cada ${div} tiempos y da la vuelta a los 4`], ["-48", "de carácter a número ('0' vale 48)"]] }; });
-    const H = terms.some((t) => t.slot === "h") ? "+h" : "";
-    if (P.parts.chord) put("chord", (q) => {
-      const off = st === "DUB", len = st === "AMBIENT" ? 16 : 4, oct = pick(q, [12, 24]), g = num(.3 + q() * .15);
-      const age = off ? "(bt+.5)%1" : `bt%${len}`;
-      return { name: "ACORDES", kind: "voz", d: `chord(n-${oct}${H},${age},A)*${g}`, short: off ? "acordes a contratiempo" : `un acorde cada ${len} tiempos`,
-        why: off ? "Acordes cortos en el \"y\" de cada tiempo (el contratiempo del dub)." : `Acordes de cuatro notas, ${oct / 12 === 1 ? "una octava" : "dos octavas"} abajo de la tecla, que se vuelven a tocar cada ${len} tiempos.`,
-        pieces: [[`n-${oct}${H}`, `la raíz: la tecla, ${oct} semitonos abajo${H ? ", más la progresión" : ""}`], [age, off ? "la edad arranca en cada medio tiempo: suena a contratiempo" : `la edad vuelve a 0 cada ${len} tiempos: el acorde se vuelve a tocar`], ["A", "el color: la perilla A elige el voicing"], [`*${g}`, "el volumen"]] }; });
-    if (P.parts.bass) put("bass", (q) => {
-      const g = num(.5 + q() * .25);
-      if (st === "ACID") { const seq = Array.from({ length: 8 }, () => dig(pick(q, [0, 0, 0, sc[2], sc[4], sc[1], sc[sc.length - 1]]))).join("");
-        return { name: "BAJO", kind: "voz", d: `note(n-24+"${seq}"[int(bt*4)%8]-48,bt*4%1,A)*${g}`, j: `note(n-24+tb("${seq}",int(bt*4)%8),bt*4%1,A)*${g}`, short: "un bajo acid en semicorcheas",
-          why: `Bajo acid: dos octavas abajo, una nota por semicorchea (${bms(.25)}) leída de una secuencia de 8.`,
-          pieces: [[`"${seq}"`, `la secuencia: 8 semitonos (${seq.split("").map((c) => c.charCodeAt(0) - 48).join(" ")})`], ["int(bt*4)%8", "avanza 4 casilleros por tiempo y da la vuelta a los 8"], ["bt*4%1", "una nota nueva cada semicorchea"]] }; }
-      if (st === "BROKEN") return { name: "BAJO", kind: "voz", d: `note(n-24+(int(bt*4)^int(bt))%5*2,bt*2%1,A)*${g}`, short: "un bajo quebrado",
-        why: "Bajo quebrado: la nota sale de cruzar (XOR) el contador de semicorcheas con el de tiempos.", pieces: [["int(bt*4)^int(bt)", "XOR de dos contadores: un patrón que no es escala ni arpegio"], ["%5*2", "queda en 0, 2, 4, 6 u 8 semitonos"], ["bt*2%1", "una nota cada corchea"]] };
-      const half = st === "HALFTIME", age = half ? "bt%2" : "bt*2%1";
-      return { name: "BAJO", kind: "voz", d: `note(n-24${H},${age},A)*${g}`, short: half ? "un bajo cada dos tiempos" : "un bajo en corcheas",
-        why: `Bajo: la raíz${H ? " de la progresión" : ""} dos octavas abajo, ${half ? "una nota cada 2 tiempos" : `una nota por corchea (${bms(.5)})`}.`,
-        pieces: [[`n-24${H}`, `la tecla, dos octavas abajo${H ? ", más la progresión" : ""}`], [age, half ? "la edad vuelve a 0 cada 2 tiempos" : "la edad vuelve a 0 dos veces por tiempo: corcheas"], [`*${g}`, "el volumen"]] }; });
-    if (P.parts.lead) put("lead", (q) => {
-      const steps = st === "ARP" ? 4 : st === "AMBIENT" ? 1 : pick(q, [1, 2]), mel = Array.from({ length: 8 }, () => dig(pick(q, sc))).join(""), g = num(.3 + q() * .15);
-      return { name: "LEAD", kind: "voz", d: `note(n+"${mel}"[int(bt*${steps})%8]-48${H},bt*${steps}%1,A)*${g}`, j: `note(n+tb("${mel}",int(bt*${steps})%8)${H},bt*${steps}%1,A)*${g}`,
-        short: `un lead de ${steps === 1 ? "una nota por tiempo" : steps + " notas por tiempo"}`,
-        why: `Lead: una melodía de 8 notas de la escala ${P.scale}, ${steps === 1 ? "una por tiempo" : `${steps} por tiempo`}${H ? ", siguiendo la progresión" : ""}.`,
-        pieces: [[`"${mel}"`, `8 notas de la escala: ${mel.split("").map((c) => INTV[c.charCodeAt(0) - 48]).join(", ")}`], [`int(bt*${steps})%8`, `avanza ${steps} por tiempo y repite a los 8`], [`bt*${steps}%1`, `la edad: una nota nueva ${steps === 1 ? "cada tiempo" : steps + " veces por tiempo"}`]] }; });
-    if (P.parts.kick) put("kick", (q) => {
-      const v = st === "HALFTIME" ? ["bt%2", "cada 2 tiempos"] : st === "BROKEN" ? ["bt*2%3/2", "en 3-3-2 (cada tiempo y medio)"] : st === "AMBIENT" ? ["bt%4", "una vez por compás"] : ["bt%1", "en negras (four on the floor)"];
-      const g = num(.7 + q() * .15);
-      return { name: "BOMBO", kind: "voz", d: `kick(${v[0]})*${g}`, short: `bombo ${v[1]}`, why: `Bombo ${v[1]}.`, pieces: [[v[0], "la edad del bombo: cuando vuelve a 0, golpea"], [`*${g}`, "el volumen"]] }; });
-    if (P.parts.snare) put("snare", (q) => {
-      const v = st === "HALFTIME" ? ["(bt+2)%4", "en el 3 de cada compás", "2", "4"] : st === "BROKEN" ? ["(bt+1.5)%4", "corrida medio tiempo (quebrada)", "1.5", "4"] : pick(q, [["(bt+1)%2", "en el 2 y el 4", "1", "2"], ["(bt+3)%4", "una por compás, en el 2", "3", "4"]]);
-      const g = num(.35 + q() * .15);
-      return { name: "CAJA", kind: "voz", d: `snare(${v[0]})*${g}`, short: `caja ${v[1]}`, why: `Caja ${v[1]}.`, pieces: [[v[0], `+${v[2]} corre el golpe; %${v[3]} lo repite cada ${v[3]} tiempos`], [`*${g}`, "el volumen"]] }; });
-    if (P.parts.hat) put("hat", (q) => {
-      const v = st === "DUB" || st === "AMBIENT" ? ["(bt+.5)%1", "a contratiempo"] : st === "ACID" || st === "ARP" ? ["bt*4%1", "en semicorcheas"] : ["bt*2%1", "en corcheas"];
-      const g = num(.2 + q() * .15);
-      return { name: "HAT", kind: "voz", d: `hat(${v[0]})*${g}`, short: `hats ${v[1]}`, why: `Hi-hat ${v[1]}.`, pieces: [[v[0], `la edad: vuelve a 0 ${v[1]}`]] }; });
-    if (!terms.some((t) => t.kind === "voz")) terms.push({ slot: "nota", name: "NOTA", kind: "voz", d: "note(n,bt%1,A)*.6", short: "una nota por tiempo",
-      why: "Sin partes elegidas: queda la tecla, una nota por tiempo, para que algo suene.", pieces: [["note(n,", "la tecla tal cual"], ["bt%1", "la edad vuelve a 0 cada tiempo"]] });
-    s.terms = terms;
-  },
-  build(terms, act, field = "d") {
-    const defs = terms.filter((t) => t.kind === "def"), v = terms.filter((t) => t.kind === "voz" && act(t.slot));
-    const segs = [{ d: "func{" }];
-    defs.forEach((t) => { segs.push({ d: act(t.slot) ? t[field] || t.d : t.id, s: t.slot }, { d: ";" }); });
-    segs.push({ d: "return sat(" });
-    v.forEach((t, k) => { if (k) segs.push({ d: "+" }); segs.push({ d: t[field] || t.d, s: t.slot }); });
-    if (!v.length) segs.push({ d: "0" });
-    segs.push({ d: ");}" });
-    return segs;
-  },
-  /* (drawings only: what plays is the firmware) the program in JS, its instruments rough */
-  make(s, act, sr) {
-    const P = s.params, beat = 60 / P.bpm, sc = SCALES[P.scale], third = sc[2], sev = sc[6] != null ? sc[6] : 10;
-    const defs = s.terms.filter((t) => t.kind === "def").map((t) => act(t.slot) ? t.j || t.d : t.id), v = s.terms.filter((t) => t.kind === "voz" && act(t.slot)).map((t) => t.j || t.d);
-    const body = `${defs.join(";")};return sat(${v.join("+") || "0"});`;
-    let T = 0, lastN = 0, seedN = 1;
-    const noise = () => { seedN = (seedN * 1103515245 + 12345) >>> 0; return seedN / 2147483648 - 1; };
-    const H = {
-      int: Math.floor, sat, tb: (str, i) => str.charCodeAt(((i % str.length) + str.length) % str.length) - 48,
-      note(m, age, c) { if (age < 0 || age > 2) return 0; const f = 440 * 2 ** ((m - 69) / 12), ph = T * f, e = Math.exp(-age * 3.2) * Math.min(1, age * 300);
-        return (sin1(ph) + c * .45 * sin1(ph * 2) + c * .25 * sin1(ph * 3)) * e * .55; },
-      chord(r, age, c) { if (age < 0 || age > 16) return 0; const e = Math.exp(-age * .9) * Math.min(1, age * 60); let o = 0;
-        for (const iv of [0, third, 7, sev]) { const ph = T * 440 * 2 ** ((r + iv - 69) / 12); o += sin1(ph) + c * .3 * sin1(ph * 2); } return o * e * .2; },
-      kick(age) { const t = age * beat; if (t < 0 || t > .6) return 0; return Math.sin(TAU * (48 * t + 150 / 28 * (1 - Math.exp(-28 * t)))) * Math.exp(-t * 7); },
-      snare(age) { const t = age * beat; if (t < 0 || t > .4) return 0; return noise() * .7 * Math.exp(-t * 18) + sin1(185 * t) * .45 * Math.exp(-t * 30); },
-      hat(age) { const t = age * beat; if (t < 0 || t > .15) return 0; const n = noise(), d = n - lastN; lastN = n; return d * .45 * Math.exp(-t * 60); },
-    };
-    let f; try { f = new Function("H", `const {note,chord,kick,snare,hat,sat,int,tb}=H;return (P,n,A)=>{${body}};`)(H); } catch (e) { f = () => 0; }
-    const n = 60 + P.root;
-    return (i) => { T = i / sr; const y = f(T / beat, n, .5); return isFinite(y) ? y * .8 : 0; };
-  },
-  win: (t, s) => t && t.kind === "def" ? 0 : (t ? 60 / s.params.bpm * 4 : 60 / s.params.bpm * 8),
-  plain(s) { const P = s.params; return `${s.terms.map((t) => t.short).join(", ")}. ${P.style} en ${NOTE[P.root]} ${P.scale}, ${P.bpm} BPM, RUN ${RUN_NAMES[P.run]}.`; },
-};
-
-/* ================================================================== MATH · BYTE */
-export const BYTE_OPS = ["*", "&", "|", "^", ">>", "<<", "%", "+", "-"];
-export const OP_HELP = { "*": "multiplica: sube la altura", "&": "AND: máscara, recorta", "|": "OR: junta bits, engorda", "^": "XOR: cruza y da vuelta bits", ">>": "corre bits: divide por 2ⁿ, hace relojes lentos", "<<": "corre a la izquierda: ×2ⁿ", "%": "resto: cuenta y vuelve a 0", "+": "suma: mezcla", "-": "resta (y −t: rampa que baja)" };
-const maskVals = (K) => { const s = new Set(); for (let x = 0; x < 256; x++) s.add(K & x); return [...s].sort((a, b) => a - b); };
-const BYTE_T = {
-  mel: [
-    { needs: ["*", "&", ">>"], make(r, P, b) { const K = pick(r, [5, 7, 9, 10, 13, 15, 42]), S = P.rhythm; const v = maskVals(K);
-      return { d: `${b.d}*(${K}&t>>${S})`, short: `una melodía que salta cada ${msTxt(2 ** S)}`,
-        why: `Melodía: una sierra que cambia de altura cada ${msTxt(2 ** S)}, saltando entre ${v.length} valores.`,
-        pieces: [[`t>>${S}`, `el reloj: t corrido ${S} bits cambia cada ${2 ** S} muestras (${msTxt(2 ** S)})`], [`${K}&`, `máscara ${K}: el reloj solo puede valer ${v.slice(0, 8).join(", ")}${v.length > 8 ? "…" : ""} (el 0 es un silencio)`], [`${b.d}*(`, `la sierra base (${b.why}) multiplicada por ese valor: cada valor es otra nota`]] }; } },
-    { needs: ["*", "%", ">>"], make(r, P, b) { const K = pick(r, [3, 5, 6, 7, 9]), S = P.rhythm;
-      return { d: `${b.d}*((t>>${S})%${K})`, short: `una escalera de ${K} notas cada ${msTxt(2 ** S)}`,
-        why: `Melodía en escalera: sube ${K} escalones, uno cada ${msTxt(2 ** S)}, y vuelve a empezar.`,
-        pieces: [[`(t>>${S})`, `el reloj: un paso cada ${msTxt(2 ** S)}`], [`%${K}`, `cuenta 0, 1 … ${K - 1} y vuelve a 0: ${K} notas (el 0 calla)`], [`${b.d}*`, `la sierra base (${b.why}) por el escalón`]] }; } },
-    { needs: ["*", "|", "&", ">>"], make(r, P, b) { const K = pick(r, [7, 13, 15, 31]), S = P.rhythm;
-      return { d: `${b.d}*((t>>${S}|t>>${S + 2})&${K})`, short: `una melodía de dos relojes (${msTxt(2 ** S)} y ${msTxt(2 ** (S + 2))})`,
-        why: `Melodía de dos relojes juntos con OR: un patrón rápido (${msTxt(2 ** S)}) dentro de uno lento (${msTxt(2 ** (S + 2))}).`,
-        pieces: [[`t>>${S}|t>>${S + 2}`, "dos relojes juntos (OR): el lento le cambia la frase al rápido"], [`&${K}`, `máscara ${K}: hasta ${K} veces la base, nunca más agudo`], [`${b.d}*`, `la sierra base (${b.why})`]] }; } },
-    { needs: ["*", "^", "&", ">>"], make(r, P, b) { const K = pick(r, [7, 11, 15]), S = P.rhythm;
-      return { d: `${b.d}*((t>>${S}^t>>${S + 3})&${K})`, short: "una melodía cruzada que tarda en repetirse",
-        why: `Melodía cruzada: dos relojes con XOR dan un patrón que tarda ${msTxt(2 ** (S + 3) * 8)} en repetirse.`,
-        pieces: [[`t>>${S}^t>>${S + 3}`, `XOR de un reloj de ${msTxt(2 ** S)} y otro de ${msTxt(2 ** (S + 3))}: el lento da vuelta al rápido`], [`&${K}`, `máscara ${K}: el rango de notas`], [`${b.d}*`, `la sierra base (${b.why})`]] }; } },
-  ],
-  bajo: [
-    { needs: ["*", ">>", "&"], make(r, P) { const [k, o] = pick(r, [[3, 1], [5, 1], [2, 0], [7, 2], [3, 0]]), S = P.rhythm + 2, f = 31.25 * k / 2 ** o;
-      const sw = o ? `t*${k}>>${o}` : `t*${k}`;
-      return { d: `${sw}&t>>${S}`, short: `un bajo de ~${hzTxt(f)} que respira cada ${msTxt(2 ** S)}`,
-        why: `Bajo: una sierra grave de ~${hzTxt(f)} que se abre y se cierra con un reloj lento.`,
-        pieces: [[sw, `t×${k}${o ? "÷" + 2 ** o : ""}: una sierra de ~${hzTxt(f)} (la base t sola es 31 Hz)`], [`&t>>${S}`, `AND con un reloj de ${msTxt(2 ** S)}: le saca y le pone bits, el bajo respira en frases`]] }; } },
-    { needs: ["*"], make(r) { const k = pick(r, [2, 3]), f = 31.25 * k;
-      return { d: `t*${k}`, short: `un bajo fijo de ~${hzTxt(f)}`, why: `Bajo: una sierra fija de ~${hzTxt(f)}, el piso de todo.`, pieces: [[`t*${k}`, `t×${k}: la sierra base (31 Hz) ${k} veces más aguda`]] }; } },
-  ],
-  ritmo: [
-    { needs: ["-", "&", ">>", "*"], make(r, P) { const S = P.rhythm + pick(r, [-1, 0, 1]), M = 2 ** S - 1, sh = S - 8, k = pick(r, [2, 3, 5]);
-      return { d: `(-t&${M})>>${sh}&t*${k}`, short: `un golpe cada ${msTxt(2 ** S)}`,
-        why: `Ritmo: un golpe cada ${msTxt(2 ** S)}, que empieza fuerte y se apaga.`,
-        pieces: [[`-t&${M}`, `una rampa que baja de ${M} a 0 cada ${msTxt(2 ** S)}: la envolvente del golpe`], [`>>${sh}`, "llevada al rango 0–255"], [`&t*${k}`, `cruzada con una sierra de ~${hzTxt(31.25 * k)}: el cuerpo del golpe`]] }; } },
-    { needs: ["&", ">>"], make(r, P) { const S = P.rhythm, M = 2 ** S - 1, sh = S - 8;
-      return { d: `(t&${M})>>${sh}`, short: `un golpe al revés cada ${msTxt(2 ** S)}`, why: `Ritmo: una rampa que sube cada ${msTxt(2 ** S)}: un golpe al revés (crece y corta).`,
-        pieces: [[`t&${M}`, `cuenta de 0 a ${M} y vuelve: ${msTxt(2 ** S)}`], [`>>${sh}`, "llevada a 0–255"]] }; } },
-  ],
-  tex: [
-    { needs: ["*", "&", ">>"], make(r) { const k = pick(r, [5, 7, 9, 11]), c = pick(r, [5, 6, 7]);
-      return { d: `t*${k}&t>>${c}`, short: "una textura metálica", why: "Textura: una sierra aguda cortada por otra lenta, suena metálica y cambia sola.",
-        pieces: [[`t*${k}`, `una sierra de ~${hzTxt(31.25 * k)}`], [`&t>>${c}`, `AND con t÷${2 ** c}: deja pasar bits distintos todo el tiempo`]] }; } },
-    { needs: ["*", "|", ">>"], make(r) { const c = pick(r, [4, 5, 6]);
-      return { d: `t*(t>>${c}|t>>${c + 3})`, short: "una textura que sube y se ensucia", why: "Textura clásica: t por dos relojes juntos, sube y se ensucia sin repetirse.",
-        pieces: [[`t>>${c}|t>>${c + 3}`, "dos relojes rápidos juntos: el multiplicador crece sin parar"], ["t*(", "t por eso: la altura sube y se pliega (overflow) una y otra vez"]] }; } },
-    { needs: ["^", ">>"], make(r) { const c = pick(r, [3, 4, 5]);
-      return { d: `t>>${c}^t>>${c + 2}`, short: "un zumbido grave cruzado", why: "Textura: dos sierras graves con XOR, un zumbido con forma.",
-        pieces: [[`t>>${c}`, `t÷${2 ** c}: una rampa lenta`], [`^t>>${c + 2}`, "XOR con otra 4 veces más lenta: escalones que se dan vuelta"]] }; } },
-    { needs: ["<<", "&", ">>"], make(r) { const c = pick(r, [6, 7, 8]);
-      return { d: `t<<1&t>>${c}`, short: "un brillo una octava arriba", why: "Textura: la base al doble (una octava arriba) cortada por un reloj.",
-        pieces: [["t<<1", "t corrido a la izquierda: ×2, una octava arriba"], [`&t>>${c}`, `AND con t÷${2 ** c}: la abre y la cierra`]] }; } },
-  ],
-};
-const BYTE_SLOTS = [["mel", "MELODÍA"], ["bajo", "BAJO"], ["ritmo", "RITMO"], ["tex", "TEXTURA"], ["tex2", "TEXTURA 2"]];
-const ENG_BYTE = {
-  key: "BYTE", fam: "MATH", label: "BYTE", limit: 63, dialect: "t: muestras · enteros de 8 bits",
-  drop: ["tex2", "bits", "tex", "giro", "ritmo", "bajo"],
-  defaults: () => ({ size: 3, chaos: 1, rhythm: 11, oct: 0, note: 0, ops: ["*", "&", "|", "^", ">>", "%", "+", "-"] }),
-  gen(s, keep) {
-    const P = s.params, ops = new Set(P.ops), has = (...a) => a.every((o) => ops.has(o));
-    let glue = ["|", "^", "+", "-"].filter((o) => ops.has(o)); s.warn = "";
-    if (!glue.length) { glue = ["|"]; s.warn = "Sin | ^ + −: los términos se juntan con | igual."; }
-    const b = P.oct === 0 ? { d: "t", why: "31 Hz" } : P.oct === -1 ? { d: "(t>>1)", why: "t a la mitad, una octava abajo" }
-      : has("*") ? { d: `t*${2 ** P.oct}`, why: `t×${2 ** P.oct}, ${P.oct === 1 ? "una octava" : "dos octavas"} arriba` } : { d: `(t<<${P.oct})`, why: `t×${2 ** P.oct}` };
-    const n = Math.min(5, P.size + (P.chaos >= 2 ? 1 : 0)), terms = [];
-    BYTE_SLOTS.forEach(([slot, name], i) => {
-      if (keep[slot]) { terms.push(keep[slot]); return; }
-      if (i >= n) return;
-      const r = rng(s.seed * 31 + i * 977 + 7), fam = slot.startsWith("tex") ? "tex" : slot;
-      const opts = BYTE_T[fam].filter((T) => has(...T.needs));
-      if (!opts.length) return;
-      const t = pick(r, opts).make(r, P, b);
-      Object.assign(t, { slot, name, kind: "voz", op: pick(r, glue) });
-      terms.push(t);
-    });
-    if (!terms.some((t) => t.kind === "voz")) terms.unshift({ slot: "mel", name: "SIERRA", kind: "voz", d: b.d, op: "|", short: "una sierra pura", why: "Con estos operadores no sale una melodía: queda la sierra base.", pieces: [[b.d, `t solo: una sierra de 31 Hz (${b.why})`]] });
-    const r = rng(s.seed * 7 + 3);
-    if (keep.giro) terms.push(keep.giro); else if (P.chaos >= 1 && has("^", ">>")) { const X = P.rhythm + 3 + Math.floor(r() * 2);
-      terms.push({ slot: "giro", name: "GIRO", kind: "mod", d: `^t>>${X}`, short: `todo se da vuelta cada ${msTxt(2 ** X)}`, why: `Caos: cada ${msTxt(2 ** X)} todo el resultado se da vuelta por bits (XOR): la frase cambia de color.`,
-        pieces: [[`t>>${X}`, `un reloj muy lento: ${msTxt(2 ** X)}`], ["^", "XOR sobre todo lo anterior: invierte unos bits u otros según el reloj"]] }); }
-    if (keep.bits) terms.push(keep.bits); else if (P.chaos >= 3 && has("&")) { const m = pick(r, [248, 240, 252, 170]);
-      terms.push({ slot: "bits", name: "BITS", kind: "mod", d: `&${m}`, short: "menos bits (más sucio)", why: "Caos: se queda solo con algunos bits del resultado: más sucio, como bajar la resolución.",
-        pieces: [[`&${m}`, `${m} en binario es ${m.toString(2)}: los bits en 0 se apagan siempre`]] }); }
-    s.terms = terms;
-  },
-  build(terms, act) {
-    const v = terms.filter((t) => t.kind === "voz" && act(t.slot)), m = terms.filter((t) => t.kind === "mod" && act(t.slot));
-    let segs = [];
-    v.forEach((t, k) => { if (k) segs.push({ d: t.op || "|" }); segs.push({ d: v.length > 1 ? `(${t.d})` : t.d, s: t.slot }); });
-    if (!v.length) segs.push({ d: "128" });
-    for (const t of m) segs = [{ d: "(" }, ...segs, { d: ")" }, { d: t.d, s: t.slot }];
-    return segs;
-  },
-  make(s, act, sr) {
-    const js = joinSegs(this.build(s.terms, act));
-    let f; try { f = new Function("t", `return (${js})&255;`); } catch (e) { f = () => 128; }
-    const k = 8000 * 2 ** (s.params.note || 0) / sr; let x1 = 0, y1 = 0;
-    return (i) => { const x = (f(Math.floor(i * k)) & 255) / 127.5 - 1; const y = x - x1 + .996 * y1; x1 = x; y1 = y; return y * .8; };
-  },
-  win: (t) => t ? (t.slot === "giro" ? 6 : t.slot === "ritmo" ? 2 : t.slot === "bajo" ? (t.d.includes("&") ? 2 : .05) : .6) : 2.5,
-  plain(s) {
-    const v = s.terms.filter((t) => t.kind === "voz"), m = s.terms.filter((t) => t.kind === "mod");
-    const glue = [...new Set(v.slice(1).map((t) => t.op))].map((o) => ({ "|": "| (OR, se suman los bits)", "^": "^ (XOR, se cruzan)", "+": "+ (se mezclan)", "-": "− (uno le resta al otro)" })[o]).filter(Boolean);
-    return `${v.map((t) => t.short).join(", ")}${m.length ? "; " + m.map((t) => t.short).join("; ") : ""}.${glue.length ? ` Se juntan con ${glue.join(" y ")}.` : ""}`;
-  },
-};
-
-/* ================================================================== MATH · FLOAT */
-export const FLOAT_SCALES = { menor: [[1.2, "3ª menor (6/5)"], [1.5, "5ª (3/2)"], [2, "octava"]], mayor: [[1.25, "3ª mayor (5/4)"], [1.5, "5ª (3/2)"], [2, "octava"]], quintas: [[1.5, "5ª (3/2)"], [3, "5ª arriba de la octava"], [.75, "4ª abajo"]], armónicos: [[2, "2º armónico"], [3, "3º armónico"], [4, "4º armónico"]], campana: [[1.41, "relación inarmónica 1,41"], [2.76, "relación de campana 2,76"], [5.4, "parcial de metal 5,4"]] };
-export const LFO_RATES = { lento: [32000, "0,25 Hz: un ciclo cada 4 s"], medio: [8000, "1 Hz"], rápido: [1600, "5 Hz: trémolo"] };
-const ENG_FLOAT = {
-  key: "FLOAT", fam: "MATH", label: "FLOAT", limit: 63, dialect: "w: fase de la nota en vueltas · t: muestras",
-  drop: ["lfo", "o3", "env", "o2", "fm"],
-  defaults: () => ({ osc: 2, fm: 2, env: "pulso", envLen: 11, scale: "menor", lfo: "fm", lfoRate: "lento", note: 0 }),
-  gen(s, keep) {
-    const P = s.params, terms = [], r = (i) => rng(s.seed * 17 + i * 131 + 5), sc = FLOAT_SCALES[P.scale]; s.warn = "";
-    const put = (slot, f) => { if (keep[slot]) terms.push(keep[slot]); else { const t = f(); if (t) terms.push(Object.assign(t, { slot })); } };
-    put("o1", () => ({ name: "OSC 1", kind: "voz", d: "sin(w)", short: "la nota", why: "El oscilador principal: un seno a la altura de la tecla.", pieces: [["w", "la fase de la nota: da una vuelta por ciclo"], ["sin(", "seno en vueltas: sin(w) es la nota pura"]] }));
-    put("fm", () => { if (!P.fm) return null; const q = r(1), ratio = pick(q, [2, 3, 1, .5, 7]), I = [0, .5, 1.2, 2.5, 4][P.fm];
-      return { name: "FM", kind: "mod", d: `sin(w*${num(ratio)})*${num(I)}`, short: `FM ${num(ratio)}:1 de índice ${num(I)}`, why: `FM: otro seno (${num(ratio)} veces la nota) empuja la fase del oscilador 1. Más índice, más armónicos.`,
-        pieces: [[`sin(w*${num(ratio)})`, `el modulador: ${ratio === 1 ? "a la misma altura" : ratio < 1 ? "una octava abajo" : ratio + " veces la nota"}`], [`*${num(I)}`, `el índice: ${I < 1 ? "un poco de brillo" : I < 2 ? "brillo claro, tipo piano eléctrico" : "muy brillante, metálico"}`]] }; });
-    [["o2", 0], ["o3", 1]].forEach(([slot, k]) => put(slot, () => { if (P.osc < k + 2) return null; const [ratio, nm] = sc[k + (r(2 + k)() < .3 ? 1 : 0)] || sc[k], det = P.scale === "campana" ? "" : (r(4 + k)() < .4 ? "1" : "");
-      const rr = det ? ratio + .01 : ratio;
-      return { name: `OSC ${k + 2}`, kind: "voz", d: `sin(w*${num(rr)})`, short: `una ${nm}`, why: `Oscilador ${k + 2}: un seno afinado a la ${nm} de la nota (escala ${P.scale}).`,
-        pieces: [[`w*${num(rr)}`, `la fase ×${num(rr)}: ${nm}${det ? " un pelito desafinada (batido)" : ""}`]] }; }));
-    put("env", () => { if (P.env === "sostenida") return null; const L = P.envLen, M = 2 ** L - 1;
-      const E = { golpe: [`(1-(t&${M})/${M + 1}.)`, `cada ${msTxt(M + 1)} la nota vuelve a sonar fuerte y cae`, [[`t&${M}`, `cuenta de 0 a ${M}: un ciclo de ${msTxt(M + 1)}`], [`1-…/${M + 1}.`, "de 1 a 0: una caída en línea recta"]]],
-        crece: [`(t&${M})/${M + 1}.`, `cada ${msTxt(M + 1)} la nota crece desde 0 y corta`, [[`t&${M}`, `cuenta de 0 a ${M}: ${msTxt(M + 1)}`], [`/${M + 1}.`, "de 0 a 1: un swell"]]],
-        pulso: [`(t>>${L - 1}&1)`, `prende y apaga cada ${msTxt(2 ** (L - 1))}`, [[`t>>${L - 1}&1`, "un bit del reloj: 1 y 0 alternados, un gate"]]] }[P.env];
-      return { name: "ENVOLVENTE", kind: "mod", d: E[0], short: E[1], why: `Envolvente: ${E[1]}.`, pieces: E[2] }; });
-    put("lfo", () => { if (P.lfo === "ninguno") return null; const [L, txt] = LFO_RATES[P.lfoRate];
-      if (P.lfo === "fm" && !terms.some((t) => t.slot === "fm")) s.warn = "Sin FM no hay índice que mover: el LFO va al volumen.";
-      if (P.lfo === "fm" && !s.warn) return { name: "LFO → FM", kind: "mod", target: "fm", d: `*sin(t/${L}.)`, short: `el brillo va y viene (${txt})`, why: `LFO sobre el índice de FM: el brillo sube, baja y se da vuelta (${txt}).`, pieces: [[`sin(t/${L}.)`, `un seno lento hecho con t: ${txt}`], ["*", "multiplica el índice de FM: de −índice a +índice"]] };
-      return { name: "LFO → VOL", kind: "mod", target: "vol", d: `(2+sin(t/${L}.))/3`, short: `el volumen respira (${txt})`, why: `LFO sobre el volumen: respira entre 1/3 y todo (${txt}).`, pieces: [[`sin(t/${L}.)`, `un seno lento: ${txt}`], ["(2+…)/3", "llevado de 1/3 a 1: nunca calla"]] }; });
-    s.terms = terms;
-  },
-  build(terms, act) {
-    const T = (slot) => terms.find((t) => t.slot === slot), on = (slot) => T(slot) && act(slot);
-    const lfo = T("lfo"), fm = T("fm"), lfoOn = on("lfo"), voices = [];
-    if (on("o1")) {
-      const v = [];
-      if (fm && on("fm")) { v.push({ d: "sin(w+", s: "o1" }, { d: fm.d, s: "fm" }); if (lfo && lfo.target === "fm" && lfoOn) v.push({ d: lfo.d, s: "lfo" }); v.push({ d: ")", s: "o1" }); }
-      else v.push({ d: "sin(w)", s: "o1" });
-      voices.push(v);
+export const TIMB = Object.fromEntries(GEN.TIMBRES.map((t) => [t[0], t]));
+export const PNAME = Object.fromEntries(GEN.PARTS);
+export const ENVTXT = { PLUCK: "pluck (golpe y caída)", GATE: "gate (abre y corta)", PAD: "pad (crece y se apaga)" };
+export const FILTXT = { ABIERTO: "abierto", CERRADO: "cerrado, oscuro", BARRIDO: "barrido por la envolvente", LFO: "movido por un LFO lento", LP: "LP de un polo de verdad" };
+export const RATETXT = { .5: "una nota cada 2 tiempos", 1: "una nota por tiempo", 2: "corcheas", 4: "semicorcheas" };
+const pctTxt = (v) => `${Math.round(v * 100)} %`;
+export const progOf = (P) => GEN.PROGS.find((x) => x[0] === P.armonia.prog) || GEN.PROGS[0];
+export function rhythmTxt(R) { return { RECTO: "en todos los pasos", EUCLID: `euclideano ${R.k}/${R.n}`, SINCOPA: `euclideano ${R.k}/${R.n} corrido (síncopa)`, DENSO: `densidad ${pctTxt(R.dens)} (al azar, fija)`, POLI3: "en 3 contra 4", POLI5: "5 contra 8" }[R.pat] || R.pat; }
+export const funcDefaults = () => ({ ...GEN.funcDefaults(), run: 1, partLocks: {} });
+function partWhy(p, P, info) {
+  const T = P.timbre[p], M = P.melodia, H = P.armonia, R = P.ritmo;
+  if (p === "drums") { const K = Object.fromEntries(GEN.KICKS), Sn = Object.fromEntries(GEN.SNARES), Ht = Object.fromEntries(GEN.HATS), kit = Object.fromEntries(GEN.KITS);
+    return `Bombo ${K[R.kick]}${info.els.includes("snare") ? `, caja ${Sn[R.snare]}` : ""}${info.els.includes("hat") ? `, hats ${Ht[R.hat]}` : ""}. Kit ${T.kit}: ${kit[T.kit]}.`; }
+  if (p === "acordes") return `Acordes de cuatro notas (chord()) sobre ${progOf(P)[1]}; ${ENVTXT[T.env]}${T.tim !== "SENO" ? `; timbre ${T.tim}: ${TIMB[T.tim][2]}` : ""}.`;
+  const lead = p === "lead", t = TIMB[T.tim];
+  const core = info.ph ? `${t[0]}: ${t[2]}` : `note() (sin fase propia: ${info.note || "presupuesto"})`;
+  const seq = lead ? `${RATETXT[M.rate]} de la escala ${M.escala}, arpegio ${M.arp.toLowerCase()} de ${M.largo} notas${M.cyr ? "; el compás siguiente responde al revés" : ""}` : `${RATETXT[H.brate]}, ${(GEN.BASSES.find((b) => b[0] === H.bajo) || GEN.BASSES[0])[1]} de cada acorde`;
+  return `${core}. Envolvente ${ENVTXT[T.env]}, filtro ${FILTXT[T.filt]}. ${seq}${R.pat !== "RECTO" ? `, ${rhythmTxt(R)}` : ""}.`;
+}
+/* the pieces of a part's text, explained (only those that are there) */
+function partPieces(p, P, t) {
+  const d = t.d + (t.fnDef || ""), info = t.info, out = [], has = (x) => x && d.includes(x);
+  if (p === "drums") { for (const m of d.matchAll(/(kick|snare|hat)\([^()]*(?:\([^()]*\))*[^()]*\)/g)) out.push([m[0], { kick: "el bombo: su edad en tiempos vuelve a 0 y golpea", snare: "la caja", hat: "el hi-hat" }[m[1]]]); if (has("eu(")) out.push(["eu(", "eu(): el patrón de acción del firmware, dos euclideanos al azar combinados"]); if (has("floor(")) out.push(["floor(", "8BIT: pocos niveles"]); if (has("sqr(T*")) out.push(["sqr(T*", "METAL: por una cuadrada fija"]); return out; }
+  if (info.tab) out.push([`"${info.tab}"`, `${info.notes.length} notas: ${info.notes.map(GEN.ivName).join(", ")}${info.ph ? " (razón x36: $ la tónica, H la octava)" : " (semitonos, '0' la tónica)"}`]);
+  if (has("ph(")) out.push(["ph(", `la fase propia de la parte (un estado de 2): freq × la razón / ${p === "lead" ? 36 : 144}${has("*g") ? " × la armonía (g)" : ""}`]);
+  if (t.fnDef) out.push([t.fnDef.split("=")[0], "fn: el timbre escrito una vez, z la fase (ph() corre una sola vez)"]);
+  if (has("note(")) out.push(["note(", "el helper del firmware: altura en semitonos, edad, color"]);
+  if (has("chord(")) out.push(["chord(n-60+h", "la raíz: la tecla una octava abajo más la armonía (h)"]);
+  for (const g of ["*e", "*f"]) if (d.includes(g)) out.push([g.slice(1), "la envolvente compartida (una local)"]);
+  const gm = d.match(/\((?:\(st>>\d\)|st|\(int\(bt\*4\)>>\d\)|int\(bt\*4\))[^()]*(?:%\d+<\d+|&255<\d+)\)|\(rnd\([^)]*\)&255<\d+\)/);
+  if (gm) out.push([gm[0], `el ritmo: ${rhythmTxt(P.ritmo)}`]);
+  if (has("lp(")) out.push(["lp(", "el LP de un polo: su corte sigue a la envolvente (usa un estado)"]);
+  if (has("tri(bt/")) out.push(["tri(bt/", "el LFO: un triángulo en tiempos"]);
+  return out;
+}
+const DEFNAME = { bt: "FRASE", st: "PASO", h: "ARMONÍA", g: "ARMONÍA (razones)", enve: "ENVOLVENTE", envf: "ENVOLVENTE 2" };
+/* the fitted program's terms as the panel shows them: { slot, kind def|voz, d id fnDef (what GEN.textOfTerms joins),
+   name, sec, show, short, why, pieces, locked } */
+function funcTermsOf(P, f) {
+  const H = P.armonia, semis = GEN.progSemis(H.prog, P.melodia.escala), L = H.cada * 4;
+  return f.a.terms.map((t) => {
+    if (t.kind === "def") {
+      const base = { slot: t.slot, kind: "def", d: t.d, id: t.id, name: DEFNAME[t.slot] || t.slot.toUpperCase(), mute: "", show: t.d };
+      if (t.slot === "bt") return { ...base, sec: "armonia", short: `una frase de ${L} tiempos`, why: `bt cuenta los tiempos y vuelve a 0 cada ${L} (${L / 4} compases: cuatro acordes de ${H.cada} tiempos).${t.d.includes("sin(") ? ` El swing corre las semicorcheas del medio de cada corchea (${pctTxt(P.ritmo.swing)}).` : ""}`, pieces: [["P%" + L, "los tiempos del transporte, en una frase"], ...(t.d.includes("sin(") ? [["sin(P*2%1*.5)", "el swing: una curva por corchea que atrasa su mitad"]] : [])] };
+      if (t.slot === "st") return { ...base, sec: "ritmo", short: "la semicorchea", why: "st es la semicorchea dentro de la frase: el reloj de las tablas y de los patrones.", pieces: [["int(bt*4)", "cuatro pasos por tiempo"]] };
+      if (t.slot === "h" || t.slot === "g") { const tb = t.d.match(/"[^"]*"/), adv = t.d.match(/st>>\d/);
+        return { ...base, sec: "armonia", short: progOf(P)[1], why: `${progOf(P)[1]}: cada ${H.cada} tiempos todo lo armónico se corre ${semis.join(", ")} semitonos${t.slot === "g" ? " (como razones, para las partes con fase propia)" : ""}.`, pieces: [...(tb ? [[tb[0], semis.map((x) => `${NOTE[(x + P.root) % 12]}`).join(" → ")]] : []), [adv ? adv[0] : "[…]", `avanza uno cada ${H.cada} tiempos`]] }; }
+      return { ...base, sec: "timbre", short: "una envolvente compartida", why: "Una envolvente que usan dos partes (o el filtro y el volumen): se calcula una vez.", pieces: [[t.d.split("=")[1], "de 1 a 0 en cada nota"]] };
     }
-    for (const sl of ["o2", "o3"]) if (on(sl)) voices.push([{ d: T(sl).d, s: sl }]);
-    for (const t of terms) if (t.kind === "voz" && !/^o[123]$/.test(t.slot) && act(t.slot)) voices.push([{ d: t.d, s: t.slot }]);   // (a hand-written one)
-    if (!voices.length) return [{ d: "0." }];
-    const nv = voices.length, segs = [], body = voices.flatMap((v, k) => k ? [{ d: "+" }, ...v] : v);
-    if (nv > 1) segs.push({ d: "(" }, ...body, { d: `)/${nv}` }); else segs.push(...body);
-    if (on("env")) segs.push({ d: "*" }, { d: T("env").d, s: "env" });
-    if (lfo && lfo.target === "vol" && lfoOn) segs.push({ d: "*" }, { d: lfo.d, s: "lfo" });
-    return segs;
+    const tim = t.slot === "drums" ? P.timbre.drums.kit : P.timbre[t.slot].tim, info = t.info;
+    return { slot: t.slot, kind: "voz", d: t.d, fnDef: t.fnDef || "", show: (t.fnDef ? t.fnDef + " " : "") + t.d, name: `${PNAME[t.slot]} · ${tim}`, sec: "timbre",
+      locked: !!(P.partLocks || {})[t.slot], short: `${PNAME[t.slot].toLowerCase()} ${tim.toLowerCase()}`, ph: !!info.ph,
+      why: partWhy(t.slot, P, info) + (info.note ? ` (${info.note}.)` : ""), pieces: partPieces(t.slot, P, t) };
+  });
+}
+const TIER_TXT = { lead: ["", "filtro fijo", "sin patrón de ritmo", "note() en vez de su fase", "afuera"], bajo: ["", "filtro fijo", "sin patrón de ritmo", "note() en vez de su fase", "afuera"], acordes: ["", "sin su timbre", "afuera"], drums: ["", "sin el carácter del kit", "patrones simples", "sin caja", "solo bombo", "afuera"] };
+/* a snapshot's render for the drawings (the scope at rest, the term cards): the JS port; what plays is the firmware */
+function renderMake(text, secs, opt, sr) {
+  const buf = text ? GEN.render(text, Math.max(.02, secs || 1), opt) : null;
+  if (!buf) return null;
+  const k = 22050 / sr;
+  return (i) => { const v = buf[Math.floor(i * k)]; return v == null ? 0 : v * 1.4; };
+}
+const ENG_FUNC = {
+  key: "FUNC", fam: "FUNC", label: "FUNC", limit: 255, dialect: "P: tiempos · n, freq: la tecla · ph() lp(): estados",
+  defaults: funcDefaults,
+  /* a first snapshot: the plan generated from the defaults with the snapshot's seed */
+  gen(s) { s.params = { ...GEN.generateFunc(s.params, s.seed, Object.keys(GEN.SECTIONS), [], 12).P, run: s.params.run ?? 1 }; this.derive(s); },
+  derive(s) {
+    const P = s.params; P.partLocks = P.partLocks || {}; P.locks = P.locks || {}; P.rowLocks = P.rowLocks || {};
+    const f = GEN.fitFunc(P);
+    s.fit = { tiers: f.tiers, dropped: f.dropped, steps: f.steps, n: f.c.n };
+    s.terms = funcTermsOf(P, f);
+    for (const t of s.terms) if (t.kind === "def") t.locked = !!P.locks[t.sec];
+    const tiers = Object.entries(f.tiers).map(([p, t]) => p === "swing" ? "sin swing" : `${PNAME[p] || p}: ${TIER_TXT[p][t]}`);
+    s.notes = [];
+    if (tiers.length) s.notes.push(`Para entrar en 64 instrucciones bajó: ${tiers.join(", ")}.`);
+    if (f.dropped.length) s.notes.push(`Quedó afuera: ${f.dropped.map((p) => PNAME[p]).join(", ")}.`);
+    s.warn = "";
   },
-  make(s, act, sr) {
-    const js = joinSegs(this.build(s.terms, act));
-    let f; try { f = new Function("t", "w", "sin", `return ${js};`); } catch (e) { f = () => 0; }
-    const oct = 2 ** (s.params.note || 0), kt = 8000 * oct / sr, kw = 261.63 * oct / sr;
-    return (i) => { const v = f(Math.floor(i * kt), i * kw, sin1); return isFinite(v) ? Math.max(-1, Math.min(1, v)) * .7 : 0; };
+  build: (terms, act) => GEN.textOfTerms(terms, act),
+  make(s, act, sr, single, secs) { return renderMake(joinSegs(this.build(s.terms, act)), secs, { bpm: s.params.bpm, note: 60 + s.params.root }, sr); },
+  win: (t, s) => t && t.kind === "def" ? 0 : (t ? 60 / s.params.bpm * 4 : 60 / s.params.bpm * 8),
+  plain(s) {
+    const P = s.params, bits = [];
+    for (const t of s.terms) if (t.kind === "voz") { const p = t.slot, T = P.timbre[p];
+      bits.push(`${PNAME[p]} ${p === "drums" ? `kit ${T.kit.toLowerCase()}, bombo ${P.ritmo.kick.toLowerCase()}` : `${(t.ph || p === "acordes" ? T.tim : "note()").toLowerCase()} ${T.env.toLowerCase()}${p === "lead" ? `, ${P.melodia.arp.toLowerCase()} en ${RATETXT[P.melodia.rate]}` : p === "bajo" ? `, ${P.armonia.bajo.toLowerCase()}` : ""}`}`); }
+    return `${bits.join(" · ")}. En ${NOTE[P.root]} ${P.melodia.escala}, ${progOf(P)[1]}, ${P.bpm} BPM, RUN ${RUN_NAMES[P.run ?? 1]}.`;
   },
-  win: (t) => t && (t.slot === "env" || t.slot === "lfo") ? (t.slot === "lfo" ? 8 : 1.2) : (t ? .02 : 1.5),
-  plain(s) { return `${s.terms.map((t) => t.short).join(", ")}. Se escucha sobre un C${4 + (s.params.note || 0)} sostenido.`; },
+  famOf: (s) => GEN.sig(s.params).split("|")[0],
 };
+
+/* ================================================================== MATH · BYTE and FLOAT (generator v2: by families) */
+/* params { fams (the families GENERAR picks from), caos, famLock, note (the preview's octave), bank: true (63 characters:
+   MATH USER's own text takes no more, formula-api.h web_math_apply) }; the snapshot's fam and terms (voz: a voice and
+   how it joins, mod: a wrap with # for what it wraps) */
+export const FAMS = { BYTE: GEN.BYTE_FAM, FLOAT: GEN.FLOAT_FAM };
+const famName = (eng, k) => (FAMS[eng].find((f) => f[0] === k) || [k, k])[1];
+function mathEngine(eng) {
+  return {
+    key: eng, fam: "MATH", label: eng, limit: 63, dialect: eng === "BYTE" ? "t: muestras · enteros de 8 bits" : "w: fase de la nota en vueltas · t: muestras",
+    defaults: () => ({ fams: FAMS[eng].map((f) => f[0]), caos: 30, famLock: false, note: 0, bank: true }),
+    gen(s, keep = {}) { s.params.bank = true; const g = GEN.genMath(eng, s.params, s.seed, keep, s.avoid || []); delete s.avoid; this.set(s, g); },
+    set(s, g) { s.fam = g.fam; s.terms = g.terms.map((t) => ({ ...clone(t), short: t.name.toLowerCase(), locked: !!t.locked })); s.notes = []; s.warn = ""; },
+    build: (terms, act) => GEN.mathSegs(eng, terms, act),
+    make(s, act, sr, single, secs) { return renderMake(joinSegs(this.build(s.terms, act)), secs, { note: 60 + 12 * (s.params.note || 0) }, sr); },
+    win: (t) => t ? (t.kind === "mod" ? 2 : 1.2) : 2.5,
+    plain(s) {
+      const f = FAMS[eng].find((x) => x[0] === s.fam), v = s.terms.filter((t) => t.kind === "voz"), m = s.terms.filter((t) => t.kind === "mod");
+      return `${f ? f[1] : s.fam}: ${f ? f[2] : ""}. ${v.map((t) => t.why).join(" ")} ${m.map((t) => t.why).join(" ")} ${eng === "BYTE" ? "t corre a 8 kHz en C4." : "Sobre una nota sostenida (w la fase en vueltas)."}`.replace(/\s+/g, " ").trim();
+    },
+    famOf: (s) => famName(eng, s.fam),
+  };
+}
+const ENG_BYTE = mathEngine("BYTE"), ENG_FLOAT = mathEngine("FLOAT");
+/* a term as the cards show it (a mod's # is what it wraps) */
+export const shown = (t) => t.show || (t.kind === "mod" && t.d.includes("#") ? t.d.replace("#", "…") : t.d);
 
 /* ================================================================== WAVE: the knobs, not a text */
 export const WARP_NAMES = ["OFF", "SYNC", "BEND", "MIRROR", "QUANT", "FM", "SMEAR", "SKEW", "SHEPRD", "DISPRS"];
@@ -581,21 +439,26 @@ export function keepMap(s, extra = {}) { const k = {}; for (const t of s.terms) 
 const FE_ES = ["", "sintaxis", "un nombre que no conoce", "argumentos", "demasiado largo para el motor (64 instrucciones)", "demasiado anidada",
   "demasiado compleja", "tabla llena", "más de dos estados", "vacía"];
 const feEs = (c) => FE_ES[c.rc] || c.error || "no compila";
-/* a text engine's snapshot made to fit: its limit and the firmware's compiler (check(text) -> { rc, error }, sync or
-   async): unlocked terms taken out in the engine's order until it compiles. Notes say what was taken out */
+/* what the firmware's compiler says of a text for an engine: "" it takes it, else why not (check(text) -> { rc, error,
+   float, func, states }: worklet.js checkFormula) */
+export function refusal(eng, text, c) {
+  const lim = ENGINES[eng].limit;
+  if (text.length > lim) return `Tiene ${text.length} caracteres y ${eng === "FUNC" ? "FUNC acepta 255" : "MATH USER acepta 63"}.`;
+  if (!c || c.rc) return `El compilador del BYTE no la toma: ${c ? feEs(c) : "sin respuesta"}.`;
+  if (eng === "FUNC" ? !c.func : c.func) return eng === "FUNC" ? "No es un programa func{ … }." : "Es un programa func{ … }: va en FUNC.";
+  if (eng === "BYTE" && c.float) return "Es FIX (floatbeat): va en FLOAT.";
+  if (eng === "FLOAT" && !c.float) return "Es INT (bytebeat): va en BYTE.";
+  if (eng !== "FUNC" && c.states > 2) return "MATH USER toma hasta dos estados (ph lp hp).";
+  return "";
+}
+/* a text engine's snapshot checked by the firmware's compiler (sync or async check): s.bad and a note when refused. (The
+   generators fit their texts themselves: FUNC by tiers, MATH within 63; this is the firmware's word on it) */
 export async function fitSnap(s, check) {
   const e = ENGINES[s.eng];
   if (!e.limit || isHand(s)) return s;
-  s.notes = [];
-  for (let k = 0; k < 12; k++) {
-    const text = textOf(s), c = text.length > e.limit ? { rc: 4, error: "largo" } : await check(text);
-    if (!c || !c.rc) return s;
-    const slot = (e.drop || []).find((sl) => s.terms.some((t) => t.slot === sl && !t.locked));
-    if (!slot) { s.notes.push(c.rc === 4 && text.length > e.limit ? `Tiene ${text.length} caracteres y el límite es ${e.limit}.` : `El compilador del BYTE no la toma: ${feEs(c)}.`); s.bad = true; return s; }
-    const t = s.terms.find((x) => x.slot === slot);
-    s.terms = s.terms.filter((x) => x !== t);
-    s.notes.push(text.length > e.limit ? `${t.name} afuera: con él tenía ${text.length} caracteres (${s.eng === "FUNC" ? "FUNC acepta 255" : "MATH acepta 63"}).`
-      : `${t.name} afuera: con él no entra en el motor (${feEs(c)}).`);
-  }
+  const text = textOf(s), c = text.length > e.limit ? null : await check(text), why = refusal(s.eng, text, c);
+  s.notes = (s.notes || []).filter((n) => !/^El compilador|^Tiene \d+ caracteres|^No es un programa|^Es (un programa|FIX|INT)|^MATH USER toma/.test(n));
+  s.bad = !!why;
+  if (why) s.notes.push(why);
   return s;
 }
