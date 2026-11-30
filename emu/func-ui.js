@@ -287,8 +287,10 @@ export function mountFunc(root, env) {
   async function regenOne(slot) {
     const c = cur(), keep = G.keepMap(c, Object.fromEntries(c.terms.filter((t) => t.slot !== slot).map((t) => [t.slot, 1])));
     let n = null;
-    for (let k = 0; k < 8 && (!n || n.notes.length); k++) { n = G.snapNew(S.eng, (Math.random() * 1e9) | 0, G.clone(c.params), keep); await fit(n); }   // (one that fits as it is: OTRO changes one term only)
-    pushSnap(n); toast(`Otro ${(c.terms.find((t) => t.slot === slot) || { name: slot }).name.toLowerCase()}; el resto quedó igual`); refresh(true);
+    for (let k = 0; k < 40 && (!n || n.notes.length); k++) { n = G.snapNew(S.eng, (Math.random() * 1e9) | 0, G.clone(c.params), keep); await fit(n); }   // (one that fits as it is: OTRO changes one term only)
+    const name = (c.terms.find((t) => t.slot === slot) || { name: slot }).name.toLowerCase();
+    if (!n || n.notes.length) { toast(`No entró otro ${name} sin tocar el resto: probá GENERAR o sacá un término`); return; }   // (never one that dropped another term)
+    pushSnap(n); toast(`Otro ${name}; el resto quedó igual`); refresh(true);
   }
   /* a control changed: the same seed, the same place in the history */
   async function regenSame() {
