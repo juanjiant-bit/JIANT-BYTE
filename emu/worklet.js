@@ -257,6 +257,12 @@ class Felucca extends AudioWorkletProcessor {
         this.port.postMessage({ type: "formulas", id: m.id, tracks, playing: ex.web_playing() });
         return;
       }
+      if (m.type === "bt-sim") {                   // (SWARM) the simulated swarm, both instances alike (bt_sim.h)
+        if (ex.web_bt_sim) ex.web_bt_sim(m.on ? 1 : 0, m.seed >>> 0, m.hand == null ? -1 : m.hand | 0);
+        const dev = []; for (let i = 0; i < 5; i++) dev.push(ex.web_bt_read ? ex.web_bt_read(i) : 0);
+        this.port.postMessage({ type: "bt-sim", id: m.id, dev });
+        return;
+      }
       if (m.type === "formula-check") {
         const text = asciiFormula(m.text).trim(), func = /^func\s*\{/.test(text);   // (and the bank formula it is, if one)
         const bankByte = func ? -1 : bankIndex(ex, text, 0), bankFloat = func ? -1 : bankIndex(ex, text, 1);
