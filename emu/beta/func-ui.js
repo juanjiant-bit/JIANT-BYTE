@@ -27,6 +27,7 @@
 //          random() (optional: 0..1, the seeds' source; a test gives a fixed one) }
 import { HUD_CSS, useCss, h, fitCanvas } from "./hud.js";
 import * as G from "./gen-terms.js";
+import { FUNCLIB, FUNCLIB_FAMS, FUNCLIB_EXAMPLES } from "./funclib-help.js";   // (v1.1b12) FUNC's library (tools/gen_funclib_help.py)
 const { GEN, FVM } = G;
 
 const RAW_CSS = `
@@ -91,6 +92,11 @@ const RAW_CSS = `
 .gp-note.ac { color:var(--ac); }
 .gp-edit { display:grid; gap:6px; margin-top:8px; }
 .gp-edit textarea { width:100%; min-height:96px; resize:vertical; background:#000; color:#fff; border:1px solid var(--vio); border-radius:3px; padding:8px; font:14px/1.5 "IBM Plex Mono", monospace; }
+.gp-lib { border:1px solid var(--line); border-radius:4px; padding:6px 8px; background:#000; font-size:12px; }
+.gp-lib h4 { margin:6px 0 2px; font-size:11px; letter-spacing:.1em; color:var(--th); }
+.gp-lib button { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; width:100%; text-align:left; background:transparent; border:0; border-bottom:1px dashed var(--line); padding:3px 0; cursor:pointer; }
+.gp-lib small { grid-column:1/3; color:var(--dim); }
+.gp-lib em { font-style:normal; color:var(--dim); font-size:11px; }
 .gp-g2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
 .gp-terms { display:grid; gap:8px; }
 .gp-term { border:1px solid var(--line); border-left:4px solid var(--c); border-radius:4px; padding:8px 10px 10px; background:#000; scroll-margin:80px; }
@@ -254,7 +260,8 @@ const RAW_CSS = `
 const CSS = RAW_CSS.replace(/(^|[,{}]\s*)\.gp-/gm, "$1.gp .gp-");
 const COLS = ["#39FF6A", "#FF2BD6", "#3FE0FF", "#FFC21A", "#A98BFF", "#FF8A3D", "#9DFFE0", "#FF6B8B"];
 const ENG_OF_TAB = { FUNC: "FUNC", BYTE: "MATH", FLOAT: "MATH", WAVE: "WAVE", DRUM: "DRUM-W" };
-const STORE = "jiant-byte-gen-v2", STORE_V1 = "jiant-byte-gen-v1";   // (v1: the generator before v2; its WAVE and DRUM-W kept)
+const STORE = "jiant-byte-gen-v3", STORE_V2 = "jiant-byte-gen-v2", STORE_V1 = "jiant-byte-gen-v1";   // (v3: Phase D, the library's families;
+                                                         // v2 and v1, the generators before: their WAVE and DRUM-W kept)
 const SEEDS = { FUNC: 31, BYTE: 77, FLOAT: 913, WAVE: 5, DRUM: 3 };
 const TH = .2;                                          // ("10 seguidos": two clearly different at this distance or more)
 
@@ -266,6 +273,21 @@ export function mountFunc(root, env) {
               part: "lead", vary: 30, morph: {}, ten: {}, recent: { FUNC: [], BYTE: [], FLOAT: [] }, recentF: { FUNC: [], BYTE: [], FLOAT: [] } };
   const $ = {};
   const el = h;
+  /* (SWARM) bt() bn() bh() without a radio: the firmware's simulated swarm (web/emu/bt_sim.h) in both instances (the
+     page's and ESCUCHAR's), three devices drifting near and far; the slider holds the first one (the hand over the antenna) */
+  function btSwarm() {
+    const on = el("input", { type: "checkbox", "data-bt-sim": "", "aria-label": "Enjambre Bluetooth simulado" });
+    const hand = el("input", { type: "range", min: "-1", max: "100", value: "-1", "data-bt-hand": "", "aria-label": "Cercanía del primero (-1: deriva)" });
+    const info = el("small", { "data-bt-info": "" }, "apagado: bt() bn() bh() dan 0");
+    const send = async () => {
+      const m = { type: "bt-sim", on: on.checked, seed: 1, hand: +hand.value < 0 ? -1 : Math.round(+hand.value * 327.67) };
+      const r = await env.ask(m).catch(() => null);
+      if (S.prev) await S.prev.ask(m).catch(() => {});
+      info.textContent = !on.checked ? "apagado: bt() bn() bh() dan 0" : r && r.dev ? `${r.dev[4] >>> 16} cerca · el más cercano ${Math.round((r.dev[4] & 0xFFFF) / 327.67)} %${+hand.value < 0 ? "" : " (mano)"}` : "encendido";
+    };
+    on.onchange = send; hand.oninput = send;
+    return el("div", { class: "gp-bt" }, el("h4", {}, "ENJAMBRE BT (SIMULADO)"), el("label", {}, on, " encendido"), el("label", {}, "mano ", hand), info);
+  }
   const btn = (cls, label, fn, attrs = {}) => el("button", { type: "button", class: cls, onclick: (e) => run(() => fn(e)), ...attrs }, ...[].concat(label));
   const rnd = () => (((env.random || Math.random)() * 1e9) >>> 0) || 1;   // (a seed: the test gives env.random a fixed series)
   let UIDN = Date.now() % 1e8;
@@ -364,7 +386,7 @@ export function mountFunc(root, env) {
   const takes = (s, k) => s && s.eng === k && Array.isArray(s.terms) && (s.hand || k === "WAVE" || k === "DRUM" || (k === "FUNC" ? !!(s.params && s.params.timbre && s.params.ritmo) : !!(s.params && Array.isArray(s.params.fams) && s.fam)));
   const readStore = (k) => { try { return JSON.parse(globalThis.localStorage?.getItem(k) || "null"); } catch (_) { return null; } };
   function load() {
-    const d = readStore(STORE), d1 = d ? null : readStore(STORE_V1);
+    const d = readStore(STORE), d1 = d ? null : readStore(STORE_V2) || readStore(STORE_V1);
     for (const [k] of G.TABS) {
       const hh = (d && d.hist && d.hist[k]) || (d1 && (k === "WAVE" || k === "DRUM") && d1.hist && d1.hist[k]);
       S.hist[k] = hh && Array.isArray(hh.list) && hh.list.length && hh.list.every((s) => takes(s, k)) ? { list: hh.list, i: Math.max(0, Math.min(hh.i | 0, hh.list.length - 1)) } : { list: [initSnap(k)], i: 0 };
@@ -763,7 +785,16 @@ export function mountFunc(root, env) {
     const ta = el("textarea", { spellcheck: "false", autocomplete: "off", autocorrect: "off", autocapitalize: "off", "aria-label": "Fórmula a mano", "data-edit": "" });
     ta.value = G.textOf(s);
     const err = el("p", { class: "gp-note ac", role: "alert" });
-    $.editBox.replaceChildren(ta, err, el("div", { class: "gp-g2" },
+    /* (v1.1b12, the owner's mock-up) FUNC's library beside the text: a call's name and ( written at the cursor */
+    const lib = S.eng !== "FUNC" ? el("span", {}) : el("details", { class: "gp-lib", "data-lib": "" }, el("summary", {}, `LIBRERÍA FUNC (${FUNCLIB.length})`),
+      ...FUNCLIB_FAMS.flatMap((f) => [el("h4", {}, f), ...FUNCLIB.filter((c) => c.fam === f).map((c) =>
+        btn("", [el("span", {}, c.sig), el("em", {}, `${c.cost}c${c.state ? ` · ${c.state} st` : ""}${c.line ? " · línea" : ""}`), el("small", {}, c.help)],
+          () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + c.name + (c.sig === c.name ? "" : "(") + ta.value.slice(ta.selectionEnd ?? a); ta.focus && ta.focus(); },
+          { "data-call": c.name }))]),
+      el("h4", {}, "EJEMPLOS · DEFINITIVA (87 BPM, RUN PLAY)"),
+      ...FUNCLIB_EXAMPLES.map((x) => btn("", [el("span", {}, x.name), el("small", {}, x.text.slice(0, 60) + "…")], () => { ta.value = x.text; }, { "data-example": x.name })),
+      btSwarm());
+    $.editBox.replaceChildren(ta, err, lib, el("div", { class: "gp-g2" },
       btn("gp-btn th", "USAR ESTE TEXTO", async () => {
         const text = ta.value.trim(), c = await check(text);
         if (c.rc) { err.textContent = `No compila: ${c.error}.`; return; }

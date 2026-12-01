@@ -106,13 +106,13 @@ function partPieces(p, P, t) {
   if (has("note(")) out.push(["note(", "el helper del firmware: altura en semitonos, edad, color"]);
   if (has("chord(")) out.push(["chord(n-60+h", "la raíz: la tecla una octava abajo más la armonía (h)"]);
   for (const g of ["*e", "*f"]) if (d.includes(g)) out.push([g.slice(1), "la envolvente compartida (una local)"]);
-  const gm = d.match(/\((?:\(st>>\d\)|st|\(int\(bt\*4\)>>\d\)|int\(bt\*4\))[^()]*(?:%\d+<\d+|&255<\d+)\)|\(rnd\([^)]*\)&255<\d+\)/);
+  const gm = d.match(/\((?:\(st>>\d\)|st|\(int\(bq\*4\)>>\d\)|int\(bq\*4\))[^()]*(?:%\d+<\d+|&255<\d+)\)|\(rnd\([^)]*\)&255<\d+\)/);
   if (gm) out.push([gm[0], `el ritmo: ${rhythmTxt(P.ritmo)}`]);
   if (has("lp(")) out.push(["lp(", "el LP de un polo: su corte sigue a la envolvente (usa un estado)"]);
-  if (has("tri(bt/")) out.push(["tri(bt/", "el LFO: un triángulo en tiempos"]);
+  if (has("tri(bq/")) out.push(["tri(bq/", "el LFO: un triángulo en tiempos"]);
   return out;
 }
-const DEFNAME = { bt: "FRASE", st: "PASO", h: "ARMONÍA", g: "ARMONÍA (razones)", enve: "ENVOLVENTE", envf: "ENVOLVENTE 2" };
+const DEFNAME = { bq: "FRASE", st: "PASO", h: "ARMONÍA", g: "ARMONÍA (razones)", enve: "ENVOLVENTE", envf: "ENVOLVENTE 2" };
 /* the fitted program's terms as the panel shows them: { slot, kind def|voz, d id fnDef (what GEN.textOfTerms joins),
    name, sec, show, short, why, pieces, locked } */
 function funcTermsOf(P, f) {
@@ -120,8 +120,8 @@ function funcTermsOf(P, f) {
   return f.a.terms.map((t) => {
     if (t.kind === "def") {
       const base = { slot: t.slot, kind: "def", d: t.d, id: t.id, name: DEFNAME[t.slot] || t.slot.toUpperCase(), mute: "", show: t.d };
-      if (t.slot === "bt") return { ...base, sec: "armonia", short: `una frase de ${L} tiempos`, why: `bt cuenta los tiempos y vuelve a 0 cada ${L} (${L / 4} compases: cuatro acordes de ${H.cada} tiempos).${t.d.includes("sin(") ? ` El swing corre las semicorcheas del medio de cada corchea (${pctTxt(P.ritmo.swing)}).` : ""}`, pieces: [["P%" + L, "los tiempos del transporte, en una frase"], ...(t.d.includes("sin(") ? [["sin(P*2%1*.5)", "el swing: una curva por corchea que atrasa su mitad"]] : [])] };
-      if (t.slot === "st") return { ...base, sec: "ritmo", short: "la semicorchea", why: "st es la semicorchea dentro de la frase: el reloj de las tablas y de los patrones.", pieces: [["int(bt*4)", "cuatro pasos por tiempo"]] };
+      if (t.slot === "bq") return { ...base, sec: "armonia", short: `una frase de ${L} tiempos`, why: `bq cuenta los tiempos y vuelve a 0 cada ${L} (${L / 4} compases: cuatro acordes de ${H.cada} tiempos).${t.d.includes("sin(") ? ` El swing corre las semicorcheas del medio de cada corchea (${pctTxt(P.ritmo.swing)}).` : ""}`, pieces: [["P%" + L, "los tiempos del transporte, en una frase"], ...(t.d.includes("sin(") ? [["sin(P*2%1*.5)", "el swing: una curva por corchea que atrasa su mitad"]] : [])] };
+      if (t.slot === "st") return { ...base, sec: "ritmo", short: "la semicorchea", why: "st es la semicorchea dentro de la frase: el reloj de las tablas y de los patrones.", pieces: [["int(bq*4)", "cuatro pasos por tiempo"]] };
       if (t.slot === "h" || t.slot === "g") { const tb = t.d.match(/"[^"]*"/), adv = t.d.match(/st>>\d/);
         return { ...base, sec: "armonia", short: progOf(P)[1], why: `${progOf(P)[1]}: cada ${H.cada} tiempos todo lo armónico se corre ${semis.join(", ")} semitonos${t.slot === "g" ? " (como razones, para las partes con fase propia)" : ""}.`, pieces: [...(tb ? [[tb[0], semis.map((x) => `${NOTE[(x + P.root) % 12]}`).join(" → ")]] : []), [adv ? adv[0] : "[…]", `avanza uno cada ${H.cada} tiempos`]] }; }
       return { ...base, sec: "timbre", short: "una envolvente compartida", why: "Una envolvente que usan dos partes (o el filtro y el volumen): se calcula una vez.", pieces: [[t.d.split("=")[1], "de 1 a 0 en cada nota"]] };

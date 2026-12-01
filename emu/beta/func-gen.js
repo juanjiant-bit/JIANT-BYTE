@@ -18,10 +18,10 @@ const pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 const digits = (r, n, set = "0123457") => Array.from({ length: n }, () => pick(r, set)).join("");
 const num = (r, lo, hi, dp = 2) => String(+(lo + r() * (hi - lo)).toFixed(dp)).replace(/^0\./, ".");
 
-/* the parts a program is made of: a beat (b: its bar in beats), a bass, a lead, chords; each an expression of bt */
-const KICKS = [(r) => `kick(bt%1)`, (r) => `kick(bt%${pick(r, ["2", "1.5", ".75"])})`, (r) => `kick(bt*${pick(r, ["2", "4"])}%${pick(r, ["3", "5"])}/${pick(r, ["2", "4"])})`];
-const SNARES = [(r) => `snare((bt+1)%2)`, (r) => `snare((bt+1)%(2-B))`, (r) => `snare((bt+${pick(r, ["1", "3"])})%4)`];
-const HATS = [(r) => `hat(bt*${pick(r, ["2", "4"])}%1)`, (r) => `hat(bt*(2+int(C*3)*2)%1)`, (r) => `hat((bt*4+${pick(r, ["1", "2"])})%2/2)`];
+/* the parts a program is made of: a beat (b: its bar in beats), a bass, a lead, chords; each an expression of bq */
+const KICKS = [(r) => `kick(bq%1)`, (r) => `kick(bq%${pick(r, ["2", "1.5", ".75"])})`, (r) => `kick(bq*${pick(r, ["2", "4"])}%${pick(r, ["3", "5"])}/${pick(r, ["2", "4"])})`];
+const SNARES = [(r) => `snare((bq+1)%2)`, (r) => `snare((bq+1)%(2-B))`, (r) => `snare((bq+${pick(r, ["1", "3"])})%4)`];
+const HATS = [(r) => `hat(bq*${pick(r, ["2", "4"])}%1)`, (r) => `hat(bq*(2+int(C*3)*2)%1)`, (r) => `hat((bq*4+${pick(r, ["1", "2"])})%2/2)`];
 const STYLE = {
   GROOVE: { len: [32, 64], tempoPart: 1, bass: true, lead: true, chords: true, drums: [1, 1, 1] },
   ACID: { len: [16, 32], bass: true, acid: true, lead: false, chords: false, drums: [1, 0.6, 1] },
@@ -35,31 +35,31 @@ const STYLE = {
 export function funcProgram(seed, style = "ANY") {
   const r = rng(seed * 2654435761 + 1);
   const name = style === "ANY" || !STYLE[style] ? pick(r, Object.keys(STYLE)) : style, S = STYLE[name];
-  const L = pick(r, S.len), parts = [], lets = [`let bt=P%${L}`];
+  const L = pick(r, S.len), parts = [], lets = [`let bq=P%${L}`];
   const div = S.slow ? 16 : 8;
-  if (S.chords || S.bass) lets.push(`let h="${digits(r, 4, S.dub ? "0357" : "0257")}"[int(bt/${div})%4]-48`);
+  if (S.chords || S.bass) lets.push(`let h="${digits(r, 4, S.dub ? "0357" : "0257")}"[int(bq/${div})%4]-48`);
   const full = S.chords && S.bass && S.lead;          // (all four: one of chords or lead, the VM's 64 instructions)
   const chords = S.chords && !(full && r() < 0.5), lead = S.lead && !(full && chords);
-  if (chords) parts.push(`chord(n-${pick(r, ["12", "24"])}+h,bt%${S.slow ? 16 : 4},A)*${num(r, .3, .5)}`);
+  if (chords) parts.push(`chord(n-${pick(r, ["12", "24"])}+h,bq%${S.slow ? 16 : 4},A)*${num(r, .3, .5)}`);
   if (S.bass) {
-    if (S.acid) parts.push(`note(n-24+"${digits(r, 8, "0003571")}"[int(bt*4)%8]-48,bt*4%1,A*.6+${num(r, .2, .4)})*${num(r, .5, .8)}`);
-    else if (S.broken) parts.push(`note(n-24+(int(bt*4)^int(bt))%${pick(r, ["5", "7"])}*${pick(r, ["2", "3"])},bt*2%1,A)*${num(r, .5, .8)}`);
-    else parts.push(`note(n-24+h,bt*${S.half ? 1 : 2}%1,A)*${num(r, .5, .8)}`);
+    if (S.acid) parts.push(`note(n-24+"${digits(r, 8, "0003571")}"[int(bq*4)%8]-48,bq*4%1,A*.6+${num(r, .2, .4)})*${num(r, .5, .8)}`);
+    else if (S.broken) parts.push(`note(n-24+(int(bq*4)^int(bq))%${pick(r, ["5", "7"])}*${pick(r, ["2", "3"])},bq*2%1,A)*${num(r, .5, .8)}`);
+    else parts.push(`note(n-24+h,bq*${S.half ? 1 : 2}%1,A)*${num(r, .5, .8)}`);
   }
   if (lead) {
     const steps = S.arp ? 4 : S.slow ? 1 : pick(r, [1, 2]);
-    parts.push(`note(n+"${digits(r, 8, "0245779")}"[int(bt*${steps})%8]-48${S.chords || S.bass ? "+h" : ""},bt*${steps}%1,A)*${num(r, .3, .5)}`);
+    parts.push(`note(n+"${digits(r, 8, "0245779")}"[int(bq*${steps})%8]-48${S.chords || S.bass ? "+h" : ""},bq*${steps}%1,A)*${num(r, .3, .5)}`);
   }
   const drums = [];
   const [pk, ps, ph] = S.drums;
   if (r() < pk) drums.push(`${(S.half ? KICKS[1] : S.broken ? KICKS[2] : pick(r, KICKS))(r)}*${num(r, .6, .85)}`);
-  if (r() < ps) drums.push(`${(S.half ? () => "snare((bt+2)%4)" : pick(r, SNARES))(r)}*${num(r, .35, .55)}`);
+  if (r() < ps) drums.push(`${(S.half ? () => "snare((bq+2)%4)" : pick(r, SNARES))(r)}*${num(r, .35, .55)}`);
   if (r() < ph) drums.push(`${pick(r, HATS)(r)}*${num(r, .3, .6)}`);
   if (drums.length) {
-    const gate = r() < 0.5 ? `(bt>${pick(r, ["4", "8"])})*` : "";
+    const gate = r() < 0.5 ? `(bq>${pick(r, ["4", "8"])})*` : "";
     parts.push(`${gate}(${drums.join("+")})`);
   }
-  if (!parts.length) parts.push("note(n,bt%1,A)*.6");
+  if (!parts.length) parts.push("note(n,bq%1,A)*.6");
   let text = `func{${lets.join(";")};return sat(${parts.join("+")});}`;
   if (text.length > 255) text = `func{${lets.slice(0, 2).join(";")};return sat(${parts.slice(0, 2).join("+")});}`;
   return text.length > 255 ? "func{return sat(note(n,P%1,A)*.7+kick(P%1)*.7);}" : text;
