@@ -257,6 +257,11 @@ class Felucca extends AudioWorkletProcessor {
         this.port.postMessage({ type: "formulas", id: m.id, tracks, playing: ex.web_playing() });
         return;
       }
+      if (m.type === "audio-in") {                 // (v1.3b7) EXT's AUDIO IN: 0 off, 1 the page's input, 2 the test signal
+        this.inMode = m.mode | 0;
+        if (ex.web_in_mode) ex.web_in_mode(this.inMode);
+        return;
+      }
       if (m.type === "bt-sim") {                   // (SWARM) the simulated swarm, both instances alike (bt_sim.h)
         if (ex.web_bt_sim) ex.web_bt_sim(m.on ? 1 : 0, m.seed >>> 0, m.hand == null ? -1 : m.hand | 0);
         const dev = []; for (let i = 0; i < 5; i++) dev.push(ex.web_bt_read ? ex.web_bt_read(i) : 0);
@@ -505,6 +510,12 @@ class Felucca extends AudioWorkletProcessor {
       if (this.idle) { for (const ch of out) ch.fill(0); return true; }   // (the preview stopped: nothing run, silence)
       const t0 = clock();
       if (this.pat) this.patTick(ex, n);
+      const inp = inputs && inputs[0];             // (v1.3b7) AUDIO IN: the page's microphone or line input, for EXT
+      if (this.inMode === 1 && inp && inp.length && ex.web_in_push) {
+        new Float32Array(ex.memory.buffer, ex.web_in_l(), n).set(inp[0].subarray(0, n));
+        new Float32Array(ex.memory.buffer, ex.web_in_r(), n).set((inp[1] || inp[0]).subarray(0, n));
+        ex.web_in_push(n);
+      }
       ex.web_render(n);
       if (this.tap) this.tapBlock(ex, n);
       this.pos = (this.pos || 0) + n;

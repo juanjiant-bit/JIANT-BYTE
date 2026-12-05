@@ -731,6 +731,90 @@ const idsOf = (n) => [BACKUP_IDS_8, BACKUP_IDS, BACKUP_IDS_V3, BACKUP_IDS_V2, BA
 const songsNotRestored = (ids) => [...new Set((ids || []).filter((id) => id >= 40).map((id) => ((id - 40) >> 2) + 1))];
 const BACKUP_CMD = { LIST: 65, GET: 66, PUT: 67 };
 const BACKUP_CHUNK = 256;
+// (v1.3b5, editor protocol 1.7) the user wavetables (web/EDITOR_PROTOCOL.md "v1.7: user wavetables"): a slot's .jwt record
+// (web/wavetables/wt-core.js: a 256-byte header, then frames x 128 int8 codes) sent, listed, read back, deleted, renamed,
+// moved. A backup file carries them as "wavetables" (beside "objects", version 1 still: a reader of before ignores them;
+// a file of before has none). Firmware without them does not answer WT_LIST: no tables (nothing is said of it).
+const WT_CMD = { LIST: 101, BEGIN: 102, DATA: 103, END: 104, OP: 105, GET: 106 };
+const WT_SLOTS = 8, WT_HDR = 256, WT_MAXF = 32;
+const WT_RC = { 1: "Invalid table request", 2: "The table failed its check (CRC): nothing changed", 3: "Stop playback first",
+                4: "Flash write failed", 5: "The transfer went stale: send it again", 6: "That slot is empty" };
+function wtCheck(rc) {
+  if (!rc) return;
+  const e = new Error(WT_RC[rc] || `Table error ${rc}`); e.rc = rc; throw e;
+}
+/* a .jwt record fit for a slot (8-bit, 1..32 frames of 128, its CRC): its id (the header's CRC-32), else throws */
+function wtRecordId(r) {
+  if (!(r instanceof Uint8Array) || r.length < WT_HDR + 128 || r[0] !== 0x4a || r[1] !== 0x57 || r[2] !== 0x54 || r[3] !== 0x31 ||
+      r[4] !== 1 || !r[5] || r[5] > WT_MAXF || r[6] !== 7 || r[7] !== 8 || r[9] > 1 || r.length !== WT_HDR + r[5] * 128)
+    throw new Error("Not a wavetable record this firmware takes (8-bit, 1..32 frames)");
+  const id = (r[24] | r[25] << 8 | r[26] << 16 | r[27] << 24) >>> 0;
+  if (bkCrc(r.subarray(32)) !== id) throw new Error("Wavetable record checksum mismatch");
+  return id;
+}
+/* WT_LIST's reply: { nslot, nsec, free, slots: [{ slot, state (0 empty, 1 a table, 2 damaged), frames, bits, enc, flags,
+ * used (the music playing names it), gen, id, name }] } */
+function wtParseList(a) {
+  if (a[0] !== 1) throw new Error("Unsupported wavetable protocol");
+  wtCheck(a[1]);
+  const n = a[2], out = { nslot: n, nsec: a[3], free: a[4], slots: [] };
+  if (a.length !== 5 + n * 25) throw new Error("Incomplete wavetable list");
+  for (let k = 0; k < n; k++) {
+    const p = 5 + k * 25;
+    out.slots.push({ slot: k, state: a[p], frames: a[p + 1], bits: a[p + 2], enc: a[p + 3], flags: a[p + 4], used: !!a[p + 5],
+                     gen: a[p + 6] | a[p + 7] << 7, id: bkR32(a, p + 8), name: String.fromCharCode(...a.slice(p + 13, p + 25)).replace(/\s+$/, "") });
+  }
+  return out;
+}
+async function wtList(request, opt = {}) {
+  return wtParseList(await request([WT_CMD.LIST, []], { timeout: 2500, retries: 1, ...opt }));
+}
+/* slot k's record (header, then its frames), read back in 256-byte pieces and checked */
+async function wtRead(request, k, onBytes = () => {}) {
+  const piece = async (off, n) => {
+    const match = (r) => r[0] === k && r.length >= 7 && (() => { try { return bkR32(r, 2) === off; } catch (_) { return false; } })();
+    const a = await request([WT_CMD.GET, [k, ...bkU32(off), n & 127, n >>> 7]], { timeout: 2500, retries: 2, match });
+    wtCheck(a[1]);
+    if (a[0] !== k || bkR32(a, 2) !== off || (a[7] | a[8] << 7) !== n) throw new Error("Unexpected wavetable reply");
+    onBytes(n);
+    return bkUnpack(a.slice(9), n);
+  };
+  const head = await piece(0, WT_HDR), nf = Math.min(head[5], WT_MAXF), r = new Uint8Array(WT_HDR + nf * 128);
+  r.set(head);
+  for (let off = WT_HDR; off < r.length; off += BACKUP_CHUNK) r.set(await piece(off, Math.min(BACKUP_CHUNK, r.length - off)), off);
+  wtRecordId(r);
+  return r;
+}
+/* record r into slot k: BEGIN (the transport stopped, a sector erased), DATA in 256-byte pieces, END (checked, committed);
+ * its id. A failure on the way: the transfer abandoned (nothing changed but, all eight slots full, that slot) */
+async function wtWrite(request, k, r, onBytes = () => {}) {
+  wtRecordId(r);
+  const ask = (q, o = {}) => request(q, { timeout: 4000, retries: 0, ...o });
+  let a = await ask([WT_CMD.BEGIN, [k, ...bkU32(r.length), ...bkU32(bkCrc(r))]], { timeout: 6000 });
+  wtCheck(a[1]);
+  try {
+    for (let off = 0; off < r.length; off += BACKUP_CHUNK) {
+      const p = r.subarray(off, off + BACKUP_CHUNK);
+      a = await ask([WT_CMD.DATA, [k, ...bkU32(off), ...bkPack(p)]]);
+      wtCheck(a[1]);
+      onBytes(p.length);
+    }
+    a = await ask([WT_CMD.END, [k]], { timeout: 6000 });
+    wtCheck(a[1]);
+    return bkR32(a, 2);
+  } catch (e) {
+    if (!e.rc || e.rc !== 2) await ask([WT_CMD.END, [k, 1]]).catch(() => {});
+    throw e;
+  }
+}
+/* op "delete" k, "rename" k to name (12 ASCII), "move" k to b (swapped with what b holds) */
+async function wtOp(request, op, k, arg) {
+  const args = op === "delete" ? [0, k] : op === "rename" ? [1, k, ...String(arg || "").toUpperCase().padEnd(12, " ").slice(0, 12).split("").map((c) => {
+    const v = c.charCodeAt(0); return v >= 0x20 && v < 0x7f ? v : 0x20; })] : op === "move" ? [2, k, arg] : null;
+  if (!args) throw new Error(`Unknown wavetable op ${op}`);
+  const a = await request([WT_CMD.OP, args], { timeout: 6000, retries: 0 });
+  wtCheck(a[1]);
+}
 const bkU32 = (n) => Array.from({ length: 5 }, (_, i) => (n >>> (i * 7)) & (i === 4 ? 15 : 127));
 const bkR32 = (a, off = 0) => {
   if (a.length < off + 5 || a[off + 4] > 15) throw new Error("Invalid archive number");
@@ -803,7 +887,22 @@ function readBackup(file) {
     return { ...o, bytes };
   });
   if (!objects[0].size || !objects[1].size) throw new Error("Backup is missing the current music or settings");
-  return { ...file, objects };
+  /* (v1.3b5) the user wavetables, when the file has them (a file of before: none) */
+  let wavetables;
+  if (file.wavetables !== undefined) {
+    if (!Array.isArray(file.wavetables) || file.wavetables.length > WT_SLOTS) throw new Error("Invalid backup wavetables");
+    const seen = new Set();
+    wavetables = file.wavetables.map((w) => {
+      if (!w || !Number.isInteger(w.slot) || w.slot < 0 || w.slot >= WT_SLOTS || seen.has(w.slot) || typeof w.data !== "string" ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(w.data) || w.data.length > 6000)
+        throw new Error("Invalid backup wavetable");
+      seen.add(w.slot);
+      const bytes = Uint8Array.from(atob(w.data), (c) => c.charCodeAt(0));
+      if (bytes.length !== w.size || wtRecordId(bytes) !== w.id) throw new Error("Backup wavetable checksum mismatch");
+      return { ...w, bytes };
+    });
+  }
+  return { ...file, objects, ...(wavetables ? { wavetables } : {}) };
 }
 /* (0.9.11) a manifest as the device lists it, every object kept: the archive of another firmware (Felucca with its user
  * samples 32..34, Skiff with its pattern bank 16..31), to restore with that firmware's own editor. Ids unique, current
@@ -842,14 +941,39 @@ async function captureBackup(request, firmware, onProgress = () => {}, opt = {})
     objects.push({ ...o, data: bkBase64(bytes) });
   }
   const file = { format: "felucca-backup", version: 1, firmware, created: new Date().toISOString(), objects };
+  /* (v1.3b5) the user wavetables: every slot holding one, read back whole (a firmware without them does not answer:
+   * none). opt.wavetables false: left out */
+  if (opt.wavetables !== false) {
+    let l = null;
+    try { l = await wtList(request, { timeout: 1500, retries: 0 }); } catch (_) { l = null; }
+    if (l) {
+      file.wavetables = [];
+      const tabs = l.slots.filter((s) => s.state === 1);
+      for (const s of tabs) {
+        const r = await wtRead(request, s.slot);
+        if (wtRecordId(r) !== s.id) throw new Error("The device changed during backup. Try again while stopped.");
+        file.wavetables.push({ slot: s.slot, name: s.name, id: s.id, size: r.length, data: bkBase64(r) });
+      }
+    }
+  }
   if (!opt.complete) readBackup(file);
   return file;
 }
 async function restoreBackup(request, file, onProgress = () => {}) {
   const archive = readBackup(file); // Validate every byte before the first destructive request.
-  const total = archive.objects.reduce((n, o) => n + o.size, 0); let done = 0, notRestored = [];
+  const tabs = archive.wavetables || [];
+  const total = archive.objects.reduce((n, o) => n + o.size, 0) + tabs.reduce((n, w) => n + w.size, 0); let done = 0, notRestored = [];
   const ask = async (r, o = {}) => request(r, { timeout: 4000, retries: 0, ...o });
   const put = async (args) => { const a = await ask([BACKUP_CMD.PUT, args]); bkCheck(a[2]); return a; };
+  /* (v1.3b5) the user wavetables first, each into its slot (the music restored after them names them); the slots the
+   * file has none for are left as they are. A firmware without them: left out, said (wavetablesNotRestored) */
+  let wavetablesNotRestored = [];
+  if (tabs.length) {
+    let ok = true;
+    try { await wtList(request, { timeout: 1500, retries: 0 }); } catch (_) { ok = false; }
+    if (!ok) { wavetablesNotRestored = tabs.map((w) => w.slot); done += tabs.reduce((n, w) => n + w.size, 0); onProgress(done, total); }
+    else for (const w of tabs) await wtWrite(request, w.slot, w.bytes, (n) => { done += n; onProgress(done, total); });
+  }
   // Restore live music last. Other objects commit individually; a disconnect can leave a partial restore.
   for (const o of [...archive.objects.slice(2), archive.objects[1], archive.objects[0]]) {
     if (o.id >= 9) {                     // firmware before 1.0.3 does not take id 9, before JIANT 0.3 the songs (10, 40..71):
@@ -867,7 +991,8 @@ async function restoreBackup(request, file, onProgress = () => {}) {
       await put([2, o.id]);
     } catch (e) { await put([3, o.id]).catch(() => {}); throw e; }
   }
-  return { ...archive, notRestored };     // (V10.6p) ids with data the firmware refused (an older one's, songs 7-8 on 6)
+  return { ...archive, notRestored, wavetablesNotRestored };   // (V10.6p) ids with data the firmware refused (an older one's,
+                                         // songs 7-8 on 6); (v1.3b5) the tables' slots a firmware without them left out
 }
 
 // Installer connection: no editor page or watcher owns this input simultaneously.
@@ -1055,7 +1180,7 @@ const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textCont
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
-const meta = {"version": "BYTE v1.3b4-32745aa", "product": "FM-1_909", "pkg": "../../firmware/JIANT-B1T3-v1.3b4-32745aa.fwsc", "versions": [{"version": "BYTE v1.3b4-32745aa", "file": "JIANT-B1T3-v1.3b4-32745aa.fwsc", "sha256": "d3f2f56d7736c625f2f22c0f0113ccab6db245a31bd1930d7c8fa1eeb38f5f2d", "commit": "32745aa789b7e0d8ea59dafa9d53fafdcbdf7d8b", "pkg": "../../firmware/JIANT-B1T3-v1.3b4-32745aa.fwsc"}, {"version": "BYTE v1.2.1-94f8ac9", "file": "JIANT-B1T3-v1.2.1-94f8ac9.fwsc", "sha256": "3f31e688bea85870c46f45dc00e27136edd7e4e547ee5baaceb283878408cd59", "pkg": "../../firmware/JIANT-B1T3-v1.2.1-94f8ac9.fwsc"}, {"version": "BYTE v1.2-ca75729", "file": "JIANT-B1T3-v1.2-ca75729.fwsc", "sha256": "791543ff2de278b37117e38971f4a5a138806b119a0a52e55f45947485d05bba", "pkg": "../../firmware/JIANT-B1T3-v1.2-ca75729.fwsc"}, {"version": "BYTE v1.1.2-59c8740", "file": "JIANT-B1T3-v1.1.2-59c8740.fwsc", "sha256": "662501b1480478ed2de9ea0a6d9829f89974e2933944fddb96f91fe0723665e7", "pkg": "../../firmware/JIANT-B1T3-v1.1.2-59c8740.fwsc"}, {"version": "BYTE v1.1.1-8855b7a", "file": "JIANT-B1T3-v1.1.1-8855b7a.fwsc", "sha256": "bf60a9acab6115b75f7e186052b9488f377d6fe0ce5775e925821e86c555d86b", "pkg": "../../firmware/JIANT-B1T3-v1.1.1-8855b7a.fwsc"}, {"version": "BYTE v1.1-5f466ab", "file": "JIANT-B1T3-v1.1-5f466ab.fwsc", "sha256": "a02f4400a5aa2a16408f7e80b2fc535dd3ea10f5aabd08c34f2ae6328896424e", "pkg": "../../firmware/JIANT-B1T3-v1.1-5f466ab.fwsc"}]};
+const meta = {"version": "BYTE v1.3b8-1000cc1", "product": "FM-1_909", "pkg": "../../firmware/JIANT-B1T3-v1.3b8-1000cc1.fwsc", "versions": [{"version": "BYTE v1.3b8-1000cc1", "file": "JIANT-B1T3-v1.3b8-1000cc1.fwsc", "sha256": "7a83ec84cd650e0be73713af135bf1fe25abda664e4c6a05eacbb562c36de3a0", "commit": "1000cc1b33e610a35ca32d5139db77ef70906e38", "pkg": "../../firmware/JIANT-B1T3-v1.3b8-1000cc1.fwsc"}, {"version": "BYTE v1.2.1-94f8ac9", "file": "JIANT-B1T3-v1.2.1-94f8ac9.fwsc", "sha256": "3f31e688bea85870c46f45dc00e27136edd7e4e547ee5baaceb283878408cd59", "pkg": "../../firmware/JIANT-B1T3-v1.2.1-94f8ac9.fwsc"}, {"version": "BYTE v1.2-ca75729", "file": "JIANT-B1T3-v1.2-ca75729.fwsc", "sha256": "791543ff2de278b37117e38971f4a5a138806b119a0a52e55f45947485d05bba", "pkg": "../../firmware/JIANT-B1T3-v1.2-ca75729.fwsc"}, {"version": "BYTE v1.1.2-59c8740", "file": "JIANT-B1T3-v1.1.2-59c8740.fwsc", "sha256": "662501b1480478ed2de9ea0a6d9829f89974e2933944fddb96f91fe0723665e7", "pkg": "../../firmware/JIANT-B1T3-v1.1.2-59c8740.fwsc"}, {"version": "BYTE v1.1.1-8855b7a", "file": "JIANT-B1T3-v1.1.1-8855b7a.fwsc", "sha256": "bf60a9acab6115b75f7e186052b9488f377d6fe0ce5775e925821e86c555d86b", "pkg": "../../firmware/JIANT-B1T3-v1.1.1-8855b7a.fwsc"}, {"version": "BYTE v1.1-5f466ab", "file": "JIANT-B1T3-v1.1-5f466ab.fwsc", "sha256": "a02f4400a5aa2a16408f7e80b2fc535dd3ea10f5aabd08c34f2ae6328896424e", "pkg": "../../firmware/JIANT-B1T3-v1.1-5f466ab.fwsc"}]};
 
 /* (studio, from JIANT FM's installer) the other pages of this site that use MIDI (the editors of JIANT BYTE and JIANT FM,
  * their emulators, the studio: /JIANT-BYTE/ and /JIANT/ are one origin) let the FM-1 go while this page writes or

@@ -132,6 +132,18 @@ footer small { font-size: 11px; opacity: .8; }
 <details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
 <details class="stems" id="pm"><summary>Project manager</summary></details>
 <details class="stems" id="xfer-box"><summary>BYTE ⇄ emulator: backups, everything at once</summary></details>
+<details class="stems" id="extin">
+  <summary>EXT: AUDIO IN and SWARM</summary>
+  <p>A part on the EXT engine plays an outside signal. On the FM-1 that is its USB audio input (MENU &gt; USB IN+OUT from a
+    computer, or an audio interface on the USB host port); here, your microphone or line input, or a test signal.
+    SOURCE SWARM plays the Bluetooth devices around (MENU &gt; SYSTEM &gt; BLUETOOTH AIR); here, a simulated swarm.</p>
+  <div class="row">
+    <label>Audio in <select id="extmode"><option value="0">off</option><option value="1">microphone / line in</option><option value="2">test signal</option></select></label>
+    <label><input type="checkbox" id="extbt"> simulated Bluetooth swarm</label>
+    <label>nearest <input type="range" id="exthand" min="-1" max="100" value="-1" aria-label="the first device's closeness (-1: it drifts)"></label>
+  </div>
+  <p id="extstatus" hidden></p>
+</details>
 <details class="stems" id="stems">
   <summary>Stems: a backup's song or section as separate WAV tracks (ZIP)</summary>
   <p>Back up the FM-1 from the editor or the installer ("Back up": a <code>JIANT-backup-….json</code> file), then load it here.
@@ -150,10 +162,10 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.3b4 · <a href="build.json">32745aa</a></small><br>
+  <small class="version">BYTE v1.3b8 · <a href="build.json">1000cc1</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
-    <a href="../webapp/editor/">Editor</a></nav>
+    <a href="../webapp/editor/">Editor</a> · <a href="../webapp/wavetables/">Wavetables</a></nav>
   <small>M-VAVE and FM-1 are trademarks of their respective owners. JIANT is not affiliated with or endorsed by them, nor with Hügelton Instruments.</small>
 </footer>
 </main>
@@ -518,6 +530,34 @@ try {
     } else { midiHeld = 0; midiBind(); }
   };
 } catch (_) {}
+/* (v1.3b5) JIANT Studio's wavetable converter (webapp/wavetables/, another page of this site, open beside this one) lists,
+   sends, reads, renames, moves and deletes this emulator's user wavetables as an FM-1's: its editor requests (101..106,
+   web/EDITOR_PROTOCOL.md) come over the channel "jiant-wt" and go to the firmware's own editor.c through a port into the
+   worklet ("edport", as the panels'); the reply goes back with the request's id. The tables live in the emulator's flash,
+   kept in this browser with the projects (worklet.js STORE_AREAS). { type: "who" } -> { type: "emulator", on } */
+try {
+  const wt = new BroadcastChannel("jiant-wt");
+  const wait = new Map();
+  let port = null, portOf = null, seq = 0;
+  const edport = () => {
+    if (port && portOf === node) return port;
+    const ch = new MessageChannel();
+    node.port.postMessage({ type: "edport", port: ch.port2 }, [ch.port2]);
+    port = ch.port1; portOf = node;
+    port.onmessage = (e) => { const m = e.data || {}, w = wait.get(m.seq); if (w) { wait.delete(m.seq); w(m); } };
+    port.start();
+    return port;
+  };
+  wt.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === "who") { wt.postMessage({ type: "emulator", on: !!node }); return; }
+    if (m.type !== "req" || !Array.isArray(m.req)) return;
+    if (!node) { wt.postMessage({ type: "rep", id: m.id, error: "off" }); return; }
+    const s = ++seq;
+    wait.set(s, (r) => wt.postMessage({ type: "rep", id: m.id, reply: r.reply, error: r.error, version: r.version }));
+    edport().postMessage({ seq: s, req: m.req });
+  };
+} catch (_) {}
 async function midiOn() {
   if (!navigator.requestMIDIAccess) return;
   try {
@@ -666,7 +706,8 @@ async function switchOn() {
     const [wasm] = await Promise.all([
       fetch("felucca.wasm", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`felucca.wasm: ${r.status}`); return r.arrayBuffer(); }),
       ac.audioWorklet.addModule("worklet.js?v=" + Date.now())]);
-    node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });   /* (v1.3b7:
+                                                                   the input EXT's AUDIO IN, extInSet) */
     audio.ac = ac; audio.wasm = wasm.slice(0);                    // (func panel: the preview's own instance, later)
     /* (the owner: the emulator quiet at full volume next to the phone's other sound) the speakers' path only: +8 dB and a
      * limiter (the firmware's master peaks near -9 dBFS, as the device's DAC wants); the recording stream and stems as
@@ -725,6 +766,36 @@ async function switchOn() {
   }
 }
 document.getElementById("go").addEventListener("click", switchOn);
+/* (v1.3b7) EXT: AUDIO IN (the page's input into the worklet, or the firmware's test signal) and the simulated swarm */
+let extStream = null, extSrc = null;
+async function extInSet() {
+  const mode = +document.getElementById("extmode").value, st = document.getElementById("extstatus");
+  st.hidden = true;
+  if (!node || !audio.ac) { st.textContent = "Switch the emulator on first."; st.hidden = false; return; }
+  if (extSrc) { extSrc.disconnect(); extSrc = null; }
+  if (extStream) { extStream.getTracks().forEach((t) => t.stop()); extStream = null; }
+  if (mode === 1) {
+    try {
+      extStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+      extSrc = audio.ac.createMediaStreamSource(extStream);
+      extSrc.connect(node);
+    } catch (err) {
+      st.textContent = "No audio input: " + (err && err.message || err) + ". The test signal still works.";
+      st.hidden = false;
+      document.getElementById("extmode").value = "0";
+      send({ type: "audio-in", mode: 0 });
+      return;
+    }
+  }
+  send({ type: "audio-in", mode });
+}
+function extBtSet() {
+  const on = document.getElementById("extbt").checked, h = +document.getElementById("exthand").value;
+  send({ type: "bt-sim", on, seed: 1, hand: h < 0 ? -1 : Math.round(h * 327.67) });
+}
+document.getElementById("extmode").addEventListener("change", extInSet);
+document.getElementById("extbt").addEventListener("change", extBtSet);
+document.getElementById("exthand").addEventListener("input", extBtSet);
 document.addEventListener("visibilitychange", () => send({ type: "visible", on: !document.hidden }));
 </script>
 </body>
