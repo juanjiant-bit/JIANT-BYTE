@@ -187,11 +187,11 @@ Si tu FM-1 tiene otro firmware custom (Felucca, Skiff, baudgirl…), volvé prim
 
 ### Tu primer tema (5 minutos)
 
-1. Mantené **HOME** y girá **SELECT**: se abre el **generador** (GEN 1). Elegí un género con **KNOB 1**, o dejalo en
-   **RANDOM**, y apretá **OCT+**. Sale una idea de tema completa: motores, sonidos, partes, escala, tempo y efectos.
+1. Poné una pista en **ALIEN** (EDIT + PRESETS) y buscá una estación con el **DIAL**. Cuando te guste lo que suena,
+   mantené **SHIFT** (la última negra) y apretá **KEEP**: se abre **ALIEN WRITE**. Apretá **OCT+**: lo que toca la radio
+   queda escrito en las otras pistas (batería, bajo, acordes, melodía), con sus secciones, filas, tempo y sonidos.
    Apretá **PLAY**.
-2. ¿No te convence? **OCT+** otra vez: semilla nueva, pieza nueva. Si querés volver a lo de antes: mantené **GLO** y
-   apretá **G4** (UNDO).
+2. ¿No te convence? Mové el dial y escribí otra. Si querés volver a lo de antes: mantené **GLO** y apretá **G4** (UNDO).
 3. ¿Te gusta? **Pará** (PLAY), apretá **SAVE** y girá **SELECT** hasta **PART SLOTS**. Girá **KNOB 4** a la derecha
    hasta que su tarjeta diga **OCT+**, apretá **OCT+**, escribí un nombre (o dejá el que te ofrece) y apretá **OCT+**
    otra vez. La pantalla dice **SAVED**.
@@ -220,7 +220,7 @@ Ese es todo el ciclo: **hacer música → guardarla en una parte → encadenar p
 
 | Botón | Toque | Mantener |
 | --- | --- | --- |
-| **HOME** | La sección HOME. Adentro, el grupo siguiente, en ronda: **LIFE → MACROS → LIVE MIX → TRACKS → TIMELINE → ARRANGE → PARTS → GEN**. Al encender abre en MACROS. | Unos 0,7 s: el **MENU**. Mantenido + SELECT: **GEN**. |
+| **HOME** | La sección HOME. Adentro, el grupo siguiente, en ronda: **LIFE → MACROS → LIVE MIX → TRACKS → TIMELINE → ARRANGE → PARTS**. Al encender abre en MACROS. | Unos 0,7 s: el **MENU**. Mantenido + SELECT: **GEN**. |
 | **EDIT** | La sección EDIT (el sonido de la pista). Adentro, el grupo siguiente. | Capa **EDIT**: INIT, RECALL, mutes de los sonidos del kit. Mantenido + SELECT: los **dados de sonido**. Mantenido + KNOB 1–4: un cambio momentáneo que vuelve al soltar. |
 | **SEQ** | La sección SEQ. Adentro, el grupo siguiente. | Capa **SEQ EDIT**: la selección y una acción sobre ella; **G5** CLR STEP. Mantenido + SELECT: los **dados de secuencia**. |
 | **FX** | La sección FX. Adentro, el módulo siguiente. | Capa de **FX punch-in** (ver [Tocar en vivo](#12-tocar-en-vivo)). Mantenido + SELECT: los dados de efectos. |
@@ -254,7 +254,7 @@ recientes. La curva se elige en MENU › CONTROL › VELOCITY; cada tecla aprend
 | **SEQ** + **REC** | **CLEAR ALL SEQUENCES?**: los pasos y la automatización de todas las pistas. |
 | **REC** + **FX / EDIT / ENV / LFO / SCL / ARP / GLO** | Borra la automatización de esa parte en la pista elegida. |
 | **SAVE** + **OCT+** / **OCT−** | Guarda la música en la parte que está sonando / la recupera como quedó guardada. |
-| **HOME** + **SELECT** | **GEN**, el generador de temas. |
+| **HOME** + **SELECT** | **ALIEN WRITE**: lo que toca ALIEN, escrito en las pistas. |
 | **EDIT / SEQ / LFO / FX** + **SELECT** | Los dados: sonido, secuencia, LFO, efectos. |
 | **EDIT** + **PRESETS** | El primer sonido del motor siguiente o anterior. |
 | **SEQ** + **G5** | **CLR STEP**: borra el paso del cursor y sus locks. |
@@ -384,7 +384,7 @@ WAVE.
   nivel de las pistas. Con la canción sonando cambia cada dos compases, justo en el primer paso; parado, cada unos
   ocho segundos. Las perillas son las de LIVE MIX.
 - **TIMELINE, ARRANGE, PARTS**: las páginas del tema. Ver [ARRANGE](#8-arrange-temas-partes-y-escenas).
-- **GEN 1–3**: el generador. Ver [El generador](#6-el-generador).
+- **HOME + SELECT**: **ALIEN WRITE**, la radio a las pistas. Ver [El generador](#6-el-generador).
 
 ### Cada página y sus cuatro perillas
 
@@ -1015,66 +1015,35 @@ sumado); DRONE CLAY también lo tiene como destino.
 
 ## 6. El generador
 
-Hay dos generadores: **GEN**, que arma un tema entero, y **TRACK GEN**, que escribe solo la pista elegida.
+Hay dos generadores: **ALIEN WRITE**, que escribe en las pistas el tema que toca una parte **ALIEN**, y **TRACK GEN**,
+que escribe solo la pista elegida. (v1.4.2: la pantalla GEN, sus piezas, FORM, MY LOOP y RESOUND salieron: ALIEN es el
+único generador de temas. Las partes de GEN siguen en SEQ + SELECT, TRACK GEN y las escenas.)
 
-### GEN: un tema entero (HOME › GEN)
+### ALIEN WRITE: la radio a las pistas (SHIFT + KEEP)
 
-Mantené **HOME** y girá **SELECT** desde cualquier página, o tocá **HOME** hasta llegar a **GEN** (el último grupo de
-HOME). Son tres páginas: **SELECT** pasa de una a otra, **KNOB 1–4** fijan los valores, **OCT+** arma la pieza y
-**OCT−** vuelve a MACROS (la pieza queda). **PLAY** arranca y para sin salir.
+En una parte ALIEN, mantené **SHIFT** y apretá **KEEP** (o **HOME + SELECT** con la parte ALIEN elegida; sin ninguna,
+la tarjeta ofrece **ADD ALIEN RADIO ON T<k>?**: OCT+ la crea en la pista elegida). La tarjeta:
 
-| Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
-| --- | --- | --- | --- | --- |
-| **GEN 1** | **GENRE** | **SEED** 0000–9999 | **ENERGY** 0–100 % | **FORM**: LOOP, PARTS, SONG, MY LOOP |
-| **GEN 2** | **DRUMS** | **BASS** | **CHORDS** | **ARP** |
-| **GEN 3** | **LEAD** | **COMPLEX** 0–100 % | **SWING** AUTO o 0–100 % | **HUMAN** 0–100 % |
+- Línea 1: **WRITE <ESTILO> TO TRACKS?** (RADIO ON: la estación que suena) o **WRITE CAPTURE W<n>?** (RADIO OFF: la
+  última captura que sonó; sin ninguna, **NO CAPTURE TO WRITE**).
+- Línea 2: qué rol va a qué pista, por ejemplo **T2 DRM T3 BAS T4 CHO T5 LEAD**.
+- **KNOB 1 SCOPE**: **SONG** (las secciones A–D y una fila por sección, como borrador: el proyecto guardado no se toca
+  hasta que guardes) o **LOOP** (solo la sección que suena, en las pistas; sin filas).
+- **KNOB 2 ROLES**: 3 (batería, bajo, acordes), 4 (+ la melodía y lo cantado), 5 (+ el arpegio).
+- **KNOB 3 INTO**: **FREE** (solo pistas vacías) o **ALL**. La batería va a una pista DRUM-W si hay.
+- **OCT+** escribe, **OCT−** cancela. **UNDO** (GLO + G4) devuelve todo.
 
-- **GENRE**: **RANDOM** (así arranca al encender; a veces un mutante de dos géneros) o uno de: MINIMAL TECHNO, HARD TECHNO, HARD BASS, HOUSE, DEEP HOUSE, TECH HOUSE, TRIBAL, CUMBIA,
-  REGGAETON, DEMBOW, ELECTRO, BREAKBEAT, DRUM & BASS, IDM GLITCH, EBM, FUGA, TECHNO ROCK, PHONK, BAILE FUNK, HIP HOP. El
-  género queda elegido entre visitas. (v1.2b1: IDM AMBIENT, IDM WEIRD, KRAUT, NEO CLASSIC, ELECTRO METAL, DREAM POP y JAZZ
-  salieron para hacer lugar; RANDOM sortea como antes y donde caía uno de ellos toma el siguiente; el bajo ácido de
-  BREAKBEAT es ahora un patrón.)
-- **DRUMS, BASS, CHORDS, ARP, LEAD**: cada parte **OFF**, 10–100 % o **AUTO** (lo que pide el género). OFF queda apagada.
-- **ENERGY** empuja tempo, densidad y calor; **COMPLEX** la complejidad; **SWING** y **HUMAN** el groove.
-- **FORM**: **LOOP** (un loop), **PARTS** (partes A B A C en ARRANGE), **SONG** (un tema con plan: intro, build, drop,
-  break, outro) o **MY LOOP** (ver abajo). En todos los géneros las secciones se mueven: cada fila con sus macros, y
-  una sección que vuelve trae variaciones.
-- **EXPLORE**, **MOOD** y **RADIO** (GEN 4) salieron: la radio generativa ahora es **ALIEN** (ver
-  [ALIEN](#42-alien-la-radio-generativa)). Un ajuste viejo que pedía EXPLORE toma RANDOM.
+**Transcribe, no vuelve a componer.** Las notas de la radio salen paso a paso del registro de 128 bytes de la estación y
+del lugar en el tema, sin azar: ALIEN WRITE recorre el tema entero con un receptor aparte y escribe lo que la radio
+tocaría, tal cual (la batería por carril, el bajo con sus ligados y slides, los acordes como suenan, la melodía y las
+sílabas cantadas como notas, el arpegio). Cada sección guarda los primeros cuatro compases de su primera aparición: A
+el primer tipo de sección (el verso), B el siguiente; la intro y el outro toman el del primero. Cada fila mutea las
+pistas cuyo rol la radio tenía afuera en esa sección (la intro y el outro en dos filas). Una sección que vuelve trae
+las variaciones VAR 1 / 2 en la batería y la melodía.
 
-**Es determinista.** Los mismos ajustes dan siempre la misma pieza. **OCT+ sin tocar nada tira una semilla nueva**;
-girá una perilla y apretá OCT+ y tenés la misma pieza con esa sola cosa cambiada: cada parte saca sus números de su
-propio flujo, así que mover BASS deja la batería y el lead como estaban. La pantalla dice **LAST: HOUSE 0421** (el
-género y la semilla).
-
-**Cómo suena en BYTE.** El género pone la armonía, el ritmo, las envolventes y el arreglo. Los sonidos se eligen por rol
-musical entre presets propios de MATH y WAVE, con DRUM-W para la batería:
-
-- **Bajo**: familias floatbeat de fundamental y parciales enteros, o WAVE con sub; sin CAOS ni BEND al azar.
-- **Pads y lead**: floatbeats armónicos y FM, o WAVE con POS, mezcla y ancho controlados.
-- **Arpegios y texturas**: bytebeats rítmicos con VAR propio y evolución a tempo; las texturas pueden usar CAOS
-  controlado.
-- **Batería**: FLOAT KIT adaptado al género.
-
-En PARTS y SONG las partes B, C y D desarrollan el timbre con automatización (POS en WAVE, BEND en BYTE, el filtro en
-FLOAT). GEN deja **LIFE en 0** y DRONE CLAY apagado.
-
-**Una base limpia.** Cada pieza arranca del estado de CLEAR PROJECT: nada de lo anterior se cuela. Se conservan el tempo
-con BPM LOCK, el nombre del proyecto y tus propias partes. **UNDO** (GLO + G4) devuelve la música de antes.
-
-**GEN no genera mientras suena un tema**: dice **SONG PLAYS: STOP IT TO EDIT**. Pará el tema, o apagá el modo SONG con
-SAVE + D5.
-
-### MY LOOP: tu loop hecho tema
-
-Con **FORM: MY LOOP**, **OCT+** toma el loop que está sonando y arma un tema alrededor:
-
-- Primero guarda tu loop **tal cual como A** (pistas vacías, sonidos, fórmulas del kit, notas, velocidades, gates, swing,
-  automatización).
-- Construye las partes nuevas y las variaciones en **B, C y D**, en la tonalidad y el tempo de tu loop.
-- **PLAY** toca el arreglo completo en modo SONG. A queda intacta.
-- La misma entrada y la misma semilla dan el mismo arreglo. Si una parte no entra en la memoria, lo avisa y conserva tu
-  loop.
+Los sonidos, la mezcla y el OTT son los de GEN para el género más cercano al estilo; el tempo, el swing y la tonalidad
+los de la estación (con SCALE en la parte, los de la parte). Después la parte ALIEN queda en **RADIO OFF**: es el sampler
+del tema. Con RADIO ON vuelve a sonar por encima.
 
 ### TRACK GEN: una sola pista (SEQ › TRACK GEN)
 
@@ -1328,7 +1297,7 @@ Muteada o parada (en RUN SONG), la pista deja de sonar. DRONE CLAY se guarda con
 
 ### Tu primer tema, paso a paso
 
-1. **Hacé un loop** (grabalo, escribí pasos, usá EUCLID o GEN).
+1. **Hacé un loop** (grabalo, escribí pasos, usá EUCLID o TRACK GEN).
 2. **Guardalo como A**: mantené **SAVE** y apretá **C4** (**STORED A**). Funciona sonando; llega a la flash cuando
    parás.
 3. **Hacé B, C, D**: cambiá la música y guardá con SAVE + **D4**, **E4**, **F4**. SAVE + **F3–B3** vuelve a tocar una
@@ -1365,7 +1334,7 @@ compases) y debajo todo el tema como una tira con su largo y su END.
 - Un sonido que cambiás mientras suena el tema se queda en las partes que siguen; al parar vuelve la música de antes con
   tus sonidos encima.
 - Una fila sobre una parte vacía no arranca: **PATTERN A EMPTY**.
-- Con un tema sonando no se editan pasos ni se usa GEN (**SONG PLAYS: STOP IT TO EDIT**).
+- Con un tema sonando no se editan pasos (**SONG PLAYS: STOP IT TO EDIT**).
 - El arreglo se guarda solo, unos 2 s después de un cambio con el transporte parado.
 
 ### TIMELINE
@@ -1444,7 +1413,7 @@ otra vez tira de nuevo, **OCT+ OK** la deja, **OCT− CANCEL** devuelve lo que h
 
 | Gesto | Qué tira |
 | --- | --- |
-| **HOME + SELECT** | **GEN**, el tema entero (ver [El generador](#6-el-generador)). En HOME › MACROS, las rutas de las macros. |
+| **HOME + SELECT** | **ALIEN WRITE**, el tema entero desde la radio (ver [El generador](#6-el-generador)). En HOME › MACROS, las rutas de las macros. |
 | **EDIT + SELECT** | **El sonido.** MATH y WAVE: un preset de fábrica del motor y después cada parámetro movido hasta un cuarto de su rango. DRUM-W: el kit alrededor del de fábrica (**KIT DICED**). |
 | **SEQ + SELECT** | **La secuencia**: la parte que escribiría el generador para esa pista (batería, bajo, pad, lead o arpegio, según lo que suena), sobre la armonía del tema si la hizo GEN. Nunca la misma dos veces seguidas. |
 | **LFO + SELECT** | El LFO de la pista, apuntado sobre todo al filtro. |
@@ -1457,7 +1426,7 @@ Si el kit de la parte lo toca otra pista, los dados de sonido en una pista DRUM-
 Un paso atrás sobre el **último cambio grande**; otra vez, rehacer. El transporte sigue. También: **REC mantenido solo**
 más que HOLD y soltado sin tocar nada más.
 
-**UNDO cubre**: GEN, un sonido tirado a los dados, una pista borrada, CLEAR ALL SEQUENCES, CLEAR PROJECT, INIT y RECALL,
+**UNDO cubre**: ALIEN WRITE, un sonido tirado a los dados, una pista borrada, CLEAR ALL SEQUENCES, CLEAR PROJECT, INIT y RECALL,
 borrar la automatización y una parte cargada con SAVE › PART SLOTS › LOAD.
 
 **UNDO no cubre**: saltos de parte y cadenas rápidas, cambiar de proyecto con la capa SAVE, CLEAR SONG, borrar una fila,
@@ -1769,7 +1738,7 @@ proyecto. **CPU** (KNOB 4 de SYSTEM) muestra la carga de audio.
 | CONTROL | HOLD | 0.3 s, **0.4 s**, 0.5 s, 0.6 s: cuánto tarda en abrir una capa |
 | CONTROL | KNOB ACCEL | **ON**, OFF |
 | CONTROL | FX LATCH | **OFF**, ON |
-| CONTROL | BPM LOCK | OFF, ON: GEN conserva el tempo |
+| CONTROL | BPM LOCK | OFF, ON: ALIEN WRITE conserva el tempo |
 | CONTROL | SCALE LEDS | OFF, ON: las teclas de la escala encendidas |
 | CONTROL | MIDI OUT | **KEYS**, CLOCK, ALL, OFF |
 | CONTROL | MIDI MAP | FACTORY, CUSTOM ADD, CUSTOM |

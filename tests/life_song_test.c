@@ -4,8 +4,8 @@
 int main(int argc,char**argv){
  if(argc<4)return 2;const char*genre=argv[1];unsigned amt=atoi(argv[2]),g=0;
  for(;g<NGENRE;g++)if(strstr(GENRE[g].name,genre))break;if(g==NGENRE)return 3;
- ui_power_on();gp.genre=g+1;gp.seed=37;gp.energy=65;gp.form=2;gp.complex=60;gp.human=0;gp.swing=GA_AUTO;for(unsigned k=0;k<GP_N;k++)gp.amt[k]=GA_AUTO;
- gen_go();if(life_v[LIFE_TIMBRE])return 4;
+ ui_power_on();gp.genre=g+1;gp.seed=37;gp.energy=65;gp.complex=60;gp.human=0;gp.swing=GA_AUTO;for(unsigned k=0;k<GP_N;k++)gp.amt[k]=GA_AUTO;
+ (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */if(life_v[LIFE_TIMBRE])return 4;
  nav_put(SEC_HOME,"LIFE");frame();for(unsigned k=0;k<amt;k++)turn(EN_K1+LIFE_TIMBRE,1);
  printf("genre %s LIFE before PLAY %d default controls %d/%d/%d tracks%u\n",GENRE[g].name,life_v[LIFE_TIMBRE],life_mix[0],life_mix[1],life_mix[2],trk_live);
  press(B_PLAY);song.master_q12=4096;

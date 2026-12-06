@@ -15,10 +15,10 @@ static void make_song(unsigned genre, unsigned seed)
 {
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-    gp.genre = genre; gp.seed = seed; gp.energy = 60; gp.form = 2;
+    gp.genre = genre; gp.seed = seed; gp.energy = 60;
     gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
     for (unsigned k = 0; k < GP_N; ++k) gp.amt[k] = GA_AUTO;
-    gen_go();
+    (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */
 }
 /* the section track t plays in the current row, decoded into proj_scratch */
 static const proj_trk_t *row_trk(uint32_t t)

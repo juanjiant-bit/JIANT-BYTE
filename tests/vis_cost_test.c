@@ -60,11 +60,11 @@ int main(void)
     mc_host = 1;
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-    gp.genre = 0; gp.seed = 125; gp.energy = 85; gp.form = 0;
+    gp.genre = 0; gp.seed = 125; gp.energy = 85;
     gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
     for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
     life_v[LIFE_TIMBRE] = 100;
-    gen_go();
+    (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */
     for (k = 0; k < 64u; k++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
     song.g[G_RTYPE] = 4; song.g[G_DFDBK] = 70; song.g[G_DTIME] = DT_FREE + 40;
     for (k = 0; k < NTRK; k++) { trk[k].p[P_DLY] = 70; trk[k].p[P_REV] = 80; trk[k].p[P_CHOR] = 70; }

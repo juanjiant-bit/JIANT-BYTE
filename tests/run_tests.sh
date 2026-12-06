@@ -258,8 +258,6 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "DRONE (V10.7.33): held after the key, the next note gliding on the same voice, chords voice by voice, the key again / OCT- + OCT+ / STOP / PANIC / another mode letting go, the sequencer's and MIDI IN's notes, every engine, kits ignore it" "$OUT/drone_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/gen_test" tests/gen_test.c -lm
     run "GEN (0.6.91): the song generator, every genre: deterministic, one scale, the kick anchored, the bass's roots, chord tones, forms, the screen; (0.9.9-gen1) the clean base, the archetypes, the CPU budget; (gen2) the 303 line and its legato slides, the leads' vibrato, the drums' decays; (gen3) the rules by role, the drums' share, the loudness" "$OUT/gen_test"
-    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -Wno-implicit-function-declaration -o "$OUT/loop_song_test" tests/loop_song_test.c -lm
-    run "GEN FROM LOOP: the loop's key and chords heard (C major, A minor, a DRUM-X 808 line, drums alone), the loop untouched as A, every section its material, new parts on empty tracks in key, a counter-melody of its melody, played end to end, kept, UNDO, seeds" "$OUT/loop_song_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/stems_test" tests/stems_test.c -lm
     run "STEMS (0.9.8): DICE songs, each stem = its track's solo render (FULL LITE ECO, CORES 1 / 2), the sum = the mix, the SLICER" "$OUT/stems_test"
     $CC -O1 -w -o "$OUT/cpu_safe_test" tests/cpu_safe_test.c
@@ -498,7 +496,6 @@ else
         run "stems from the browser build (web/emu/stems.js): a backup in, each part alone, the song once round, WAV + ZIP" node web/emu/stems_test.mjs build/emu/felucca.wasm
         run "the song's MIDI from the offline render (notes-api.h): paired notes on the steps, the sound unchanged, T<k>.mid + SONG.mid" node web/emu/midi_test.mjs build/emu/felucca.wasm
         run "(v141) ALIEN's OCT+ REC / OCT- ERASE through the buttons, inside a long UI frame too, the octave kept" node web/emu/alien_keys_test.mjs build/emu/felucca.wasm
-        run "(v1.1b2) the emulator's GEN: a track / a section made again" node web/emu/gen_state_test.mjs build/emu/felucca.wasm
 fi
 
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }

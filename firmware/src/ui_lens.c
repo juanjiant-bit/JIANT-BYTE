@@ -55,7 +55,8 @@ enum { SV_LIB, SV_PROJ, SV_SOUND };
 /* (V10.7.36, the owner) LIVE MIX right after MACROS */
 /* (visgen) VIS after TRACKS: the song's visual (ui_vis.c), HOME's own screen (ui.hlv 4) */
 /* (v14j: FELUCCA_VIS 0: EYES in VIS's place, ui_lzhome.c graph_eyes) */
-enum { HE_LIFE = FELUCCA_LIFE - 1, HE_MACROS, HE_SCOPE, HE_TRACKS, HE_VIS, HE_TIMELINE, HE_ARRANGE, HE_PARTS, HE_GEN };
+enum { HE_LIFE = FELUCCA_LIFE - 1, HE_MACROS, HE_SCOPE, HE_TRACKS, HE_VIS, HE_TIMELINE, HE_ARRANGE, HE_PARTS, HE_N };   /* (v1.4.2: GEN's
+                                                         * three pages gone: ALIEN WRITE a card, SHIFT + KEEP / HOME + SELECT) */
 static const nv_t CE_HOME[] = {
 #if FELUCCA_LIFE
                                NV(0, "LIFE", 0, 0),
@@ -64,15 +65,11 @@ static const nv_t CE_HOME[] = {
 #if FELUCCA_VIS
                                NV(0, "TRACKS", FELUCCA_LIFE ? 3 : 2, 3), NV(0, "VIS", FELUCCA_LIFE ? 4 : 3, 5),
                                NV("TIMELINE", 0, FELUCCA_LIFE ? 5 : 4, SV_PROJ),
-                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ),
-                               NV(0, "GEN 1", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 2", FELUCCA_LIFE ? 8 : 7, 2),
-                               NV(0, "GEN 3", FELUCCA_LIFE ? 8 : 7, 2)};
+                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ)};
 #else
                                NV(0, "TRACKS", FELUCCA_LIFE ? 3 : 2, 3), NV(0, "EYES", FELUCCA_LIFE ? 4 : 3, 5),
                                NV("TIMELINE", 0, FELUCCA_LIFE ? 5 : 4, SV_PROJ),
-                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ),
-                               NV(0, "GEN 1", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 2", FELUCCA_LIFE ? 8 : 7, 2),
-                               NV(0, "GEN 3", FELUCCA_LIFE ? 8 : 7, 2)};
+                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ)};
 #endif
 static const ng_t CG_HOME[] = {
 #if FELUCCA_LIFE
@@ -85,7 +82,7 @@ static const ng_t CG_HOME[] = {
                                {"EYES", 0},
 #endif
                                {"TIMELINE", "TIME"},
-                               {"ARRANGE", "ARR"}, {"PARTS", 0}, {"GEN", 0}};
+                               {"ARRANGE", "ARR"}, {"PARTS", 0}};
 static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("SOUND", 0, 0, 0),   /* (v1.3b1: DRUM-F's) */
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
@@ -224,11 +221,10 @@ static uint32_t sec_of_fam(uint32_t f)
             return s;
     return SEC_HOME;
 }
-static int gen_on(void) { return ui.confirm == CF_DICE_ALL; }   /* GEN: HOME's last group (the generator's screen) */
-static int dlg_on(void) { return ui.confirm && ui.confirm != CF_DICE_ALL; }   /* a dialog over the page */
-static uint32_t gen_page(void);                         /* (gen.c) */
+static int aw_on(void) { return ui.confirm == CF_AL_WRITE; }   /* (v1.4.2) ALIEN WRITE's card (alien_write.c), drawn as HOME's */
+static int dlg_on(void) { return ui.confirm && ui.confirm != CF_AL_WRITE; }   /* a dialog over the page */
 static int song_pg(uint32_t i) { return PAGES[i].graph == GR_SONG; }   /* (V10.7.32) TIMELINE ARRANGE PARTS: HOME's */
-static uint32_t nav_sec(void) { return ui.home || gen_on() || song_pg(ui.page) ? SEC_HOME : sec_of_fam(PAGES[ui.page].fam); }
+static uint32_t nav_sec(void) { return ui.home || aw_on() || song_pg(ui.page) ? SEC_HOME : sec_of_fam(PAGES[ui.page].fam); }
 /* entry e of section sec: its PAGES index shown now (NPAGES: not on this track, LOAD ECO's, HOME's own) */
 static uint32_t nv_page(uint32_t sec, uint32_t e)
 {
@@ -261,14 +257,12 @@ static int nv_ok(uint32_t sec, uint32_t e)
 static uint32_t home_cur(void)
 {
     uint32_t k;
-    if (gen_on())
-        return HE_GEN + gen_page();
     if (ui.home)
         return FELUCCA_LIFE && ui.hlv == 2u ? (uint32_t)HE_LIFE : ui.hlv == 3u ? HE_TRACKS :
                ui.hlv == 4u ? HE_VIS :                  /* (VIS, or EYES) */
                ui.hlv == 1u ? HE_SCOPE : HE_MACROS;
-    for (k = HE_TIMELINE; k < HE_GEN && !str_eq(PAGES[ui.page].title, CE_HOME[k].t); k++) {}
-    return k < HE_GEN ? k : HE_ARRANGE;
+    for (k = HE_TIMELINE; k < HE_N && !str_eq(PAGES[ui.page].title, CE_HOME[k].t); k++) {}
+    return k < HE_N ? k : HE_ARRANGE;
 }
 /* the entry shown: HOME's from its state (ui.hlv, GEN's page); the others the one remembered when it is the page
  * shown, else the page's own (put by code: in the group left, the default page's, then the chain's first), else
@@ -304,12 +298,12 @@ static uint32_t nav_cur(void)
 static uint32_t nav_lv(void) { return nav_ch(nav_sec())->e[nav_cur()].lv; }   /* the 0.8.5 lens level it is drawn as */
 static uint32_t pd_level(void) { return nav_lv(); }
 static uint32_t save_level(void) { return nav_lv(); }
-static uint32_t home_level(void) { return gen_on() ? 2u : ui.hlv >= 2u ? ui.hlv + 1u : ui.hlv; }   /* (V10.7.24) 0 MACROS, 1 SCOPE, 2 GEN,
+static uint32_t home_level(void) { return aw_on() ? 2u : ui.hlv >= 2u ? ui.hlv + 1u : ui.hlv; }   /* (V10.7.24) 0 MACROS, 1 SCOPE, 2 GEN,
                                                          * (V10.7.34) 3 LIFE, 4 TRACKS (HOME's own
                                                          * screens: the song's pages are SAVE's lens, save_level) */
-static int home_macros(void) { return ui.home && !ui.menu && !gen_on() && !ui.hlv; }   /* MACROS: M1..M4 */
-static int home_scope(void) { return ui.home && !gen_on() && ui.hlv == 1u; }   /* SCOPE: the mix's four (ui.c home_knob) */
-static __attribute__((noinline)) int home_hlv(uint32_t k) { return ui.home && !gen_on() && ui.hlv == k; }   /* (BYTE ott, flash:
+static int home_macros(void) { return ui.home && !ui.menu && !aw_on() && !ui.hlv; }   /* MACROS: M1..M4 */
+static int home_scope(void) { return ui.home && !aw_on() && ui.hlv == 1u; }   /* SCOPE: the mix's four (ui.c home_knob) */
+static __attribute__((noinline)) int home_hlv(uint32_t k) { return ui.home && !aw_on() && ui.hlv == k; }   /* (BYTE ott, flash:
                                                          * one for the three below) */
 static int home_life(void) { return home_hlv(2u); }   /* (V10.7.34) LIFE: its four (ui_input.c life_knob) */
 static int home_tracks(void) { return home_hlv(3u); }   /* (V10.7.34) TRACKS: TRACK LEVEL PAN REV */
@@ -347,8 +341,6 @@ static void go_home(void);
 static void page_entered(void);
 static void page_flash(void);
 static void confirm_open(uint32_t kind, uint32_t trk);
-static void gen_open(void);
-static void gen_page_put(uint32_t p);
 static int chain_busy(void);
 static void ui_message(const char *s);
 static void seg_missing(void);
@@ -369,28 +361,18 @@ static void nav_go(uint32_t sec, uint32_t e, int outside)
     e = k;
     nav_mem_put(key, e);
     if (sec == SEC_HOME && !c->e[e].t) {               /* (the song's pages: below, as any section's) */
-        if (e >= HE_GEN) {                              /* GEN: the generator's screen, HOME's last group */
-            if (!gen_on()) {
-                confirm_open(CF_DICE_ALL, song.sel);
-                gen_open();
-                if (!bt_hw_seg())                       /* (V10.7.10: GEN's code is in the Bluetooth segment) */
-                    seg_missing();
-            }
-            gen_page_put(e - HE_GEN);
-        } else {
-            if (gen_on())
-                ui.confirm = 0;
-            ui.hlv = (uint8_t)(FELUCCA_LIFE && e == HE_LIFE ? 2u : e == HE_TRACKS ? 3u :
-                              e == HE_VIS ? 4u :   /* (VIS, or EYES) */
-                              e == HE_SCOPE);   /* (0 MACROS, 1 SCOPE, 2 LIFE, 3 TRACKS, 4 VIS) */
-        }
+        if (aw_on())
+            ui.confirm = 0;
+        ui.hlv = (uint8_t)(FELUCCA_LIFE && e == HE_LIFE ? 2u : e == HE_TRACKS ? 3u :
+                          e == HE_VIS ? 4u :   /* (VIS, or EYES) */
+                          e == HE_SCOPE);   /* (0 MACROS, 1 SCOPE, 2 LIFE, 3 TRACKS, 4 VIS) */
         if (!ui.home)
             go_home();
         ui.force = 1;
         page_flash();
         return;
     }
-    if (gen_on())
+    if (aw_on())
         ui.confirm = 0;
     i = nv_page(sec, e);
     ui.page = (uint8_t)i;

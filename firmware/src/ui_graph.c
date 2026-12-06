@@ -1085,8 +1085,8 @@ static void toast_pill(void)
     cv_halo = hl;
 }
 static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
-static void gen_panel(void);                         /* (0.8.5) gen.c: GEN in HOME's lens */
-static uint32_t gen_draw_sig(void);
+static void aw_panel(void);                          /* (v1.4.2) alien_write.c: ALIEN WRITE's card */
+static uint32_t aw_sig(void);
 static uint32_t tracks_sig(void);                    /* (V10.7.34) ui_lzhome.c: HOME > TRACKS */
 static __attribute__((noinline)) uint32_t graph_signature(void)
 {
@@ -1095,9 +1095,9 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     uint32_t h = 2166136261u, i;
     if (toast_on())                                  /* (0.8.5) the toast over the panel (0.9.5: a pill on the page) */
         h = str_hash(h ^ 0x70A57u, ui.msg);
-    if (ui.confirm == CF_DICE_ALL)                   /* (0.8.5) GEN: its settings, its page (0.9.0: MENU > LARGE's strip is
+    if (ui.confirm == CF_AL_WRITE)                   /* (0.8.5) GEN: its settings, its page (0.9.0: MENU > LARGE's strip is
                                                       * HOME's scope there: live) */
-        return h ^ gen_draw_sig() ^ (strip_kind() == SK_SCOPE ? anim_fr / 2u * 2654435761u : 0u);
+        return h ^ aw_sig() ^ (strip_kind() == SK_SCOPE ? anim_fr / 2u * 2654435761u : 0u);
     if (ui.home)                                     /* the beings: every other frame (0.9.9-beta4: of the animation's, anim_fr:
                                                       * held, or ANIM OFF, the band is not drawn again) */
         return h ^ (home_tracks() ? tracks_sig() : anim_fr / 2u) ^ home_level() * 104729u ^ (ui.hot_t ? ui.hot_col + 1u : 0u) * 7919u;   /* (V10.7.24:
@@ -1892,9 +1892,9 @@ static void draw_graph(void)
                 if (!ok) graph_title();
             }
             graph_ht = 100;
-        } else if (ui.confirm == CF_DICE_ALL) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
+        } else if (ui.confirm == CF_AL_WRITE) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
             cv_oy = 0;
-            gen_panel();
+            aw_panel();
         } else if (ui.home) {
             cv_oy = 0;
             graph_home_lz();                             /* (0.8.5: HOME's lens; V10.7.24 MACROS / SCOPE; JIANT 0.5: the system's

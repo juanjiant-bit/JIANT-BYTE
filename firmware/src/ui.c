@@ -433,7 +433,7 @@ static uint16_t val_col(uint32_t c) { return c == ui.hot_col && ui.hot_t ? T_ACC
 
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PAT,
        CF_DEL_ROW, CF_CLEAR_SONG, CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER, CF_CLEAR_PFX,
-       CF_RECALL_SOUND, CF_CLEAR_ALL, CF_DICE_ALL, CF_INIT_SYS, CF_DICE_SOUND, CF_DICE_SEQ, CF_DICE_LFO,
+       CF_RECALL_SOUND, CF_CLEAR_ALL, CF_AL_WRITE, CF_INIT_SYS, CF_DICE_SOUND, CF_DICE_SEQ, CF_DICE_LFO,
        CF_DICE_FX, CF_CPU_TEST, CF_MUT_BACK, CF_LIVE_COMMIT, CF_ERASE_SECT, CF_OVR_SONG, CF_ERASE_SONG };   /* ui.confirm: TOOLS' clears; (0.6.21) HOME + SELECT:
                                    * everything diced; (0.6.65) EDIT + SELECT: keep the diced sound?; (0.6.67) SEQ / LFO / FX + SELECT:
                                    * keep the diced sequence / LFO / effects?;
@@ -850,7 +850,7 @@ static uint32_t lens_level(void)                        /* SEQ: the level the pa
     uint32_t g = PAGES[ui.page].graph;
     return g == GR_PATS || g == GR_SONG ? LV_PAT : g == GR_CHANCE ? LV_STEP : nav_lv();
 }
-static int home_lz(void) { return (ui.home && !ui.menu && !dlg_on()) || gen_on(); }   /* (GEN: HOME's) */
+static int home_lz(void) { return (ui.home && !ui.menu && !dlg_on()) || aw_on(); }   /* (ALIEN WRITE's card: HOME's) */
 /* (V10.7.36, the owner) EDIT held draws no map: its knobs are MOMENTARY on the page shown, its keys work as before */
 static uint32_t ly_drawn(void) { return ui.layer && ui.layer != LAYER_EDIT; }
 static uint32_t lz_on(void) { return ((lens_on() || save_on() || fx_on() || pd_on() || home_lz()) && !ly_drawn() && !name_on()) || (ui.menu | 2u) == 3u || (ly_drawn() && !ui.menu); }
@@ -860,7 +860,7 @@ static uint32_t lz_fam(void)                            /* which lens */
         return LZ_MENU;
     if (ly_drawn())                                     /* .. a layer held: MAP . KNOBS . STATE (ui_layer.c) */
         return LZ_LAYER;
-    if (gen_on() || ui.home)
+    if (aw_on() || ui.home)
         return LZ_HOME;
     if (pd_on())
         return LZ_EDIT + pd_cur();
@@ -2101,10 +2101,10 @@ static uint32_t pl_at(uint32_t *total)
 static void pl_open(void)
 {
     uint32_t i;
-    pl_ret = (uint8_t)(gen_on() ? 3u : ui.home ? 2u : 1u);
+    pl_ret = (uint8_t)(aw_on() ? 3u : ui.home ? 2u : 1u);
     pl_pg = ui.page;
     pl_nm = ui.nmem[SEC_SAVE];
-    if (gen_on())
+    if (aw_on())
         ui.confirm = 0;
     for (i = 0; PAGES[i].graph != GR_BROWSE; i++) {}
     ui.home = 0;
@@ -2118,7 +2118,7 @@ static void pl_close(void)
         ui.page = pl_pg;
         ui.home = pl_ret > 1u;
         if (pl_ret == 3u)
-            ui.confirm = CF_DICE_ALL;
+            ui.confirm = CF_AL_WRITE;
         ui.nmem[SEC_SAVE] = pl_nm;
         pl_ret = 0;
     }

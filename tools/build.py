@@ -493,7 +493,7 @@ LATE_SRC = ("gen.c", "favorites.c", "gen_track.c")   # movable main-loop generat
 
 def late_fns():
     # REC arming is UI-only; keep its undo checkpoint out of the pinned DSP gaps.
-    names = {"rec_tap", "ly_keyname", "ag", "text_w", "gls_prep",
+    names = {"rec_tap", "ly_keyname", "ag", "text_w",
              # Only the overflowing UI gaps move: keep all audio addresses pinned without wasting large holes.
              "fm1_irq_on", "large_kind", "draw_confirm", "vx_analog", "toast_clear", "draw_text_box", "as_mix",
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
@@ -978,7 +978,6 @@ C2_GATES = {
     "ed_handle": "editor.c: INFO and the backup in the slot, every other command (ed_command) after bt_hw_seg()",
     "ed_service": "editor.c: the pushes (ed_sync) after bt_hw_seg()",
     "trackgen_make": "gen_track.c: TRACK GEN (trackgen_run) after bt_hw_seg(), else seg_missing()",
-    "gen_resound_key": "gen.c: RESOUND (gen_rs_apply) after bt_hw_seg(), else seg_missing()",
     "dice_seq": "gen.c: SEQ DICE's GEN parts (gplan ...) after bt_hw_seg(), else SEG_MISS",
     "wt_power_on": "project.c: (v1.3b5) the user wavetables' directory (wt_boot) after bt_hw_seg(), else none play",
     "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",

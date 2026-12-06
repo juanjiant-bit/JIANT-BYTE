@@ -66,7 +66,8 @@ def preprocess(s, sw):
 
 def parse():
     s = preprocess(LENS.read_text(), switches())
-    sec = re.findall(r'"(\w+)"', re.search(r'SEC_NAME\[SEC_N\] = \{(.*?)\};', s, re.S).group(1))
+    m = re.search(r'SEC_NAME\[SEC_N\] = \{(.*?)\};', s, re.S)   # (a pointer each, or one string, str_nth's: "HOME\0EDIT ..")
+    sec = re.findall(r'"(\w+)"', m.group(1)) if m else re.search(r'SEC_NAME\[\] = "([^"]*)"', s).group(1).split('\\0')
     lit = lambda v: None if v == '0' else v.strip('"')
     tabs = {}
     for name, body in re.findall(r'static const nv_t (CE_\w+)\[\] = \{(.*?)\};', s, re.S):
@@ -106,15 +107,15 @@ L = {
   rules_t='The six rules', layers_t='Held layers (hold the button)', combos_t='Combos',
   rules=[('SELECT', 'SELECT walks the pages', 'One chain per section, a page a detent; it stops at the first and the last. No levels, no zoom.'),
          ('BUTTON', 'The button: in, or on', 'From elsewhere, the page you left there. Inside, the first page of the next group, round.'),
-         ('PRESETS', 'PRESETS loads presets', 'The track\'s sounds everywhere, patterns in SEQ, the genre in GEN. Never a page, a track or a module.'),
+         ('PRESETS', 'PRESETS loads presets', 'The track\'s sounds everywhere, patterns in SEQ, the genre in TRACK GEN. Never a page, a track or a module.'),
          ('KNOB 1', 'KNOB 1 picks', 'The step, the bar, the slot, the stage, the operator, the kit\'s sound. The track is always ALGORITHM\'s.'),
          ('HOLD', 'Hold = the layer', 'A button held puts its shortcuts on the keys and knobs; ALGORITHM while held: MAP · KNOBS · STATE.'),
          ('SCREEN', 'The screen says where', 'Tabs on top: the groups, a dot a page. At the foot: SECTION · GROUP · page and n/N.')],
-  hints={'HOME': ('MENU', 'GEN'), 'EDIT': ('INIT · RECALL', 'sound dice'), 'SEQ': ('SEQ EDIT', 'sequence dice'),
+  hints={'HOME': ('MENU', 'ALIEN WRITE'), 'EDIT': ('INIT · RECALL', 'sound dice'), 'SEQ': ('SEQ EDIT', 'sequence dice'),
          'FX': ('punch-in FX · the lane', 'FX dice'), 'GLO': ('mutes · solos · UNDO', 'tempo'), 'ENV': (None, 'walk this chain'),
          'LFO': ('MACROS M1–M4', 'LFO dice'), 'SCL': ('ROOT on the keys', 'walk this chain'), 'ARP': (None, 'walk this chain'),
          'SAVE': ('parts live · NAME', 'walk this chain')},
-  notes={'HOME': 'GEN 1–3: PRESETS the genre, OCT+ makes the piece, OCT− back to MACROS. LIFE: the voices alive (V10.7.34). TRACKS: every track a lane (V10.7.34). TIMELINE ARRANGE PARTS: the song (V10.7.32, from SAVE).',
+  notes={'HOME': 'HOME + SELECT (or SHIFT + KEEP on an ALIEN part): ALIEN WRITE, the radio into the tracks (OCT+ writes, OCT− cancels). LIFE: the voices alive (V10.7.34). TRACKS: every track a lane (V10.7.34). TIMELINE ARRANGE PARTS: the song (V10.7.32, from SAVE).',
          'SEQ': 'PRESETS: the patterns (PHRASES). KNOB 1: all 64 steps on STEP, bar after bar.',
          'EDIT': 'TONE pages only where the engine has them: MORPH (ANALOG PHASE LOFI), RETRIG (LOFI), ROTOR (WHEEL), WORDS (VOICE). DRUM-X: KNOB 1 picks the kit\'s sound on SOUND.',
          'FX': 'CHORUS and SLICER are hidden with LOAD ECO; the chain skips them. PUNCH IN: on the FX held (the lane at the foot, FX + PRESETS its knobs).',
@@ -131,7 +132,7 @@ L = {
           ('SCL', 'any key sets the ROOT'),
           ('SAVE', 'F3–B3 play A–D · C4–F4 store A–D · **C5 NAME** · D5 LOOP/SONG · E5 SONG REC · G5 ARRANGE'),
           ('REC', 'F3 CLEAR · G3 CLICK')],
-  combos=[(['HOME', 'SELECT'], 'GEN, the song generator'),
+  combos=[(['HOME', 'SELECT'], 'ALIEN WRITE: the radio into the tracks'),
           (['EDIT·SEQ·LFO·FX', 'SELECT'], 'their dice: BEFORE / NOW, keep or cancel'),
           (['GLO', 'SELECT'], 'the tempo, from any page'),
           (['ENV·SCL·ARP·SAVE', 'SELECT'], 'walk that chain from anywhere'),
@@ -150,15 +151,15 @@ L = {
   rules_t='Las seis reglas', layers_t='Capas (mantené el botón)', combos_t='Combinaciones',
   rules=[('SELECT', 'SELECT recorre las páginas', 'Una cadena por sección, una página por paso; frena en la primera y en la última. Sin niveles, sin zoom.'),
          ('BOTÓN', 'El botón: entrar o saltar', 'Desde afuera, la página donde la dejaste. Adentro, la primera página del grupo siguiente, en ronda.'),
-         ('PRESETS', 'PRESETS carga presets', 'Los sonidos de la pista en todos lados, los patrones en SEQ, el género en GEN. Nunca una página, pista ni módulo.'),
+         ('PRESETS', 'PRESETS carga presets', 'Los sonidos de la pista en todos lados, los patrones en SEQ, el género en TRACK GEN. Nunca una página, pista ni módulo.'),
          ('KNOB 1', 'KNOB 1 elige', 'El paso, el compás, el slot, la etapa, el operador, el sonido del kit. La pista, siempre ALGORITHM.'),
          ('MANTENER', 'Mantener = la capa', 'Un botón mantenido pone sus atajos en teclas y perillas; ALGORITHM mientras lo mantenés: MAP · KNOBS · STATE.'),
          ('PANTALLA', 'La pantalla dice dónde', 'Arriba las pestañas: los grupos, un punto por página. Abajo: SECCIÓN · GRUPO · página y n/N.')],
-  hints={'HOME': ('MENU', 'GEN'), 'EDIT': ('INIT · RECALL', 'dados de sonido'), 'SEQ': ('SEQ EDIT', 'dados de secuencia'),
+  hints={'HOME': ('MENU', 'ALIEN WRITE'), 'EDIT': ('INIT · RECALL', 'dados de sonido'), 'SEQ': ('SEQ EDIT', 'dados de secuencia'),
          'FX': ('FX punch-in · el carril', 'dados de FX'), 'GLO': ('mutes · solos · UNDO', 'tempo'), 'ENV': (None, 'recorre esta cadena'),
          'LFO': ('MACROS M1–M4', 'dados de LFO'), 'SCL': ('ROOT en las teclas', 'recorre esta cadena'),
          'ARP': (None, 'recorre esta cadena'), 'SAVE': ('secciones en vivo · NAME', 'recorre esta cadena')},
-  notes={'HOME': 'GEN 1–3: PRESETS el género, OCT+ arma la pieza, OCT− vuelve a MACROS. LIFE: las voces vivas (V10.7.34). TRACKS: cada pista un carril (V10.7.34). TIMELINE ARRANGE PARTS: el tema (V10.7.32, desde SAVE).',
+  notes={'HOME': 'HOME + SELECT (o SHIFT + KEEP en una parte ALIEN): ALIEN WRITE, la radio a las pistas (OCT+ escribe, OCT− cancela). LIFE: las voces vivas (V10.7.34). TRACKS: cada pista un carril (V10.7.34). TIMELINE ARRANGE PARTS: el tema (V10.7.32, desde SAVE).',
          'SEQ': 'PRESETS: los patrones (PHRASES). KNOB 1: los 64 pasos en STEP, compás tras compás.',
          'EDIT': 'Las páginas de TONE solo donde el motor las tiene: MORPH (ANALOG PHASE LOFI), RETRIG (LOFI), ROTOR (WHEEL), WORDS (VOICE). DRUM-X: KNOB 1 elige el sonido del kit en SOUND.',
          'FX': 'CHORUS y SLICER se ocultan con LOAD ECO; la cadena los saltea. PUNCH IN: en el FX mantenido (el carril al pie, FX + PRESETS sus perillas).',
@@ -175,7 +176,7 @@ L = {
           ('SCL', 'cualquier tecla fija la ROOT'),
           ('SAVE', 'F3–B3 tocar A–D · C4–F4 guardar A–D · **C5 NAME** · D5 LOOP/SONG · E5 SONG REC · G5 ARRANGE'),
           ('REC', 'F3 CLEAR · G3 CLICK')],
-  combos=[(['HOME', 'SELECT'], 'GEN, el generador de temas'),
+  combos=[(['HOME', 'SELECT'], 'ALIEN WRITE: la radio a las pistas'),
           (['EDIT·SEQ·LFO·FX', 'SELECT'], 'sus dados: BEFORE / NOW, quedarse o cancelar'),
           (['GLO', 'SELECT'], 'el tempo, desde cualquier página'),
           (['ENV·SCL·ARP·SAVE', 'SELECT'], 'recorre esa cadena desde cualquier lado'),
@@ -407,7 +408,7 @@ def draw_block(sv, ch, sec, x, y, colw, accent, drawn, label=None):
         nx = gx + 16
         room = gx + colw - 8 - nx
         fs = PAGE_FS
-        while tw(p["name"], fs, 600) > room and fs > 11: fs -= .5   # (V10.7.32: 11, EDIT's twelve columns since FILTER 2)
+        while tw(p["name"], fs, 600) > room and fs > 9: fs -= .5   # (V10.7.32: 11, EDIT's twelve columns since FILTER 2; v1.4.2: 9, GLOBAL ENVELOPE)
         if tw(p['name'], fs, 600) > room:
             raise SystemExit(f'gen_nav_map: "{p["name"]}" does not fit its pill ({room:.0f} px)')
         sv.text(nx, cy + fs * .36, p['name'], fs, TXT, 600)

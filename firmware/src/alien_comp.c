@@ -432,14 +432,15 @@ C2_IN static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_
         }
         x->cfig[0] = (uint16_t)f0; x->cfig[1] = (uint16_t)f1; x->cgate = (uint8_t)gt;
     }
-    {                                                   /* the timbres: four tables of 64, normalised */
-        int8_t (*wt)[64] = (int8_t (*)[64])(void *)wt_tab[tr % NTRK][0];
+    if (tr < NTRK) {                                    /* the timbres: four tables of 64, normalised (v1.4.2: ALIEN WRITE's
+                                                         * receiver, tr 0xFF: none, no part's table) */
+        int8_t (*wt)[64] = (int8_t (*)[64])(void *)wt_tab[tr][0];
         for (k = 0; k < 4u; k++) {
             int32_t v[64], pk = 1, A = (int32_t)g->tpos[k] << 8;
             for (i = 0; i < 64u; i++) { v[i] = al_tim(g->tim[k], (uint32_t)i << 26, A); pk = v[i] > pk ? v[i] : -v[i] > pk ? -v[i] : pk; }
             for (i = 0; i < 64u; i++) wt[k][i] = (int8_t)clamp(v[i] * 120 / pk, -127, 127);
         }
-        wt_key[tr % NTRK][0] = 0; wt_bkey[tr % NTRK][0] = 0;
+        wt_key[tr][0] = 0; wt_bkey[tr][0] = 0;
     }
 }
 /* (eng_alien.c reaches them through these) */

@@ -473,7 +473,9 @@ static inline uint32_t fm1__mid_q(uint32_t c)
 static uint8_t fm1__dim_ph;
 #endif
 static uint16_t fm1__br_ph;                       /* the breath: frames into it (0 and 1023 dark, 512 the peak) */
-static uint16_t fm1__br_lv, fm1__br_acc;          /* this frame: the pulse's share 0..256; the sigma-delta */
+static uint16_t fm1__br_lv __attribute__((aligned(4))), fm1__br_acc;   /* this frame: the pulse's share 0..256; the sigma-delta
+                                                  * (v1.4.2: 4-aligned: the timer IRQ's word load at its +12 sat
+                                                  * at 2 mod 4 once GEN's .bss left, tools/misalign_scan.py) */
 static uint8_t fm1__br_on, fm1__br_d, fm1__br_lit;   /* this frame: any LED breathing, the dither, lit */
 static void fm1__breath_frame(void)               /* (a new frame, before column 0's pulse) */
 {

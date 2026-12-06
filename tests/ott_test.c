@@ -352,14 +352,12 @@ int main(void)
         for (e = 0; e < sizeof EL / sizeof EL[0]; e++)
             for (g = 0; g < NGENRE; g++) if (str_eq(GENRE[g].name, EL[e])) m |= 1u << g;
         ok = m == GOTT_G;
-        ui_power_on();
-        for (g = 0; g < NGENRE * 2u; g++) {
-            uint32_t on = 0, gi = g % NGENRE;
-            gp.genre = (uint8_t)(gi + 1u); gp.form = 0; gp.seed = (uint16_t)(300u + g * 7u);
-            for (i = 0; i < GP_N; i++) gp.amt[i] = GA_AUTO;
-            gp.energy = 60; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
-            gen_make();
-            for (k = 0; k < NTRK; k++) {
+        for (g = 0; g < 40u; g++) {                     /* (v1.4.2: ALIEN WRITE's songs, a dial each: the style's GEN genre) */
+            uint32_t on = 0, gi;
+            ui_power_on();
+            (void)test_alien_song((int32_t)(g * 53u % 256u) - 128, 5);
+            gi = gs.gi;
+            for (k = 1; k < NTRK; k++) {
                 int32_t d = ott_v[k][OT_DEPTH], r = gs.role[k];
                 on |= d != 0;
                 if (!((m >> gi) & 1u)) ok &= d == 0 && ott_v[k][OT_TIME] == 56 && ott_v[k][OT_XO] == 37;
@@ -369,43 +367,11 @@ int main(void)
             if ((m >> gi) & 1u) { ok &= on != 0; ng++; }
             if (!g) for (k = 0; k < NTRK; k++) d1[k] = (uint32_t)(ott_v[k][OT_DEPTH] << 8 | ott_v[k][OT_XO]);
         }
-        gp.genre = 1; gp.seed = 300; gen_make();         /* (MINIMAL TECHNO 0300 again, after the others) */
+        ui_power_on(); (void)test_alien_song(-128, 5);     /* (the first again, after the others) */
         for (k = 0; k < NTRK; k++) ok &= d1[k] == (uint32_t)(ott_v[k][OT_DEPTH] << 8 | ott_v[k][OT_XO]);
-        ck("9. GEN: 13 electronic genres' drums / bass DEPTH 40..60, a lead / arp / FX 60..80 or off, none elsewhere; by the seed",
-           ok && seen == 3u && ng == 26u);
-    }
-    {   /* 10. (v1.1b5 rel15) RESOUND (GLO + A4, gen.c gen_rs_prep / gen_rs_apply): the notes kept, new sounds, OTT as GEN
-         * gives it on the tracks it resounds (an electronic genre's: on; any other's: off), the same seed the same sounds and
-         * OTT, GEN's own state (seed, streams) as it was; GLO + G4 the sounds and OTT back */
-        uint32_t k, ok = 1, sig[NTRK], on = 0, e0[NTRK];
-        uint16_t seed0;
-        int16_t o1[NTRK][OT_N];
-        ui_power_on();
-        gp.genre = 3u + 1u; gp.form = 0; gp.seed = 421; gp.energy = 60;   /* (HOUSE: GOTT_G's) */
-        gen_make();
-        song_draft = 1;
-        for (k = 0; k < NTRK; k++) { sig[k] = steps_sig(&trk[k]); e0[k] = trk[k].eng_req << 8 | trk[k].preset; ott_put(k, 0); }
-        seed0 = gp.seed;
-        undo_mark();
-        ok &= gen_rs_prep(1234) && rs_gi == 3;
-        gen_rs_apply();
-        for (k = 0; k < NTRK; k++) {
-            ok &= steps_sig(&trk[k]) == sig[k];
-            if (rs_role[k] < RL_TEX + 1u && (rs_role[k] == RL_DRUM || rs_role[k] == RL_BASS)) ok &= ott_v[k][OT_DEPTH] >= 40 && ott_v[k][OT_DEPTH] <= 60;
-            on |= ott_v[k][OT_DEPTH] != 0;
-        }
-        ok &= on && gp.seed == seed0;
-        memcpy(o1, ott_v, sizeof o1);
-        (void)gen_rs_prep(1234); gen_rs_apply();          /* (from the new sounds: the same OTT, from the seed alone) */
-        ok &= !memcmp(o1, ott_v, sizeof o1);
-        ok &= !undo_do();
-        for (k = 0; k < NTRK; k++) ok &= ott_v[k][OT_DEPTH] == 0 && (uint32_t)(trk[k].eng_req << 8 | trk[k].preset) == e0[k];
-        for (k = 0; k < NTRK; k++) ott_v[k][OT_DEPTH] = 30;   /* (a non-electronic genre: RESOUND turns its tracks' OTT off) */
-        gs.gi = 13u; while ((GOTT_G >> gs.gi) & 1u) gs.gi++;
-        (void)gen_rs_prep(77); gen_rs_apply();
-        for (k = 0; k < NTRK; k++) ok &= rs_role[k] < RL_TEX + 1u ? ott_v[k][OT_DEPTH] == 0 : ott_v[k][OT_DEPTH] == 30;
-        ck("10. RESOUND: notes kept, OTT as GEN's (HOUSE on, another genre off, untouched tracks kept), seeded; UNDO back", ok);
-        for (k = 0; k < NTRK; k++) ott_put(k, 0);
+        printf("ott: 40 ALIEN WRITE songs, %u of an electronic genre\n", ng);
+        ck("9. ALIEN WRITE (GEN's OTT): electronic genres' drums / bass DEPTH 40..60, a lead / arp / FX 60..80 or off, none elsewhere; by the seed",
+           ok && seen == 3u && ng >= 10u);
     }
     {   /* 11. (v1.1b8, as JIANT FM V10.8.72) DEPTH's curve: squared to 70 (30 .. 60 musical), then a cubic to 100 */
         int ok = ot_w(0) == 0 && ot_w(30) == 900 && ot_w(60) == 3600 && ot_w(70) == 4900 && ot_w(100) == 10000 &&

@@ -281,6 +281,18 @@ static void ui_power_on(void)
     panel_moved = 0;
     memset(&lv, 0, sizeof lv);                          /* (p2) no LIVE modifier, no key on MANO (seq_live.c) */
 }
+/* (v1.4.2) a song for the tests, GEN's pieces gone: T1 an ALIEN part at the dial, its station from its start, written into
+ * the other tracks by ALIEN WRITE (alien_write.c: SONG, roles, INTO ALL); 0 written */
+static int test_alien_song(int32_t dial, uint32_t roles)
+{
+    song.sel = 0;
+    select_engine(ENGI_ALIEN);
+    TSEL->p[P_E0] = (int16_t)dial;
+    al_rt[0].init = 0;
+    math_poll(); math_poll();
+    aw.tr = 0; aw.scope = AW_SONG; aw.roles = (uint8_t)roles; aw.into = 1;
+    return aw_write();
+}
 /* card slot drawn with MOTION's mark (ui_draw.c card_mot: its icon, or a long label in the theme colour) */
 static int card_motion(uint32_t slot) { return (card_mot >> slot) & 1u; }
 
@@ -3652,7 +3664,7 @@ static int test_soak_cards(void)
         else if (r == 32u) { host_enc[panel.enc[EN_ALGO]] += SOAK_RND(2u) ? 1 : -1; quiet = 0; }
         else if (r == 33u) trk[SOAK_RND(NTRK)].p[P_LRATE] = (int16_t)SOAK_RND(128u);
         if (ui.confirm && SOAK_RND(6u) == 0u) {         /* (0.6.21: HOME + SELECT's dialog: now and then OK) */
-            if (ui.confirm == CF_DICE_ALL && SOAK_RND(3u) == 0u) dice_all();
+            if (ui.confirm == CF_AL_WRITE && SOAK_RND(3u) == 0u) aw_go();
             ui.confirm = 0; ui.force = 1;
         }
         fm1_ms += SOAK_RND(50u) ? 16u : 1u + SOAK_RND(200u);

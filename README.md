@@ -128,13 +128,19 @@ chip, IDM and noise. When a song ends the station plays its next one.
 
 ## The generator and the harmony
 
-- **GEN** (HOME): a whole song idea in 20 genres or **RANDOM**, deterministic by seed, as a LOOP, PARTS, a SONG or
-  **MY LOOP** (a song around the loop you made). Sounds are picked by musical role among MATH, WAVE and DRUM-W presets;
-  every genre moves through its sections. (GEN's EXPLORE, MOOD and RADIO are retired: ALIEN is the generative radio.)
+- **ALIEN WRITE** (v1.4.2; ALIEN is the only song generator, GEN's pieces and its screen retired): **SHIFT + KEEP** on
+  an ALIEN part (or **HOME + SELECT**) writes what the radio plays into the other tracks: the station playing (RADIO ON)
+  or the capture played last (RADIO OFF). It transcribes, it does not compose again: the drums, the bass, the chords,
+  the lead (and what is sung) and the arp, step by step, each section's first four bars into A..D and a row each
+  section, the tracks muted where the radio had that role out. The card: KNOB 1 SCOPE (SONG: sections and rows, a
+  draft; LOOP: the section now into the tracks), KNOB 2 ROLES (3 drums bass chords, 4 + the lead, 5 + the arp), KNOB 3
+  INTO (FREE: empty tracks only; ALL). OCT+ writes, OCT- cancels; GLO + G4 undoes. The sounds, the mix and OTT are
+  GEN's for the style's genre; the part's RADIO goes OFF (the song's sampler). GEN's parts stay for SEQ + SELECT, TRACK
+  GEN and the scenes.
 - **SCL > HARMONY**: a chord progression every melodic source follows (the steps, PLAYHEADS, the ARP, melodic EUCLID,
   FUNC, DRONE CLAY's drone; kits never): PROG (46 progressions, jazz ones among them), LENGTH (1/4 to 4 bars a chord),
   **EXTENS** (sevenths, ninths, suspensions, elevenths and thirteenths, per chord) and SKIP (the track that does not
-  follow). GEN's progressions are the same ones.
+  follow). GEN's parts' progressions (SEQ + SELECT, TRACK GEN) are the same ones.
 
 ## DRONE CLAY: a sequencer that sculpts the sound
 

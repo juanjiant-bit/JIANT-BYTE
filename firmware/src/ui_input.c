@@ -2540,8 +2540,9 @@ static int dice_kind(uint32_t c) { return c == CF_DICE_SOUND || c == CF_DICE_SEQ
 static void macro_dice(uint32_t mode);
 static int16_t sl_root = -1, sl_scale, sl_quant;      /* (scale_link: the song's scale) */
 #include "song_dice.c"                             /* (0.6.26) DICE ALL: a song-idea generator */
-#include "gen.c"                                   /* (0.6.91) GEN: the song generator and its screen (HOME + SELECT) */
+#include "gen.c"                                   /* (0.6.91) GEN's parts (SEQ + SELECT, TRACK GEN, the scenes; v1.4.2: its screen gone) */
 #include "alien_comp.c"                            /* (v1.4a2) ALIEN's composer: GEN's song knowledge, ALIEN's styles */
+#include "alien_write.c"                           /* (v1.4.2) ALIEN WRITE: the radio into the tracks (SHIFT + KEEP) */
 
 /* HOME / REC / SAVE: tap on release, hold 0.7 s fires once. t0 = press time | 1,
  * bit 1 = fired (or swallowed: then the release is no tap either) */
@@ -2877,7 +2878,7 @@ static void ui_input_frame(void)
                             ui_message("MACROS DICED");
                         }
                     } else {
-                        nav_go(SEC_HOME, HE_GEN + gen_page(), 1);
+                        aw_open(TSEL->eng_req == ENGI_ALIEN ? song.sel : 0xFFu);   /* (v1.4.2) ALIEN WRITE's card */
                     }
                 }
             } else if (k) {
@@ -3043,7 +3044,7 @@ static void ui_input_frame(void)
             uint32_t kind = ui.confirm;
             ui.confirm = 0;
             ui.force = 1;
-            if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_ERASE_SECT && kind != CF_OVR_SONG && kind != CF_ERASE_SONG && kind != CF_DICE_ALL &&
+            if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_ERASE_SECT && kind != CF_OVR_SONG && kind != CF_ERASE_SONG && kind != CF_AL_WRITE &&
                 !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && !chain_busy())
                 undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
             if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
@@ -3095,7 +3096,7 @@ static void ui_input_frame(void)
             } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS: everything as at power-on; */
                 if (!project_clear()) {                 /* (V10.7.22) CLEAR PROJECT, stopped (project.c) */
                     hints_reset();                      /* (0.9.5) the teaching hints start over */
-                    gp.genre = 0;                       /* GEN's GENRE as at power-on: RANDOM */
+                    al_wr_gi = 0;                       /* (the scenes' GEN: RANDOM, as at power-on) */
                 }
             } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
                 if (!chain_busy()) {
@@ -3211,7 +3212,7 @@ static void ui_input_frame(void)
         case B_OCTDN:
         case B_OCTUP: {
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
-            if (act_cols() || layer_set_open() || gen_on())   /* action pages: enter / back (below); SET layers: OCT-; GEN */
+            if (act_cols() || layer_set_open() || aw_on())   /* action pages: enter / back (below); SET layers: OCT-; GEN */
                 break;
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_BROWSE) {   /* (V10.7.33) PRESETS' list: OCT+
                                                          * loads the sound picked, OCT- closes it as it was */
@@ -3305,10 +3306,10 @@ static void ui_input_frame(void)
     for (id = 0; b; id++, b >>= 1)
         if (b & 1u)
             page_tap(panel_btn_of(id));
-    if (gen_on() && (oct & 2u)) {                       /* (0.9.2) GEN, HOME's pages: OCT+ the piece (the screen stays, */
-        gen_press();                 /* OCT+ again: another), OCT- back to MACROS */
-    } else if (gen_on() && (oct & 1u)) {
-        nav_go(SEC_HOME, HE_MACROS, 0);
+    if (aw_on() && (oct & 2u)) {                        /* (v1.4.2) ALIEN WRITE's card: OCT+ writes, OCT- cancels */
+        aw_go();
+    } else if (aw_on() && (oct & 1u)) {
+        aw_close();
     } else if (act_cols() && (oct & 2u)) {              /* action pages: OCT+ does the picked action, */
         act_do();
     } else if (act_cols() && (oct & 1u)) {              /* OCT- drops it, or (none picked) goes HOME; PHRASES: back to */
@@ -3382,8 +3383,8 @@ static void ui_input_frame(void)
         uint64_t held;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
-        if (gen_on()) {                                 /* GEN: its settings */
-            gen_knob(k, s);
+        if (aw_on()) {                                  /* ALIEN WRITE: SCOPE ROLES INTO */
+            aw_knob(k, s);
             continue;
         }
         if (mac_latch && !ui.menu && !ui.confirm) {     /* (JIANT 0.4) the MACRO layer latched: M1..M4 */

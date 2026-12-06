@@ -40,10 +40,10 @@ static void rp_power_on(void)                      /* the device's power-on part
 }
 static void rp_gen(void)                           /* a GEN song (SONG mode, its rows), stopped */
 {
-    gp.genre = 3; gp.seed = 7; gp.energy = 60; gp.form = 2;
+    gp.genre = 3; gp.seed = 7; gp.energy = 60;
     gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
     for (unsigned k = 0; k < GP_N; ++k) gp.amt[k] = GA_AUTO;
-    gen_go(); rp_run(500);
+    (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */ rp_run(500);
     if (song.playing) { press(B_PLAY); rp_run(500); }
 }
 /* REC, PLAY, four keys, STOP, PLAY (no key): 1 when the take was recorded into the loop and is heard back */

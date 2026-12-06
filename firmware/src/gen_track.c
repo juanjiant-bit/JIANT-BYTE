@@ -106,7 +106,7 @@ static __attribute__((noinline)) void sc_gen(uint32_t i)
     tg_config_t *c = &tg_config[i % NTRK], keep = *c;
     if (r == SC_DRUM ? scn_pat[i % NTRK] % (SC_DGEN + 1u) != SC_DGEN || !drum_track(t)
                      : (r != SC_BASS && r != SC_LEAD) || scn_pat[i % NTRK] % SC_NPAT != SC_GEN || drum_track(t)) return;
-    c->genre = gp.genre > NGENRE ? 0u : gp.genre;
+    c->genre = al_wr_gi <= NGENRE ? al_wr_gi : 0u;   /* (v1.4.2) ALIEN WRITE's last song's genre, else RANDOM */
     c->seed = (uint16_t)(r == SC_DRUM ? (gp.seed + sc_dk / 4u * 997u) % 10000u : rng() % 10000u);
     c->role = (uint8_t)(r == SC_LEAD ? 2u : r == SC_DRUM && v == 3u ? 4u : 0u);   /* (a kit's: 4 the fill forced, trackgen_make) */
     if (r == SC_DRUM) { c->energy = EN[v]; c->complex = CX[v]; }

@@ -20,7 +20,6 @@ dlevel 150
 gprog_ok 148
 mod_dst_ok 136
 vd_next 132
-gls_genre 130
 gseed 122
 gl_near 120
 gdrum_hit 118

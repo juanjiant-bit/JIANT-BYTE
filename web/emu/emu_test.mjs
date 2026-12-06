@@ -232,7 +232,8 @@ check(`1 s of the heavy song (WAVE FLOAT BYTE chords + FLOAT KIT) in ${best.toFi
   const w = new Proc();
   await w.onMessage({ type: "load", wasm: bytes, sectors: {}, master: 1023 });
   const ex = w.ex;
-  ex.web_gen(6, 11, 60, 0);                              // TECHNO, a LOOP, then PLAY
+  ex.web_test_alien(); for (let k = 0; k < 40; k++) w.process([], [[new Float32Array(128), new Float32Array(128)]]);
+  ex.web_alien_write(0, 1, 5);                           // (v1.4.2) ALIEN WRITE, a LOOP, then PLAY
   const out = [[new Float32Array(128), new Float32Array(128)]];
   for (let k = 0; k < 40; k++) w.process([], out);
   ex.web_play(1);

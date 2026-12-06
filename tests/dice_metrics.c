@@ -157,10 +157,10 @@ int main(int argc, char **argv)
         for (g = 0; g <= NGENRE + 1u; g++)
             for (p = 0; p < 3u; p++) {
                 dm_reset();
-                gp.genre = (uint8_t)g; gp.seed = (uint16_t)(p * 1234u + 7u); gp.energy = 50; gp.form = (uint8_t)(p % 3u);
+                gp.genre = (uint8_t)g; gp.seed = (uint16_t)(p * 1234u + 7u); gp.energy = 50;
                 gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
                 for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
-                gen_go();
+                (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);
                 printf("%u %u %08x\n", g, p, dice_print());
             }
         return 0;
@@ -174,7 +174,7 @@ int main(int argc, char **argv)
         dm_reset();
         for (k = 0; k < DM_NR; k++) lastp[k] = 0xFFFFu;
         gp.genre = (uint8_t)(g < NGENRE ? g + 1u : 0u);
-        gp.energy = 50; gp.form = 0; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
+        gp.energy = 50; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
         for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
         gp.seed = (uint16_t)(dm_rnd() % 10000u);
         for (p = 0; p < N; p++) {
@@ -182,7 +182,7 @@ int main(int argc, char **argv)
             uint32_t us;
             dm_wait();
             clock_gettime(CLOCK_MONOTONIC, &t0);
-            gen_press();
+            (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);
             clock_gettime(CLOCK_MONOTONIC, &t1);
             us = (uint32_t)((t1.tv_sec - t0.tv_sec) * 1000000 + (t1.tv_nsec - t0.tv_nsec) / 1000);
             cost_sum += us; if (us > cost_max) cost_max = us;
@@ -234,8 +234,8 @@ int main(int argc, char **argv)
             rng_state = 0x1234567u;
             host_ticks = 1000000u + i * 7777777u;
             session_dice(host_ticks ^ (i * 3u) << 16);   /* (main.c: the ticks and the battery's ADC) */
-            gp.genre = 0; gp.seed = 1; gp.sig = 0;   /* (gp as at power-on) */
-            gen_press();
+            gp.genre = 0; gp.seed = (uint16_t)(rng() % 10000u);
+            (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);
             h[i] = dice_print();
             for (j = 0; j < i; j++) same += h[j] == h[i];
         }
@@ -250,9 +250,9 @@ int main(int argc, char **argv)
             dm_mel_t m = {0};
             uint32_t tk;
             dm_reset();
-            gp.genre = 1; gp.seed = 77; gp.energy = 50; gp.form = 0; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
+            gp.genre = 1; gp.seed = 77; gp.energy = 50; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
             for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
-            gen_go();
+            (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);
             tk = gs.trk_of[roles[ri]];
             if (tk >= NTRK) continue;
             song.sel = (uint8_t)tk;

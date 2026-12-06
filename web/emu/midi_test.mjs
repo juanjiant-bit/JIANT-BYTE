@@ -31,7 +31,8 @@ async function pieceBackup() {
   const ex = instance.exports, mem = ex.memory;
   ex._initialize(); ex.web_nor_erase(); ex.web_master(1023); ex.web_seed(77); ex.web_boot();
   ex.web_render(4096);
-  ex.web_gen(6, 11, 60, 2);                            // TECHNO, seed 11, ENERGY 60, FORM CLUB
+  ex.web_test_alien(); for (let k = 0; k < 400; k++) ex.web_render(128);
+  ex.web_alien_write(0, 0, 5);                         // (v1.4.2) ALIEN WRITE: a song with rows
   for (let k = 0; k < 20; k++) ex.web_render(1024);
   const objects = [];
   for (const id of [10, 40, 41, 42, 43, 0]) {

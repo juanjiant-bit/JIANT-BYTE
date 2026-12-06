@@ -44,10 +44,10 @@ static void song_from(uint32_t seed, uint32_t load)
     ui_rec_prefs |= PREF_SIX >> 8;
     ui_load = (uint8_t)load;
     rp_apply();                                          /* TRACKS 6, LOAD */
-    gp.genre = 0; gp.seed = (uint16_t)seed; gp.energy = 95; gp.form = 0;
+    gp.genre = 0; gp.seed = (uint16_t)seed; gp.energy = 95;
     for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
     gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
-    gen_go();
+    (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */
     song.g[G_DJF] = 0;                                   /* (the sum is checked before the master: these off) */
     song.g[G_CLIP] = 0;
     life_v[LIFE_TIMBRE] = 0;                                /* (V10.7.34: LIFE's tracks move each other: a stem is its solo

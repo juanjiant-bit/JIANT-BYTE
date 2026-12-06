@@ -336,10 +336,12 @@ int main(void)
     run_ms(2700);
     vectors();
     seeds();
-    web_gen(5, 421, 70, 0);
+    web_test_alien();                                   /* (v1.4.2: ALIEN WRITE's song, GEN's pieces retired) */
     run_ms(200);
-    check("GEN: the piece's VIS (seed, genre, energy; recipe 0)",
-          (vis_id[0] | vis_id[1] << 8) == 421 && vis_id[2] == 5 && vis_id[3] == 70 && vis_id[4] == 0);
+    web_alien_write(0, 0, 5);
+    run_ms(200);
+    check("ALIEN WRITE: the song's VIS (seed, genre, energy; recipe 0)",
+          (vis_id[0] | vis_id[1] << 8) == gp.seed && vis_id[2] == gi_v11(gs.gi) + 1u && vis_id[3] == gs.energy && vis_id[4] == 0 && chain_config.count);
     zero_cost();
     web_levels();
     web_play(1);

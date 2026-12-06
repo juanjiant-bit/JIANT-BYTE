@@ -342,7 +342,7 @@ songs (n 0..5), each with its parts A..D (backup ids 40 + 4n + k; the name is pa
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |
-| 95 PROJ_LIST | — | 0, NSONG (6), then NSONG × (n, parts, flags, name[12]): parts bit k = part A..D stored; flags bit 0 the open project, bit 1 a GEN draft (unsaved); name: part A's, ASCII 0-padded (all 0: none). 2 + 6 × 15 = 92 bytes |
+| 95 PROJ_LIST | — | 0, NSONG (6), then NSONG × (n, parts, flags, name[12]): parts bit k = part A..D stored; flags bit 0 the open project, bit 1 a generated draft (unsaved; v1.4.2: ALIEN WRITE's); name: part A's, ASCII 0-padded (all 0: none). 2 + 6 × 15 = 92 bytes |
 | 96 PROJ_NAME | n, part 0..3, ASCII (0..12 bytes) | n, part, rc: that part's name (part A's is the project's), written in flash at once; the open project's in RAM too |
 | 97 PROJ_OP | op, from, to, force | op, from, to, rc. op 0 COPY (`from` → `to`: the four parts and its rows, scenes, sources and variations in the song index), 1 MOVE (a COPY, then `from` deleted; never the open project), 2 DELETE (`from`; `to` ignored). COPY / MOVE never onto the open project nor while it is a GEN draft; an occupied `to` only with force 1 (back it up first with `BACKUP_GET`) |
 
@@ -354,21 +354,16 @@ index for a COPY). The library on the device (SAVE > LIBRARY) shows the change a
 
 ### The emulator's generator (not the protocol)
 
-JIANT Studio's emulator (`web/emu/felucca_web.c`, compiled with `FELUCCA_WEB_EDITOR`: nothing of this is on the device)
-adds to its GEN entry points (`web/emu/editor-api.h`; the page's `gen(cmd, arg, genres)`, `web/emu/index.html`):
+JIANT Studio's emulator (`web/emu/felucca_web.c`, compiled with `FELUCCA_WEB_EDITOR`: nothing of this is on the device):
 
-- `web_gen_cmd(5, track | salt << 4)`: that track made again: the piece made from the same settings with a salt in its
-  parts' streams (not in the key's, the progression's, the form's or the mix's: the key, the chords, the rows and the
-  tempo stay), and of it that track alone taken into every stored section (its sound, steps, motion, its kit if a DRUM
-  part); everything else as it is, the player's edits too (the music live first stored into its section).
-- `web_gen_cmd(6, section | salt << 4)`: that section (1..3, B..D) made again so (its drums too), the other sections byte
-  for byte, the rows and the song's globals as they are; 0 (A, which B..D are made from): the whole piece again, every
-  section new, the tempo kept.
-- The salt: 1.. (0: a new one each call); `web_gen_info()[8]` (a ninth number) the one used last. The same salt on the
-  same piece gives the same result.
-- The generator's whole state (`web_gen_state`, `web_gen_set_state`, `web_gen_state_len`) and its regeneration log
-  are retired, with GEN's RADIO, MOOD and EXPLORE; `web_gen_info()` keeps its nine numbers, `[0]` (RADIO) and `[3]`
-  (MOOD) and `[6]` (the piece count) always 0, and a genre past the list (EXPLORE's old number) is RANDOM.
+- (v1.4.2) GEN's pieces are retired (ALIEN WRITE writes the songs). `web_alien_write(tr, scope, roles)`: ALIEN part `tr`
+  written into the other tracks, `scope` 0 SONG (sections A..D, rows, a draft) or 1 LOOP (the section now), `roles`
+  3..5 (0: 5), INTO ALL; 0 written, 1 refused (no ALIEN part there, no station or capture, no free track, the segments
+  missing: the device's message says why).
+- The old GEN entry points stay one release as stubs that refuse, so an older page fails cleanly: `web_gen` and
+  `web_gen_resound` 1, `web_gen_resound_seed` 0xFFFFFFFF, `web_gen_resound_undo` 1, `web_gen_state_len` 0, `web_gen_info`
+  nine zeros (but `[7]` playing); `web_gen_cmd` keeps 4 (PLAY 1 / STOP 0, the page's transport), every other command 1.
+- PROJ_LIST's flag bit 1 ("a GEN draft") keeps its bit: a generated draft (ALIEN WRITE's).
 
 ## 1.1: the velocity diagnostic (81)
 

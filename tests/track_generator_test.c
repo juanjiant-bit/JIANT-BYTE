@@ -86,7 +86,7 @@ int main(void)
     }
     /* Start with an actual HOME song context, then generate into individual
      * engines while preserving that context and every other track. */
-    song.playing=0;gp.genre=1;gp.form=0;gen_go();song.playing=1;
+    song.playing=0;gp.genre=1;(void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */song.playing=1;
     for(unsigned e=0;e<NENGINES;e++) {
         if(!eng_ok(e)||e==ENGI_INPUT) continue;
         song.sel=1;set_engine_of(&trk[1],e);trk[1].engine=trk[1].eng_req;

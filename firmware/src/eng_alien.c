@@ -600,6 +600,23 @@ static const uint8_t AL_SNB[10][7] = {
     {95, 10, 70, 70, 6, 11, 110}, {130, 9, 80, 80, 8, 11, 85}, {105, 12, 100, 90, 10, 12, 60}, {150, 8, 30, 0, 0, 9, 100},
     {115, 9, 60, 40, 6, 10, 100}, {140, 9, 90, 80, 8, 11, 85}};
 static uint32_t al_rnd(uint32_t *s) { uint32_t v = *s; v ^= v << 13; v ^= v >> 17; v ^= v << 5; *s = v; return v; }
+/* (v1.4.2) ALIEN WRITE (alien_write.c): a scratch receiver the main loop runs through the song; its events recorded
+ * here (what each voice was told: a hit, a note, its gate), not played. Only that receiver's: the audio core never
+ * sees al_wx set to its own */
+typedef struct { uint8_t k, a, b, f; uint32_t g; } al_wev_t;   /* k: 0 a drum (a lane), 1 the bass, 2 the chords, 3 the
+                                                         * lead, 4 the arp, 5 a sung note; a: lane / note, b: velocity, f:
+                                                         * slide, g: gate (samples) */
+#define AL_WEVN 24u
+static al_rx_t *al_wx;
+static al_wev_t *al_wev;
+static uint8_t al_wn;
+static __attribute__((noinline)) void al_wput(uint32_t k, uint32_t a, uint32_t b, uint32_t f, uint32_t g)
+{
+    al_wev_t *e;
+    if (al_wn >= AL_WEVN) return;
+    e = &al_wev[al_wn++];
+    e->k = (uint8_t)k; e->a = (uint8_t)a; e->b = (uint8_t)b; e->f = (uint8_t)f; e->g = g;
+}
 /* (v14h, the owner's capture TRANSPOSE, MUSIC) the tonal voices' semitones (bass, chords, lead, arp, choir, singer), the
  * drums as they are but the kick's tune within +-5; 0: as before, bit for bit. The receiver's (x->tpa) while it renders */
 static int8_t al_tp;
@@ -612,6 +629,7 @@ static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_
 {
     const uint16_t *K = AL_KIT[g->kit % 10u];
     al_dv_t *d;
+    if (x == al_wx) { al_wput(0, lane, vel, 0, 0); return; }
     switch (lane) {
     case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0x40000000u; d->inc = al_tpk((uint32_t)K[0] * 97391u); d->env2 = (int32_t)al_tpk((uint32_t)K[1] * 97391u);
         if (AL_SNB[g->kit % 10u][4] && x->sn2.wenv < (int32_t)AL_SNB[g->kit % 10u][4] << 15) {   /* (the wires rattle with it) */
@@ -639,7 +657,12 @@ static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_
 /* a pitched voice: note on (a glide when slide) */
 static AL_SZ void al_pv_on(al_pv_t *v, int32_t note, uint32_t vel, uint32_t gate, int slide)
 {
-    uint32_t inc = pitch_inc((uint32_t)clamp(note + al_tp, 0, 127) * 16u);
+    uint32_t inc;
+    if (al_wx && (uintptr_t)v - (uintptr_t)al_wx < sizeof *al_wx) {
+        al_wput(v == &al_wx->bass ? 1u : v == &al_wx->lead ? 3u : 4u, (uint32_t)clamp(note, 0, 127), vel, (uint32_t)slide, gate);
+        return;
+    }
+    inc = pitch_inc((uint32_t)clamp(note + al_tp, 0, 127) * 16u);
     v->tinc = inc;
     if (!slide || !v->stage) v->inc = inc;
     if (!slide || !v->stage) { v->stage = 1; if (!v->env) v->ph = 0; }
@@ -648,6 +671,7 @@ static AL_SZ void al_pv_on(al_pv_t *v, int32_t note, uint32_t vel, uint32_t gate
 static AL_SZ void al_cv_on(al_rx_t *x, uint32_t vel, uint32_t gate)
 {
     uint32_t k;
+    if (x == al_wx) { al_wput(2, 0, vel, 0, gate); return; }   /* (the notes: x->cv) */
     for (k = 0; k < 4u; k++) {
         x->ch.inc[k] = x->cv[k] ? pitch_inc((uint32_t)clamp(x->cv[k] + al_tp, 0, 127) * 16u) + (k * 37u - 55u) * 1200u : 0u;
     }
@@ -660,6 +684,7 @@ static AL_SZ void al_sg_syl(al_rx_t *x, const al_gen_t *g, const uint8_t *s, uin
 {
     al_sg_t *v = &x->sg;
     uint32_t k, n = 0, used = 0, rate = 2u + (g->lang[5] & 1u);
+    if (x == al_wx) { al_wput(5, (uint32_t)clamp((p16 + 8) >> 4, 0, 127), 100, 0, blocks * CTL); return; }
     for (k = 0; k < 4u; k++) {
         uint32_t p = s[k], d;
         if (!p) continue;
@@ -776,6 +801,7 @@ static AL_SZ void al_cho_set(al_rx_t *x, const al_gen_t *g, uint32_t on, uint32_
 {
     al_ch_t *const c = &AL_CH(x);
     uint32_t k, n = 0;
+    if (x == al_wx) return;                             /* (AL_CH: the live choir's) */
     c->vow = (uint8_t)vow;
     c->tenv = on ? 32767 : 0;
     if (!on) return;
@@ -953,9 +979,10 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
         if (bar == 0u && sec && e >= 4u && (x->lay & AR_KICK)) al_drum_hit(x, 8, 100, g);   /* (a section starts: the crash) */
     }
     lay = x->lay;
-    if (x->cut) { if (!--x->cut) fx_choke_open(); }     /* (v14i) the stations' cuts: GLITCH 4 / 1024 a step each, 2 .. 3 steps,
-                                                         * the FX returns with them (stopped dead, the lines cleared) */
-    else if ((g->fl2 & F2_CHOPS) && (al_hh(g->seed, (sec * 64u + bar) * 32u + stp, 0xC07u + x->occ[t]) & 1023u) < x->gl * 4u) { x->cut = (uint8_t)(2u + (stp & 1u)); fx_choke_go(); }
+    if (x->cut) { if (!--x->cut && x != al_wx) fx_choke_open(); }   /* (v14i) the stations' cuts: GLITCH 4 / 1024 a step
+                                                         * each, 2 .. 3 steps, the FX returns with them (stopped dead, the
+                                                         * lines cleared; v1.4.2: not ALIEN WRITE's) */
+    else if ((g->fl2 & F2_CHOPS) && (al_hh(g->seed, (sec * 64u + bar) * 32u + stp, 0xC07u + x->occ[t]) & 1023u) < x->gl * 4u) { x->cut = (uint8_t)(2u + (stp & 1u)); if (x != al_wx) fx_choke_go(); }
     al_chord(x, g, sec, bar, stp);
     AL_TRACE(x, 30u, x->croot, x->cmask | (uint32_t)x->smask << 16);
     /* the drums */
@@ -1511,6 +1538,7 @@ static void (*const al_undo_mark)(void);
 static int (*const al_undo_do)(void);
 static void (*const al_say)(const char *s);            /* (v1.4.2: alien_comp.c, ui.c ui_message; a build of the sound
                                                          * alone, none) */
+static void (*const al_write_f)(uint32_t tr);          /* (v1.4.2) alien_write.c: ALIEN WRITE's card */
 static void al_keep(track_t *t, al_rt_t *r)
 {
     static const uint8_t MSRC[AS_N] = {MS_LFO, MS_LFO, MS_NOISE, MS_ENV, MS_STEP};
@@ -1735,6 +1763,8 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
                 if (motion_base_valid >> tr & 1u) motion_base[tr][P_ARATE] = t->p[P_ARATE];
                 if (al_say) al_say(t->p[P_ARATE] ? "RADIO ON" : "RADIO OFF");
             }
+            else if (e == AE_WRITE) { if (al_write_f && bt_hw_seg()) al_write_f(tr); }   /* (v1.4.2) SHIFT + KEEP: ALIEN
+                                                         * WRITE's card (main loop) */
             else if (e == AE_KEEP) al_keep(t, r);
             else if (e == AE_UNDO && al_undo_do) (void)al_undo_do();
             else if (e == AE_CLD || e == AE_CLU) t->p[P_E1] = (int16_t)clamp(t->p[P_E1] + (e == AE_CLU ? 16 : -16), 0, 127);

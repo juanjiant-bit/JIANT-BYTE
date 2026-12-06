@@ -71,15 +71,13 @@ static void scene(uint32_t s)
     uint32_t k;
     guard_reset();
     switch (s) {
-    case 0:                                              /* a heavy GEN song (callgrind: gen/s123, EXPLORE's), CLOUD, the
-                                                          * delay, the chorus */
+    case 0:                                              /* a heavy song (v1.4.2: ALIEN WRITE's, REGGAETON, five roles; was a
+                                                          * GEN piece), CLOUD, the delay, the chorus */
         ui_power_on();
         ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-        gp.genre = 0; gp.seed = 125; gp.energy = 85; gp.form = 0;   /* (EXPLORE 123 retired: RANDOM 125) */
-        gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
-        for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
         life_v[LIFE_TIMBRE] = 100;
-        gen_go();
+        (void)test_alien_song(95, 5);
+        trk[0].p[P_MUTE] = 0;
         for (k = 0; k < 64u; k++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
         transport_req = 1; ui_input();
         sends(4);

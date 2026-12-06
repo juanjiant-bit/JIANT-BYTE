@@ -12,10 +12,7 @@ static void make_song(void)
 {
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-    gp.genre = 1; gp.seed = 31; gp.energy = 60; gp.form = 2;
-    gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
-    for (unsigned k = 0; k < GP_N; ++k) gp.amt[k] = GA_AUTO;
-    gen_go();
+    (void)test_alien_song(37, 5);                       /* (v1.4.2: ALIEN WRITE's song; was GEN's) */
 }
 static int next_row(void)                               /* bars until the row changes; 0: it never did */
 {

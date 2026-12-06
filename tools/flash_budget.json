@@ -1,7 +1,7 @@
 {
   "_doc": "tools/flash_budget.py: per-subsystem budgets in bytes (flash = slot + seg2 + btapp; ramcode raw; ram = .data+.bss) and the reserves the build keeps free. A change that raises a budget names what pays for it (CONTRIBUTING.md).",
   "subsystems": [
-    ["ALIEN", "eng_alien|alien_comp"],
+    ["ALIEN", "eng_alien|alien_comp|alien_write"],
     ["DRUM", "eng_drum|drumx_voice|gen_drum_maps"],
     ["WAVE", "eng_wave|wt_play|wt_store|editor_wt"],
     ["MATH", "fvm|formula_|usergen|math_text|/life\\.c|eng_form|eng_lofi"],
@@ -21,10 +21,10 @@
   ],
   "budgets": {
     "UI": {"flash": 214528, "ramcode": 512, "ram": 8704},
-    "GEN": {"flash": 56320, "ram": 512},
+    "GEN": {"flash": 33792, "ram": 512},
     "SEQ+SONG": {"flash": 52736, "ramcode": 4608, "ram": 8704},
     "VOICE+MOD+PARAMS": {"flash": 38912, "ramcode": 10752, "ram": 2560},
-    "ALIEN": {"flash": 28160, "ram": 1024},
+    "ALIEN": {"flash": 50688, "ram": 1280},
     "STORAGE": {"flash": 28160, "ram": 1024},
     "MATH": {"flash": 27136, "ramcode": 16896, "ram": 11264},
     "SYSTEM": {"flash": 25600, "ramcode": 3584, "ram": 26112},
