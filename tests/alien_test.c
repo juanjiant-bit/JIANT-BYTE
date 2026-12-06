@@ -418,7 +418,7 @@ int main(void)
         project_capture(&proj_scratch);
         xcheck(proj_pack(&st, &proj_scratch), "a project with an ALIEN part packs");
         for (i = 68; i + 5u < PROJ_STORE_SIZE; i++) if (raw[i] == 'A' && raw[i + 1] == 'L' && raw[i + 2] == 0x82u) break;
-        xcheck(i + 5u < PROJ_STORE_SIZE && !raw[i + 3] && !raw[i + 4], "  its knobs' mark ('A' 'L' 0x82 0 0)");
+        xcheck(i + 5u < PROJ_STORE_SIZE && raw[i + 3] == 1u && !raw[i + 4], "  its knobs' mark ('A' 'L' 0x82 1 0: v1.4.2's RADIO bit)");
         xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) &&
                trk[0].p[P_E1] == 3 && trk[0].p[P_E2] == 100 && trk[0].p[P_E3] == 90 && trk[0].p[P_E6] == 1 && trk[0].p[P_E7] == 1,
                "  loads with its knobs as they are");
@@ -432,6 +432,76 @@ int main(void)
                "  BIAS ELECTRO -> CLIMATE 104 VOICES 48, WILD + CORRUPT -> WEIRD 95, LAYER -> DENSITY 80, AIR -> SPACE 64, STATIC dropped");
         run(200, 0);
         xcheck(run(400, &pk) > 100.0 && pk < 32767, "  and plays");
+    }
+    /* (v1.4.2) RADIO ON / OFF (P_ARATE on an ALIEN part): ON as before, bit for bit; OFF silent but for the captures
+     * played, which sound the same either way; SHIFT + EVOLVE; the project's mark; a project of before: ON */
+    {
+        uint32_t h = 2166136261u, i, w1 = white(0), w2 = white(1), same;
+        static int32_t c1[300 * CTL * 2], c2[300 * CTL * 2];
+        project_store_t st;
+        uint8_t *raw = st.raw;
+        alien_part();
+        for (i = 0; i < NPAGES && strcmp(PAGES[i].title, "CAPTURA"); i++) {}
+        xcheck(TSEL->p[P_ARATE] == 1 && !strcmp(track_desc(TSEL, P_ARATE)->label, "RADIO") && i < NPAGES && PAGES[i].id[1] == P_ARATE,
+               "a new ALIEN part: RADIO ON (CAPTURA's KNOB 2, the ARP's RATE slot)");
+        TSEL->p[P_E0] = 37; math_poll(); math_poll();
+        for (k = 0; k < 3000u; k++) {                   /* (the radio's 3000 blocks, hashed: tests/alien_test.c's v1.4.1 value) */
+            host_ticks += CTL * 24000000u / FS;
+            if (!(k & 3u)) math_poll();
+            mix_block(blk, CTL);
+            for (i = 0; i < 2u * CTL; i++) h = (h ^ (uint32_t)blk[i]) * 16777619u;
+        }
+        printf("alien: RADIO ON, dial 37, 3000 blocks: hash %08x\n", h);
+        xcheck(h == 0xF232E558u, "RADIO ON: the radio bit for bit as v1.4.1 played it");
+        key_down(w1); math_poll(); key_up(w1); math_poll();   /* (W1: the station now) */
+        key_down(key_at(1, 10)); key_down(key_at(1, 5)); math_poll(); key_up(key_at(1, 5)); key_up(key_at(1, 10)); math_poll();
+        xcheck(TSEL->p[P_ARATE] == 0 && !strcmp(ui.msg, "RADIO OFF") && al_cap_get(0, 0), "SHIFT + EVOLVE: RADIO OFF (its message), W1 kept");
+        run(100, 0); math_poll(); run(2000, 0);         /* (the station's sends' tails out) */
+        xcheck(run(400, &pk) == 0.0 && pk == 0 && !al_rt[0].rx, "  OFF, no key: digital silence, the receiver let go");
+        TSEL->p[P_E7] = 0; TSEL->p[P_REV] = TSEL->p[P_DLY] = TSEL->p[P_CHOR] = 0;   /* (dry: no tail of the radio's in the
+                                                         * second; the station the same: SPACE is no part of it) */
+        for (k = 0; k < 2u; k++) {                      /* W1 played OFF, then ON (the radio choked first: a block or two
+                                                         * later) */
+            int32_t *c = k ? c2 : c1;
+            if (k) { TSEL->p[P_ARATE] = 1; math_poll(); run(200, 0); }
+            key_down(w1);
+            for (i = 0; i < 300u; i++) { one(); memcpy(c + i * CTL * 2, tap_l, CTL * 4); memcpy(c + i * CTL * 2 + CTL, tap_r, CTL * 4); }
+            key_up(w1); run(400, 0); math_poll();
+        }
+        for (k = 0, same = 0; k < 8u; k++) {           /* (its start in the ON take: k blocks later) */
+            uint32_t n = 0;
+            for (i = 0; i + k * CTL * 2u < 300u * CTL * 2u; i++) n += c1[i] == c2[i + k * CTL * 2u] && c1[i];
+            if (n > same) { same = n; d = k; }
+        }
+        printf("alien: W1 OFF and ON: %u of %u samples equal and sounding (the ON take %u blocks later)\n", same, 292u * CTL * 2u, d);
+        xcheck(same >= 292u * CTL * 2u * 9u / 10u, "  a capture played: the same, sample for sample, with the radio OFF and ON");
+        TSEL->p[P_ARATE] = 0; math_poll(); run(200, 0); math_poll();
+        key_down(w2); run(2, 0); math_poll(); run(20, 0);
+        xcheck(al_rt[0].pre && al_rt[0].rx && run(200, 0) > 50.0, "  OFF, an empty W2 held: the dial's station heard (a preview)");
+        key_up(w2); math_poll(); run(200, 0); math_poll();
+        xcheck(al_cap_get(0, 1) && (al_cap(0, 1)->pos >> 4) == 0u && !al_rt[0].pre, "  let go: captured, from its start");
+        run(100, 0); math_poll(); run(2000, 0);
+        xcheck(run(200, &pk) == 0.0 && !al_rt[0].rx, "  and quiet again");
+        trk_note_on(TSEL, 36u, 100); run(1, 0); math_poll(); run(40, 0);
+        xcheck(al_rt[0].cap && al_rt[0].sel == 0u && run(100, 0) > 50.0, "  OFF, a step's note 36: W1 plays");
+        trk_note_off(TSEL, 36u); run(2, 0); math_poll(); run(100, 0); math_poll();
+        project_capture(&proj_scratch);
+        xcheck(proj_pack(&st, &proj_scratch), "a project with RADIO OFF packs");
+        for (i = 68; i + 5u < PROJ_STORE_SIZE; i++) if (raw[i] == 'A' && raw[i + 1] == 'L' && raw[i + 2] == 0x82u) break;
+        xcheck(i + 5u < PROJ_STORE_SIZE && raw[i + 3] == 1u && !raw[i + 4], "  its mark: 'A' 'L' 0x82 1 0 (RADIO valid; an older firmware skips bytes 3, 4)");
+        TSEL->p[P_ARATE] = 1;
+        xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) && trk[0].p[P_ARATE] == 0,
+               "  loads OFF");
+        raw[i + 3] = 0;                                 /* (as v1.4.1 wrote it: RADIO not there) */
+        { uint32_t sum = proj_hash(raw, PROJ_STORE_SIZE - 4u); memcpy(raw + PROJ_STORE_SIZE - 4u, &sum, 4); }
+        xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) && trk[0].p[P_ARATE] == 1 &&
+               al_cap_get(0, 0), "a v1.4 project (no RADIO bit): its ALIEN part ON, its captures kept");
+        key_down(key_at(1, 10)); key_down(key_at(1, 5)); math_poll(); key_up(key_at(1, 5)); key_up(key_at(1, 10)); math_poll();
+        key_down(key_at(1, 10)); key_down(key_at(1, 5)); math_poll(); key_up(key_at(1, 5)); key_up(key_at(1, 10)); math_poll();
+        xcheck(TSEL->p[P_ARATE] == 1 && !strcmp(ui.msg, "RADIO ON"), "SHIFT + EVOLVE twice: RADIO ON again");
+        run(400, 0);
+        xcheck(run(400, &pk) > 100.0 && al_rt[0].rx, "  and the radio plays");
+        al_caps_clear(0);
     }
     /* CPU: a part's block (a sung song, a talk station) against MATH's BYTE voice */
     {

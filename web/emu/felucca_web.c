@@ -875,6 +875,7 @@ EXPORT void web_test_alien(void)
     ui.force = 1;
 }
 EXPORT uint32_t web_al_caps(uint32_t tr) { return al_caps_mask(tr % NTRK); }
+EXPORT int32_t web_al_radio(uint32_t tr) { return trk[tr % NTRK].p[P_ARATE]; }   /* (v1.4.2) RADIO ON 1 / OFF 0 */
 EXPORT int32_t web_octave(void) { return song.octave; }
 EXPORT uint32_t web_as_sig(void) { return autosave_sig(); }   /* (v141) what the autosave watches */
 EXPORT void web_ui_busy(uint32_t ms) { web_ui_stall = ms; }   /* (v141) the main loop held ms (as a long frame on the FM-1) */

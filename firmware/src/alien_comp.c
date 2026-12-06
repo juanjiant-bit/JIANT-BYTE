@@ -446,3 +446,4 @@ C2_IN static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_
 static void (*const al_gen_f)(al_gen_t *g, uint32_t kd, uint32_t songn) = al_gen;
 static void (*const al_prep_f)(al_rx_t *x, const al_gen_t *g, uint32_t tr) = al_rx_prep;
 static const char *(*const al_sty_f)(uint32_t s) = al_sty_nm;
+static void (*const al_say)(const char *s) = ui_message;

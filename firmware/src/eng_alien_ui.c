@@ -65,7 +65,7 @@ static int32_t al_rr(uint32_t a, int32_t r, int32_t wp)
  * sigil; the parts as moons (the main slot: the second segment's room) */
 static const uint16_t AL_MOON[7] = {__builtin_offsetof(al_rx_t, dv[ADV_KICK].env), __builtin_offsetof(al_rx_t, dv[ADV_SNARE].env), __builtin_offsetof(al_rx_t, dv[ADV_HAT].env),
                                     __builtin_offsetof(al_rx_t, bass.env), __builtin_offsetof(al_rx_t, ch.env), __builtin_offsetof(al_rx_t, lead.env), __builtin_offsetof(al_rx_t, arp.env)};
-static void al_dial(const al_gen_t *g, const al_rx_t *x, uint32_t d, uint32_t sta, const int32_t *A)
+static void al_dial(const al_gen_t *g, const al_rx_t *x, uint32_t d, uint32_t sta, const int32_t *A, uint16_t nc)
 {
     uint32_t k, ang;
     int32_t xx = A[0], y = A[1], w = A[2], h = A[3], cx = (xx + w / 2) << 4, cy = (y + (h - 14) / 2 + 9) << 4, R = 38, wp,
@@ -85,8 +85,8 @@ static void al_dial(const al_gen_t *g, const al_rx_t *x, uint32_t d, uint32_t st
         al_sig(cx + (og_cos(ang) * rr >> 15) + (sta ? (og_sin(anim_fr * 7000u + k * 9000u) * (int32_t)sta >> 13) : 0), cy + (og_sin(ang) * rr >> 15),
                on ? 5 : 3, k, on ? AL_ACID : ux_mix(T_BG, AL_VIO, 80), on ? 256 : 220);
     }
-    og_line_a(cx, cy - (R + 10) * 16, cx, cy - (R - 2) * 16, 0xF9E7u, 256);   /* the needle */
-    og_line_a(cx - 64, cy - (R + 10) * 16, cx + 64, cy - (R + 10) * 16, 0xF9E7u, 256);
+    og_line_a(cx, cy - (R + 10) * 16, cx, cy - (R - 2) * 16, nc, 256);   /* the needle (v1.4.2: grey, the radio OFF) */
+    og_line_a(cx - 64, cy - (R + 10) * 16, cx + 64, cy - (R + 10) * 16, nc, 256);
     if (!x || !x->on) return;
     if (sta > 40u && x->stk == 2u) {                    /* a drop-out: the script torn */
         for (k = 0; k < 3u; k++) al_gl(cx + ((int32_t)k - 1) * 96 + (og_sin(anim_fr * 9000u + k * 5000u) * (int32_t)sta >> 13), cy + ((int32_t)k - 1) * 48, 30, 5u + k * 3u, g->seed, 0, 256, ux_mix(T_BG, AL_ACID, 40 + (int32_t)k * 25), 0);
@@ -122,7 +122,8 @@ C2_FN static void al_draw(const track_t *t, const int32_t *A)
     int32_t xx = A[0], y = A[1], w = A[2], h = A[3];
     char s[48];
     if (w < 120 || h < 90) return;
-    str_cpy(s, "RADIO ALIEN ", sizeof s);               /* (v14h, the owner's header A: one line) */
+    str_cpy(s, t->p[P_ARATE] ? "RADIO ALIEN " : "RADIO OFF ", sizeof s);   /* (v14h, the owner's header A: one line; v1.4.2:
+                                                         * RADIO OFF, the captures alone) */
     fmt_fix(s + str_len(s), 875 + (int32_t)d, 1);
     if (r->cap) {                                       /* (playing: the pad, its semitones) */
         int32_t tp = r->lv[AC_TP] + r->kt;
@@ -164,5 +165,5 @@ C2_FN static void al_draw(const track_t *t, const int32_t *A)
         str_cpy(s, "CHORD ", sizeof s); str_cat(s, NN12[x->croot % 12u], sizeof s - str_len(s));
         cv_text_r(xx + w - 2, y + 28 - AF_X_CAP_Y, &AF_X, s, T_MID, T_BG);
     }
-    al_dial(g, x, d, sta, A);
+    al_dial(g, x, d, sta, A, t->p[P_ARATE] ? 0xF9E7u : T_LINE);
 }

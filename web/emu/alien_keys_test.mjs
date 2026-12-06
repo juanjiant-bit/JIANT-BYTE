@@ -53,6 +53,12 @@ for (const [oct, nm, want] of [[B.OCTUP, "OCT+", 1], [B.OCTDN, "OCT-", 0]]) {
   check(`${nm} + W1 inside a long UI frame: W1 ${want ? "recorded" : "erased"} (caps ${ex.web_al_caps(0)})`, (ex.web_al_caps(0) & 1) === want);
   check(`  the octave as it was (${o1} -> ${ex.web_octave()})`, ex.web_octave() === o1);
 }
+// (v1.4.2) SHIFT + EVOLVE (keys 25 and 13, the blacks' last and C#4's neighbour): RADIO OFF, then ON again
+const shiftKey = (k) => { ex.web_keys(1 << 25); render(60); ex.web_keys((1 << 25) | (1 << k)); render(120); ex.web_keys(1 << 25); render(60); ex.web_keys(0); render(200); };
+shiftKey(13);
+check(`SHIFT + EVOLVE: RADIO OFF (${ex.web_al_radio(0)})`, ex.web_al_radio(0) === 0);
+shiftKey(13);
+check(`SHIFT + EVOLVE again: RADIO ON (${ex.web_al_radio(0)})`, ex.web_al_radio(0) === 1);
 ex.web_buttons(1 << B.OCTDN); render(120); ex.web_buttons(0); render(200);
 check(`OCT- alone: the octave down (${o0} -> ${ex.web_octave()})`, ex.web_octave() === Math.max(-3, o0 - 1));
 console.log(`alien-keys: ${fails ? fails + " FAILED" : "all ok"}`);

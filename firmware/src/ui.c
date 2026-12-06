@@ -1635,7 +1635,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     }
     pi = preset_orig(e, pi % e->npresets);
     t->preset = (uint8_t)pi;
-    int16_t km = t->p[P_DKEYMODE];                    /* (a kit keeps DRUM-X's KEY MAP: set_engine_of sets it) */
+    int16_t km = t->p[P_DKEYMODE], ra = t->p[P_ARATE];   /* (a kit keeps DRUM-X's KEY MAP: set_engine_of sets it; v1.4.2: ALIEN
+                                                         * its RADIO) */
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */
             t->p[i] = TP[i].def;
@@ -1651,6 +1652,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (ENG_IS_MATH(e) || e == &ENG_DRUM)             /* (V10.6d) MATH: RTRG on, each note the formula from its start */
         t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
+    if (e == &ENG_ALIEN) t->p[P_ARATE] = (int16_t)(ra != 0);
     if (e == &ENG_LOFI) {                               /* (v1.1b11, as JIANT FM V10.8.77) TIME LOCK: the note its pitch, not */
         t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise); (v1.1b12) SPEED 1X */
         fp_kp[trk_index(t)][FK_SPEED] = 0;
@@ -1700,6 +1702,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
     apply_preset_to(t, 0u);
+    if (e == &ENG_ALIEN) t->p[P_ARATE] = 1;             /* (v1.4.2) a new ALIEN part: RADIO ON */
     fm1_irq_on();
     load_end(t);
 }

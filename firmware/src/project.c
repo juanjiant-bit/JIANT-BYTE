@@ -487,14 +487,19 @@ static uint32_t proj_al_mark(const project_t *q, uint8_t *b, uint32_t pos)
     uint32_t t;
     for (t = 0; t < NTRK && q->t[t].engine != ENGI_ALIEN; t++) {}
     if (t == NTRK) return pos;
-    if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = 0x82u; b[pos + 3u] = 0; b[pos + 4u] = 0; }
+    if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = 0x82u; b[pos + 3u] = 1; b[pos + 4u] = 0; }   /* (v1.4.2: byte 3
+                                                         * bit 0, the parts' RADIO (P_ARATE) valid; an older firmware skips
+                                                         * bytes 3 and 4) */
     return pos + 5u;
 }
 static void proj_al_params(project_t *q)
 {
     static const uint8_t CL[5] = {64, 72, 56, 104, 16}, VO[5] = {64, 36, 108, 48, 56};
     uint32_t k, hit = 0;
-    if (proj_al_v2) return;
+    for (k = 0; k < NTRK; k++)                          /* (v1.4.2) a project from before RADIO: its ALIEN parts ON (P_ARATE
+                                                         * was the ARP's RATE, never ALIEN's), as they played */
+        if (q->t[k].engine == ENGI_ALIEN && !(proj_al_v2 & 2u) && q->t[k].p[P_ARATE] != 1) { q->t[k].p[P_ARATE] = 1; hit = 1; }
+    if (proj_al_v2) { if (hit) q->sum = proj_sum(q); return; }
     for (k = 0; k < NTRK; k++) {
         int16_t *p = q->t[k].p;
         int32_t bias, wild, corr, layer;
@@ -531,7 +536,7 @@ static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* b
 static uint32_t proj_al_in(const uint8_t *b, uint32_t pos, uint32_t room)   /* the blocks found, noted (not read) */
 {
     uint32_t at;
-    if (pos + 5u <= room && b[pos] == 'A' && b[pos + 1u] == 'L' && b[pos + 2u] == 0x82u) { proj_al_v2 = 1; pos += 5u; }
+    if (pos + 5u <= room && b[pos] == 'A' && b[pos + 1u] == 'L' && b[pos + 2u] == 0x82u) { proj_al_v2 = (uint8_t)(1u | (b[pos + 3u] & 1u) << 1); pos += 5u; }
     at = pos;
     while (pos + 5u <= room && b[pos] == 'A' && b[pos + 1u] == 'L' && b[pos + 2u] < NTRK) {
         uint32_t m = (uint32_t)b[pos + 3u] | (uint32_t)b[pos + 4u] << 8, c = 0;

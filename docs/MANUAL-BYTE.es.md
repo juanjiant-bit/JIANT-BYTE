@@ -657,6 +657,10 @@ las colas de los efectos con ella), como un sample.
 - En el secuenciador una blanca grabada es un paso (como los pads de una batería) y la captura suena en ese paso.
 - Las **negras**: SEEK < y SEEK >, BLEED, CORRUPT, FREEZE, NEXT SONG, KEEP (la estación pasa a la parte), UNDO, CALMAR,
   AGITAR y SHIFT.
+- **RADIO** (CAPTURA, KNOB 2; o **SHIFT + NEXT SONG**): **ON** la radio suena como siempre; **OFF** la radio calla y la
+  parte es un sampler: solo suenan las capturas (teclas o pasos), igual que con la radio encendida. Con la radio OFF,
+  mantener una blanca vacía deja oír la estación del dial desde su comienzo, y al soltarla queda capturada. El panel
+  muestra **RADIO OFF** y la aguja gris. Un proyecto anterior carga con la radio ON.
 
 **El panel**: un dial de sigilos, uno por estilo, en un anillo que el ritmo y STATIC deforman, con el sintonizado bajo
 la aguja. Adentro se escribe la sílaba que se canta en la escritura propia de la estación (un alfabeto inventado a partir

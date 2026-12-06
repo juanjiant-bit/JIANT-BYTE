@@ -210,6 +210,8 @@ typedef struct {                 /* a part's ALIEN state (the pool's, zeroed at 
     int8_t kt, pv[5], lv[5];     /* CHROM's semitones; the CAP EDIT knobs as last seen (al_csync); as the capture playing
                                   * took them (its step's locks then: a lock is a trig's, as a sampler's) */
     uint32_t p0, s0;             /* the transport's place at the capture's start, its step then (it runs from there) */
+    uint8_t roff, pre, rsv2[2];  /* (v1.4.2) roff: RADIO OFF as last seen (al_poll); pre: an empty white held with the radio
+                                  * OFF (the dial's station from its start, a preview) */
 } al_rt_t;
 static al_rt_t al_rt[NTRK] __attribute__((section(".pool"), aligned(4)));
 static al_rx_t al_rx0;                                  /* (one in the .bss, one in the pool: the room each has) */
@@ -1425,7 +1427,8 @@ static void fx_choke_open(void);
 
 /* ---- the keys (seq.c key_on / key_off through clay.c clay_kb): the selected ALIEN part's. A white: its capture played
  * as a sample (held: it sounds; let go: it chokes), the release the main loop's (capture); a black: an action */
-enum { AE_SEEKD = 1, AE_SEEKU, AE_BLEED, AE_CORR, AE_FREEZE, AE_EVOLVE, AE_KEEP, AE_UNDO, AE_CLD, AE_CLU, AE_SHIFT };
+enum { AE_SEEKD = 1, AE_SEEKU, AE_BLEED, AE_CORR, AE_FREEZE, AE_EVOLVE, AE_KEEP, AE_UNDO, AE_CLD, AE_CLU, AE_SHIFT, AE_RADIO,
+       AE_WRITE };   /* (v1.4.2) SHIFT + EVOLVE: RADIO ON / OFF; SHIFT + KEEP: ALIEN WRITE's card */
 static const uint8_t AL_BK[27] = {0, AE_SEEKD, 0, AE_SEEKU, 0, AE_BLEED, 0, 0, AE_CORR, 0, AE_FREEZE, 0, 0, AE_EVOLVE, 0,
                                   AE_KEEP, 0, AE_UNDO, 0, 0, AE_CLD, 0, AE_CLU, 0, 0, AE_SHIFT, 0};
 /* (v14h, the owner) KEYS (P_AORDER on ALIEN): SLICE (0) a white its capture, CHROM (1) every key the capture KEYS edits
@@ -1453,7 +1456,9 @@ static AL_SZ int al_kb(uint32_t k, track_t *t, int op)
     if (b && !ch) {                                     /* a black: an action */
         if (b == AE_SHIFT) r->shift = (uint8_t)op;
         else if (b == AE_BLEED || b == AE_CORR || b == AE_FREEZE) r->fx = (uint8_t)(op ? r->fx | 1u << (b - AE_BLEED) : r->fx & ~(1u << (b - AE_BLEED)));
-        if (op) { al_ev1(r, b); clay_kev(tr, 6u, b, r->sel, 1u); }
+        if (op && r->shift && (b == AE_EVOLVE || b == AE_KEEP)) al_ev1(r, b == AE_EVOLVE ? AE_RADIO : AE_WRITE);   /* (v1.4.2:
+                                                         * the main loop says it, al_poll) */
+        else if (op) { al_ev1(r, b); clay_kev(tr, 6u, b, r->sel, 1u); }
         else if (clay_ke.kind == 6u) clay_ke.held = 0;
         return 1;
     }
@@ -1504,6 +1509,8 @@ static int al_card(char *a, char *b)
 /* ---- KEEP: the station's layer baked into the part (sends, tone, MOD routes); UNDO the project's undo */
 static void (*const al_undo_mark)(void);
 static int (*const al_undo_do)(void);
+static void (*const al_say)(const char *s);            /* (v1.4.2: alien_comp.c, ui.c ui_message; a build of the sound
+                                                         * alone, none) */
 static void al_keep(track_t *t, al_rt_t *r)
 {
     static const uint8_t MSRC[AS_N] = {MS_LFO, MS_LFO, MS_NOISE, MS_ENV, MS_STEP};
@@ -1536,9 +1543,10 @@ static void al_from_func(track_t *t)                    /* a MATH WAVE FUNC (a s
     t->eng_req = ENGI_ALIEN;
     t->preset = 0;
     for (k = 0; k < 8u; k++) t->p[P_E0 + k] = ENG_ALIEN.edit[k].def;
+    t->p[P_ARATE] = 1;                                  /* (v1.4.2) RADIO ON */
     MATH_PUBLISH_UNLOCK();
 }
-static void al_from_func_p(int16_t *p) { for (uint32_t k = 0; k < 8u; k++) p[P_E0 + k] = ENG_ALIEN.edit[k].def; }
+static void al_from_func_p(int16_t *p) { for (uint32_t k = 0; k < 8u; k++) p[P_E0 + k] = ENG_ALIEN.edit[k].def; p[P_ARATE] = 1; }
 /* the tempo a song plays at: its own (the radio stopped), or the transport's, by half or double the nearer its own */
 static uint32_t al_bpm(const al_gen_t *g)
 {
@@ -1652,7 +1660,7 @@ static void al_rec(track_t *t, al_rt_t *r, uint32_t tr, uint32_t k)   /* what pl
                                                          * (its step), the knobs' values with it */
 {
     al_gen_t c = r->g;
-    if (r->rx) {
+    if (r->rx && (!r->roff || !r->start)) {           /* (v1.4.2: the radio OFF, no preview started: the station's start) */
         const al_rx_t *y = &al_rx(r->rx - 1u);
         c.pos = (uint8_t)((y->sec & 15u) << 4 | (y->bar & 15u));
         c.cst = (uint8_t)(y->stp & 15u); c.csp = (uint8_t)((c.csp & 15u) | (y->bar & 1u) << 7);
@@ -1703,11 +1711,14 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
                 else if ((e & 0xF0u) == 0x50u) al_rec(t, r, tr, k);   /* (OCT+ held: REC) */
                 else if ((e & 0xF0u) == 0x20u) {       /* white down: its capture plays from its place (a sample) */
                     if (al_cap_get(tr, k)) al_play(t, r, tr, k, 0);
+                    else if (r->roff) { r->pre = 1; r->start = 1; r->rsteps = 0; r->tun = 0; }   /* (v1.4.2) the radio OFF,
+                                                         * an empty white: the dial's station from its start while held */
                 } else {                                /* white up: tuned while held, or an empty slot: captured where the
                                                          * song is */
                     if (r->turned || !al_cap_get(tr, k)) al_rec(t, r, tr, k);
                     al_let(r, kd);                      /* (the sample let go, choked by al_kb: the radio back) */
                     r->hold = 0;
+                    if (r->pre) { r->pre = 0; r->start = 1; }   /* (the preview let go: quiet again) */
                 }
                 continue;
             }
@@ -1718,6 +1729,12 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
                     if (al_kind_at(xd, c, v) != r->g.kind) { t->p[P_E0] = (int16_t)((int32_t)xd - 128); break; }
                 }
             } else if (e == AE_EVOLVE) { if (!r->cap) { al_radio(r, kd, (uint32_t)r->g.songn + 1u); r->start = 1; } }
+            else if (e == AE_RADIO) {                   /* (v1.4.2) SHIFT + EVOLVE: RADIO ON / OFF (the knob's value: a
+                                                         * lock on a step stays, as CAP EDIT's) */
+                t->p[P_ARATE] = (int16_t)!t->p[P_ARATE];
+                if (motion_base_valid >> tr & 1u) motion_base[tr][P_ARATE] = t->p[P_ARATE];
+                if (al_say) al_say(t->p[P_ARATE] ? "RADIO ON" : "RADIO OFF");
+            }
             else if (e == AE_KEEP) al_keep(t, r);
             else if (e == AE_UNDO && al_undo_do) (void)al_undo_do();
             else if (e == AE_CLD || e == AE_CLU) t->p[P_E1] = (int16_t)clamp(t->p[P_E1] + (e == AE_CLU ? 16 : -16), 0, 127);
@@ -1741,8 +1758,18 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
                                                          * station, where its song is by now) */
         }
         r->knobs = kd;
+        i = !t->p[P_ARATE];                             /* (v1.4.2) RADIO OFF: the sampler always (r->smp), the captures
+                                                         * played as ever; switched on: the radio in, tuned to where its
+                                                         * song is; off: the radio let go */
+        if (i != r->roff) {
+            r->roff = (uint8_t)i;
+            if (!r->cap) { r->start = 1; r->tun = (uint8_t)!i; r->pre = 0; }
+            if (!i) r->smp = 0;
+        }
+        if (i) r->smp = (uint8_t)!r->pre;
         /* a receiver: the part sounding wants one (two parts at once; a third waits) */
-        want = !r->smp || r->cap || t->v[0].active;
+        want = !r->smp || r->cap || (t->v[0].active && (!r->roff || t->v[0].gate));   /* (v1.4.2: the radio OFF, a
+                                                         * voice's release no reason) */
         if (want && !r->rx)
             for (i = 0; i < AL_NRX; i++)
                 if (al_rx(i).tr >= NTRK || al_rt[al_rx(i).tr].rx != i + 1u || trk[al_rx(i).tr].eng_req != ENGI_ALIEN) {
@@ -1756,6 +1783,10 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
         if (r->start == 1u && r->smp && !(t->v[0].active && t->v[0].gate)) {   /* (a sampler: the radio waits for the dial, a note) */
             if (x->on && r->choke != 2u && !r->choke) r->choke = 1;
             if (r->choke == 2u) r->choke = 0;
+            if (r->roff && (!x->on || !t->v[0].active)) {   /* (v1.4.2) the radio OFF and quiet: its receiver let go (a
+                                                         * third ALIEN part may take it; al_block idle) */
+                x->on = 0; x->tr = 0xFFu; r->rx = 0; r->choke = 0;
+            }
             continue;
         }
         if (r->start) {                                 /* a program to start: the one playing let go first (3 ms) */
@@ -1791,7 +1822,7 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
             x->ended = 0;
             if (!r->cap && t->p[P_E5] >= 8) { al_radio(r, kd, (uint32_t)r->g.songn + 1u); if (al_prep_f && bt_hw_seg()) al_prep_f(x, &r->g, tr); x->sec = 0; x->bar = 0; }
         }
-        if (!r->cap && !r->smp && t->p[P_E5] >= 77 && x->on) {   /* DRIFT up: the radio zaps on its own, further and sooner */
+        if (!r->cap && !r->smp && !r->roff && t->p[P_E5] >= 77 && x->on) {   /* DRIFT up: the radio zaps on its own, further and sooner */
             uint32_t dz = (uint32_t)t->p[P_E5] - 77u, every = 1024u - dz * 18u, xd;
             if ((uint16_t)(x->steps - r->zap) > every && !x->stp) {
                 xd = ((kd & 255u) + 1u + al_h(x->steps ^ r->g.seed) % (4u + dz * 2u)) & 255u;

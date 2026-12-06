@@ -120,7 +120,9 @@ chip, IDM and noise. When a song ends the station plays its next one.
   sends and the FX returns with it). **OCT+ held + a white** records what plays into it, **OCT- held + a white** erases
   it. **CAPTURA / CAP EDIT**: SPEED (x1/2 .. x2), BEND, TRANSP, SEND, START and KEYS (**SLICE**: a white its capture;
   **CHROM**: every key plays the chosen capture, chromatic); on the sequencer a white is a step's note. The blacks:
-  SEEK< SEEK> BLEED CORRUPT FREEZE NEXT SONG KEEP UNDO CALMAR AGITAR SHIFT.
+  SEEK< SEEK> BLEED CORRUPT FREEZE NEXT SONG KEEP UNDO CALMAR AGITAR SHIFT. **RADIO** (CAPTURA KNOB 2, or SHIFT + NEXT SONG): OFF, the radio is
+  quiet and the part is a sampler of its captures (they sound the same as with it ON); an empty white held previews the
+  dial's station from its start and captures it on release.
 - **The panel**: a dial of sigils (the 28 styles on a ring the beat and STATIC warp), the syllable sung written in the
   station's own script, the parts as moons, the captures as their stations' sigils, "RADIO ALIEN 104.7" over it.
 

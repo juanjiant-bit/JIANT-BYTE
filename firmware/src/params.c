@@ -422,8 +422,11 @@ static const param_desc_t FN_DESC[9] = {{"KEY TRK", F_PCTINV, -1, 127, 127, 0}, 
 #define FN_NAMED(d) ((d)->fmt == F_INT && (d) >= FN_DESC && (d) < FN_DESC + 9)   /* (MODE RATIO DIV DEST: right to left) */
 /* (v14h, the owner) ALIEN's capture knobs in the ARP's slots (P_AOCT .. P_AORDER: p-lockable, an old project's ARP
  * defaults the neutral values): SPEED (1 = x1) BEND (64 - v) TRANSP SEND (127 = OFF) START KEYS (eng_alien.c AC_ID) */
-static const char *const AL_KEYSN[] = {"SLICE", "CHROM", 0}, *const AL_SPNM[] = {"x1/2", "x2/3", "x3/4", "x1", "x4/3", "x3/2", "x2", 0};
-static const param_desc_t AL_CD[6] = {{"SPEED", F_ENUM, -2, 4, 1, AL_SPNM + 2}, {"BEND", F_REG64, 40, 88, 64, 0},
+static const char *const AL_KEYSN[] = {"SLICE", "CHROM", 0}, *const AL_SPNM[] = {"x1/2", "x2/3", "x3/4", "x1", "x4/3", "x3/2", "x2", 0},
+                  *const AL_RADN[] = {"OFF", "ON", 0};
+/* (v1.4.2) AL_CD[0]: RADIO in the ARP's RATE slot (P_ARATE: ALIEN never read it), OFF the receiver quiet but for the
+ * captures played (eng_alien.c al_poll) */
+static const param_desc_t AL_CD[7] = {{"RADIO", F_ENUM, 0, 1, 1, AL_RADN}, {"SPEED", F_ENUM, -2, 4, 1, AL_SPNM + 2}, {"BEND", F_REG64, 40, 88, 64, 0},
     {"TRANSP", F_SEMI, -24, 24, 0, 0}, {"SEND", F_INT, 0, 127, 127, 0}, {"START", F_INT, 0, 15, 0, 0},
     {"KEYS", F_ENUM, 0, 1, 0, AL_KEYSN}};
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
@@ -431,7 +434,7 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     const engine_t *en = ENGINES[eng_idx(t->eng_req)];   /* (filters2: once) */
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
-    if (en == &ENG_ALIEN && id - P_AOCT < 6u) return &AL_CD[id - P_AOCT];
+    if (en == &ENG_ALIEN && id - P_ARATE < 7u) return &AL_CD[id - P_ARATE];
     if (en == &ENG_HIVE) {                            /* (v1.1b9) its STRIKE TUNE TIME HOLD */
         uint32_t k;
         for (k = 0; k < 4u; k++)
@@ -500,8 +503,9 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     if (id == P_GAIN && e == ENGI_FORM)                 /* (gainall) a FORM part's RATE B there (eng_form.c P_FRB), as stored */
         return &HUM_DESC[2];
-    if (e == ENGI_ALIEN && id - P_AOCT < 6u)            /* (v14h) ALIEN's capture knobs (their ranges: locks, stores) */
-        return &AL_CD[id - P_AOCT];
+    if (e == ENGI_ALIEN && id - P_ARATE < 7u)           /* (v14h) ALIEN's capture knobs, (v1.4.2) RADIO (their ranges:
+                                                         * locks, stores) */
+        return &AL_CD[id - P_ARATE];
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
 /* (V10.6z4) the default a store (projects, user presets) leaves out or fills in: GATE's 50 % as every store before
@@ -701,7 +705,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_fix(val, 875 + (v + 128), 1);
         return;
     }
-    if (d == &AL_CD[3]) {                               /* (v14h) ALIEN's SEND: BUS AMOUNT (127 - v: BUS << 5 | AMOUNT) */
+    if (d == &AL_CD[4]) {                               /* (v14h) ALIEN's SEND: BUS AMOUNT (127 - v: BUS << 5 | AMOUNT) */
         v = 127 - v;
         if (v >> 5) { fmt_int(val, v & 31); *unit = str_nth("\0" "CHO\0" "DLY\0" "REV", (uint32_t)v >> 5); }
         else str_cpy(val, "OFF", 7);
@@ -1256,7 +1260,7 @@ static const page_t PAGES[] = {
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVTCH, P_E4, P_E6, P_HVHOLD}},
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
     /* (v14h, the owner) ALIEN's capture pages (ui.c page_visible: its alone; the ARP's slots, track_desc AL_CD) */
-    {"CAPTURA", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, 0xFF, 0xFF, P_APROB}},   /* (v14h) ALIEN's: KEYS, the capture's SEND */
+    {"CAPTURA", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, P_ARATE, 0xFF, P_APROB}},   /* (v14h) ALIEN's: KEYS, (v1.4.2) RADIO, the capture's SEND */
     {"CAP EDIT", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_AOCT, P_ASWING, P_AGATE}},   /* START SPEED TRANSP BEND */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
