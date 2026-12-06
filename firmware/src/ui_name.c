@@ -48,7 +48,7 @@ static struct {
     uint8_t ferr, fpos;                             /* formula validation error, persistent until next apply */
     char s[NM_MAX + 1u];
     char ph[NM_LEN + 1u];                              /* what an empty name saves as / shows ("PROJECT A") */
-} nm __attribute__((section(".pool")));                /* (zero-initialised; main loop only: off the audio code's .bss) */
+} nm __attribute__((section(".pool"), aligned(4)));                /* (zero-initialised; main loop only: off the audio code's .bss) */
 
 /* (v1.1b12) FUNC's library on the FORMULA EDITOR: KNOB 3 browses it (each call's signature on the hint line; what each
  * does: the manual, the emulator's editor), KNOB 4 writes the call's name and its ( at the cursor (fvm_lib.c FVM_LIB's order) */

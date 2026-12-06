@@ -3881,7 +3881,7 @@ static void gen_panel(void)
  * (sec_apply: a sound the player changed is held), SAVE keeps them, GLO + G4 undoes it. The emulator's
  * web_gen_resound also gives the four stored parts the new sounds. gen_rs_prep: the roles and the genre (0: nothing to
  * resound); gen_rs_apply: the sounds on the tracks (GEN's state as it was after). Main loop only, once bt_hw_seg() */
-static struct { uint8_t role[NTRK]; int16_t gi; uint16_t seed; } gen_rs __attribute__((section(".pool")));   /* (in the
+static struct { uint8_t role[NTRK]; int16_t gi; uint16_t seed; } gen_rs __attribute__((section(".pool"), aligned(4)));   /* (in the
                                                          * pool: no global of the RAM region moves) the roles, the genre
                                                          * (-1 EXPLORE), the seed */
 #define rs_role gen_rs.role

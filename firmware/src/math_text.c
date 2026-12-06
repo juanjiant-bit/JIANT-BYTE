@@ -6,7 +6,7 @@
  * flash audit. ASCII, 0-ended. The main loop writes (lyr_set), the audio reads; lyr_gen moves on at each write. In the
  * pool (zeroed at boot; LOWBUF is the main loop's and full) */
 #define LYR_LEN 256u             /* 255 characters and the terminator */
-static char lyr_txt[NTRK][LYR_LEN] __attribute__((section(".pool")));
+static char lyr_txt[NTRK][LYR_LEN] __attribute__((section(".pool"), aligned(4)));
 static uint8_t lyr_gen[NTRK];
 static void lyr_set(uint32_t k, const char *s)
 {

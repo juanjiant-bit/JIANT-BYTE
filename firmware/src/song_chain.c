@@ -108,8 +108,8 @@ static struct {
 static struct {
     uint8_t snd[8], lay[8], mot[4], tone, hands;   /* (v1.2b2: DRUM-X's formula lanes' text, form, fmod gone) */
     uint8_t voices[NTRK];
-} sec_extra __attribute__((section(".pool")));
-static uint8_t sec_stage_fit[NTRK] __attribute__((section(".pool")));   /* (0.6.78: app.ld LOWBUF) */
+} sec_extra __attribute__((section(".pool"), aligned(4)));
+static uint8_t sec_stage_fit[NTRK] __attribute__((section(".pool"), aligned(4)));   /* (0.6.78: app.ld LOWBUF) */
 /* (V10.6z8, a GENE user: "I change the instruments and at the end of the phrase they go back") a sound the player
  * changed while a song or a quick chain plays is kept across its sections: bit k track k (its engine, preset, sound
  * parameters: not param_kept's, its FM6 patch), bit NTRK the DRUM-X kit. Seen at each section's change (song_play.c

@@ -53,7 +53,7 @@ static const uint32_t SL_RATIO[49] = {                  /* 2^(s / 12), Q16, s = 
     104032, 110218, 116772, 123715, 131072, 138866, 147123, 155872, 165140, 174960, 185364, 196386, 208064, 220436,
     233544, 247431, 262144};
 
-static int16_t sl_buf[SL_FR][2] __attribute__((section(".pool")));
+static int16_t sl_buf[SL_FR][2] __attribute__((section(".pool"), aligned(4)));
 typedef struct {
     uint32_t pos, len;           /* samples into the step, its length */
     uint32_t base;               /* the step without swing */

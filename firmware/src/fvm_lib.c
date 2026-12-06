@@ -74,7 +74,7 @@ static int fvm_lib_find(const char *s)                  /* the call named s (-1:
     return -1;
 }
 /* DRUM-W's tables (drumx_voice.c: the same declaration, drawn by its main loop's dw_poll; not drawn yet, a sine) */
-static int8_t dw_tab[24][4][33] __attribute__((section(".pool")));   /* (v1.3b5: 16 .. 23 the user tables, wt_play.c) */
+static int8_t dw_tab[24][4][33] __attribute__((section(".pool"), aligned(4)));   /* (v1.3b5: 16 .. 23 the user tables, wt_play.c) */
 static volatile uint32_t dw_have;
 
 /* ---- the arithmetic: log2, 2^x (Q16, polynomials to 2e-6), x^c, tanh, atan */

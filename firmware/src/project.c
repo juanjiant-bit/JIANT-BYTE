@@ -1478,7 +1478,7 @@ static void proj_legacy_drums(track_t *t)
         t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
 }
 
-static project_t proj_scratch __attribute__((section(".pool")));   /* (0.8.5: the pool again, LOWBUF full with the steps'
+static project_t proj_scratch __attribute__((section(".pool"), aligned(4)));   /* (0.8.5: the pool again, LOWBUF full with the steps'
                                                          * lane modes; 0.6.78 .. 0.8.4 LOWBUF) */   /* decoded main-loop work, never audio ISR (0.6: pool) */
 /* (JIANT BYTE) MATH's USER parts (engines.c math_poll_ws): the scratch its work space, between the main loop's jobs */
 _Static_assert(sizeof(gq_work_t) <= sizeof(project_t), "the generator's work space in the project scratch");
@@ -1490,7 +1490,7 @@ static void *proj_work(void) { return &proj_scratch; }   /* (v1.1b12) FUNC USER'
 static void dw_poll(void) { dw_poll_ws((gq_work_t *)(void *)&proj_scratch); }   /* (DRUM-W) its tables, in the main loop */
 static gq_work_t *proj_ws(void) { return (gq_work_t *)(void *)&proj_scratch; }   /* (ui_byte.c: the formula drawn) */
 static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is now (loaded, saved, the editor's */
-    __attribute__((section(".pool")));       /* runtime restore); "" = none. A save takes it unless one is given */
+    __attribute__((section(".pool"), aligned(4)));       /* runtime restore); "" = none. A save takes it unless one is given */
 #define PROJ_NO_SLOT 0xFFu
 static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded from or last saved to (a rename of it
                                               * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
@@ -1506,7 +1506,7 @@ static uint32_t proj_obj(uint32_t slot)
 static union {                               /* serialized main-loop work; no retained expansion */
     project_store_t s;
     uint8_t raw[3840];                         /* (the staging of a backup object, up to a storage object: editor_backup.c) */
-} proj_wire_u __attribute__((section(".pool")));   /* (0.8.4: in the pool, was .bss; main loop only) */
+} proj_wire_u __attribute__((section(".pool"), aligned(4)));   /* (0.8.4: in the pool, was .bss; main loop only) */
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
 /* (v1.3b5) the user wavetables the music playing names (wt_play.c): bit k U(k+1) as a WAVE part's A or a DRUM-W pad's table */
@@ -2327,7 +2327,7 @@ static struct {
     uint32_t t, last, poll;                      /* fm1_ms: seen changed / busy, the last write, the last check */
     uint32_t writes;                             /* (written since power-on: the host tests count them) */
     uint8_t wrote, err;                          /* a write since power-on (last is valid); the last one failed */
-} as __attribute__((section(".pool")));
+} as __attribute__((section(".pool"), aligned(4)));
 
 
 /* what an autosave would hold, hashed (no copy, no RAM): project_capture's values */

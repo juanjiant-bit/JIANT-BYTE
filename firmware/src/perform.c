@@ -172,7 +172,7 @@ static struct {
     uint32_t rph, wph;                 /* RING: the sine's phase, its depth's wobble */
     uint32_t etail;                    /* DLY 1/16 let go: samples its time and a low feedback still hold the delay */
     int32_t wl[2], wb[2];              /* WOBBLE's filter: low-pass and band states, L R */
-} pfw __attribute__((section(".pool")));
+} pfw __attribute__((section(".pool"), aligned(4)));
 
 /* the loop length of a REPEAT at the tempo, 44.1 kHz samples; 0 = not one */
 static const uint8_t PF_DEN[PF_R32 + 1] = {2, 4, 8};

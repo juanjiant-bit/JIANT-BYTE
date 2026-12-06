@@ -338,7 +338,7 @@ static struct {
     uint8_t on, pick, trk, id;               /* LEARN: 0 off, 1 SEL TRACK, 2 FIXED TRK, 3 CLEAR (at the MENU's close);
                                               * a parameter picked (a knob turned): its track, P_* id */
     volatile uint8_t arm, heard;             /* the UI waits for a CC; the CC that came meanwhile + 1 (0 none) */
-} ml __attribute__((section(".pool")));
+} ml __attribute__((section(".pool"), aligned(4)));
 static uint32_t ml_id(uint32_t code)        /* an entry's code -> P_* id, P_COUNT: none this firmware knows */
 {
     return code >= ML_E0 ? P_E0 + code - ML_E0 : code && code <= P_E0 ? code - 1u : P_COUNT;

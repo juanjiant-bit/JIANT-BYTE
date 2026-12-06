@@ -945,10 +945,10 @@ static volatile uint8_t cpu_pause;                     /* (BYTE 0.16) bit p: par
 static volatile uint32_t cpu_pause_until;
 static uint8_t vh_quart;                                /* (V10.7.56) bit p: part p's FM6 voices at a quarter of the rate
                                                          * (every part's held voices already at half and still over) */
-static int32_t vh_c[NTRK * NVOICE] __attribute__((section(".pool")));   /* a voice: VH_* (bits 0..2), its last sample at
+static int32_t vh_c[NTRK * NVOICE] __attribute__((section(".pool"), aligned(4)));   /* a voice: VH_* (bits 0..2), its last sample at
                                                          * half the rate << 3 (the pool: zero at boot; 224 B of it were
                                                          * left over its 8 KiB of headroom, the RAM has none) */
-static int32_t vh_lp[NTRK * NVOICE] __attribute__((section(".pool")));   /* (V10.7.56) a tail at half the rate: its
+static int32_t vh_lp[NTRK * NVOICE] __attribute__((section(".pool"), aligned(4)));   /* (V10.7.56) a tail at half the rate: its
                                                          * low-pass (~5.5 kHz, the tail's own sample) */
 #define VH_ST(c) ((uint32_t)(c) & 7u)
 /* (BYTE relief) a stage more (load_half: the load still over; audio.c: a half late, before any voice is shed); every

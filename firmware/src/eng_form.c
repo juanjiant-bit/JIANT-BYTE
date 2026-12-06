@@ -77,7 +77,7 @@ typedef struct { int16_t pit, gain, cut, on; } clay_hb_t;
  * (mv), the gestures' clock (clk, Q18 beats); (DRONE CLAY, clay.c) a HIT's drone strike (rt, its velocity), a DRUM
  * track's pad sounding (pn) and the blocks until it is let go (pt); the bundle (hb) */
 typedef struct{int16_t lastm[4],mv[4];uint32_t clk;clay_hb_t hb;uint8_t rt,pn,pt;form_g_t g[FORM_G];} form_st_t;
-static form_st_t form_st[NTRK] __attribute__((section(".pool")));   /* (out of the bss: its room) */
+static form_st_t form_st[NTRK] __attribute__((section(".pool"), aligned(4)));   /* (out of the bss: its room) */
 static int16_t form_scope[64];
 static volatile uint8_t form_scope_tr=0xFF;
 static uint8_t form_sc_i;

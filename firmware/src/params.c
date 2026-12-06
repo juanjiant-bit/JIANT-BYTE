@@ -673,7 +673,7 @@ static int32_t semi_snap(int32_t v)
 static const param_desc_t GENV_DESC[4] __attribute__((section(".rodata.tape"))) = {
     PD("ATK", F_INT, -GE_MAX, GE_MAX, 0), PD("DEC", F_INT, -GE_MAX, GE_MAX, 0), PD("SUS", F_INT, -GE_MAX, GE_MAX, 0),
     PD("REL", F_INT, -GE_MAX, GE_MAX, 0)};
-static union { int16_t v[4]; uint32_t w[2]; } genv_s __attribute__((section(".pool")));
+static union { int16_t v[4]; uint32_t w[2]; } genv_s __attribute__((section(".pool"), aligned(4)));
 #define genv_v genv_s.v
 #define GENV_ON (genv_s.w[0] | genv_s.w[1])            /* (a knob of GLOBAL ENVELOPE off its middle) */
 static const uint8_t GENV_F[GE_MAX + 1] __attribute__((section(".rodata.tape"))) =   /* 10000^(k/127), Q6 */
@@ -961,7 +961,7 @@ static int16_t dnz_v[NTRK] __attribute__((section(".bss.tape")));
                                                          * (func-rate) + 4 .. 8: RATE, B LEVEL TONE OCT RATE (fp_kp[6..10]) */
 static const param_desc_t CMIX_DESC __attribute__((section(".rodata.tape"))) = PD("MIX", F_PCT, 0, 100, 0);
 static int16_t cho_mix __attribute__((section(".bss.tape")));
-static int16_t cru_v[NTRK] __attribute__((section(".pool")));   /* (V10.7.33) CRUSH (0..127: DIST's DRIVE, shown 0..100 %) */
+static int16_t cru_v[NTRK] __attribute__((section(".pool"), aligned(4)));   /* (V10.7.33) CRUSH (0..127: DIST's DRIVE, shown 0..100 %) */
 /* (BYTE ott) FX > OTT, a track each (fx.c ott_block): DEPTH (0: off, the track's chain as before, bit for bit), TIME (the
  * envelopes' release; the attack ~1/20 of it), UP/DN (- less upward, + less downward), X-OVER (the two bands' split).
  * Not track parameters (no slot left, as CRUSH): kept with the project ('O' 'T', project.c proj_ott; without it: these
@@ -994,7 +994,7 @@ static uint8_t eu_hold;                                  /* (ui_euclid.c's: OCT+
  * LIFE moves it). Not song or track parameters (as BALANCE: no slot left): kept with the project ('L' 'F', project.c, the
  * last; an older project's 'X' 'L' read into them, proj_xm; none: these defaults, LIFE off) */
 #define ID_VMAX 0xE7u                                   /* (eumel: was 0xF4, MODES' KNOB 1 = ID_EU0 + 4: page_desc took it as VOICES) */
-static int16_t voice_limit[NTRK] __attribute__((section(".pool")));
+static int16_t voice_limit[NTRK] __attribute__((section(".pool"), aligned(4)));
 static const param_desc_t VMAX_DESC = PD("VOICES", F_INT, 1, NVOICE, NVOICE);
 static void voice_limits_default(void) { uint32_t k; for (k=0;k<NTRK;k++) voice_limit[k]=NVOICE; }
 #define ID_LIF 0xEFu
@@ -1002,8 +1002,8 @@ enum { LIFE_FILTER, LIFE_TIMBRE, LIFE_STEREO, LIFE_FX, LIFE_N };
 #define LIFE_TDEF 100
 static const param_desc_t LIFE_DESC __attribute__((section(".rodata.tape"))) = PD("LIFE", F_PCT, 0, 100, LIFE_TDEF);   /* (the track's) */
 static const char *const LIFE_NM[LIFE_N] = {"FILTER", "TIMBRE", "STEREO", "FX"};
-static int16_t life_v[LIFE_N + NTRK] __attribute__((section(".pool")));   /* (life_defaults at power-on: main.c) */
-static uint8_t life_mix[3] __attribute__((section(".pool")));   /* (life.c: TIMBRE's exchange balance, NUMBERS FRAGMENTS LINK) */
+static int16_t life_v[LIFE_N + NTRK] __attribute__((section(".pool"), aligned(4)));   /* (life_defaults at power-on: main.c) */
+static uint8_t life_mix[3] __attribute__((section(".pool"), aligned(4)));   /* (life.c: TIMBRE's exchange balance, NUMBERS FRAGMENTS LINK) */
 static const int8_t LIFE_DEFS[LIFE_N] = {0, 0, 0, 0};   /* (JIANT FM's: LIFE off; its 4 B kept where the old ones were) */
 static int32_t life_def(uint32_t k) { return k < LIFE_N ? LIFE_DEFS[k] : LIFE_TDEF; }   /* (value k of life_v) */
 static void life_defaults(void)

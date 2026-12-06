@@ -61,7 +61,7 @@
  *   ADD     (MEDUSA, the jellyfish of its partials, until V10.7.13: gone for GEN's FORM MY LOOP; the being now)
  * Each takes a rectangle (vx_draw: EDIT's left panel, HOME's middle, or a whole panel) and scales to it.
  * State: vxs (in the pool: no global of the RAM region moves). MENU > ANIM OFF: they rest. */
-#define VX_POOL __attribute__((section(".pool")))
+#define VX_POOL __attribute__((section(".pool"), aligned(4)))
 #define VX_CODE __attribute__((noinline))                 /* (each creature its own function: its size on its own) */
 #define VX_SEG BTAPP_FN                                  /* (V10.48) LOFI's, ANIMAL's and STRING's creatures in the Bluetooth
                                                          * segment (the app slot full): without it vx_draw says none (the

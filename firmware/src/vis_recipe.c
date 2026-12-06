@@ -51,7 +51,7 @@ static const uint8_t VIS_FDF[6][VD_N] = {                            /* TWIST FO
 static const uint8_t VIS_FPAL[6][3] = {{VP_THERM, VP_AMBER, 0}, {VP_THERM, VP_HUD, 0}, {VP_TRACKS, VP_THERM, 0},
                                        {VP_ICE, VP_THERM, 0}, {VP_ICE, VP_AMBER, VP_HUD}, {VP_AMBER, VP_THERM, 0}};
 #ifndef VIS_POOL
-#define VIS_POOL __attribute__((section(".pool")))   /* (the device: in the pool, not among the globals the audio code addresses) */
+#define VIS_POOL __attribute__((section(".pool"), aligned(4)))   /* (the device: in the pool, not among the globals the audio code addresses) */
 #endif
 static uint32_t vr_x VIS_POOL;
 static uint32_t vr_rnd(void) { vr_x ^= vr_x << 13; vr_x ^= vr_x >> 17; vr_x ^= vr_x << 5; return vr_x; }

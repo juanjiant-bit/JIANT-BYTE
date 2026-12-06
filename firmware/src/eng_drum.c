@@ -51,7 +51,7 @@ static uint8_t dx_mot[4];
 static int32_t dx_mot_v;
 static uint32_t dx_mot_rng = 0x9E3779B9u;
 
-static drum_lane_t drum_kit[NPART][DV_NLANE] __attribute__((section(".pool")));   /* (0.6.53: in .bss, was .pool:
+static drum_lane_t drum_kit[NPART][DV_NLANE] __attribute__((section(".pool"), aligned(4)));   /* (0.6.53: in .bss, was .pool:
                                                          * the pool kept for the FX lines; v1.4b2, the flash audit: the pool
                                                          * again, 8 KB more of it from the RAM code FUNC left) */
 

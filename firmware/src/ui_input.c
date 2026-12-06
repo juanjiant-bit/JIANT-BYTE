@@ -2535,7 +2535,7 @@ static int16_t sl_root = -1, sl_scale, sl_quant;      /* (scale_link: the song's
 /* HOME / REC / SAVE: tap on release, hold 0.7 s fires once. t0 = press time | 1,
  * bit 1 = fired (or swallowed: then the release is no tap either) */
 enum { BT_NONE, BT_TAP, BT_HOLD };
-static uint32_t play_t0 __attribute__((section(".pool")));   /* (stuck notes) PLAY's press time: held, PANIC */
+static uint32_t play_t0 __attribute__((section(".pool"), aligned(4)));   /* (stuck notes) PLAY's press time: held, PANIC */
 static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, int hold_ok)
 {
     uint32_t tap;

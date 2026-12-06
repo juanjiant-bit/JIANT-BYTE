@@ -35,7 +35,7 @@ static struct {
     uint8_t ri, rr, pos, sec, chord, root, q, hacc, hst, dwp, pal, dk[2], sk, pen, far, thin;   /* (hacc: the frame's
                                                     * hits; hst: Studio's; dk: the deformations; sk: the skeleton; far:
                                                     * the stroke's side now, 2 none yet; thin: 1 px, the skeleton's) */
-} vg __attribute__((section(".pool")));
+} vg __attribute__((section(".pool"), aligned(4)));
 /* the five palettes' ramps (docs/VISGEN.md VP_*: THERM HUD TRACKS ICE AMBER), four stops each */
 static const uint16_t VIS_RAMP[5][4] = {
     {RGB(57, 40, 172), RGB(255, 64, 74), RGB(255, 190, 90), RGB(255, 255, 255)},

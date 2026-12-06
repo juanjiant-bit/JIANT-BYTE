@@ -3,7 +3,7 @@
  * JIANT (FELUCCA TONIC): the song's design inspired by SLOOP 2.4.1's (Andre Rezemini, isod89/sloop-fm1, GPL-3.0:
  * sections, quick chain, SONG REC), written anew on Felucca's song chain state (song_chain.c). */
 /* The song, the main loop's part (song_chain.c: what it is). Included by project.c. */
-static project_store_t song_keep __attribute__((section(".pool")));   /* the music as it was before PLAY */
+static project_store_t song_keep __attribute__((section(".pool"), aligned(4)));   /* the music as it was before PLAY */
 
 /* ---- the songs (NSONG, four sections each: storage.c) */
 static uint8_t song_idx_dirty;                    /* the index changed (rows, the current song), not in flash yet */

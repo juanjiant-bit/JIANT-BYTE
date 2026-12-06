@@ -66,7 +66,7 @@ static int32_t bg_energy(void)
     return e;
 }
 #define BG_N 96                                         /* vertices of an outline */
-static uint8_t bg_nv_in __attribute__((section(".pool")));   /* (0.9.7) an inner isotherm's at most (0: as the load says) */
+static uint8_t bg_nv_in __attribute__((section(".pool"), aligned(4)));   /* (0.9.7) an inner isotherm's at most (0: as the load says) */
 /* one outline: the body at (cx, cy), radius r (Q4), x stretched by ax/16; outer: with the spikes, the ripple, the
  * fray. Colour c */
 static void bg_outline(const genome_t *g, const bfeat_t *f, int32_t cx, int32_t cy, int32_t r, int outer, uint32_t t,

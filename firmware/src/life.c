@@ -13,7 +13,7 @@
  * matrix sources LIFE (the track's breath) and BEING (its being's height in HOME > LIFE's water) as before (life_swim).
  * As FM's, every value a matrix offset per block (mod_begin, restored after the part): no voice or sample work of its own
  * but the exchange's, which costs what the old LIFE did. */
-#define LIFE_POOL __attribute__((section(".pool")))
+#define LIFE_POOL __attribute__((section(".pool"), aligned(4)))
 #define LIFE_SZ __attribute__((noinline, minsize))
 typedef struct { int32_t bx[NTRK],by[NTRK];uint32_t bclk[NTRK];
  int16_t en[NTRK],breath[NTRK],w[NTRK][NTRK];uint8_t dir[NTRK],fol,on,init;

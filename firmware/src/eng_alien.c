@@ -211,9 +211,9 @@ typedef struct {                 /* a part's ALIEN state (the pool's, zeroed at 
                                   * took them (its step's locks then: a lock is a trig's, as a sampler's) */
     uint32_t p0, s0;             /* the transport's place at the capture's start, its step then (it runs from there) */
 } al_rt_t;
-static al_rt_t al_rt[NTRK] __attribute__((section(".pool")));
+static al_rt_t al_rt[NTRK] __attribute__((section(".pool"), aligned(4)));
 static al_rx_t al_rx0;                                  /* (one in the .bss, one in the pool: the room each has) */
-static al_rx_t al_rx1 __attribute__((section(".pool")));
+static al_rx_t al_rx1 __attribute__((section(".pool"), aligned(4)));
 static al_rx_t *const AL_RXP[AL_NRX] = {&al_rx0, &al_rx1};
 #define al_rx(i) (*AL_RXP[(i) % AL_NRX])
 static al_ch_t al_chs[AL_NRX];

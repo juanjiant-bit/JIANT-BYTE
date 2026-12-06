@@ -114,7 +114,7 @@ static void dw_sane(dw_lane_t *d)                        /* (a stored pad in ran
     if (d->noise > DWN_RESON) d->noise = 0;
     if (d->tick > DWT_CLICK) d->tick = 0;
 }
-static int8_t dw_tab[DW_NT][DW_FR][DW_N + 1u] __attribute__((section(".pool")));   /* (2.1 KB of the pool: every table of the
+static int8_t dw_tab[DW_NT][DW_FR][DW_N + 1u] __attribute__((section(".pool"), aligned(4)));   /* (2.1 KB of the pool: every table of the
                                                           * bank; v1.3b5: + 1 KB, the user tables' rows, from their .jwt) */
 static volatile uint32_t dw_have;                        /* bit f: table f drawn (dw_poll; 0 while it draws); (v1.3b5) bit
                                                           * 16 + k: U(k+1)'s rows taken (it may play), else its formula's */

@@ -18,7 +18,7 @@ enum { RW_BYTE = 5, RW_FLOAT = 6, RW_USER = 7, RW_FUNC = 8 };
  * variations; each a few operations a sample */
 /* (fmgen45, room) BYTE's 48 names "B01" .. "B48" and FLOAT's "F01" .. "F48" written in the pool (zeroed at boot) the
  * first time a desc is asked for (lofi_desc: every way to LOFI_ALGO / LOFI_FALGO), not 776 B of flash */
-static const char *lofi_nt[98] __attribute__((section(".pool")));
+static const char *lofi_nt[98] __attribute__((section(".pool"), aligned(4)));
 #define N_BYTE lofi_nt
 #define N_FLOAT (lofi_nt + 49)
 /* (JIANT 0.5) BYTE's own: RES the filter's resonance (VIB's slot), LOOP (MASK's slot) t held in a window of 2^17 ..
@@ -373,9 +373,9 @@ static __attribute__((noinline)) int32_t lofi_float(uint32_t f, uint32_t t, uint
 #define LOFI_NSTATE 2u
 typedef union { fvm_scratch_t s; } lofi_work_t;   /* (c1fault: no compiler here any more, fvm_serve's in the main loop:
                                                       * 2 x 0.5 KiB of the pool back) */
-static lofi_work_t lofi_work[2] __attribute__((section(".pool")));                     /* one a core (MC_CPU) */
+static lofi_work_t lofi_work[2] __attribute__((section(".pool"), aligned(4)));                     /* one a core (MC_CPU) */
 static fvm_prog_t lofi_prg[NTRK];
-static fvm_ins_t lofi_ins[NTRK][FVM_MAXINS] __attribute__((section(".pool")));         /* (its instructions: a part's formula the longest, 64) */
+static fvm_ins_t lofi_ins[NTRK][FVM_MAXINS] __attribute__((section(".pool"), aligned(4)));         /* (its instructions: a part's formula the longest, 64) */
 static uint16_t lofi_prg_id[NTRK];                   /* 1 + 64 x FLOAT + ALGO / 4 (0: none yet) */
 static fvm_prog_t *lofi_slot(uint32_t tr)            /* a part's program, its storage given once */
 {
@@ -386,7 +386,7 @@ static fvm_prog_t *lofi_slot(uint32_t tr)            /* a part's program, its st
 #include "fvm_bank.c"
 /* (FORM 3) a part's second program: WAVE's B, FORM's FORMULA B (a part is one engine at a time) */
 static fvm_prog_t wave_prg_b[NTRK];                  /* B's program a part (A's: lofi_prg) */
-static fvm_ins_t wave_ins_b[NTRK][32] __attribute__((section(".pool")));               /* (its instructions: the bank's longest fits in 32) */
+static fvm_ins_t wave_ins_b[NTRK][32] __attribute__((section(".pool"), aligned(4)));               /* (its instructions: the bank's longest fits in 32) */
 static uint16_t wave_id_b[NTRK];
 /* (c1fault) The audio never compiles a formula: the parser's recursion (fvm_level: ~750 B of stack a level of
  * parentheses) on core 1's 6 KiB, under a part's render, overflowed it (FUNC BANK's B: ABOUT CORES 1 (FAULT), C1 PC at
@@ -401,8 +401,8 @@ typedef struct { fvm_prog_t *pg; uint16_t *id; const char *src; uint16_t want; u
 #define FVM_AFIX 16u
 #define FVM_AFADE 32u
 #define FVM_ABANK(i) ((const char *)(uintptr_t)((i) + 1u))
-static fvm_ask_t fvm_asks[FVM_NASK] __attribute__((section(".pool")));
-static fvm_prog_t fvm_mute __attribute__((section(".pool")));   /* (n 0: silence) */
+static fvm_ask_t fvm_asks[FVM_NASK] __attribute__((section(".pool"), aligned(4)));
+static fvm_prog_t fvm_mute __attribute__((section(".pool"), aligned(4)));   /* (n 0: silence) */
 static __attribute__((noinline)) const fvm_prog_t *fvm_want(uint32_t k, fvm_prog_t *pg, uint16_t *pg_id, uint32_t want, const char *src, uint32_t fl)
 {
     fvm_ask_t *a = &fvm_asks[k];
@@ -413,7 +413,7 @@ static __attribute__((noinline)) const fvm_prog_t *fvm_want(uint32_t k, fvm_prog
 }
 /* (JIANT BYTE, phase 6) cross-mod: each part's output (its dry sum, FIX: full scale 1.0) of the block before, what a
  * formula reads as O1 .. O6; written as the parts render (fx.c xm_put), turned over at each block's start (xm_turn) */
-static int32_t xm_buf[2][NTRK][CTL] __attribute__((section(".pool")));
+static int32_t xm_buf[2][NTRK][CTL] __attribute__((section(".pool"), aligned(4)));
 static uint8_t xm_cur;
 static uint8_t xm_want, xm_live;                     /* (byte-cpu-light) bit k: a formula read Ok this block; the
                                                       * parts written (the reads of the block before): no copy, no
@@ -509,7 +509,7 @@ static inline uint32_t lofi_caos(uint32_t t, uint32_t c, int32_t fb)
     return t;
 }
 /* (JIANT BYTE) USER: a part's own formula (math_poll, in the main loop, writes it, its type, then its version) */
-static char math_txt[NTRK][64] __attribute__((section(".pool")));
+static char math_txt[NTRK][64] __attribute__((section(".pool"), aligned(4)));
 static uint8_t math_ty[NTRK];
 static volatile uint8_t math_ver[NTRK];
 /* Audio publishes effective USER controls; the main loop compiles them. */
@@ -517,7 +517,7 @@ static volatile uint32_t math_request_base[NTRK];
 static volatile uint32_t math_request[NTRK]; /* bit31 active, seed bits0..7, mutation bits8..14 */
 static int32_t math_last[NTRK*NVOICE];
 static uint8_t math_seen[NTRK*NVOICE],math_fade[NTRK*NVOICE];
-static int32_t math_transition[2][CTL] __attribute__((section(".pool")));
+static int32_t math_transition[2][CTL] __attribute__((section(".pool"), aligned(4)));
 static const fvm_prog_t *lofi_prog(const track_t *t, lofi_work_t *w, uint32_t flt, uint32_t f)
 {
     uint32_t tr = (uint32_t)(t - trk) % NTRK, user = t->p[P_E1] >= RW_USER;
@@ -848,15 +848,15 @@ static int math_is_func(const char*s){while(*s&&(uint8_t)*s<=32u)s++;return s[0]
 /* the matrix's FN HIT FN NOTE FN BAR (mod.c MS_FNHIT ..): FUNC's formula as sources, 0 since FUNC's retirement */
 typedef struct { int16_t v[3], slow, line; uint8_t side, rsv; } fn_sg_t;
 #define FN_SRC0 29u                                     /* (mod.c MS_FNHIT: checked there) */
-static fn_sg_t fn_sg[NTRK] __attribute__((section(".pool")));
+static fn_sg_t fn_sg[NTRK] __attribute__((section(".pool"), aligned(4)));
 /* (v1.1b12 speed) SPEED: MATH's time factor (spd_q16), fp_kp[FK_SPEED], the project's 'F' 'S' (FUNC's other knobs of
  * these rows gone with it) */
 enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_SPEED, FK_N };
-static int16_t fp_kp[NTRK][FK_N] __attribute__((section(".pool")));
+static int16_t fp_kp[NTRK][FK_N] __attribute__((section(".pool"), aligned(4)));
 static int32_t spd_of(const track_t *t) { return fp_kp[(uint32_t)(t - trk) % NTRK][FK_SPEED]; }
 static const param_desc_t MATH_SPEED_D = {"SPEED", F_INT, -64, 64, 0, 0};
 static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool"), aligned(4)));   /* (voice.c's, COMB_LEN) */
-static char lyr_txt[NTRK][256] __attribute__((section(".pool")));      /* (math_text.c's, LYR_LEN) */
+static char lyr_txt[NTRK][256] __attribute__((section(".pool"), aligned(4)));      /* (math_text.c's, LYR_LEN) */
 static uint8_t lyr_gen[NTRK];
 static int wf_line_busy(uint32_t tr);
 static uint32_t math_music_cost(const track_t*t){(void)t;return 2u;}

@@ -1365,7 +1365,7 @@ static void layer_knobs(uint32_t l)                     /* the four as gauges in
     cv_text_in(4, 100 - AF_X_CAP_Y, 232, &AF_X, b, T_TEXT, T_SURF);
 }
 /* STATE: "GLO . HELD", then what is on as chips, two a row (on: a THEME stripe, TEXT; off: DIM) */
-static uint32_t lst_n __attribute__((section(".pool")));
+static uint32_t lst_n __attribute__((section(".pool"), aligned(4)));
 static void lst_chip(const char *a, const char *v, int on)
 {
     int32_t x = 4 + (int32_t)(lst_n & 1u) * 117, y = 16 + (int32_t)(lst_n >> 1) * 15;

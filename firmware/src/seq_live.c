@@ -69,7 +69,7 @@ static struct {
     uint16_t gidx[NTRK];                                /* the ghost: its step, samples into it */
     uint32_t gpos[NTRK];
     uint32_t hd[NTRK];                                  /* the samples the PLAYHEADS missed (a slower RATE) */
-} lv __attribute__((section(".pool")));                 /* (zeroed at boot: nothing on) */
+} lv __attribute__((section(".pool"), aligned(4)));                 /* (zeroed at boot: nothing on) */
 #define LV_ON(ti) ((lv.act >> (ti)) & 1u)
 
 static int lv_neutral(const lv_mod_t *m) { return !(m->rate | m->cut | m->fl | m->drop | m->rot) && m->rat < 2u; }

@@ -13,10 +13,10 @@
 static union {
     int16_t s[DLY_LEN];
     uint64_t d[DLY_LEN / 4u];            /* (cleared through it: a double word a store, dly_line_clear) */
-} dly_u __attribute__((section(".pool")));
+} dly_u __attribute__((section(".pool"), aligned(4)));
 #define dly_buf (dly_u.s)
 _Static_assert((DLY_LEN & (DLY_LEN - 1u)) == 0u && DLY_LEN >= 16384u, "DLY_LEN: a power of two, whole 32 KB chunks");
-static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool")));
+static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool"), aligned(4)));
 /* A full ring of zero input proves every tap is exactly zero. Keep its
  * write/LFO/glide clocks running, but avoid the three interpolated reads. */
 static uint32_t cho_zeros = CHO_LEN;
@@ -38,12 +38,12 @@ static uint8_t room_used, dly_used; /* conservative zero-state certificates; nev
 #define RV_B2 1916u
 #define RV_B3 2977u
 #define RV_AP0 577u                                     /* the allpasses' lengths: 577, 1024 - 577 = 447 */
-static int16_t rev_comb[RV_RING + RV_APR] __attribute__((section(".pool")));
+static int16_t rev_comb[RV_RING + RV_APR] __attribute__((section(".pool"), aligned(4)));
 static union {
     int16_t ap[88];                      /* (ROOM's allpasses until V10.7.17, 556 + 441, then 814 B; since in rev_comb's RV_APR.
                                           * v1.3b8: SPRING's 4 x (SP_N + 1) states only, 1452 B of the pool back for EXT) */
     int32_t sp[44];
-} rev_u __attribute__((section(".pool")));
+} rev_u __attribute__((section(".pool"), aligned(4)));
 _Static_assert(RV_B1 == 919u && RV_B2 == 919u + 997u && RV_B3 == RV_B2 + 1061u && RV_B3 + 1119u == RV_RING, "ROOM's ring");
 #define RPRE_LEN 8192u                   /* (JIANT) the reverb's pre-delay line, at the full rate (16 KB of rev_x's 32): up to
                                          * 186 ms (PRE 100: 91 ms) */
@@ -57,7 +57,7 @@ static union {
     int16_t sh[SH_LEN];                  /* SHIMMER (2) */
     int16_t pre[RPRE_LEN];               /* the pre-delay (ROOM 0, SPRING 1) */
     uint64_t d[CL_LEN / 4u];             /* (cleared through it: a double word a store) */
-} rev_x __attribute__((section(".pool")));
+} rev_x __attribute__((section(".pool"), aligned(4)));
 #define rpre_buf (rev_x.pre)
 #define shim_buf (rev_x.sh)
 #define cloud_buf (rev_x.cl)
@@ -230,7 +230,7 @@ static int32_t dist_w[NTRK];                            /* the blend the last bl
  * added (silence stays silent, the level as it was). The drive's own loop with it, in the flash (dist_noise:
  * track_dist hands it the block); the formula TYPEs in dist_eq. na: the depth, 0 .. 126; the state in dist_nlp,
  * dist_rnd */
-static int32_t dist_nlp[NTRK] __attribute__((section(".pool")));   /* (V10.7.33: the pool, as BALANCE's) */
+static int32_t dist_nlp[NTRK] __attribute__((section(".pool"), aligned(4)));   /* (V10.7.33: the pool, as BALANCE's) */
 #define DNZ_STEP(r, nz) do { (r) ^= (r) << 13; (r) ^= (r) >> 17; (r) ^= (r) << 5; \
                              (nz) += mulq15(((int32_t)(r) >> 16) - (nz), 6000); } while (0)
 /* (JIANT BYTE, phase 7) DIST's TYPE 6 .. the effect a formula: y = f(I) per sample, I the part's signal (FIX, full scale
@@ -252,7 +252,7 @@ static const char *const DIST_EQ[] = {
 };
 #define DIST_NEQ (sizeof DIST_EQ / sizeof DIST_EQ[0])
 static fvm_prog_t deq_prg[NTRK];
-static fvm_ins_t deq_ins[NTRK][20] __attribute__((section(".pool")));
+static fvm_ins_t deq_ins[NTRK][20] __attribute__((section(".pool"), aligned(4)));
 static uint16_t deq_id[NTRK], deq_run[NTRK];         /* (c1fault: compiled by the main loop, fvm_serve; the state's) */
 static int32_t deq_st[NTRK][2];
 static uint32_t deq_beat;                            /* (the block's beat, mac_tick's) */
@@ -427,7 +427,7 @@ static __attribute__((noinline)) void pfx_bits(int32_t *b, uint32_t n)
  * (as CRUSH was: dist_shape_x), one loop; a project's DIST TYPE CRUSH loads as CRUSH at its DRIVE, DIST off
  * (project.c proj_crush_mig) */
 typedef struct { int32_t hp, l1, l2, dc, hold, ph, st, w; } cru_t;
-static cru_t cru_s[NTRK] __attribute__((section(".pool")));
+static cru_t cru_s[NTRK] __attribute__((section(".pool"), aligned(4)));
 static __attribute__((noinline)) void crush_block(track_t *t, int32_t *b, uint32_t n)
 {
     uint32_t ti = (uint32_t)(t - trk) % NTRK, i, r = dist_rnd | 1u;
@@ -644,7 +644,7 @@ static struct {
     uint32_t w, ph_w, ph_d, ph_f;
     int32_t d, wa, lp[2], b1[2], b2[2], noise, wob, wv1, wtgt, wcnt, wrnd;   /* (V10.27) the wobble: where it drifts to, for how long */
     int32_t drv, wow;                                   /* the knobs smoothed (Q8: 0 .. 100 << 8) */
-} tp __attribute__((section(".pool")));
+} tp __attribute__((section(".pool"), aligned(4)));
 static __attribute__((noinline)) void tape_block(uint32_t n)
 {
     uint32_t i, c;
@@ -764,7 +764,7 @@ static __attribute__((noinline)) void eq_block(uint32_t n)
  * BAL_GATE (a tail, silence: the balance kept for the next sound). AMOUNT 0: the gains back to 0, then not run (the
  * mix bit for bit as without it) */
 #define BAL_GATE 200                                    /* (the four bands' means summed: ~-45 dBFS) */
-static struct { int32_t lp[6], g[4], e[4], c[4], s[4], tg[4]; uint8_t blk; } bal __attribute__((section(".pool")));   /* (V10.7.33: the
+static struct { int32_t lp[6], g[4], e[4], c[4], s[4], tg[4]; uint8_t blk; } bal __attribute__((section(".pool"), aligned(4)));   /* (V10.7.33: the
                                                          * pool, zeroed at boot: RAM's .data + .bss as before BALANCE came in) */
 static const int16_t BAL_T[4] __attribute__((section(".rodata.tape"))) = {361, 81, -92, -286};   /* the curve, log2 Q8 */
 static const int16_t BAL_R[4] __attribute__((section(".rodata.tape"))) = {64, 512, 128, 128};   /* the share, Q8 */
@@ -2290,9 +2290,9 @@ static struct {
     int32_t ox[4], orr[4];                               /* the last step's output, R samples at FS */
     uint8_t k;                                           /* .. the next of them */
     uint8_t st;                                          /* .. the right echo apart (else ir idle: the left's copied) */
-} dlo __attribute__((section(".pool")));
-static int32_t dlo_x[CTL] __attribute__((section(".pool")));    /* dly_lo's block: the left / mid echo, */
-static int32_t dlo_xr[CTL] __attribute__((section(".pool")));   /* .. the right */
+} dlo __attribute__((section(".pool"), aligned(4)));
+static int32_t dlo_x[CTL] __attribute__((section(".pool"), aligned(4)));    /* dly_lo's block: the left / mid echo, */
+static int32_t dlo_xr[CTL] __attribute__((section(".pool"), aligned(4)));   /* .. the right */
 #define DSW_LOG2 7u
 #define DSW_FADE (1u << DSW_LOG2)                        /* a rate change's fade out (and the input's in): 2.9 ms */
 #define DLY_CLR 16384u                                   /* .. the line cleared 32 KB a block */

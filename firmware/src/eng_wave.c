@@ -231,9 +231,9 @@ typedef struct {
                                                       * are, its fourth on (0 whole .. 16 out: wave_block, a step a block) */
     uint8_t hd;                                      /* (wavefix) blocks a way in held silent (wave_block) */
 } wf_t;
-static wf_t wf[NTRK] __attribute__((section(".pool")));
+static wf_t wf[NTRK] __attribute__((section(".pool"), aligned(4)));
 static int wf_drawing(uint32_t r) { return r < NTRK && wf[r].key && !wf[r].use; }
-static uint16_t wf_vpos[NTRK * NVOICE] __attribute__((section(".pool")));   /* a voice's POS at its last sample, Q8 + 1 */
+static uint16_t wf_vpos[NTRK * NVOICE] __attribute__((section(".pool"), aligned(4)));   /* a voice's POS at its last sample, Q8 + 1 */
 static int wf_line_busy(uint32_t tr);                /* (voice.c, after the COMB and the matrix) */
 static int wf_span(const track_t *t, int32_t base, uint32_t full, int32_t *lo, int32_t *hi);
 static int32_t wf_lane(track_t *t);
@@ -385,7 +385,7 @@ static void wf_build(uint32_t tr, wf_t *f, uint32_t kind, uint32_t amt, lofi_wor
     f->bf++;
 }
 /* two frames blended once (POS still between them a run: one row read, not two), a core's */
-static int16_t wf_row[2][WF_N] __attribute__((section(".pool")));
+static int16_t wf_row[2][WF_N] __attribute__((section(".pool"), aligned(4)));
 static const int16_t *wf_mix(const int16_t *F, int32_t fi)
 {
     const int16_t *r = F + ((uint32_t)fi >> 12 & 7u) * WF_N, *q = F + ((((uint32_t)fi >> 12) + 1u) & 7u) * WF_N;

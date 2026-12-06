@@ -37,7 +37,7 @@ static uint16_t eu_zs[NTRK];                            /* (V10.24) the anchor's
 /* (V10.28) the sequence the track had (recorded, edited, a song's) when EUCLID came to it: a kit's lanes step by step;
  * a melody's first note of each step (bit 7: a chord), 1 a held step, 0 none. EUCLID transforms it: its rhythm until
  * HITS STEPS or ROTATE are turned, its notes always */
-static uint8_t eu_src[NTRK][64] __attribute__((section(".pool")));
+static uint8_t eu_src[NTRK][64] __attribute__((section(".pool"), aligned(4)));
 /* (V10.31) EUCLID reversible: the last sequence taken, whole (every step's notes, chords, velocities, components,
  * micro timing), its LENGTH; HITS (a kit: DENSITY) back to 0, or every setting neutral again (VARY and MODES 0, the
  * sequence's own rhythm), puts it back as it was. One track at a time (RAM): taking another's keeps this one's EUCLID */

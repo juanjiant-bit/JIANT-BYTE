@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include "boot_bz.h"
 #define GZ_MAX 1485u                                    /* (the largest: CLAY_HOW_N, funcbank) */
-static uint8_t gz_buf[GZ_MAX] __attribute__((section(".pool")));
+static uint8_t gz_buf[GZ_MAX] __attribute__((section(".pool"), aligned(4)));
 static const uint8_t *gz_cur __attribute__((section(".bss.gz")));   /* (the block unpacked there; out of the merged statics) */
 static __attribute__((noinline)) const uint8_t *gz_get(const uint8_t *z, uint32_t n)
 {

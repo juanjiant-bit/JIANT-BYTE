@@ -3,7 +3,7 @@
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Optional keyboard split. Kept in the pool so DSP globals retain their addresses.
  * on, physical cut (0=13), low/high track, low/high signed octaves, MIDI channel, MIDI cut (0=60). */
-static uint8_t split_cfg[8] __attribute__((section(".pool")));
+static uint8_t split_cfg[8] __attribute__((section(".pool"), aligned(4)));
 static uint32_t split_cut(uint32_t midi) { return split_cfg[midi ? 7 : 1] ? split_cfg[midi ? 7 : 1] : (midi ? 60u : 13u); }
 static uint32_t split_track(uint32_t high) { return split_cfg[2u + high] % NTRK; }
 static int32_t split_oct(uint32_t high) { return (int8_t)split_cfg[4u + high]; }
@@ -136,7 +136,7 @@ static uint32_t mo_key(const track_t *t)   /* a key's note goes out: not with OF
 /* (stuck notes) the keys' notes sent on (the keys, SCENE): bit n of track i's row, note n went out on its channel and
  * its note-off not yet. A note let go ends there if it went out, whatever MIDI OUT or the ARP are by then (they were
  * asked again at the key-up: a note-on out with no note-off). (V10.7.33: the keys' LATCH, kb_lt, gone: DRONE holds) */
-static uint32_t mo_ks[NTRK][4] __attribute__((section(".pool")));
+static uint32_t mo_ks[NTRK][4] __attribute__((section(".pool"), aligned(4)));
 static void mo_kon(uint32_t i, uint32_t x, uint32_t vel)   /* key note x of track i out (note-on) */
 {
     mo_ks[i % NTRK][(x >> 5) & 3u] |= 1u << (x & 31u);
@@ -1774,7 +1774,7 @@ static uint32_t scn_notes(const track_t *t, uint32_t r, uint32_t root, uint8_t *
  * (note + 1, 0 none). Its key-up ends those, not the ones the key would play now (OCT, the roles diced, a chord, a
  * scale, SCENE itself changed while it was held: their notes hung). SC_SL keys at once; one more plays nothing */
 #define SC_SL 8u
-static struct { uint8_t key, n[NTRK][KB_CH]; } scn_sl[SC_SL] __attribute__((section(".pool")));
+static struct { uint8_t key, n[NTRK][KB_CH]; } scn_sl[SC_SL] __attribute__((section(".pool"), aligned(4)));
 static int scn_held(uint32_t i, uint32_t x)        /* another SCENE key holds note x - 1 on track i */
 {
     uint32_t s, j;

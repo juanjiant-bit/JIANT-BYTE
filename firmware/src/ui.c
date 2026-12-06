@@ -19,7 +19,7 @@ static int song_erase_parts(uint32_t target, uint32_t parts);
 static void song_poll(void);
 static uint8_t song_save_loop;
 static void song_name(char *b);
-static uint8_t song_save_target __attribute__((section(".pool")));                   /* destination picker: never opens the project */
+static uint8_t song_save_target __attribute__((section(".pool"), aligned(4)));                   /* destination picker: never opens the project */
 static void panel_setup(void);
 static void project_load(uint32_t slot);
 static int section_jump(uint32_t s);    /* (song_main.c: 0.6.80, channel 16's PROGRAM CHANGE) */
@@ -465,7 +465,7 @@ static const uint8_t SCR_MIN[5] = {0, 5, 15, 30, 60};  /* NEVER, minutes */
 enum { SCR_ON, SCR_OFF, SCR_WAKE, SCR_SLPOUT, SCR_SHOW, SCR_VIS };   /* (visgen) SCR_VIS: the screensaver drawn */
 #define lcd_pnl (favorites.factory[15][15])   /* MENU > DISPLAY > PANEL (lcd.c lcd_panel): bits 0-1, 0 AUTO (every older
                                                  * record: INPUT's favourites 120..127, unused), 1 A, 2 B */
-static uint8_t vis_id[5] __attribute__((section(".pool")));  /* (visgen) HOME > VIS's song: seed (2), genre + 1 (0: not
+static uint8_t vis_id[5] __attribute__((section(".pool"), aligned(4)));  /* (visgen) HOME > VIS's song: seed (2), genre + 1 (0: not
                                                          * GEN's), energy, the recipe byte (project.c 'V' 'S': kept as
                                                          * loaded, FELUCCA_VIS 0 too) */
 #if FELUCCA_VIS
@@ -476,8 +476,8 @@ static uint8_t vis_id[5] __attribute__((section(".pool")));  /* (visgen) HOME > 
 #define vis_scr (favorites.factory[15][12])
 static const uint8_t VIS_MIN[8] = {0, 1, 3, 5, 10, 3, 3, 3};
 #include "vis_recipe.c"                                 /* (visgen) the recipe; HOME > VIS: ui_vis.c (ui_input.c) */
-static uint8_t vis_k[4] __attribute__((section(".pool")));   /* HOME > VIS's MIX DEFORM PALETTE REACT (not saved) */
-static uint32_t vis_ov __attribute__((section(".pool")));   /* (full screen) the card shown over it: which (bits 0-2: a
+static uint8_t vis_k[4] __attribute__((section(".pool"), aligned(4)));   /* HOME > VIS's MIX DEFORM PALETTE REACT (not saved) */
+static uint32_t vis_ov __attribute__((section(".pool"), aligned(4)));   /* (full screen) the card shown over it: which (bits 0-2: a
                                                          * knob, 4 RECIPE), since when (ms, bits 4 on); bit 3: drawn */
 static const char VIS_KN[] = "MIX\0DEFORM\0PALETTE\0REACT\0RECIPE";
 static const char VIS_PN[] = "AUTO\0THERM\0HUD\0TRACKS\0ICE\0AMBER";

@@ -97,9 +97,9 @@ static uint8_t cv_turn;          /* cv_alpha_hc: the cell turned a quarter left 
 /* (0.9.5) the texts drawn on the canvas since cv_begin (their ink boxes, canvas rows: x0 y0 x1 y1), so an overlay (ui_graph.c
  * toast_pill) can keep clear of them; past CV_NTXT the last one grows to take the rest in */
 #define CV_NTXT 32u
-static int16_t cv_txt[CV_NTXT][4] __attribute__((section(".pool")));
-static uint8_t cv_ntxt __attribute__((section(".pool")));
-static uint8_t cv_halo __attribute__((section(".pool")));   /* a rounded box's corners blended onto what the canvas holds
+static int16_t cv_txt[CV_NTXT][4] __attribute__((section(".pool"), aligned(4)));
+static uint8_t cv_ntxt __attribute__((section(".pool"), aligned(4)));
+static uint8_t cv_halo __attribute__((section(".pool"), aligned(4)));   /* a rounded box's corners blended onto what the canvas holds
                                  * (cv_rrect: the toast's pill; 0.8.9 .. V10.7.22 HUD's and AIR's words outlined too) */
 
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
@@ -322,10 +322,10 @@ static uint16_t dc_hash[DC_MAX] __attribute__((section(".pool"), aligned(4)));  
                                                          * fields, lives at dc_hash + DC_USE; v1.4 linked it at 2 mod 4: a
                                                          * misaligned word every frame, MA-01 at power-on on the FM-1) */
 _Static_assert(DC_USE * sizeof(uint16_t) % 4u == 0u, "anim_st's place in dc_hash: 4-aligned");
-static uint16_t dc_roll __attribute__((section(".pool")));   /* (the cell sent anyway, in turn) */
-static struct { int16_t x, y, w, h; uint16_t base, n; } dc_st[DC_STRIPS] __attribute__((section(".pool")));
-static uint8_t dc_n __attribute__((section(".pool")));
-static uint8_t dc_all __attribute__((section(".pool")));
+static uint16_t dc_roll __attribute__((section(".pool"), aligned(4)));   /* (the cell sent anyway, in turn) */
+static struct { int16_t x, y, w, h; uint16_t base, n; } dc_st[DC_STRIPS] __attribute__((section(".pool"), aligned(4)));
+static uint8_t dc_n __attribute__((section(".pool"), aligned(4)));
+static uint8_t dc_all __attribute__((section(".pool"), aligned(4)));
 #ifndef LCD_HAS_STRIDE
 static void lcd_blit_stride(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
@@ -1071,7 +1071,7 @@ static struct {
     uint16_t key[NKRAMP][3], v[NKRAMP][16];
     uint32_t gen;
     uint8_t next, n;
-} kr __attribute__((section(".pool")));      /* (zero-initialised; outside .bss) */
+} kr __attribute__((section(".pool"), aligned(4)));      /* (zero-initialised; outside .bss) */
 static const uint16_t *kc_ramp(uint16_t under, uint16_t fill, uint16_t ink)
 {
     uint32_t i, a;

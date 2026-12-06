@@ -8,7 +8,7 @@ static uint8_t pfx_any;               /* a track has something running (or to pu
 static uint32_t pfx_blk;              /* blocks: the notes of one block were struck together */
 static uint32_t pfx_seed = 0x9E3779B9u;
 static struct { int16_t caos[NTRK]; uint8_t on; } pfx_caos;   /* (JIANT BYTE) CAOS MAX: the parts' CAOS, kept a block */
-static struct { int16_t keep[4]; uint8_t on; } pfx_life __attribute__((section(".pool")));   /* (V10.7.36) LIFE MAX: the
+static struct { int16_t keep[4]; uint8_t on; } pfx_life __attribute__((section(".pool"), aligned(4)));   /* (V10.7.36) LIFE MAX: the
                                                          * user's LIFE FILTER TIMBRE STEREO FX while it holds them at 100
                                                          * (v1.3b6; the formulas' exchange at its full balance: life.c) */
 
@@ -112,10 +112,10 @@ static const char PSQ_NM[] = "OCT-\0OCT+\0HALF\0WOB\0REP\0S8\0S16\0BITS\0MIR\0SC
 typedef struct { uint16_t st[PSQ_ROWS]; uint8_t fx[PSQ_ROWS], len, res; } psq_t;   /* st bit s: step s lit; len 4..16;
                                                          * res 0 1/32, 1 1/16, 2 1/8, 3 1/4 */
 _Static_assert(sizeof(psq_t) == PSQ_BYTES, "PUNCH SEQ as stored (project.c 'P' 'Q')");
-static psq_t psq __attribute__((section(".pool")));
-static volatile uint8_t psq_at __attribute__((section(".pool")));    /* the step at the playhead (0xFF: stopped) */
-static volatile uint32_t psq_now __attribute__((section(".pool")));  /* the PF bits the rows hold now */
-static uint8_t psq_row __attribute__((section(".pool")));            /* the row the page edits */
+static psq_t psq __attribute__((section(".pool"), aligned(4)));
+static volatile uint8_t psq_at __attribute__((section(".pool"), aligned(4)));    /* the step at the playhead (0xFF: stopped) */
+static volatile uint32_t psq_now __attribute__((section(".pool"), aligned(4)));  /* the PF bits the rows hold now */
+static uint8_t psq_row __attribute__((section(".pool"), aligned(4)));            /* the row the page edits */
 static void psq_fix(psq_t *q)                           /* a stored one in range */
 {
     static const uint8_t D[PSQ_BYTES] = PSQ_DEF_BYTES;

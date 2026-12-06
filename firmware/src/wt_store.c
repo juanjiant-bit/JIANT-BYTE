@@ -39,7 +39,7 @@ static struct {
                                                           * the USB's resets then; the directory's sequence */
     uint8_t slot, sec, on, inpl, gen, dc;                /* its slot, sector, on, in place; the staging's generation; the
                                                           * directory's current copy (0 A, 1 B, 2 none) */
-} wt_x __attribute__((section(".pool")));
+} wt_x __attribute__((section(".pool"), aligned(4)));
 C2_IN static uint32_t wt_le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 /* the directory's current payload, its meta (0: none yet) */
 C2_IN static const uint8_t *wt_meta(void) { return wt_x.dc < 2u ? WT_XIP(WT_DIRSEC(wt_x.dc) + ST_PAYLOAD_OFF + WT_META) : 0; }

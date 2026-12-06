@@ -162,7 +162,7 @@ static void ub_portrait(gq_work_t *w, int32_t cx, int32_t cy, int32_t r, uint32_
 #define HUD_N 68u
 static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c);   /* (ui_graph.c) */
 static uint16_t vk_heat(int32_t v);                     /* (ui_engvis.c) */
-static uint8_t hud_q[8][HUD_N / 2u] __attribute__((section(".pool")));   /* (the traces' history: 8 lanes, swept, 4 bits a point) */
+static uint8_t hud_q[8][HUD_N / 2u] __attribute__((section(".pool"), aligned(4)));   /* (the traces' history: 8 lanes, swept, 4 bits a point) */
 static uint32_t hud_get(uint32_t k, uint32_t i) { return (uint32_t)(hud_q[k][i >> 1] >> ((i & 1u) * 4u)) & 15u; }
 static void hud_put(uint32_t k, uint32_t i, uint32_t v)
 {
@@ -226,7 +226,7 @@ static void hud_hil(uint32_t d, int32_t *x, int32_t *y)   /* d along a 16 x 16 H
     *x = X; *y = Y;
 }
 static uint8_t hud_pb[32];                              /* (each cell's top bit, the frame before: the flashes) */
-static uint8_t hud_pw[32] __attribute__((section(".pool")));   /* (devcpu3) .. as the frame's first band found them */
+static uint8_t hud_pw[32] __attribute__((section(".pool"), aligned(4)));   /* (devcpu3) .. as the frame's first band found them */
 static void hud_census(gq_work_t *w, int32_t x, int32_t y, uint32_t t0, uint16_t tc)
 {
     uint32_t tq[64], i, j, hd = anim_fr % 256u, mn = 255, mx = 0;

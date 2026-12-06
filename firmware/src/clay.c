@@ -11,7 +11,7 @@
  * track's ROOT, PITCH up or down) held, or struck again every RATE. Off, stopped, muted: its notes end. Included by
  * seq.c (its notes, the scale) */
 static void ui_message(const char *s);                  /* (ui.c) */
-static volatile uint8_t clay_reset_req[NTRK] __attribute__((section(".pool")));
+static volatile uint8_t clay_reset_req[NTRK] __attribute__((section(".pool"), aligned(4)));
 static uint32_t clay_free;                              /* (FREE stopped: its own beat, Q16) */
 /* the MOD the pages chose (CLAY MOD, CLAY RHYTHM: the one the keys strike); the last key's event for its card (seq:
  * changes per event; kind 1 a strike, 2 a strike recorded on the MOD's line; a its SHAPE, b its MOD); written by the
@@ -19,7 +19,7 @@ static uint32_t clay_free;                              /* (FREE stopped: its ow
 static int16_t clay_km[NTRK] __attribute__((section(".eu_keep")));
 static struct { uint8_t seq, tr, kind, a, b, held; } clay_ke __attribute__((section(".eu_keep")));
 static uint32_t clay_b0[NTRK] __attribute__((section(".lowbuf"))), clay_pq[NTRK] __attribute__((section(".lowbuf")));   /* (a punch-in's restart: the time it began; what was held. v1.1b7: LOWBUF, their room in RAMTEXT FX > GATE's) */
-static uint32_t clay_rng __attribute__((section(".pool")));   /* (zeroed: clay_tick's noise) */
+static uint32_t clay_rng __attribute__((section(".pool"), aligned(4)));   /* (zeroed: clay_tick's noise) */
 /* (main.c, at power-on: RAMTEXT's room is not zeroed) */
 static void clay_boot(void)
 {

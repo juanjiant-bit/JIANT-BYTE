@@ -19,7 +19,7 @@ static volatile uint8_t uin_on;
 /* (v1.3b7) EXT's and SWARM's state in the pool (POOL, zeroed at boot): RAM .data+.bss had ~200 B to spare, the pool
  * ~10 KB; and in sections of their own, out of the merged statics the sound's code reads (as fx.c's djf: theirs keep
  * their offsets, the pinned code its size). The two with a value at boot in .data, a section of its own too */
-#define SW_POOL __attribute__((section(".pool.swarm")))
+#define SW_POOL __attribute__((section(".pool.swarm"), aligned(4)))
 #define SW_DATA __attribute__((section(".data.swarm")))
 static int32_t sw_l[CTL] SW_POOL, sw_r[CTL] SW_POOL;    /* (SWARM) its own block, beside the input's (both can play) */
 static uint8_t sw_on SW_POOL;

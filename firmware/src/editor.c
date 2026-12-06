@@ -277,7 +277,7 @@ static __attribute__((noinline)) int ed_ui_push(uint32_t *n)
 }
 
 #if FELUCCA_VIS
-static struct { uint32_t sig, ms; uint8_t h; } ed_vis __attribute__((section(".pool")));   /* (h: the hits since the
+static struct { uint32_t sig, ms; uint8_t h; } ed_vis __attribute__((section(".pool"), aligned(4)));   /* (h: the hits since the
                                                          * last VIS_TICK: vis_state's every look, gathered) */
 C2_IN static __attribute__((noinline)) int ed_vis_push(uint32_t *n)   /* (visgen) VIS_SONG, VIS_TICK; 0: no room */
 {

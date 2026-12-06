@@ -53,8 +53,8 @@ typedef struct {
     uint8_t has, ok, bad;                                /* bit k: holds a good table; may play it; holds a damaged one */
     uint8_t dwg;                                         /* DRUM-W's rows copied for .. (bit k: wt_dw_take) */
 } wt_mirror_t;
-static wt_mirror_t wt_m __attribute__((section(".pool")));
-static int16_t wt_mu[128] __attribute__((section(".pool")));   /* MULAW's codes 0 .. 127 (RAM: the audio reads it) */
+static wt_mirror_t wt_m __attribute__((section(".pool"), aligned(4)));
+static int16_t wt_mu[128] __attribute__((section(".pool"), aligned(4)));   /* MULAW's codes 0 .. 127 (RAM: the audio reads it) */
 
 /* a code decoded (g1: the frame's gain + 1) */
 static inline int32_t wt_dec(int32_t c, uint32_t enc, uint32_t g1)
@@ -219,7 +219,7 @@ static const char WT_UNM[] = "U1\0U2\0U3\0U4\0U5\0U6\0U7\0U8";   /* (the editor'
 /* (DRUM-W's TABLE A / B, ui_dx.c) table v's name: a formula's, or a user table's (wt_label) */
 static const char *wt_tname(uint32_t v)
 {
-    static char s[8] __attribute__((section(".pool")));
+    static char s[8] __attribute__((section(".pool"), aligned(4)));
     if (v < WT_U0)
         return str_nth((const char *)N_WAVEF, v);
     wt_label(v - WT_U0, s, 6u);
