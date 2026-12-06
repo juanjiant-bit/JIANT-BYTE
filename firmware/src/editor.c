@@ -871,6 +871,9 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
         if (na < 1u)
             return;
         rc = (uint32_t)up_parse(a, na, &r, &slot);
+        if (!rc)                                           /* (v1.4.2, as ui.c's) a retired number stored as the engine that
+                                                            * plays it (v1.3's DRUM-F, 19: ALIEN, 18) */
+            r.engine = (uint8_t)eng_idx(r.engine % NENGINES);
         if (!rc && ed_flash_stop())
             rc = 2;
         if (!rc) {

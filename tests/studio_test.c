@@ -329,6 +329,25 @@ static void seg_gone(void)
     ok("segments there: 'X' 1, GET answers", i + 3u < n && r[i + 2] == 1u && request(ED_GET, a, 2) > 0u);
 }
 
+/* (v1.4.2) UP_PUT of a v1.3 DRUM-F sound (engine 19, as Studio may hold it): stored as ALIEN (18), as ui.c maps a
+ * retired number, and loaded so (was stored as 19: a silent part) */
+static void drumf_up_put(void)
+{
+    static uint8_t a[16 + 2u * P_COUNT + 32u];
+    uint32_t k = 0, i;
+    a[k++] = 9; a[k++] = 19;                             /* slot U10, DRUM-F */
+    memcpy(a + k, "DRUMF", 5); k += 5; a[k++] = 0;
+    for (i = 0; i < P_COUNT; i++, k += 2u) v14(a + k, param_desc_of(19, i)->def);
+    for (i = 0; i < 16u; i++) { a[k++] = 0; a[k++] = 0; }
+    request(ED_UP_PUT, a, k);
+    ok("UP_PUT of a DRUM-F sound (19): stored as ALIEN (18)", up_used(9) && up_rec(9)->engine == ENGI_ALIEN);
+    song.sel = 0;
+    ok("  and loads as ALIEN", up_load(9) == 0 && trk[0].eng_req == ENGI_ALIEN);
+    a[1] = 3;                                            /* (a live engine's number: as it was) */
+    request(ED_UP_PUT, a, k);
+    ok("UP_PUT of a MATH sound (3): stored as 3", up_used(9) && up_rec(9)->engine == ENGI_LOFI);
+}
+
 int main(void)
 {
     uint32_t n, i;
@@ -344,6 +363,7 @@ int main(void)
     mod_amt();
     special_ids();
     seg_gone();
+    drumf_up_put();
     printf("studio: %s\n", bad ? "FAIL" : "all ok");
     return bad != 0;
 }

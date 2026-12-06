@@ -419,7 +419,8 @@ static int up_load(uint32_t k)
     panic_req |= (uint8_t)(1u << song.sel);
     {
         fm1_irq_off();                                  /* the audio ISR must not see half a sound */
-        t->eng_req = r->engine;
+        t->eng_req = (uint8_t)eng_idx(r->engine % NENGINES);   /* (v1.4.2, as ui.c's: a retired number the engine that
+                                                         * plays it; v1.3's DRUM-F, 19, ALIEN: was a silent part) */
         for (i = 0; i < P_COUNT; i++)
             if (!param_kept(i))
                 t->p[i] = v[i];

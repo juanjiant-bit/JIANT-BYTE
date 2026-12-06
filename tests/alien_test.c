@@ -391,6 +391,21 @@ int main(void)
         trk[0].eng_req = ENGI_LOFI; trk[0].p[P_E1] = 8; math_poll();
         xcheck(trk[0].eng_req == ENGI_ALIEN, "a MATH WAVE FUNC arriving later (the editor): ALIEN");
     }
+    /* (v1.4.2) a v1.3 DRUM-F user sound (engine 19, as v1.3 stored it in a user preset): loads as ALIEN and plays (was
+     * eng_req 19: a silent part) */
+    {
+        up_rec_t *u = up_rec(7), was = *u;
+        uint32_t i;
+        ui_power_on(); song.sel = 0; select_engine(ENGI_LOFI); frame(); solo(); math_poll();   /* (a MATH part, never ALIEN) */
+        memset(u, 0, sizeof *u);
+        u->used = UP_USED; u->ver = UP_VER; u->engine = 19; u->np = P_COUNT;
+        memcpy(u->name, "DRUMF", 5);
+        for (i = 0; i < P_COUNT; i++) up_set_value(u, i, (int16_t)clamp(param_desc_of(ENGI_ALIEN, i)->def, -128, 127));
+        xcheck(up_load(7) == 0 && trk[0].eng_req == ENGI_ALIEN, "a v1.3 DRUM-F user sound (19) loads as ALIEN (18)");
+        solo(); math_poll(); run(400, 0);
+        xcheck(run(800, &pk) > 100.0 && pk < 32767 && al_rt[0].rx, "  and plays (a receiver tuned: was silent)");
+        *u = was;
+    }
     /* (v1.4b2) the knobs' new set: a project of v1.4b1 (no 'A' 'L' 0x82 mark) has its old knobs moved over; one of now
      * keeps them as they are */
     {

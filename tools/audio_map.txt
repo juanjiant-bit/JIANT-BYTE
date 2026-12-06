@@ -489,7 +489,7 @@ ed_bk_song_obj 14 text
 ed_bk_u32 26 text ed_b
 ed_bk_write 494 text ed_bk_commit ed_bk_r32 ed_flash_stop ed_unpack7 memcpy proj_store_len
 ed_cap 26 text cv_text
-ed_command 8208 c2 apply_preset bt_hw_seg chain_busy chain_defaults chain_prepare_at chain_valid clamp desc_fmt desc_nm desc_unit ed_b ed_bk_pack ed_bk_r32 ed_bk_u32 ed_desc ed_flash_stop ed_known ed_load_after ed_load_before ed_menu_save ed_rv ed_sdesc ed_send ed_shadow ed_step_put ed_step_reply ed_step_sig ed_str ed_ui_save ed_ui_state ed_unpack7 ed_v ed_val ed_wt_u14 enum_orig excite_turn favorite_has favorite_set irq_restore irq_save load_begin load_end lyr_get lyr_set memcpy memset menu_get menu_n menu_put menu_vname mod_dst_name mod_dst_offer mod_dst_scope motion_base_value motion_capture motion_clear motion_clear_locks motion_count motion_delete_event motion_djf_set motion_enabled motion_param motion_set_enabled motion_set_event motion_set_lock ota_wire_send palette_set project_load project_save project_used seq_steps set_engine song_idx_touch st_crc32_add st_erase st_prog st_read str_nth track_desc track_select trk_eng tsel_p ui_message up_grid up_load up_name_ok up_parse up_put up_rec up_set_value up_store up_used up_values vd_next vd_set wt_commit wt_live wt_mers wt_meta_gen wt_meta_get wt_mgen wt_op wt_recalc wt_record wt_used wt_valid
+ed_command 8238 c2 apply_preset bt_hw_seg chain_busy chain_defaults chain_prepare_at chain_valid clamp desc_fmt desc_nm desc_unit ed_b ed_bk_pack ed_bk_r32 ed_bk_u32 ed_desc ed_flash_stop ed_known ed_load_after ed_load_before ed_menu_save ed_rv ed_sdesc ed_send ed_shadow ed_step_put ed_step_reply ed_step_sig ed_str ed_ui_save ed_ui_state ed_unpack7 ed_v ed_val ed_wt_u14 eng_idx enum_orig excite_turn favorite_has favorite_set irq_restore irq_save load_begin load_end lyr_get lyr_set memcpy memset menu_get menu_n menu_put menu_vname mod_dst_name mod_dst_offer mod_dst_scope motion_base_value motion_capture motion_clear motion_clear_locks motion_count motion_delete_event motion_djf_set motion_enabled motion_param motion_set_enabled motion_set_event motion_set_lock ota_wire_send palette_set project_load project_save project_used seq_steps set_engine song_idx_touch st_crc32_add st_erase st_prog st_read str_nth track_desc track_select trk_eng tsel_p ui_message up_grid up_load up_name_ok up_parse up_put up_rec up_set_value up_store up_used up_values vd_next vd_set wt_commit wt_live wt_mers wt_meta_gen wt_meta_get wt_mgen wt_op wt_recalc wt_record wt_used wt_valid
 ed_desc 68 c2 tsel_p
 ed_flash_stop 84 text chain_busy fm1_wdt_feed transport_busy
 ed_full_ok 92 text ed_rv
@@ -1435,7 +1435,7 @@ page_desc 1462 text clay_desc eu_of gate_pg track_desc tsel_p
 page_desc_v 416 text
 page_entered 262 text cur_page ev_fix fx_mod_of fx_trk_k lock_page_ok
 page_first 28 text
-page_flash 32 text
+page_flash 32 text *
 page_flash_draw 410 text cur_page cv_begin cv_blit cv_text cv_text_r draw_crumbs foot_h foot_y lz_on memcpy str_cpy trk_engp tsel_p
 page_go 66 text cursor_set tsel_p
 page_tap 192 text cur_page lock_held motion_clear_locks motion_lock_steps song_busy_say tsel_p
@@ -1965,7 +1965,7 @@ up_count 22 text up_used
 up_engine 14 text up_rec
 up_grid 22 text
 up_has_pat 42 text up_rec up_used
-up_load 292 text eng_gone load_begin load_end ott_put param_kept set_engine_of tsel_p up_rec up_used up_values
+up_load 304 text eng_gone eng_idx load_begin load_end ott_put param_kept set_engine_of tsel_p up_rec up_used up_values
 up_name 52 text up_rec
 up_name_ok 38 text
 up_parse 396 c2 memcpy memset up_name_ok up_pat_norm up_set_value
