@@ -8,7 +8,7 @@
  * The set: HOME's screens (GEN's left out: its screen is being reworked on its own); every engine's EDIT pages (MATH in
  * BYTE FLOAT USER, EXT and SWARM); SEQ's pages on a melodic part (an ACID line in A minor: the piano roll) and on the
  * DRUM part; FX GLO ENV LFO SCL ARP SAVE, page by page; MENU's tabs, its row lens, ABOUT; every confirm card (GEN's
- * DICE ALL left out); messages; the held layers but EDIT's (map, KNOBS, STATE); MENU > LARGE on HOME, every EDIT 1, SEQ, FX, ENV, LFO and MENU; HOME, EDIT, the roll,
+ * DICE ALL left out); NAME (a sound, typing, 123, full, the song); messages; the held layers but EDIT's (map, KNOBS, STATE); MENU > LARGE on HOME, every EDIT 1, SEQ, FX, ENV, LFO and MENU; HOME, EDIT, the roll,
  * a confirm card and MENU in each of the eight palettes.
  *
  * Each screen is drawn in a child process forked from the same state (no screen sees what the one before left), on a
@@ -232,6 +232,23 @@ static void s_message(intptr_t k)
     else ui_message(MSG_NOFILE "NO FILE");
     frames(48);
 }
+static void s_name(intptr_t k)                  /* NAME (ui_name.c), over SAVE's pages */
+{
+    song.playing = 0;
+    if (k == 0) { go_page(GR_USER); ui.uslot = 6; name_open(NK_USER_SAVE, 6); }
+    else if (k == 1) {                          /* typing: a letter being cycled */
+        go_page(GR_USER); name_open(NK_USER_SAVE, 6);
+        str_cpy(nm.s, "SUB BAS", sizeof nm.s); nm.len = 7; nm.cur = 6; nm.key = 9; nm.tap = 1; nm.t = fm1_ms;
+    } else if (k == 2) {                        /* 123, a project */
+        go_page(GR_SLOTS); name_open(NK_PROJ_SAVE, 1);
+        str_cpy(nm.s, "LIVE 2026", sizeof nm.s); nm.len = 9; nm.cur = 5; nm.num = 1;
+    } else if (k == 3) {                        /* full: a rename */
+        up_store(4, "PAD"); go_page(GR_USER); name_open(NK_USER_RENAME, 4);
+        str_cpy(nm.s, "MWMWMWMWMWMW", sizeof nm.s); nm.len = nm.cur = 12;
+    } else { go_home(); name_open(NK_SONG_SAVE, 1); }   /* the song to a project */
+    ui.force = 1;
+    frames(48);
+}
 static void s_layer(intptr_t a)                 /* (layer << 4) | level (0 the map, 1 KNOBS, 2 STATE): its button held */
 {
     uint32_t l = (uint32_t)a >> 4, b = 1u << panel.btn[LAYERS[l].btn];
@@ -258,6 +275,11 @@ static void cards(intptr_t a)
         snprintf(nm, sizeof nm, "confirm_%02u", k);
         shot(nm, s_confirm, (intptr_t)k);
     }
+    shot("name_user", s_name, 0);
+    shot("name_typing", s_name, 1);
+    shot("name_123", s_name, 2);
+    shot("name_full", s_name, 3);
+    shot("name_song", s_name, 4);
     shot("message", s_message, 0);
     shot("message_key", s_message, 1);
     shot("message_nofile", s_message, 2);
