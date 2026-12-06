@@ -537,6 +537,95 @@ int main(void)
                               : fi->rows[1].count == 0u));
         }
     }
+    {   /* (v1.4.2) a Studio backup restored (PUT of a project: proj_import of the staging RAM, then proj_pack into the same
+         * RAM) and a project renamed from Studio (PROJ_NAME: proj_import of proj_wire, proj_pack into proj_wire) wrote the
+         * ALIEN captures as zeros (the pack cleared the buffer they were copied from), and the next load stopped at them,
+         * losing 'D' 'Y' 'D' 'K' 'D' 'P' 'D' 'C' 'G' 'E' after them: now byte for byte */
+        static project_store_t al_st, al_want, al_got;
+        static project_t al_q;
+        static al_gen_t c0, c5;
+        static const uint8_t ren[5] = {2, 0, 'N', 'E', 'W'};
+        static const int8_t GE[4] = {5, -7, 11, -3};
+        static const uint8_t DY[4] = {9, 70, 33, 101}, DK[2] = {44, 90}, DC[4] = {1, 2, 3, 4};
+        int n;
+        reset();
+        trk[0].engine = trk[0].eng_req = ENGI_ALIEN;
+        for (n = 0; n < 128; n++) { ((uint8_t *)&c0)[n] = (uint8_t)(n * 7 + 3); ((uint8_t *)&c5)[n] = (uint8_t)(255 - n * 5); }
+        c0.used = c5.used = AL_USED; c0.ver = c5.ver = AL_VER; c0.kind = 1; c5.kind = 2;   /* (two captures, every byte set) */
+        c0.sum = al_sum(&c0); c5.sum = al_sum(&c5);
+        al_caps_clear(0);
+        al_cap_put(0, 0, (const uint8_t *)&c0); al_cap_put(0, 5, (const uint8_t *)&c5);
+        project_capture(&proj_scratch);
+        memcpy(proj_scratch.dwy, DY, 4); memcpy(proj_scratch.dwk, DK, 2); memcpy(proj_scratch.dwc, DC, 4);
+        proj_scratch.ddp[1] = 77; memcpy(proj_scratch.ge, GE, 4);
+        n = proj_pack(&al_got, &proj_scratch);
+        for (int k = 0; n && k < 2; k++) {              /* (read back and packed again, in another buffer: the store as a
+                                                         * load writes it, e.g. 'O' 'T' then written, its defaults) */
+            n = proj_import(&al_q, &al_got, sizeof al_got) && (proj_bound(&al_q), proj_pack(&al_st, &al_q));
+            memcpy(&al_got, &al_st, sizeof al_st);
+        }
+        n = n && proj_import(&al_q, &al_got, sizeof al_got) && (proj_bound(&al_q), proj_pack(&al_want, &al_q)) &&
+            !memcmp(&al_want, &al_st, sizeof al_st);
+        bad += check("ALIEN: a project with two captures and DY DK DP DC GE packs, read back and packed: the same",
+                     n && al_caps_mask(0) == 0x21u);
+        /* a backup of it restored into slot 3 (id 4): flash and RAM byte for byte */
+        bad += check("ALIEN: a backup with captures restores into slot 3, flash and RAM byte for byte",
+                     put_all(4, &al_st, sizeof al_st, st_crc32(&al_st, sizeof al_st)) == 0 &&
+                     !memcmp(&proj_slot[2], &al_st, sizeof al_st) &&
+                     st_load(OBJ_PROJECT0 + 2, &al_got, sizeof al_got) == (int)sizeof al_st && !memcmp(&al_got, &al_st, sizeof al_st));
+        al_caps_clear(0);
+        bad += check("  it loads back: its captures and DY DK DP DC GE",
+                     proj_import(&al_q, &al_got, sizeof al_got) && !project_restore_runtime(&al_q) &&
+                     al_caps_mask(0) == 0x21u && !memcmp(al_cap(0, 0), &c0, 128) && !memcmp(al_cap(0, 5), &c5, 128) &&
+                     !memcmp(al_q.dwy, DY, 4) && !memcmp(al_q.dwk, DK, 2) && !memcmp(al_q.dwc, DC, 4) &&
+                     al_q.ddp[1] == 77 && !memcmp(al_q.ge, GE, 4));
+        /* the same into a song's section (id 40 + 4 * 2: song 3's A, in flash) */
+        bad += check("ALIEN: a song section with captures restores byte for byte (song 3, A)",
+                     put_all(40u + 8u, &al_st, sizeof al_st, st_crc32(&al_st, sizeof al_st)) == 0 &&
+                     st_load(ed_bk_song_obj(2, 0), &al_got, sizeof al_got) == (int)sizeof al_st &&
+                     !memcmp(&al_got, &al_st, sizeof al_st));
+        /* the runtime object (id 0): the captures into the part, the staging RAM the store byte for byte */
+        al_caps_clear(0);
+        bad += check("ALIEN: the runtime object with captures restores them into the part",
+                     put_all(0, &al_st, sizeof al_st, st_crc32(&al_st, sizeof al_st)) == 0 &&
+                     !memcmp(ED_BK_RAW, &al_st, sizeof al_st) && al_caps_mask(0) == 0x21u &&
+                     !memcmp(al_cap(0, 0), &c0, 128) && !memcmp(al_cap(0, 5), &c5, 128));
+        {   /* a backup of v1.4b1 (no 'A' 'L' 0x82 mark: the captures 5 bytes earlier than they are packed now) */
+            static project_store_t old;
+            uint32_t i, sum;
+            memcpy(&old, &al_st, sizeof old);
+            for (i = 68; i + 5u < PROJC_PFX_OFF; i++)
+                if (old.raw[i] == 'A' && old.raw[i + 1] == 'L' && old.raw[i + 2] == 0x82u) break;
+            for (; i + 5u < PROJC_PFX_OFF; i++) old.raw[i] = old.raw[i + 5u];   /* (as v1.4b1 wrote it) */
+            for (; i < PROJC_PFX_OFF; i++) old.raw[i] = 0;
+            sum = proj_hash(old.raw, PROJ_STORE_SIZE - 4u); memcpy(old.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+            n = proj_import(&al_q, &old, sizeof old) && (proj_bound(&al_q), proj_pack(&al_want, &al_q));
+            bad += check("ALIEN: a v1.4b1 backup with captures (no mark) restores as it packs elsewhere, byte for byte",
+                         n && put_all(4, &old, sizeof old, st_crc32(&old, sizeof old)) == 0 &&
+                         !memcmp(&proj_slot[2], &al_want, sizeof al_want));
+            al_caps_clear(0);
+            bad += check("  its captures and DY .. GE load back",
+                         proj_import(&al_q, &proj_slot[2], sizeof al_got) && !project_restore_runtime(&al_q) &&
+                         al_caps_mask(0) == 0x21u && !memcmp(al_cap(0, 0), &c0, 128) && !memcmp(al_cap(0, 5), &c5, 128) &&
+                         !memcmp(al_q.dwy, DY, 4) && !memcmp(al_q.ge, GE, 4) && al_q.ddp[1] == 77);
+        }
+        /* renamed from Studio (PROJ_NAME 3 A NEW): the same bytes but its name */
+        n = proj_import(&al_q, &al_st, sizeof al_st);
+        memset(al_q.name, 0, sizeof al_q.name); memcpy(al_q.name, "NEW", 3);
+        n = n && proj_pack(&al_want, &al_q);           /* (another buffer: what the rename must write) */
+        call(ED_PROJ_NAME, ren, 5);
+        bad += check("ALIEN: PROJ_NAME 3 A NEW on a project with captures: done",
+                     n && rep_n == 3u && rep[2] == 0u);
+        bad += check("  in flash byte for byte: the captures, DY DK DP DC GE, only the name new",
+                     st_load(ed_bk_song_obj(2, 0), &al_got, sizeof al_got) == (int)sizeof al_got &&
+                     !memcmp(&al_got, &al_want, sizeof al_got));
+        al_caps_clear(0);
+        bad += check("  and it loads back whole",
+                     proj_import(&al_q, &al_got, sizeof al_got) && !project_restore_runtime(&al_q) &&
+                     al_caps_mask(0) == 0x21u && !memcmp(al_cap(0, 0), &c0, 128) && !memcmp(al_cap(0, 5), &c5, 128) &&
+                     !memcmp(al_q.dwy, DY, 4) && !memcmp(al_q.ge, GE, 4) && al_q.ddp[1] == 77 &&
+                     !strncmp(al_q.name, "NEW", 4));
+    }
     printf("backup test %s\n", bad ? "FAILED" : "passed");
     return bad != 0;
 }

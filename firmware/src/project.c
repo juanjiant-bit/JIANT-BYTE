@@ -514,8 +514,9 @@ static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* b
 {
     uint32_t t, k, m;
     pos = proj_al_mark(q, b, pos);
-    if (!proj_al_live) {
-        if (b && proj_al_n) memcpy(b + pos, proj_al_at, proj_al_n);
+    if (!proj_al_live) {                                /* (byte by byte, upward: the copy staged in b itself by proj_pack
+                                                         * lies at or after b + pos) */
+        if (b) for (k = 0; k < proj_al_n; k++) b[pos + k] = proj_al_at[k];
         return pos + proj_al_n;
     }
     for (t = 0; t < NTRK; t++) {
@@ -799,7 +800,7 @@ static int proj_split_ok(const uint8_t *s)
 }
 static int proj_pack(project_store_t *out, const project_t *q)
 {
-    uint8_t *b = out->raw; uint32_t pos = 68u, t, i; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
+    uint8_t *b = out->raw; uint32_t pos = 68u, t, i, al_in = 0; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
     proj_full = 0;
     proj_why = '1';                                     /* (V10.7.19) which check refused it, said after SAVE FORMAT ERROR:
                                                          * 1 KEY SPLIT, 2 FIT / engine, 3 an FM6 patch, 4 a parameter,
@@ -835,7 +836,25 @@ static int proj_pack(project_store_t *out, const project_t *q)
     proj_why = '9';
     if (!dx_kit_ok(q->dx)) return 0;
     if (proj_packed_size(q) > PROJC_PFX_OFF) { proj_full = 1; return 0; }
-    memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
+    if (!proj_al_live && proj_al_n && proj_al_at >= b && proj_al_at < b + sizeof *out) {
+        /* (v1.4.2) the captures read from out itself (a Studio backup restored, a project renamed: proj_import of the
+         * same buffer): staged at the end of the room before PROJC_PFX_OFF, where nothing before them is written (the
+         * size checked above), not cleared, then moved down into place by proj_al_out (was: cleared first, saved as
+         * zeros, and the blocks after them lost at the next load). No RAM aside, no memmove (byte by byte, from the top) */
+        uint8_t *d = b + PROJC_PFX_OFF - proj_al_n;
+        if (d > proj_al_at)
+            for (i = proj_al_n; i--; ) d[i] = proj_al_at[i];
+        else
+            for (i = 0; i < proj_al_n; i++) d[i] = proj_al_at[i];
+        proj_al_at = d;
+        al_in = 1;
+    }
+    if (al_in) {
+        memset(b, 0, PROJC_PFX_OFF - proj_al_n);
+        memset(b + PROJC_PFX_OFF, 0, sizeof *out - PROJC_PFX_OFF);
+    } else
+        memset(out, 0, sizeof *out);
+    memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
     b[67] = NTRK; b[65] = PROJ_DT_MARK;
     for (t = 0; t < NTRK; t++) {
@@ -1010,6 +1029,10 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * less its defaults), when one is not its default (an older
                                                          * firmware stops before it: LIFE off there) */
     pos = proj_al_out(q, b, pos);                       /* (v1.4a1) ALIEN's captures */
+    if (al_in) {                                        /* (v1.4.2) staged in out: now in place, the stage's rest cleared */
+        proj_al_at = b + pos - proj_al_n;
+        memset(b + pos, 0, PROJC_PFX_OFF - pos);
+    }
     pos = proj_blk(b, pos, PB('D', 'Y'), q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) DRUM-W's SNARE layer */
     pos = proj_blk(b, pos, PB('D', 'K'), q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) its KICK's CLICK DRIVE */
     pos = proj_blk(b, pos, PB('D', 'P'), q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
