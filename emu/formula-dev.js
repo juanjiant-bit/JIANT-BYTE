@@ -56,7 +56,8 @@ export async function applyKnobsOnDevice(side, track, knobs) {
 /* text onto part track of side: { engine, text (as the device has it now), cut, bank } */
 export async function applyOnDevice(side, track, text, run = 0, opt = {}) {
   if (/[^\x20-\x7e]/.test(text)) throw new Error("not ASCII");
-  const isFunc = /^func\s*\{/.test(text), bank = !isFunc && opt.bank && opt.bank.index >= 0 ? opt.bank : null;
+  if (/^func\s*\{/.test(text)) throw new Error("FUNC is retired (v1.4a1): a func{ } program has no engine to play it");
+  const isFunc = false, bank = !isFunc && opt.bank && opt.bank.index >= 0 ? opt.bank : null;
   if (!bank && text.length > (isFunc ? 255 : 63)) throw new Error(`up to ${isFunc ? 255 : 63} characters`);
   const I = infoNumbers(await side.request([1, []], { timeout: 1500, retries: 1 }));
   const want = isFunc ? ENG_FUNC : ENG_MATH;

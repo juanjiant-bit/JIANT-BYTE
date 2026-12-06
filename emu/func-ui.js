@@ -45,7 +45,7 @@ const RAW_CSS = `
 .gp-dest span { font-size:11px; line-height:1.25; }
 .gp-dest span i { display:block; font-style:normal; color:var(--dim); }
 .gp-dest.warn { border-color:var(--ac); } .gp-dest.warn span i { color:var(--ac); }
-.gp-tabs { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:4px; margin-bottom:10px; }
+.gp-tabs { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; margin-bottom:10px; }
 .gp-tabs button { min-height:52px; padding:4px 2px; background:var(--surf); border:1px solid var(--line); border-radius:4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
 .gp-tabs button small { font:10px/1 "IBM Plex Mono", monospace; color:var(--dim); }
 .gp-tabs button b { font:15px/1.1 "DotGothic16", monospace; letter-spacing:.02em; }
@@ -268,7 +268,7 @@ const TH = .2;                                          // ("10 seguidos": two c
 export function mountFunc(root, env) {
   useCss("hud-css", HUD_CSS); useCss("gp-css", CSS);
   for (const ev of ["keydown", "keyup"]) root.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === "keydown" && e.key === "Escape" && S.sheetOpen) closeSheet(); });   // (the page's keys play the emulator)
-  const S = { on: false, eng: "FUNC", track: -1, tap: "solo", sel: null, playing: false, favs: [], ms: {}, hist: {}, parts: [], bpm: 120,
+  const S = { on: false, eng: "BYTE", track: -1, tap: "solo", sel: null, playing: false, favs: [], ms: {}, hist: {}, parts: [], bpm: 120,
               busy: false, prev: null, dev: null, edit: false, applied: {}, checks: new Map(),
               part: "lead", vary: 30, morph: {}, ten: {}, recent: { FUNC: [], BYTE: [], FLOAT: [] }, recentF: { FUNC: [], BYTE: [], FLOAT: [] } };
   const $ = {};
@@ -393,7 +393,7 @@ export function mountFunc(root, env) {
     }
     const dd = d || d1;
     S.favs = dd && Array.isArray(dd.favs) ? dd.favs.filter((f) => f && f.snap && G.ENGINES[f.eng] && takes(f.snap, f.eng)) : [];
-    if (dd && G.ENGINES[dd.eng]) S.eng = dd.eng;
+    if (dd && G.ENGINES[dd.eng] && G.TABS.some(([k]) => k === dd.eng)) S.eng = dd.eng;   // (v1.4a1: FUNC retired, its tab gone)
     if (dd && ["solo", "mute", "lock"].includes(dd.tap)) S.tap = dd.tap;
     if (dd && dd.track >= 0 && dd.track < 6) S.track = dd.track;
     if (d && d.vary >= 0 && d.vary <= 100) S.vary = d.vary;
