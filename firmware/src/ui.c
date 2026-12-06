@@ -926,6 +926,15 @@ static struct {
 static uint64_t cp_add, cp_add_acc;                /* DRUM grid: the steps whose hit (accent) a held key put there, on
                                                     * lane cp_add_lane (undone by a copy / paste made with that key) */
 static uint8_t cp_add_lane;
+/* (JIANT FM V10.8.52 .. V10.8.92) SEQ EDIT's state (ui_tools.c; FM keeps it in clay_sp, BYTE's DRONE CLAY uses that):
+ * each track's selection (its first | its last << 8, bit 15 on), the ACTION | MOVE-WIDTH << 7, its amount, a turn going
+ * on, done, the bar's keys held, KNOB 4's last detent on a move */
+static struct {
+    int16_t sel[NTRK], st, md, co, ok;
+    uint16_t held, pad;
+    uint32_t ms;
+} se __attribute__((section(".pool"), aligned(4)));   /* (the pool: zeroed; out of the merged globals) */
+#define cp_sel (se.sel[song.sel % NTRK])
 /* a message led by an icon: its first byte (ui_draw.c draw_head draws the icon, then the words) */
 #define MSG_NOFILE "\x01"                      /* the no-file icon (ICON_X_NOFILE) */
 

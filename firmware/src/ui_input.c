@@ -928,13 +928,36 @@ static void cp_keys_used(track_t *t, uint64_t held)
     cp_add &= ~held;
 }
 
-static void cp_say(const char *what, uint32_t n)
+/* (JIANT FM V10.8.50) "COPY 5-8": a word and the steps lo + 1 .. lo + n (one: "PASTE 9") */
+static __attribute__((noinline)) void cp_say(const char *what, uint32_t lo, uint32_t n)
 {
     char b[24];
     str_cpy(b, what, sizeof b);
-    fmt_cat(b, (int32_t)n);
-    str_cat(b, n == 1u ? " STEP" : " STEPS", 8);
+    fmt_cat(b, (int32_t)lo + 1);
+    if (n > 1u) {
+        str_cat(b, "-", 2);
+        fmt_cat(b, (int32_t)(lo + n));
+    }
     ui_message(b);
+}
+
+/* (JIANT FM V10.8.51) step keys held on SEQ's roll, two or more: "SEL 5-8", the track's selection (cp_sel, ui.c se)
+ * for SEQ EDIT (ui_tools.c se_do), kept until SEQ EDIT's OCT- / G3. Only a key pressed changes it (keys let go keep
+ * it): two or more held, their range; one alone, none */
+BTAPP_FN static void sel_poll(void)
+{
+    uint32_t cur, was = se.held, lo, hi;
+    uint64_t m;
+    if (ui.ly) return;                                  /* (a layer held, EDIT's: the keys as they were) */
+    m = cp_held();
+    cur = (uint16_t)(m >> (ui.bank * 16u));
+    se.held = (uint16_t)cur;
+    if (!(cur & ~was)) return;                          /* (none pressed since: let go, or as it was) */
+    lo = (uint32_t)__builtin_ctzll(m);                  /* (the first and the last held) */
+    hi = 63u - (uint32_t)__builtin_clzll(m);
+    if (hi == lo) { cp_sel = 0; return; }
+    cp_sel = (int16_t)(0x8000u | hi << 8 | lo);
+    cp_say("SEL ", lo, hi - lo + 1u);
 }
 
 static void cp_copy(uint64_t held)
@@ -957,11 +980,11 @@ static void cp_copy(uint64_t held)
         clip.lk[clip.nl++].v = MOTION_VAL(e);
     }
     motion_unguard(f);
-    cp_say("COPIED ", clip.n);
+    cp_say("COPY ", lo, clip.n);
     ui.force = 1;
 }
 
-/* Shared by range paste and SEQ > PASTE SEQ. One clipboard and one undo level. */
+/* Shared by range paste (whole 0) and SEQ EDIT's PASTE of the whole sequence (1). One clipboard and one undo level. */
 static void cp_put(track_t *t, uint32_t a, uint32_t whole)
 {
     uint32_t j, len = whole ? clip.n : (uint32_t)clamp(t->p[P_SLEN],1,NSTEP), n = clip.n < len ? clip.n : len;
@@ -981,19 +1004,7 @@ static void cp_put(track_t *t, uint32_t a, uint32_t whole)
     for(j=0;j<clip.nl;j++)
         if(clip.lk[j].off<n && (clip.engine==eng_idx(t->eng_req) || clip.lk[j].id<P_E0) &&
            motion_set_lock(t,(a+clip.lk[j].off)%len,clip.lk[j].id,clip.lk[j].v)==2)break;
-    cp_say("PASTED ",n);str_cpy(ui.msg2,"UNDO: GLO + G4",sizeof ui.msg2);ui.force=1;
-}
-static void cp_seq(uint32_t paste)
-{
-    if(paste) {
-        if(!clip.n) ui_message("NOTHING COPIED");
-        else if (song_busy_say()) {}
-        else cp_put(TSEL,0,1);
-    } else {
-        uint32_t len=(uint32_t)clamp(TSEL->p[P_SLEN],1,NSTEP);
-        cp_add=cp_add_acc=0;
-        cp_copy(~(uint64_t)0 >> (NSTEP-len));
-    }
+    cp_say("PASTE ",a,n);str_cpy(ui.msg2,"UNDO: GLO + G4",sizeof ui.msg2);ui.force=1;
 }
 /* REC tapped: 1 = it pasted (or refused), not an arming tap. */
 static int cp_paste_rec(void)
@@ -1240,14 +1251,13 @@ static __attribute__((noinline)) void comp_knob(uint32_t slot, int32_t steps)
 /* (0.6.85) SEQ > STRETCH: KNOB 1 STRETCH /8 .. /2, x1, x2 .. x8; KNOB 2 REPEAT OFF, x2 .. x8, TO 64; (0.6.92) done as the
  * knob turns, always from the sequence as it was before the first turn (its base: the steps, LEN and automation,
  * kept while the result stays untouched; back to the middle = back to it; UNDO: GLO + G4); KNOB 3 NUDGE: the whole
- * sequence a step left / right; KNOB 4 ROTATE: played from another step (P_SOFS). ui_tools.c tl_stretch, tl_repeat,
+ * sequence a step left / right; KNOB 4 ROTATE: played from another step (P_SOFS). ui_tools.c tl_reshape,
  * tl_shift */
 #define tl_len ev_len                                /* (ui_events.c: the same length, one copy) */
 static void tl_take(const track_t *t);
 static void tl_shift(track_t *t, uint32_t len, uint32_t d);
 static void tl_order(track_t *t, uint32_t len, const uint8_t *src);
-static uint32_t tl_stretch(track_t *t, int32_t k);
-static uint32_t tl_repeat(track_t *t, uint32_t k);
+static uint32_t tl_reshape(track_t *t, int32_t k, uint32_t q, uint32_t lo, uint32_t n, uint32_t len);
 static struct {
     uint8_t valid, trk, which;                          /* which: the knob the base belongs to (0.6.96: the other knob
                                                          * takes the result as its base, so REPEAT then STRETCH
@@ -1277,7 +1287,9 @@ static void shape_apply(uint32_t which)
         f = motion_guard(); memcpy(&motion, &shp_base.mo, sizeof motion); RING_PUBLISH(); motion_unguard(f);
     }
     was = (uint32_t)clamp(shp_base.len, 1, NSTEP);
-    n = which == 0u ? (shp_k() == 1 ? was : tl_stretch(t, shp_k())) : (shp_rep() == 1u ? was : tl_repeat(t, shp_rep()));
+    tl_take(t);                                         /* (ui_tools.c tl_reshape, SEQ EDIT's, on the whole sequence) */
+    n = which == 0u ? (shp_k() == 1 ? was : tl_reshape(t, shp_k() > 0 ? 1 : -1, (uint32_t)(shp_k() > 0 ? shp_k() : -shp_k()), 0, was, was))
+                    : (shp_rep() == 1u ? was : tl_reshape(t, 0, shp_rep() ? shp_rep() : NSTEP / was, 0, was, was));
     shp_base.sig = steps_sig(t);
     if (!n) { ui_message("LEN 64: NO ROOM"); return; }
     str_cpy(m, "LEN ", sizeof m); fmt_int(m + 4, (int32_t)was); str_cat(m, " > ", 4);
@@ -1325,7 +1337,6 @@ static void shape_knob(uint32_t slot, int32_t steps)
     } else if (slot == 2u) {
         track_t *t = TSEL;
         if (song_busy_say()) return;
-        tl_take(t);
         tl_shift(t, tl_len(t), d > 0 ? 1u : tl_len(t) - 1u);
         ui_message(d > 0 ? "NUDGED RIGHT" : "NUDGED LEFT");
     } else {
@@ -3321,6 +3332,8 @@ static void ui_input_frame(void)
     song.grid = (uint8_t)keys_mode();                 /* (seq.c: the keys are the grid's) */
     seq_fill = (uint8_t)((fm1_in.buttons >> panel.btn[B_FX]) & 1u);   /* (0.6.42) FILL steps: FX held */
     lock_keys();                                        /* (a grid key on a hit let go: the hit goes) */
+    if (bt_hw_seg()) sel_poll();                        /* (JIANT FM V10.8.51) step keys held: SEL 5-8 (the Bluetooth
+                                                         * segment's) */
     if (ckeys_on()) {                            /* (seq2g) SEQ > COMP: the keys pick the step */
         comp_keys(notes);
     } else if (psq_on()) {                              /* (BYTE) GLO > PUNCH SEQ: the row's steps, the row */

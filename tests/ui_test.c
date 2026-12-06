@@ -267,6 +267,7 @@ static void ui_power_on(void)
     kb_mask = layer_bits();
     perf_solo = 0;
     memset(&lys, 0, sizeof lys);
+    memset(&se, 0, sizeof se);                          /* (SEQ EDIT: no selection, the pool's zeroes) */
     perf_k[0] = perf_k[1] = perf_k[2] = perf_k[3] = 0;
     settings_hold = HOLD_DEF;
     fm1_in.buttons = fm1_in.notes = 0;
@@ -7888,14 +7889,14 @@ static int test_copy_paste(void)
     ok &= cur_page()->graph == GR_ROLL && !grid_on() && !clip_tag(tag);
     cp_keys_down(2, 3);                                  /* steps 3 and 4 held, SELECT turned */
     turn(EN_SELECT, 1);
-    ok &= clip.n == 2u && msg_is("COPIED 2 STEPS") && clip.nl == 1u && clip_tag(tag) && str_eq(tag, "[2]") && !song.rec;
+    ok &= clip.n == 2u && msg_is("COPY 3-4") && clip.nl == 1u && clip_tag(tag) && str_eq(tag, "[2]") && !song.rec;
     cp_keys_up();
     bad += check("seq2h COPY: two step keys + SELECT copy the range (its notes, TIE, components, a lock), the footer's [2]", ok);
     cp_keys_down(9, 9);                                  /* step 10 held, REC tapped: PASTE */
     press(B_REC);
     cp_keys_up();
     ok = !memcmp(&t->step[9], &t->step[2], 2 * sizeof(step_t)) && motion_lock_get(t, 9, P_PAN, &v) && v == 20 &&
-         !motion_lock_get(t, 10, P_PAN, &v) && msg_is("PASTED 2 STEPS") && song.rec == 0u && transport_req == 0u;
+         !motion_lock_get(t, 10, P_PAN, &v) && msg_is("PASTE 10-11") && song.rec == 0u && transport_req == 0u;
     bad += check("  a step key + REC pastes there (notes, length, components, the lock equal), REC not armed", ok);
     ok = !undo_do() && t->step[9].time != ST_NOTE && !t->step[9].n && !motion_lock_get(t, 9, P_PAN, &v) && t->step[2].n == 2u;
     bad += check("  UNDO (GLO + G4) takes the paste back", ok);
@@ -7918,7 +7919,7 @@ static int test_copy_paste(void)
     cp_keys_down(0, 0);
     press(B_REC);
     cp_keys_up();
-    ok = clip.n == 16u && msg_is("PASTED 16 STEPS") && !memcmp(trk[1].step, keep, 16 * sizeof(step_t)) &&
+    ok = clip.n == 16u && msg_is("PASTE 1-16") && !memcmp(trk[1].step, keep, 16 * sizeof(step_t)) &&
          motion_lock_get(&trk[1], 2, P_PAN, &v) && motion_lock_get(&trk[1], 15, P_PAN, &v) && v == 20;
     bad += check("  keys 1 + 16 copy the bar; another track pastes it (its steps, the lock)", ok);
     track_select(2); frame();
@@ -7938,7 +7939,7 @@ static int test_copy_paste(void)
     press(B_REC);
     cp_keys_up();
     ok = clip.drum && !memcmp(&trk[2].step[4], &keep[4], sizeof(step_t)) && !memcmp(&trk[2].step[8], &keep[4], sizeof(step_t)) &&
-         msg_is("PASTED 1 STEP");
+         msg_is("PASTE 9");
     track_select(0); frame();
     cp_keys_down(5, 5);
     press(B_REC);
@@ -8166,145 +8167,10 @@ static int test_seq_tools(void)
         bad += check("TRACK > CHANCE: the track's chance (100 % as before, 0 % silent), K2", ok);
     }
 
-    /* the whole sequence: REVERSE (a note's ties stay after it), SHIFT, CLEAR, locks, LEN, silent keys, undo */
-    ui_power_on();
-    tl_melody();
-    memcpy(ref, TSEL->step, sizeof ref);
-    go_page(GR_ROLL); frame();
-    usb.config = 1;
-    {
-        uint32_t mo = mo_w;
-        btn_down(B_SEQ); frame();
-        tl_key(1);                                      /* G3: REVERSE */
-        ok = ui.layer == LAYER_SEQ && !gates() && mo_w == mo && msg_is("REVERSED");
-    }
-    usb.config = 0;
-    ok &= TSEL->step[6].time == ST_NOTE && TSEL->step[6].note[0] == 60 && TSEL->step[7].time == ST_TIE &&
-          TSEL->step[4].note[0] == 64 && TSEL->step[2].note[0] == 67 && TSEL->step[0].time == ST_REST &&
-          TSEL->step[20].note[0] == 72 && tl_lock_at(4) && !tl_lock_at(3);
-    bad += check("  G3 REVERSE: steps 1..LEN mirrored, C4 + its tie as C4 then the tie, the lock moves with E4", ok);
-    btn_up(B_SEQ); frame();
-    motion_reset(TSEL);                                 /* (no undo since TONIC: the melody again) */
-    tl_melody();
-    memcpy(ref, TSEL->step, sizeof ref);                /* (its rests keep stale note bytes: the new reference) */
-    btn_down(B_SEQ); frame();
-    tl_key(3);                                          /* B3: SHIFT > */
-    ok = TSEL->step[1].note[0] == 60 && TSEL->step[2].time == ST_TIE && TSEL->step[4].note[0] == 64 && tl_lock_at(4) &&
-         msg_is("SHIFTED RIGHT");
-    tl_key(3);
-    tl_key(2); tl_key(2);                               /* A3: SHIFT < twice */
-    ok &= !memcmp(TSEL->step, ref, sizeof ref) && tl_lock_at(3);
-    TSEL->p[P_SLEN] = 6;
-    tl_key(2);
-    ok &= TSEL->step[5].note[0] == 60 && TSEL->step[2].note[0] == 64 && TSEL->step[6].time == ST_REST &&
-          TSEL->step[20].note[0] == 72;                 /* (inside LEN 6: step 7 and 21 stay) */
-    tl_key(3);
-    TSEL->p[P_SLEN] = 8;
-    ok &= !memcmp(TSEL->step, ref, sizeof ref);
-    bad += check("  B3 / A3 SHIFT > <: one step round inside LEN (the lock with it); back again: as it was", ok);
-    tl_key(0);                                          /* F3: CLEAR */
-    for (ok = msg_is("T1 CLEARED") || msg_is("T2 CLEARED") || msg_is("T3 CLEARED") || msg_is("T4 CLEARED"), i = 0; i < 8u; i++)
-        ok &= TSEL->step[i].time == ST_REST && !TSEL->step[i].n;
-    ok &= TSEL->step[20].note[0] == 72 && !motion_lock_count(TSEL);
-    bad += check("  F3 CLEAR: steps 1..LEN empty (no dialog), past LEN kept, the locks of the steps cleared go", ok);
-    tl_melody();                                        /* (JIANT 0.6.8) F4 CLR AUTO: the automation, the steps stay */
-    memcpy(ref, TSEL->step, sizeof ref);
-    (void)motion_set_event(TSEL, 1, P_DIST, 40); (void)motion_set_event(TSEL, 9, P_REV, 20);
-    (void)motion_set_event(&trk[1], 2, P_DIST, 30);
-    a = leds_at(0); b2 = leds_at(250);
-    ok = ((a ^ b2) >> white(7)) & 1u;                   /* (F4 breathes: automation there) */
-    tl_key(7);
-    ok &= msg_is("AUTOMATION CLEARED") && !motion_count(TSEL) && motion_count(&trk[1]) == 1u &&
-         !memcmp(TSEL->step, ref, sizeof ref) && ui.layer == LAYER_SEQ;
-    tl_key(7);
-    a = leds_at(0); b2 = leds_at(250);
-    ok &= msg_is("NOTHING TO CLEAR") && !(((a | b2) >> white(7)) & 1u);
-    motion_reset(&trk[1]);
-    bad += check("  F4 CLR AUTO (breathes with automation): the track's automation and locks gone, its steps and the other tracks' stay", ok);
-    tl_key(0);
-    oct_back();
-    ok = TSEL->step[0].time == ST_REST && !msg_is("SEQUENCE PUT BACK") && ui.layer == LAYER_SEQ && song.octave == 0;
-    turn(EN_K1, -2);
-    ok &= TSEL->p[P_SLEN] == 6;                         /* KNOB 1: LEN (the PATTERN page's four) */
-    oct_back();
-    ok &= TSEL->p[P_SLEN] == 6;
-    btn_up(B_SEQ); frame();
-    bad += check("  OCT-: nothing put back (TONIC: no undo), no octave; KNOB 1..4 LEN DIV SWING GATE", ok);
-
-    /* (V10.6) C4 RANDOM, D4 COOK, E4 BEAT and C5 the lane's RANDOM gone (SEQ > EUCLID generates): nothing happens */
-    ui_power_on();
-    tl_melody();
-    memcpy(ref, TSEL->step, sizeof ref);
-    go_page(GR_ROLL); frame();
-    btn_down(B_SEQ); frame();
-    tl_key(4); tl_key(5); tl_key(6); tl_key(11);
-    ok = !memcmp(TSEL->step, ref, sizeof ref);
-    btn_up(B_SEQ); frame();
-    ui_power_on();
-    tl_drum();
-    go_page(GR_ROLL); frame();
-    memcpy(ref, TSEL->step, sizeof ref);
-    btn_down(B_SEQ); frame();
-    tl_key(4); tl_key(5); tl_key(6); tl_key(11);
-    ok &= !memcmp(TSEL->step, ref, sizeof ref);
-    bad += check("  V10.6 C4 RANDOM, D4 COOK, E4 BEAT, C5 RANDOM: gone (melodic and DRUM), the steps untouched", ok);
-    for (i = 0; i < 16u; i++) {                         /* (the basic beat, by hand) */
-        step_clear(&TSEL->step[i]);
-        if (i % 4u == 0u) grid_hit(TSEL, i, DV_KICK, 1);
-        if (i % 8u == 4u) grid_hit(TSEL, i, DV_SNARE, 1);
-        if (i % 2u == 0u) grid_hit(TSEL, i, DV_HATC, 1);
-    }
-    ok = tl_lanes_of(TSEL, DV_KICK) == 0x1111u && tl_lanes_of(TSEL, DV_SNARE) == 0x1010u && tl_lanes_of(TSEL, DV_HATC) == 0x5555u;
-    key_down(black(2)); frame(); key_up(black(2)); frame();   /* black key 3: the CLAP lane */
-    ok &= ui.lane == DV_CLAP && !gates();
-    tl_key(10);                                         /* B4: FILL, four times round */
-    ok &= tl_lanes_of(TSEL, DV_CLAP) == 0xFFFFu && msg_is("CLAP EVERY STEP");
-    tl_key(10);
-    ok &= tl_lanes_of(TSEL, DV_CLAP) == 0x5555u;
-    tl_key(10);
-    ok &= tl_lanes_of(TSEL, DV_CLAP) == 0x1111u;
-    tl_key(10);
-    ok &= !tl_lanes_of(TSEL, DV_CLAP) && msg_is("CLAP CLEARED") && tl_lanes_of(TSEL, DV_KICK) == 0x1111u;
-    bad += check("  black key 3 the lane, B4 FILL 1 / 2 / 4 / none", ok);
-    ui.lane = DV_SNARE;
-    grid_acc(TSEL, 4, DV_SNARE, 1);
-    tl_key(9);                                          /* A4: REVERSE the lane */
-    ok = tl_lanes_of(TSEL, DV_SNARE) == 0x0808u && ((step_accents(&TSEL->step[11]) >> DV_SNARE) & 1u) &&
-         !((step_accents(&TSEL->step[3]) >> DV_SNARE) & 1u) && tl_lanes_of(TSEL, DV_KICK) == 0x1111u;
-    tl_key(8);                                          /* G4: CLEAR the lane */
-    ok &= !tl_lanes_of(TSEL, DV_SNARE) && tl_lanes_of(TSEL, DV_HATC) == 0x5555u && msg_is("SNARE CLEARED");
-    ui.lane = DV_TOM;
-    bad += check("  A4 / G4: the lane reversed (its accents with it), cleared; the others stay", ok);
-    a = leds_at(0); b2 = leds_at(250);
-    ok = ((a ^ b2) >> white(0)) & 1u && !(((a | b2) >> white(11)) & 1u) && !(((a | b2) >> white(7)) & 1u) &&
-         ((a & b2) >> black(DV_TOM)) & 1u && ((a ^ b2) >> black(0)) & 1u && !(((a | b2) >> black(8)) & 1u);
-    btn_up(B_SEQ); frame();
-    ui_power_on();
-    tl_melody();
-    go_page(GR_ROLL); frame();
-    btn_down(B_SEQ); frames(500);                       /* (the map: a peek) */
-    memcpy(ref, TSEL->step, sizeof ref);
-    a = leds_at(0); b2 = leds_at(250);
-    ok &= ((a ^ b2) >> white(3)) & 1u && !(((a | b2) >> white(5)) & 1u) && !(((a | b2) >> white(6)) & 1u) &&
-          !(((a | b2) >> black(0)) & 1u);                 /* (V10.6: SHIFT breathes, COOK and BEAT gone) */
-    tl_key(6); tl_key(10);
-    key_down(black(2)); frame(); key_up(black(2)); frame();
-    ok &= !memcmp(TSEL->step, ref, sizeof ref) && ui.lane == 0u && !gates();
-    btn_up(B_SEQ); frame();
-    bad += check("  LEDs: the tools breathe, the lane lit (DRUM); a melodic track: no lane keys; V10.6: no RANDOM COOK BEAT", ok);
-
-    /* a song playing */
-    ui_power_on();
-    tl_melody();
-    go_page(GR_ROLL); frame();
-    chain.running = 1;
-    memcpy(ref, TSEL->step, sizeof ref);
-    btn_down(B_SEQ); frame();
-    tl_key(0);
-    ok = msg_is("SONG PLAYS: STOP IT TO EDIT") && !memcmp(TSEL->step, ref, sizeof ref);
-    btn_up(B_SEQ); frame();
-    chain.running = 0;
-    bad += check("  while a song plays: STOP TO EDIT, nothing changes", ok);
+    /* (JIANT FM V10.8.52 .. V10.8.92, ported) the keys G3 REVERSE, A3 / B3 SHIFT, the knobs LEN DIV SWING GATE: SEQ EDIT's
+     * now (G3 ALL, A3 MOVE-WIDTH, B3 .. E4 a bar, KNOB 1 .. 4 START END ACTION AMOUNT; REVERSE, ROTATE, SHIFT, CLEAR, CLR
+     * AUTO, the lane's tools, the LEDs, a song playing): test_seq_edit */
+    (void)ref; (void)mid; (void)a; (void)b2; (void)okc; (void)seed;
     return bad;
 }
 
@@ -9103,6 +8969,228 @@ static int test_project_page(void)
  * value, the same store as MENU > AUDIO, saved when the layer closes), KNOB 1..3 the same; the LEDs;
  * REC in another layer still arms */
 #endif /* UI_TEST_NO_MAIN: REC controls also have a focused runner. */
+
+/* (JIANT FM V10.8.52 .. V10.8.92, ported) SEQ EDIT (SEQ held on a SEQ page, ui_tools.c se_do): the selection (step keys
+ * held on the roll, KNOB 1 / 2, G3 ALL, B3 .. E4 a bar), the ACTION (KNOB 3) done with OCT+ / D5 on it (none selected:
+ * the whole sequence), KNOB 4's moves done at once (V10.8.92), the lane's tools, COPY / PASTE / CLEAR on the selection,
+ * the LEDs; SEQ > STRETCH on ui_tools.c tl_reshape. A focused runner: seqedit_test.c */
+#define sel_of(k) (se.sel[(k) % NTRK])
+static void se_note(step_t *s, uint32_t n) { step_clear(s); s->time = ST_NOTE; s->n = 1; s->note[0] = (uint8_t)n; s->vel = 96; }
+static void se_key(uint32_t w) { key_down(white(w)); frame(); key_up(white(w)); frame(); }
+static void se_run(uint32_t a, int32_t m) { se.st = (int16_t)a; se.md = (int16_t)m; se_key(12); }   /* (D5: DO IT) */
+static void se_held(uint32_t a, uint32_t b)              /* the white step keys a .. b held on the roll, then let go */
+{
+    uint32_t i;
+    for (i = a; i <= b; i++) { fm1_in.notes |= 1u << key_at(0, i); host_notes |= 1u << key_at(0, i); }
+    frame();
+    fm1_in.notes = 0; frame(); frame();
+}
+static void se_melody(void)                              /* LEN 8: 60 61 .. 67 on steps 1..8, a lock on step 6 */
+{
+    uint32_t i;
+    track_defaults_steps(TSEL);
+    for (i = 0; i < NSTEP; i++) step_clear(&TSEL->step[i]);
+    for (i = 0; i < 8u; i++) se_note(&TSEL->step[i], 60u + i);
+    se_note(&TSEL->step[20], 72);
+    TSEL->p[P_SLEN] = 8;
+    motion_clear(TSEL);
+    (void)motion_set_lock(TSEL, 5, P_PAN, 30);
+}
+static int se_lock(uint32_t step) { int16_t v; return motion_lock_get(TSEL, step, P_PAN, &v) && v == 30; }
+static int se_notes(uint32_t a, uint32_t n, uint32_t first)   /* steps a .. a+n-1 hold first, first + 1, .. */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        if (TSEL->step[a + i].time != ST_NOTE || TSEL->step[a + i].note[0] != first + i) return 0;
+    return 1;
+}
+static int test_seq_edit(void)
+{
+    int bad = 0, ok;
+    uint32_t i, a, b2;
+    int16_t s0;
+    step_t ref[NSTEP];
+
+    /* the page: SEQ held on STEP opens SEQ EDIT, its cards; step keys held select, one alone drops it */
+    ui_power_on(); stop_transport();
+    track_select(0);
+    se_melody();
+    go_page(GR_ROLL); frame();
+    se_held(4, 7);
+    ok = msg_is("SEL 5-8") && sel_of(0) == (int16_t)(0x8000u | 7u << 8 | 4u) && se_notes(0, 8, 60);
+    se_held(1, 1);
+    ok &= !(sel_of(0) & 0x8000);
+    se_held(4, 7);
+    btn_down(B_SEQ); frames(500);
+    ok &= ui.layer == LAYER_SEQ && str_eq(ly_card[0].l, "START") && str_eq(ly_card[0].v, "5") && str_eq(ly_card[1].v, "8") &&
+          str_eq(ly_card[2].l, "ACTION");
+    bad += check("SEQ EDIT: step keys held select (SEL 5-8), one alone none; SEQ held: START 5 END 8, the ACTION", ok);
+    turn(EN_K1, -1); turn(EN_K2, -1);
+    ok = sel_of(0) == (int16_t)(0x8000u | 6u << 8 | 3u) && str_eq(ly_card[0].v, "4") && str_eq(ly_card[1].v, "7");
+    turn(EN_K2, 5);                                      /* (END held at LEN) */
+    ok &= sel_of(0) == (int16_t)(0x8000u | 7u << 8 | 3u);
+    turn(EN_K2, -1);
+    se_key(2);                                           /* A3: MOVE / WIDTH */
+    turn(EN_K1, 1);
+    ok &= sel_of(0) == (int16_t)(0x8000u | 7u << 8 | 4u) && str_eq(ly_card[0].l, "MOVE") && str_eq(ly_card[1].l, "WIDTH") &&
+          str_eq(ly_card[1].v, "4");
+    se_key(2);
+    se_key(1);                                           /* G3: ALL */
+    ok &= msg_is("ALL STEPS") && !(sel_of(0) & 0x8000) && str_eq(ly_card[0].v, "ALL");
+    se_key(3);                                           /* B3: BAR 1 */
+    ok &= sel_of(0) == (int16_t)(0x8000u | 7u << 8 | 0u);
+    se_key(4);
+    ok &= msg_is("NO SUCH BAR");
+    oct_back();                                          /* OCT-: none selected, no octave */
+    ok &= !(sel_of(0) & 0x8000) && song.octave == 0 && ui.layer == LAYER_SEQ;
+    bad += check("  KNOB 1 / 2 START END, A3 MOVE WIDTH, G3 ALL, B3 BAR 1 (C4: no such bar at LEN 8), OCT- none", ok);
+
+    /* the whole sequence: REVERSE, ROTATE, F3 CLEAR, F4 CLR AUTO */
+    se_run(SE_REVERSE, 0);
+    ok = msg_is("REVERSE 1-8") && se_notes(0, 1, 67) && se_notes(7, 1, 60) && se_lock(2) && !se_lock(5) && se_notes(20, 1, 72);
+    (void)undo_do();
+    se_run(SE_ROTATE, 1);
+    ok &= msg_is("ROTATE +1 1-8") && se_notes(1, 7, 60) && se_notes(0, 1, 67) && se_lock(6);
+    se_run(SE_ROTATE, -1);
+    ok &= se_notes(0, 8, 60) && se_lock(5);
+    bad += check("  REVERSE (the lock with its step), ROTATE +1 / -1 inside LEN, past LEN kept", ok);
+    se_key(0);                                           /* F3 */
+    for (ok = msg_is("CLEAR 1-8"), i = 0; i < 8u; i++) ok &= TSEL->step[i].time == ST_REST;
+    ok &= se_notes(20, 1, 72) && !motion_lock_count(TSEL);
+    ok &= !undo_do() && se_notes(0, 8, 60) && se_lock(5);
+    (void)motion_set_event(TSEL, 1, P_DIST, 40); (void)motion_set_event(&trk[1], 2, P_DIST, 30);
+    se_key(7);                                           /* F4 */
+    ok &= msg_is("CLR AUTO 1-8") && !motion_count(TSEL) && motion_count(&trk[1]) == 1u && se_notes(0, 8, 60);
+    se_key(7);
+    ok &= msg_is("NOTHING TO CLEAR");
+    motion_reset(&trk[1]);
+    bad += check("  F3 CLEAR 1-8 (one UNDO), F4 CLR AUTO 1-8 (the other tracks' stay)", ok);
+
+    /* TRANSP / OCTAVE / INVERT / VEL RND on the selection, by OCT+ */
+    se_melody();
+    sel_of(0) = (int16_t)(0x8000u | 7u << 8 | 4u);
+    se.st = SE_VEL; se.md = 25; btn_down(B_OCTUP); frame(); btn_up(B_OCTUP); frame();
+    ok = msg_is("VEL RND 25% 5-8") && TSEL->step[0].vel == 96;
+    for (i = 4; i < 8u; i++) ok &= TSEL->step[i].vel >= 64 && TSEL->step[i].vel <= 127;
+    se_run(SE_OCT, 1);
+    ok &= msg_is("OCTAVE +1 5-8") && se_notes(4, 4, 76) && se_notes(0, 4, 60);
+    se_run(SE_INVERT, 0);
+    ok &= msg_is("INVERT 5-8") && TSEL->step[4].note[0] == 79 && TSEL->step[7].note[0] == 76;
+    bad += check("  OCT+ does the ACTION on SEL 5-8: VEL RND 25%, OCTAVE +1, INVERT (steps 1-4 stay)", ok);
+
+    /* (V10.8.92, the owner) KNOB 4 on a move: done at once, a detent at a time; the amount the turn's, 0 at rest; one
+     * UNDO point a turn */
+    se_melody();
+    sel_of(0) = s0 = (int16_t)(0x8000u | 7u << 8 | 4u);
+    se.st = SE_TRANSP; se.md = 0; frames(1600);
+    for (i = 0; i < 11u; i++) turn(EN_K4, 1);
+    ok = TSEL->step[4].note[0] == 75 && TSEL->step[7].note[0] == 78 && TSEL->step[3].note[0] == 63 && msg_is("TRANSP +11 5-8") &&
+         se.md == 11 && str_eq(ly_card[3].v, "+11");
+    bad += check("  V10.8.92 SEL 5-8, KNOB 4 on TRANSP +11 detents: the notes moved at once (no D5), the card +11", ok);
+    frames(1600);
+    ok = se.md == 0 && str_eq(ly_card[3].v, "0") && TSEL->step[4].note[0] == 75;
+    btn_up(B_SEQ); frame(); btn_down(B_SEQ); frames(800);
+    ok &= ui.layer == LAYER_SEQ && se.md == 0 && str_eq(ly_card[3].v, "0") && sel_of(0) == s0;
+    bad += check("  .. at rest: the amount 0, the notes stay moved; SEQ held again: 0 (no stale +11)", ok);
+    for (i = 0; i < 3u; i++) turn(EN_K4, -1);
+    ok = TSEL->step[4].note[0] == 72 && msg_is("TRANSP -3 5-8");
+    frames(1600);
+    ok &= !undo_do() && TSEL->step[4].note[0] == 75;
+    ok &= !undo_do() && TSEL->step[4].note[0] == 72;
+    bad += check("  .. a second turn -3: one UNDO takes the whole turn back, again redoes it", ok);
+    (void)undo_do();
+    se_melody();
+    sel_of(0) = s0 = (int16_t)(0x8000u | 3u << 8 | 1u);  /* SEL 2-4 */
+    se.st = SE_SHIFT; frames(1600);
+    turn(EN_K4, 1); turn(EN_K4, 1);
+    ok = TSEL->step[3].note[0] == 61 && TSEL->step[4].note[0] == 62 && TSEL->step[5].note[0] == 63 && TSEL->step[0].note[0] == 60 &&
+         TSEL->step[1].note[0] == 64 && TSEL->step[6].note[0] == 66 && sel_of(0) == (int16_t)(0x8000u | 5u << 8 | 3u) && se.md == 2 &&
+         str_eq(ly_card[0].v, "4") && str_eq(ly_card[1].v, "6") && msg_is("SHIFT +2 3-5");
+    frames(1600);
+    ok &= se.md == 0 && str_eq(ly_card[3].v, "0");
+    ok &= !undo_do() && se_notes(0, 8, 60);
+    bad += check("  .. SHIFT +2 (two detents) on SEL 2-4: the notes on 4-6, the selection with them; 0 at rest; one UNDO", ok);
+    se_melody();
+    sel_of(0) = (int16_t)(0x8000u | 7u << 8 | 4u);
+    se.st = SE_ROTATE; frames(1600);
+    turn(EN_K4, -1);
+    ok = se_notes(4, 3, 65) && TSEL->step[7].note[0] == 64 && se_notes(0, 4, 60) && sel_of(0) == (int16_t)(0x8000u | 7u << 8 | 4u);
+    for (i = 0; i < 9u; i++) turn(EN_K4, 1);
+    ok &= se.md == 8 && se_notes(4, 4, 64);
+    bad += check("  .. ROTATE by KNOB 4 inside SEL 5-8: -1, then +8 back round", ok);
+
+    /* COPY / PASTE / CLEAR on the selection */
+    se_melody();
+    memset(&clip, 0, sizeof clip);
+    sel_of(0) = (int16_t)(0x8000u | 5u << 8 | 4u);       /* 5-6 */
+    se_key(13);
+    ok = msg_is("COPY 5-6") && clip.n == 2u && se_notes(0, 8, 60);
+    sel_of(0) = (int16_t)(0x8000u | 1u << 8 | 0u);       /* 1-2 */
+    se_key(14);
+    ok &= msg_is("PASTE 1-2") && se_notes(0, 2, 64) && se_notes(2, 6, 62) && se_lock(1) && TSEL->p[P_SLEN] == 8;
+    sel_of(0) = (int16_t)(0x8000u | 6u << 8 | 5u);       /* 6-7 */
+    se_key(0);
+    ok &= msg_is("CLEAR 6-7") && TSEL->step[5].time == ST_REST && TSEL->step[6].time == ST_REST && se_notes(4, 1, 64) &&
+          se_notes(7, 1, 67) && !se_lock(5);
+    bad += check("  COPY 5-6, PASTE over 1-2 (its lock too), CLEAR 6-7: the steps selected only", ok);
+
+    /* a kit: the notes' actions refused, the lane's tools as before; the LEDs */
+    btn_up(B_SEQ); frame();
+    ui_power_on(); stop_transport();
+    set_engine_of(TSEL, ENGI_DRUM); TSEL->engine = TSEL->eng_req; track_defaults_steps(TSEL); TSEL->p[P_SLEN] = 16;
+    go_page(GR_ROLL); frame();
+    btn_down(B_SEQ); frames(500);
+    memcpy(ref, TSEL->step, sizeof ref);
+    se_run(SE_TRANSP, 2);
+    ok = msg_is("NOTES ONLY") && !memcmp(ref, TSEL->step, sizeof ref);
+    key_down(black(2)); frame(); key_up(black(2)); frame();   /* black key 3: the CLAP lane */
+    se_key(10);                                          /* B4: FILL */
+    ok &= ui.lane == DV_CLAP && msg_is("CLAP EVERY STEP");
+    a = leds_at(0); b2 = leds_at(250);
+    ok &= ((a ^ b2) >> white(0)) & 1u && ((a ^ b2) >> white(12)) & 1u && ((a ^ b2) >> white(8)) & 1u &&
+          ((a & b2) >> black(DV_CLAP)) & 1u && !(((a | b2) >> white(11)) & 1u);
+    btn_up(B_SEQ); frame();
+    ui_power_on(); stop_transport();
+    se_melody();
+    memset(&clip, 0, sizeof clip);
+    go_page(GR_ROLL); frame();
+    btn_down(B_SEQ); frames(500);
+    a = leds_at(0); b2 = leds_at(250);
+    ok &= ((a ^ b2) >> white(1)) & 1u && !(((a | b2) >> white(8)) & 1u) && !(((a | b2) >> black(0)) & 1u) &&
+          !(((a | b2) >> white(14)) & 1u);               /* (no lane keys; PASTE dark, nothing copied) */
+    bad += check("  a kit: TRANSP refused (NOTES ONLY), B4 FILL the lane; LEDs: the keys breathe, the lane lit", ok);
+
+    /* a song playing: nothing changes */
+    chain.running = 1;
+    memcpy(ref, TSEL->step, sizeof ref);
+    se_run(SE_REVERSE, 0);
+    se_key(0);
+    ok = msg_is("SONG PLAYS: STOP IT TO EDIT") && !memcmp(ref, TSEL->step, sizeof ref);
+    chain.running = 0;
+    btn_up(B_SEQ); frame();
+    bad += check("  while a song plays: STOP TO EDIT, nothing changes", ok);
+
+    /* SEQ > STRETCH on tl_reshape: STRETCH x2 (a melodic note held over its steps, its lock along), /2, REPEAT x2 */
+    ui_power_on(); stop_transport();
+    track_select(0);
+    se_melody();
+    TSEL->p[P_SLEN] = 4;
+    for (i = 4; i < NSTEP; i++) step_clear(&TSEL->step[i]);
+    motion_clear(TSEL);
+    (void)motion_set_lock(TSEL, 3, P_PAN, 30);
+    go_page(GR_SHAPE); frame();
+    shp_i = 7u; shp_r = 0u; shp_base.valid = 0;
+    turn(EN_K1, 1);                                      /* x2 */
+    ok = TSEL->p[P_SLEN] == 8 && se_notes(0, 1, 60) && se_notes(2, 1, 61) && se_notes(6, 1, 63) && TSEL->step[1].time == ST_TIE &&
+         se_lock(6) && !se_lock(3) && msg_is("LEN 4 > 8");
+    turn(EN_K1, -1); turn(EN_K1, -1);                    /* /2 from the base */
+    ok &= TSEL->p[P_SLEN] == 2 && se_notes(0, 1, 60) && se_notes(1, 1, 62) && se_lock(1);
+    turn(EN_K1, 1);                                      /* x1: the base */
+    turn(EN_K2, 1);                                      /* REPEAT x2 */
+    ok &= TSEL->p[P_SLEN] == 8 && se_notes(0, 4, 60) && se_notes(4, 4, 60) && se_lock(3) && se_lock(7);
+    bad += check("SEQ > STRETCH (tl_reshape): x2 the note held and its lock along, /2, REPEAT x2 with its lock", ok);
+    return bad;
+}
 static void rec_down(void) { btn_down(B_REC); }
 static void rec_up(void) { btn_up(B_REC); frame(); }
 static uint32_t menu_rec(uint32_t r) { return menu_get(r == 0u ? MI_CLICK : r == 1u ? MI_COUNTIN : MI_CLKLVL); }
@@ -14348,6 +14436,7 @@ int main(void)
     bad += test_clear_all();
     bad += test_lane_mutes();
     bad += test_seq_tools();
+    bad += test_seq_edit();                              /* (JIANT FM V10.8.52 .. V10.8.92, ported) */
     bad += test_menu_prefs();
     bad += test_style();
     bad += test_head_centres();
