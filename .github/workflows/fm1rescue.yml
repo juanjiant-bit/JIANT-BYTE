@@ -23,6 +23,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: The embedded packages (public installers, sha256-pinned)
+        run: android/fm1rescue/fetch_packages.sh
       - name: Simulator tests (protocol vs JIANT FM's RP2040 code, V15/V16 x BYTE/FM, downloads)
         run: TMPDIR=$RUNNER_TEMP android/fm1rescue/test/run.sh "$GITHUB_WORKSPACE/jiant-fm"
       - name: assembleDebug

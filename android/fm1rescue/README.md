@@ -14,4 +14,5 @@ RP2040 rescue, `rescue/firmware/src/jieli_uboot.c`). GPL-3.0; JieLi's loader fro
   Optional: the package's Bluetooth segment at 0xEA000. The second code segment (c2.bin) is never written. Then
   finish with the web installer.
 
+The two packages are not in git (`*.fwsc` is ignored): `fetch_packages.sh` gets them, sha256-pinned.
 Tests (no phone): `test/run.sh JIANT_FM_CHECKOUT [OTHER.fwsc]`. Build: `gradle -p android/fm1rescue assembleDebug`.
