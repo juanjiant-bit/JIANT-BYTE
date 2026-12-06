@@ -78,7 +78,7 @@ def die(n, size):
         d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE + (255,))
     return im
 def signature(img, ox, oy, sc, wd):
-    src = (ROOT / 'firmware/src/ui_signature.h').read_text()
+    src = (ROOT / 'assets/ui-art/signature/ui_signature.h').read_text()
     nums = [int(x) for x in re.findall(r'\b\d+\b', src.split('{', 1)[1])]
     pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
     segs, L = [], 0

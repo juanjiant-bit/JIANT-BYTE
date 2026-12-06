@@ -81,8 +81,8 @@ def paste(img, layer, x, y, alpha=1.0, reveal=1.0):
         L = L.copy(); L.putalpha(L.getchannel('A').point(lambda v: int(v * alpha)))
     img.alpha_composite(L, (int(x), int(y)))
 
-# ---- the signature (firmware/src/ui_signature.h), drawn in heat colours up to a fraction of its length
-_src = (ROOT / 'firmware/src/ui_signature.h').read_text()
+# ---- the signature (assets/ui-art/signature/ui_signature.h), drawn in heat colours up to a fraction of its length
+_src = (ROOT / 'assets/ui-art/signature/ui_signature.h').read_text()
 _nums = [int(x) for x in re.findall(r'\b\d+\b', _src.split('{', 1)[1])]
 _pts = [(_nums[i], _nums[i + 1]) for i in range(0, len(_nums) - 1, 2)]
 SEGS, SIGL = [], 0

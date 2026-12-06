@@ -31,7 +31,7 @@ def shot(name, skin='JIANT'):                         # a screen as the firmware
 
 
 def signature(d, ox, oy, sc, width):
-    src = (R / 'firmware/src/ui_signature.h').read_text()
+    src = (R / 'assets/ui-art/signature/ui_signature.h').read_text()
     nums = [int(x) for x in re.findall(r'\b\d+\b', src.split('{', 1)[1])]
     pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
     segs, L = [], 0

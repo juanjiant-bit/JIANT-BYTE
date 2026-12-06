@@ -327,7 +327,7 @@ PAGE_FS, TAB_SC, KEY_SC = 19, 2.5, 3.5
 
 
 def signature(sv, ox, oy, sc):
-    src = (R / 'firmware/src/ui_signature.h').read_text()
+    src = (R / 'assets/ui-art/signature/ui_signature.h').read_text()
     nums = [int(x) for x in re.findall(r'\b\d+\b', src.split('{', 1)[1])]
     pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
     heat = ['#00D2FF', '#5A3CFF', '#B432E6', '#F02832', '#FF7A00', '#FFD700']

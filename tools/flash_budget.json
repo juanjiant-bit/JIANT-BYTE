@@ -11,7 +11,7 @@
     ["FX", "/fx\\.c|pfx\\.c|slicer\\.c|master\\.c"],
     ["SEQ+SONG", "seq|song_|midi_clock|perform|motion|favorites"],
     ["GEN", "/gen\\.c|gen_loop|gen_track|gen_tables|gen_bass|dice_bars"],
-    ["FONTS+GFX", "ui_fonts|ui_icons|ui_keycaps|ui_shapes|ui_signature|/lcd\\.c|/gfx\\.c"],
+    ["FONTS+GFX", "ui_fonts|ui_keycaps|/lcd\\.c|/gfx\\.c"],
     ["HELP TEXT", "text_z|clay_how|about_notices"],
     ["UI", "/ui|panel\\.c|menu_items|icons\\.c|vis_recipe|/vel"],
     ["EDITOR", "editor"],

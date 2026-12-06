@@ -496,7 +496,7 @@ def late_fns():
              # Only the overflowing UI gaps move: keep all audio addresses pinned without wasting large holes.
              "fm1_irq_on", "large_kind", "draw_confirm", "vx_analog", "toast_clear", "draw_text_box", "as_mix",
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
-             "proj_steps", "splash_sig", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks", "graph_form_lz",
+             "proj_steps", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks", "graph_form_lz",
              "scr_rows",
              "dx_knob", "project_save", "al_cap", "al_word", "ed_menu_save", "al_lv", "al_radio", "al_kb", "al_card", "al_csync", "al_play", "al_let", "al_rec", "al_kind_at",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's two words: past the sound
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables

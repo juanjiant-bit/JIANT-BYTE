@@ -1911,45 +1911,14 @@ static void draw_columns(void)
 }
 
 
-/* The power-on splash (main.c fm1_main, web/emu felucca_web.c; JIANT 0.5): the maker's signature ("Jiant FM1",
- * tools/gen_signature.py: 24 strokes, 214 points) written in the thermal colours, stroke by stroke as the hand went:
- * the line cold (cyan) where the pen started, hotter along its way (violet, red, orange) to yellow white where it
- * ended, the pen's tip a white point while it writes; under it, small, the version and "by Juan Jiant". Written over
- * SPL_WRITE ms (splash_write, main.c's splash loop; MENU > ANIM OFF: whole at once). Lines only, the canvas
- * redrawn a step (~700 short lines). In the saved palette (settings_init before it) */
-#include "ui_signature.h"
+/* The power-on splash (main.c fm1_main, web/emu felucca_web.c): BYTE's ORBIT, below. Over SPL_WRITE + SPL_HOLD ms
+ * (splash_write, main.c's splash loop; MENU > ANIM OFF: its last frame at once). In the saved palette (settings_init
+ * before it). (UI phase 1: JIANT FM's logo, ui_signature.h and its pen, and the splash that wrote it, gone: the pixel
+ * build drew ORBIT since JIANT BYTE; the logo's points are in assets/ui-art/signature/ for the FM tools) */
 #define SPL_WRITE 800u                              /* ms: the signature written (was 900; 0.6.51: 600 -> 800) */
 #define SPL_HOLD 2000u                              /* .. then shown whole, before the UI (was 1100; 0.6.51: 500 -> 900; the owner: the version readable, 2000) */
-#define SPL_SY 40                                   /* the signature's canvas on the screen (240 x SIG_H + 12) */
-#define SPL_TY 186                                  /* the two lines under it */
 static const char *const SPLASH_LINES[] = {FELUCCA_VERSION, "by Juan Jiant"};
-static uint8_t spl_anim;                            /* main.c: 1 = the signature to be written (splash_write) */
-/* (V10.6k) the logo (ui_signature.h, tools/gen_logo.py: "jiant fm" in the owner's pen, a point every ~3 px) up to point
- * n (>= SIG_N: whole), a round pen 5 px wide, solid, in the thermal scale as it is written (violet to red, orange,
- * yellow), the pen's tip white while it writes (V10.6n: was an outline filled at the end). Nothing computed but
- * the colour: no curves, no creatures (the 0.5.2 signature and its beings were ~1.9 KB) */
-static uint16_t sig_col(uint32_t i)                 /* the thermal scale along the writing: violet, red, orange, yellow */
-{
-    return heat_col(24 + (int32_t)(i * 220u / SIG_N));
-}
-static void sig_pen(uint32_t n)                     /* (visgen: HOME > VIS's SPLASH too, ui_vis.c) */
-{
-    uint32_t i;
-    for (i = 0; i < SIG_N && i < n; i++) {             /* the pen (a rounded square, 5 px), solid as it writes */
-        int32_t x = (240 - SIG_W) / 2 + SIG_PTS[2u * i], y = 6 + (SIG_PTS[2u * i + 1u] & 127);
-        uint16_t c = i + 1u == n && n < SIG_N ? T_TEXT : sig_col(i);
-        cv_rect(x - 2, y - 1, 5, 3, c);
-        cv_rect(x - 1, y - 2, 3, 5, c);
-    }
-}
-static void splash_sig(uint32_t n)
-{
-    CV_BANDS(240, SIG_H + 12, T_BG) {                   /* (devcpu3: in bands) */
-        sig_pen(n);
-        cv_blit(0, SPL_SY);
-    }
-}
-#if FELUCCA_PIXEL
+static uint8_t spl_anim;                            /* main.c: 1 = the splash to be played (splash_write) */
 /* (JIANT BYTE, the owner's ORBIT) the power-on: HOME's sphere assembled point by point as it turns, the six tracks'
  * satellites flying in to their orbit (dotted) in their colours, the yellow reticle closing on it, JIANT BYTE typed
  * under it with a yellow cursor, then the version and the name in a yellow tag. Drawn in two strips of 120 rows.
@@ -2027,31 +1996,6 @@ static void splash_write(uint32_t ms)
         return;
     spl_frame(ms < SPL_END ? ms : SPL_END, 1);
 }
-#else
-static void draw_splash(void)
-{
-    uint32_t k;
-    lcd_fill(0, 0, 240, 240, T_BG);
-    cv_begin(240, 36, T_BG);
-    for (k = 0; k < 2u; k++)
-        cv_text_in(0, (int32_t)k * 16, 240, &AF_S, SPLASH_LINES[k], T_TEXT, T_BG);
-    cv_blit(0, SPL_TY);
-    if (spl_anim && !(ui_prefs & PREF_ANIM_OFF))
-        splash_sig(0);
-    else
-        splash_sig(SIG_N);
-    lcd_sync();
-}
-/* main.c's splash loop: the signature as written ms after the start */
-static void splash_write(uint32_t ms)
-{
-    if (!spl_anim || (ui_prefs & PREF_ANIM_OFF))
-        return;
-    splash_sig(ms >= SPL_WRITE ? SIG_N : SIG_N * ms / SPL_WRITE);   /* (V10.6n: solid as it writes, the owner) */
-    lcd_sync();
-}
-
-#endif
 
 /* UPDATE MODE countdown (main.c: OCT- + OCT+ held): over everything, the menu and the dialogs too */
 static void draw_uboot(void)
