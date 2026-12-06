@@ -5,17 +5,17 @@ android {
     namespace "fm.jiant.rescue"
     compileSdk 34
     defaultConfig {
-        applicationId "fm.jiant.rescue"
+        applicationId "fm.jiant.usbrescue"   // its own app, beside JIANT FM's RP2040 FM-1 Rescue (fm.jiant.rescue)
         minSdk 24
         targetSdk 34
         versionCode 20
         versionName "2.0"
     }
     signingConfigs {
-        debug {                        // (JIANT FM's android/rescue key: this app installs over FM-1 Rescue 0.x)
-            storeFile file("rescue-debug.keystore")
+        debug {                        // this app's own key (debug-style, password public on purpose)
+            storeFile rootProject.file("usbrescue.keystore")
             storePassword "android"
-            keyAlias "androiddebugkey"
+            keyAlias "usbrescue"
             keyPassword "android"
         }
     }

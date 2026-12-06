@@ -54,7 +54,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
-    private static final String ACTION_PERMISSION = "fm.jiant.rescue.USB_PERMISSION";
+    private static final String ACTION_PERMISSION = "fm.jiant.usbrescue.USB_PERMISSION";
 
     // one USB worker: every command to the FM-1 goes through it, the keep-alive included
     private static final ScheduledExecutorService worker = new ScheduledThreadPoolExecutor(1);
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
         page.addView(col);
 
         TextView title = text(col, 22, true);
-        title.setText("FM-1 Rescue " + BuildConfig.VERSION_NAME);
+        title.setText("FM-1 USB Rescue " + BuildConfig.VERSION_NAME);
         fwInfo = text(col, 13, false);
         status = text(col, 18, true);
         bDiag = button(col, "1. Diagnóstico (solo lee)");
@@ -183,7 +183,7 @@ public class MainActivity extends Activity {
         });
         copy.setOnClickListener(v -> {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("FM-1 Rescue", logText.toString()));
+            cm.setPrimaryClip(ClipData.newPlainText("FM-1 USB Rescue", logText.toString()));
             Toast.makeText(this, "Registro copiado", Toast.LENGTH_SHORT).show();
         });
 
@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         }
 
         if (logText.length() == 0) {
-            log("FM-1 Rescue " + BuildConfig.VERSION_NAME + " — " + Build.MANUFACTURER + " " + Build.MODEL
+            log("FM-1 USB Rescue " + BuildConfig.VERSION_NAME + " — " + Build.MANUFACTURER + " " + Build.MODEL
                     + ", Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
         } else {
             logView.setText(logText);

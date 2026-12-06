@@ -1,4 +1,7 @@
-# FM-1 Rescue 2.0 (Android)
+# FM-1 USB Rescue 2.0 (Android)
+
+Its own app (`fm.jiant.usbrescue`, signed with `usbrescue.keystore`): it installs beside JIANT FM's RP2040
+"FM-1 Rescue" (`fm.jiant.rescue`), not over it.
 
 Unbricks an M-VAVE FM-1 from an Android phone over USB OTG when the unit sits in its chip's boot mode
 (WL80UBOOT, USB 4C4A:8057), with no RP2040: the app speaks JieLi's UBOOT protocol itself (a port of JIANT FM's

@@ -3,7 +3,7 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="true" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="FM-1 Rescue"
+        android:label="FM-1 USB Rescue"
         android:icon="@android:drawable/ic_menu_manage"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
