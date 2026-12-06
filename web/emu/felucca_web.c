@@ -364,7 +364,7 @@ static float ring[RING * 2];
 static uint32_t ring_w, ring_r, web_samples_due;
 
 #include "bt_sim.h"
-static uint32_t web_bt_on, web_bt_seed;                 /* (SWARM) the simulated swarm (bt_sim.h): on, its seed */
+static uint32_t web_bt_on, web_bt_seed, web_ui_stall;                 /* (SWARM) the simulated swarm (bt_sim.h): on, its seed */
 static int32_t web_bt_hand = -1;                        /* .. the first device's closeness held (-1: it drifts) */
 /* one millisecond of the device: the clock, the audio halves due by now, the main loop */
 static void web_ms(void)
@@ -399,6 +399,11 @@ static void web_ms(void)
         kb_boot_hold = 0;
         lcd_fill(0, 0, 240, 240, T_BG);
         web_last_frame = fm1_ms - 15u;
+    }
+    if (web_ui_stall) {                                   /* (v141 tests) the main loop busy (the FM-1's ui_draw: a frame's
+                                                         * drawing and its transfer): no ui_input meanwhile, the audio on */
+        web_ui_stall--;
+        return;
     }
     if (fm1_ms - web_last_frame >= 15u) {                /* main.c: a frame, then ui_input until 15 ms are over */
         web_last_frame = fm1_ms;
@@ -968,6 +973,23 @@ EXPORT void web_test_ext(uint32_t p)
         trk[k].p[P_MUTE] = 1;
     ui.force = 1;
 }
+
+/* (v141) for the test (web/emu/alien_keys_test.mjs): T1 an ALIEN part (its RADIO preset), selected, the others muted;
+ * its captures' mask (bit k: W(k+1) holds one); the keys' octave */
+EXPORT void web_test_alien(void)
+{
+    uint32_t k;
+    host_preset(&trk[0], ENGI_ALIEN, 0);
+    trk[0].p[P_MUTE] = 0;
+    for (k = 1; k < NTRK; k++)
+        trk[k].p[P_MUTE] = 1;
+    song.sel = 0;
+    ui.force = 1;
+}
+EXPORT uint32_t web_al_caps(uint32_t tr) { return al_caps_mask(tr % NTRK); }
+EXPORT int32_t web_octave(void) { return song.octave; }
+EXPORT uint32_t web_as_sig(void) { return autosave_sig(); }   /* (v141) what the autosave watches */
+EXPORT void web_ui_busy(uint32_t ms) { web_ui_stall = ms; }   /* (v141) the main loop held ms (as a long frame on the FM-1) */
 
 EXPORT const char *web_ui_page(void)                   /* (v14h tests) where the UI is: "title|home|part|engine|dx page" */
 {

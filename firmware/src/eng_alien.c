@@ -1432,11 +1432,13 @@ static const uint8_t AL_BK[27] = {0, AE_SEEKD, 0, AE_SEEKU, 0, AE_BLEED, 0, 0, A
  * (es) at its note (C4 = +0); both mono, the last key held sounding. OCT+ held + a white: REC (what plays now into it),
  * OCT- held + a white: ERASE (ui_input.c: OCT alone the octave, when let go). SLICE recording: the white as a step's note
  * (36 + the white, as DRUM's lanes), the step then plays it */
-static volatile uint8_t al_octh, al_octu;               /* OCT- (1) / OCT+ (2) held on an ALIEN part; a pad pressed under it */
+static volatile uint8_t al_octh, al_octu;
+static uint8_t al_ob[2] = {31u, 31u};                   /* (v141) OCT- OCT+'s matrix bits (ui_input.c puts them: panel.btn) */               /* OCT- (1) / OCT+ (2) held on an ALIEN part; a pad pressed under it */
 static int al_oct(uint32_t up, int no)                  /* (ui_input.c) OCT pressed: 1 an ALIEN part's (held) */
 {
-    al_octh = (uint8_t)(!no && trk[song.sel % NTRK].eng_req == ENGI_ALIEN && !song.grid ? 2u - !up : 0u);
-    al_octu = 0;
+    uint8_t h = (uint8_t)(!no && trk[song.sel % NTRK].eng_req == ENGI_ALIEN && !song.grid ? 2u - !up : 0u);
+    if (h != al_octh) al_octu = 0;                      /* (v141: a white already taken under this hold, al_kb: kept) */
+    al_octh = h;
     return al_octh != 0;
 }
 static void al_ev1(al_rt_t *r, uint32_t e) { if (r->evn < 4u) r->ev[r->evn++] = (uint8_t)e; }
@@ -1454,6 +1456,12 @@ static AL_SZ int al_kb(uint32_t k, track_t *t, int op)
         if (op) { al_ev1(r, b); clay_kev(tr, 6u, b, r->sel, 1u); }
         else if (clay_ke.kind == 6u) clay_ke.held = 0;
         return 1;
+    }
+    if (op && !al_octh) {                               /* (v141) OCT held, not yet seen by the UI (the FM-1's main loop
+                                                         * drawing a frame, no ui_input meanwhile; the keys are the audio
+                                                         * block's): read here, the hold the UI's when it comes (al_oct) */
+        uint32_t o = (fm1_in.buttons >> al_ob[0] & 1u) | (fm1_in.buttons >> al_ob[1] & 1u) << 1;
+        if (o == 1u || o == 2u) al_octh = (uint8_t)o;
     }
     if (op && (al_octh || r->shift)) {                  /* (OCT+ REC, OCT- or SHIFT ERASE: a white's) */
         al_octu = 1;

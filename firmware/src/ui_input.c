@@ -3287,6 +3287,7 @@ static void ui_input_frame(void)
         eu_hold = 0;
         ui.force = 1;
     }
+    al_ob[0] = panel.btn[B_OCTDN]; al_ob[1] = panel.btn[B_OCTUP];   /* (v141: al_kb reads them live) */
     if (al_octh)
         al_oct_up();
     b = ui.pg_down & ~fm1_in.buttons;

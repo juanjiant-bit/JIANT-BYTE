@@ -2360,6 +2360,12 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, scn_pat, sizeof scn_pat);
     h = as_mix(h, eq_v, sizeof eq_v);                   /* the master's EQ and TAPE (an EQ change alone: */
     h = as_mix(h, genv_v, sizeof genv_v);               /* (FM V10.8.89) GLOBAL ENVELOPE */
+    {                                                   /* (v141) ALIEN's captures (REC, ERASE alone: autosaved too; they
+                                                         * live in the parts' COMB lines, not in project_t) */
+        uint32_t t;
+        for (t = 0; t < NTRK; t++)
+            if (trk[t].eng_req == ENGI_ALIEN) h = as_mix(h, al_cap(t, 0), AL_NCAP * sizeof(al_gen_t));
+    }
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */
     h = as_mix(h, &bal_v, sizeof bal_v);                /* (V10.7.30) BALANCE, NOISE */
     h = as_mix(h, dnz_v, sizeof dnz_v);

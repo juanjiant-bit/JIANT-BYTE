@@ -51,6 +51,7 @@ jobs:
           # (the song's MIDI, notes-api.h) a song rendered offline: its stems, its notes, paired, on the steps, as .mid files
           node web/emu/stems_test.mjs build/emu/felucca.wasm
           node web/emu/midi_test.mjs build/emu/felucca.wasm
+          node web/emu/alien_keys_test.mjs build/emu/felucca.wasm
       # (JIANT) the installer and the web editor next to the emulator: the package needs JieLi's toolchain (downloaded)
       # and three pinned AC79 SDK files. Publish only when the matching preview package is ready.
       - name: JieLi toolchain and SDK files (cached)
