@@ -164,6 +164,28 @@ int main(void)
         al_caps_clear(0); al_rt[0].es = 0xFFu; TSEL->p[P_ARATE] = 0;
         xcheck(aw_write() && !strcmp(ui.msg, "NO CAPTURE TO WRITE"), "the radio OFF, no capture: NO CAPTURE TO WRITE");
     }
+    /* (design 5.1) a chorus's lead with its counter-line a third under it (FUGUE's head, its section's only) */
+    {
+        uint32_t d2, found = 0, ok3 = 1;
+        for (d2 = 0; d2 < 256u && !found; d2 += 7u) {
+            al_gen_t g;
+            uint8_t so[12], first[4], ns2;
+            part((int32_t)d2 - 128);
+            memcpy(&g, &al_rt[0].g, sizeof g);
+            aw.tr = 0; aw.scope = AW_SONG; aw.roles = 4; aw.into = 1;
+            if (aw_write() || aw.to[RL_LEAD] >= NTRK) continue;
+            ns2 = (uint8_t)aw_slots(&g, so, first);
+            for (k = 0; k < ns2; k++) {
+                uint32_t t = SE_T(g.form[first[k]]);
+                section_load(k);
+                if ((t == SE_CHORUS || t == SE_DROP) && !seq_is_empty(&trk[aw.to[RL_LEAD]])) {
+                    found = 1;
+                    ok3 &= fg_set[aw.to[RL_LEAD]][0].rate == 5u && fg_set[aw.to[RL_LEAD]][0].ivl == -2;
+                } else ok3 &= !fg_set[aw.to[RL_LEAD]][0].rate;
+            }
+        }
+        xcheck(found && ok3, "a chorus's (a drop's) lead: a counter-line a third under it (FUGUE x1, -2), the other sections none");
+    }
     /* LOOP + FREE */
     {
         uint32_t sig;

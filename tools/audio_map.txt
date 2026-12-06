@@ -127,7 +127,8 @@ aw_row 338 bt al_layers clamp memcpy
 aw_slots 280 bt al_sec_prog
 aw_sounds 664 bt clamp gen_mix gen_ott gen_voices gseed memcpy memset scale_mask set_engine_of
 aw_src 114 text al_cap_get
-aw_write 1478 bt al_advance al_ladder al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_row aw_slots aw_sounds aw_src chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load section_store song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
+aw_third 104 bt seq_is_empty
+aw_write 1586 bt al_advance al_ladder al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_row aw_slots aw_sounds aw_src aw_third chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load section_store song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
 bar_cells 582 text cv_rect cv_rrect cv_text_on kit_grid lz_note pat_range seq_src step_accents_of step_lanes_of step_on tsel_p
 batt_shown 56 text
 bcen_fail 40 bt ble_hw_time_us
