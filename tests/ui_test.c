@@ -1129,6 +1129,8 @@ static int test_morph(void)
     vmod_t m;
     static const uint32_t ENG[3] = {ENGI_ANALOG, 2u, 3u};   /* ANALOG, PHASE, LOFI */
     memset(&m, 0, sizeof m);
+    (void)p; (void)ph;
+#if 0   /* (JIANT BYTE) ANALOG deleted (dbbee9ed): an_mpos, an_morph, an_osc */
     m.shape = 64 << 8;
     ok &= an_mpos(p, 0, &m) == -1;                           /* 0: the WAVE's own render */
     ok &= an_mpos(p, 127 << 8, &m) == 768;                   /* SAW all the way to SIN */
@@ -1137,6 +1139,7 @@ static int test_morph(void)
     for (ph = 0; ph < 0xF0000000u; ph += 0x0F000000u)
         ok &= an_morph(256, ph, 1u << 24) == an_osc(1u, ph, 1u << 24) && an_morph(0, ph, 1u << 24) == an_osc(0u, ph, 1u << 24);
     bad += check("MORPH (ANALOG): 0 = the WAVE as it is, 127 = SIN, SHAPE moves it, whole steps are the next wave", ok);
+#endif
     for (e = 0, ok = 1; e < 3u; e++) ok &= morph_peak(ENG[e], 90) > 1000;
     bad += check("MORPH 90 on ANALOG PHASE LOFI plays", ok);
     ui_power_on();
@@ -6106,6 +6109,12 @@ static int test_bughunt_ui2(void)
 }
 
 #ifndef UI_TEST_NO_MAIN
+/* (JIANT BYTE) the retired engines' numbers the FM tests below still name (their sources deleted: dbbee9ed eng_animal.c
+ * eng_analog.c eng_west.c, e6c8de61 eng_fm6.c); ui_test.c built alone (the FM suite) compiles again */
+#define AN_GLOTT 4u                 /* ANIMAL's MODE GLOTT */
+#define AW_SAW3 7u                  /* ANALOG's WAVE SAW3 */
+#define WEST_PC 8u                  /* PROGRAM CHANGE: NOISE's eight before WEST's */
+#define FM6_POLY 4u                 /* FM6's engine_t.poly */
 /* L is a sparse face (tools/gen_aa_font.py L_CHARS): every string drawn in it has all its glyphs */
 static int test_large_face(void)
 {
@@ -8419,7 +8428,9 @@ static int test_dx_sound(void)
         go_title("SOUND 3");
         for (ix = 0; ix < 40u; ix++) turn(EN_K2, 1);    /* (a step a detent) */
         ok = ((dx_kit[2].mode >> 2) & 3u) == DXF_GR && (dx_kit[2].mode & 3u) == DXW_BELL && dx_kit_ok(dx_kit);
+#if 0   /* (JIANT BYTE) DRUM-X's mode tables deleted: dx_mode_ix, dx_mode_of */
         for (ix = 0; ix < 32u; ix++) ok &= dx_mode_ix(dx_mode_of(ix)) == ix;
+#endif
         go_title("SOUND");
         frame();                                        /* (SOUND's card drawn with GR's SCRAPE) */
         dx_kit[2].mode = m0;
@@ -8776,8 +8787,8 @@ static int test_fx_sections(void)
     ok &= fx_level() == FXL_EFFECT && str_eq(cur_page()->title, "DELAY 2") && lz_tab_lit(2) &&
           lz_crumb_is("FX \xB7 DELAY \xB7 DELAY 2") && lz_count_is("6/18") && ui.fxmod == 0u;
     {   /* the eight tabs: their short names (the full ones do not fit) */
-        const char *nm[8], *tab[8];
-        uint8_t cnt[8];
+        const char *nm[12], *tab[12];             /* (as ui_draw.c draw_tabs: a chain's groups up to 12) */
+        uint8_t cnt[12];
         uint32_t lv, at, n = tabs_now(nm, tab, cnt, &lv, &at);
         ok &= n == 7u && str_eq(tab[2], "DLY") && str_eq(tab[5], "SLC") && cnt[2] == 3u && cnt[5] == 4u && lv == 2u && at == 1u;
     }
@@ -8981,7 +8992,7 @@ static int test_load_budget(void)
     uint32_t n0, e;
     track_t *t = &trk[0];
     ui_power_on();
-    for (e = 0; e < NENGINES && ENGINES[e] != &ENG_ANALOG; e++) {}
+    e = ENGI_ANALOG;                                   /* (JIANT BYTE: ENG_ANALOG deleted; its slot) */
     set_engine_of(t, e); t->engine = t->eng_req; t->p[P_VOICE] = V_POLY; t->p[P_SUS] = 127; t->p[P_MUTE] = 0;
     trk_note_on(t, 60, 100); trk_note_on(t, 64, 100); trk_note_on(t, 67, 100);
     n0 = voices_busy();
@@ -11990,8 +12001,8 @@ static int test_organic(void)
 /* (0.9.2) tab l lit (THEME) of the tabs shown now, the others RAISE (COLORS) */
 static int lz_tab_lit(uint32_t l)
 {
-    const char *nm[8], *tab[8];
-    uint8_t cnt[8];
+    const char *nm[12], *tab[12];                 /* (as ui_draw.c draw_tabs: a chain's groups up to 12) */
+    uint8_t cnt[12];
     uint32_t lv, at, n = tabs_now(nm, tab, cnt, &lv, &at), k, k0 = tab_first(n, lv), ns = n > TAB_SHOWN ? TAB_SHOWN : n;
     int ok = lv == l;
     for (k = 0; k < ns; k++)                            /* (the tabs shown: at most TAB_SHOWN, round the one lit) */
@@ -12002,8 +12013,8 @@ static int lz_tab_lit(uint32_t l)
 }
 static uint32_t lz_tabs(void)                           /* how many tabs */
 {
-    const char *nm[8], *tab[8];
-    uint8_t cnt[8];
+    const char *nm[12], *tab[12];                 /* (as ui_draw.c draw_tabs: a chain's groups up to 12) */
+    uint8_t cnt[12];
     uint32_t lv, at;
     return tabs_now(nm, tab, cnt, &lv, &at);
 }
@@ -13754,7 +13765,8 @@ static int test_engine_order_099(void)
         for (k = 0; k < 8u; k++)
             ok &= preset_all_at_in(base + k, &q, ENGINE_PC_ORDER) == ENGI_WEST && q == k;
         ok &= preset_all_at_in(base + 8u, &q, ENGINE_PC_ORDER) == ENGI_DRUM && q == 0u && WEST_PC == 8u &&
-              str_eq(ENG_WEST.presets[0].name, "WIND") && str_eq(ENG_WEST.presets[7].name, "TAPE AIR");
+              str_eq(ENGINES[ENGI_WEST]->presets[0].name, "WIND") && str_eq(ENGINES[ENGI_WEST]->presets[7].name, "TAPE AIR");
+                                                        /* (JIANT BYTE: ENG_WEST deleted, its slot) */
     }
     for (i = 0; i < NELEM(PC); i++)
         ok &= str_eq(ENGINES[ENGINE_PC_ORDER[i]]->name, PC[i]);
