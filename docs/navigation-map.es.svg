@@ -525,7 +525,7 @@
 <rect x="46.0" y="596.0" width="89.5" height="40.0" rx="12" fill="#1C1A22" stroke="#5874FF" stroke-width="2"/>
 <rect x="50.0" y="600.0" width="81.5" height="32.0" rx="9" fill="none" stroke="#1A234C" stroke-width="1"/>
 <g transform="translate(61.00 603.75) scale(3.5)" fill="#F4F1EA"><use href="#p53"/><use href="#p45" x="6"/><use href="#p51" x="12"/></g>
-<text x="147.5" y="612.0" font-size="15" font-weight="500" fill="#A39D99">mantener: SEQ TOOLS</text>
+<text x="147.5" y="612.0" font-size="15" font-weight="500" fill="#A39D99">mantener: SEQ EDIT</text>
 <text x="147.5" y="631.0" font-size="15" font-weight="500" fill="#A39D99">+ SELECT: dados de secuencia</text>
 <rect x="46.0" y="676.0" width="162.0" height="30.0" rx="15" fill="#131218" stroke="#30408C" stroke-width="1.5"/>
 <g transform="translate(98.25 682.25) scale(2.5)" fill="#5874FF"><use href="#p53"/><use href="#p54" x="6"/><use href="#p45" x="12"/><use href="#p50" x="18"/></g>

@@ -115,7 +115,7 @@ glitch, y la ecuación, `t` y las máscaras en binario siempre a la vista.
 
 | De JIANT FM | Cómo entra la ecuación |
 |---|---|
-| Secuenciador de 64 pasos, piano roll y grilla de batería, componentes de paso, locks y automatización, copy/paste | cada paso puede bloquear variables (`a b c d`), saltos de `t` y la fórmula entera |
+| Secuenciador de 64 pasos, piano roll y grilla de batería, componentes de paso, locks y automatización, copy/paste; SEQ EDIT (de JIANT FM V10.8.52 .. V10.8.92: la selección por pista, una acción sobre ella, KNOB 4 que mueve al toque) | cada paso puede bloquear variables (`a b c d`), saltos de `t` y la fórmula entera |
 | EUCLID, MODES, MUTATE, PLAYHEADS, STRETCH, CHANCE, RATCH, MICRO, swing | la probabilidad, los golpes, el ratchet o el desplazamiento pueden salir de una fórmula (`"…"[s]`, `rnd`, `s%3`) |
 | ARP, escalas, acordes, SCENE | la escala cuantiza la salida de las fórmulas de nota (el extremo tonal) |
 | Canciones: 6 × 4 partes, escenas, SONG REC, TIMELINE, PARTS, CLIPS | cada parte puede cambiar fórmulas, modificadores, mezcla y caos |
