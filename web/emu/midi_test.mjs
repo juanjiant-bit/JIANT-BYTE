@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 // (the song's MIDI, after JIANT FM's) The offline render's MIDI (web/emu/stems.js with notes-api.h) in Node:
 //   node web/emu/midi_test.mjs build/emu/felucca.wasm
-// A device makes a piece (web_gen: TECHNO, FORM CLUB, a song with rows), its objects come out as a backup holds them, and
-// the song is rendered once (the MIX only) with its notes. Checks: every track's notes on its channel, each note-on with
-// its note-off, the note-ons on the sequencer's steps at the song's tempo (the eighth notes, which swing does not move,
-// within one I2S half), the first note where the music starts, each part's first note where its stem sounds; the sound
+// A device makes a piece ((v1.4.2) web_alien_write: ALIEN WRITE's SONG, a song with rows; was web_gen), its objects come
+// out as a backup holds them, and the song is rendered once (the MIX only) with its notes. Checks: every track's notes on
+// its channel, each note-on with its note-off, every note-on on a sequencer step at the song's tempo (within one I2S
+// half; swing's late odd steps, a ratchet's half step), some part playing in each of the rows' bars, the first note
+// where the music starts, each part's first note where its stem sounds; the sound
 // the same with and without the notes kept; the same notes twice; the MIDI files (SONG.mid type 1, a tempo track then
 // one per track; T<k>.mid type 0) parsed back to the same notes at the right ticks; the ZIP's entries; held notes ended
 // at the end, struck-again notes, stray note-offs.
@@ -63,13 +64,29 @@ check("every event on its track's channel (1..6), inside the render, in time ord
   }
   check(`each note-on with its note-off (${ons.length} pairs), none left sounding`, ok && open.size === 0);
 }
-{ /* the steps: eighth notes (swing moves only the sixteenths between them) from the first note at the song's tempo */
-  const first = ons[0].t, g = beat / 2;
-  const onGrid = ons.filter((e) => { const k = Math.round((e.t - first) / g); return Math.abs(e.t - first - k * g) <= 128; });
-  const bars = new Set(ons.filter((e) => e.track === ons[0].track).map((e) => Math.floor((e.t - first + 128) / (4 * beat))));
-  const songBars = Math.round((n - out.rate) / (4 * beat));
-  check(`the note-ons on the steps: ${onGrid.length} of ${ons.length} on the eighth notes within 128 samples; ` +
-        `T${ons[0].track} plays in ${bars.size} of ${songBars} bars`, onGrid.length >= ons.length / 2 && bars.size >= songBars * 0.75);
+{ /* (v1.4.2) the steps: ALIEN WRITE writes its notes on the steps (no MICRO), so every note-on is on one, from the first
+     note at the song's tempo, within one I2S half: an eighth note (an even step, which swing does not move), an odd step
+     (swing: up to 100 / 250 of a step late, seq_fit.c; one delay a track), or a ratchet's second hit (eng_alien.c's
+     glitch, alien_write.c glane_rat x2: the same note again half its step after one on a step). Was: half of them on the
+     eighths and the first track in 3/4 of the bars (GEN's kick); ALIEN's rows mute the roles the radio's arrangement has
+     out (al_layers: the intro's chords alone, the drop's chords out by DENSITY), so: some part in every bar */
+  const first = ons[0].t, g = beat / 4, tol = 128, kind = { eighth: 0, odd: 0, ratchet: 0, off: 0 }, swung = new Map(), onStep = new Set();
+  const offs8 = (e) => { const x = e.t - first, k = Math.round(x / (2 * g)); return { k, d: x - k * 2 * g }; };
+  for (const e of ons) {
+    const { d } = offs8(e), x = e.t - first - Math.floor((e.t - first + tol) / (2 * g)) * 2 * g;
+    if (Math.abs(d) <= tol) { kind.eighth++; onStep.add(e); continue; }
+    if (x >= g - tol && x <= g * 1.4 + tol) {            /* an odd step, swung or straight */
+      kind.odd++; onStep.add(e);
+      const w = swung.get(e.track) || []; w.push(x - g); swung.set(e.track, w); continue;
+    }
+    const prev = ons.find((o) => o.track === e.track && o.data[1] === e.data[1] && onStep.has(o) && e.t - o.t >= 0.3 * g - tol && e.t - o.t <= 0.7 * g + tol);
+    if (prev) kind.ratchet++; else { kind.off++; if (kind.off <= 3) console.log(`midi:   off the steps: T${e.track} note ${e.data[1]} at ${e.t} (${(e.t - first) / g} steps)`); }
+  }
+  const spread = [...swung.values()].map((w) => Math.max(...w) - Math.min(...w)), swingOk = spread.every((v) => v <= 2 * tol);
+  const songBars = Math.round((n - out.rate) / (4 * beat)), bars = new Set(ons.map((e) => Math.floor((e.t - first + tol) / (4 * beat))));
+  check(`the note-ons on the steps: ${ons.length - kind.off} of ${ons.length} (eighths ${kind.eighth}, odd steps ${kind.odd}, ` +
+        `ratchets ${kind.ratchet}) within ${tol} samples, one swing a track; some part plays in ${bars.size} of ${songBars} bars`,
+        kind.off === 0 && swingOk && kind.eighth >= ons.length / 4 && bars.size === songBars);
   const mix = unzipStore(out.zip).find((f) => f.name === "MIX.wav").data, dv = new DataView(mix.buffer, mix.byteOffset);
   let audible = -1;
   for (let i = 0; i < (mix.length - 44) / 4 && audible < 0; i++) if (Math.abs(dv.getInt16(44 + 4 * i, true)) > 64) audible = i;

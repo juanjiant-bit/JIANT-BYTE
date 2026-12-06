@@ -622,6 +622,7 @@ EXPORT uint32_t web_alien_write(uint32_t tr, uint32_t scope, uint32_t roles)
     aw.tr = (uint8_t)tr; aw.scope = (uint8_t)(scope ? AW_LOOP : AW_SONG);
     aw.roles = (uint8_t)(roles >= 3u && roles <= 5u ? roles : 5u); aw.into = 1;
     if (song.playing || chain_busy()) { fm1_irq_off(); seq_stop(); transport_req = 0; fm1_irq_on(); song_poll(); }
+    math_poll(); math_poll();                           /* (the station tuned now, as the main loop would: aw_src needs it) */
     return (uint32_t)aw_write();
 }
 #if FELUCCA_VIS

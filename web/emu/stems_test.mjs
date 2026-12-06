@@ -28,7 +28,7 @@ check("CRC-32 of \"123456789\" is 0xCBF43926 (zlib's)", crc32(new TextEncoder().
         zv.getUint16(end + 8, true) === 2 && zv.getUint32(0, true) === 0x04034B50 && zv.getUint32(zv.getUint32(end + 16, true), true) === 0x02014B50);
 }
 
-/* the piece: a device of its own, the generator's CLUB form (sections and rows) */
+/* the piece: a device of its own, ALIEN WRITE's SONG (sections and rows) (v1.4.2: was the generator's CLUB form) */
 async function pieceBackup() {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const ex = instance.exports, mem = ex.memory;
@@ -47,7 +47,7 @@ async function pieceBackup() {
 }
 
 const bk = await pieceBackup();
-check(`the generator's piece: the live music, the song index and sections (${bk.objects.length} objects, ${bk.rows} rows)`,
+check(`ALIEN WRITE's piece: the live music, the song index and sections (${bk.objects.length} objects, ${bk.rows} rows)`,
       bk.objects.some((o) => o.id === 0) && bk.objects.some((o) => o.id === 10) && bk.rows >= 2);
 
 { /* a fresh device from those objects: the live section as a two-bar loop, each part alone and whole */
@@ -56,8 +56,11 @@ check(`the generator's piece: the live music, the song index and sections (${bk.
   const out = await renderStems(bytes, bk, { mode: "loop", bars: 2, tail: 1 });
   const wavs = out.files.filter((f) => f.name.endsWith(".wav")), names = wavs.map((f) => f.name);   // (and the MIDI: midi_test.mjs)
   const mixLen = (out.files.find((f) => f.name === "MIX.wav").data.length - 44) / 4;
-  check(`loop: MIX and the sounding parts' stems (${names.join(" ")}), ${out.seconds.toFixed(2)} s`,
-        names.includes("MIX.wav") && names.length >= 2 && wavs.every((f) => (f.data.length - 44) / 4 === mixLen) && mixLen > 2 * 4 * 44100 / 2);
+  // (v1.4.2) two bars + the 1 s tail at the song's own tempo (was: > 4 s, two bars at 120 BPM or slower; ALIEN's songs
+  // take the station's tempo)
+  const loopWant = 2 * 4 * dev.ex.web_beat_samples() + 44100;
+  check(`loop: MIX and the sounding parts' stems (${names.join(" ")}), ${out.seconds.toFixed(2)} s (2 bars + tail ${(loopWant / 44100).toFixed(2)} s)`,
+        names.includes("MIX.wav") && names.length >= 2 && wavs.every((f) => (f.data.length - 44) / 4 === mixLen) && Math.abs(mixLen - loopWant) <= 128);
   check("loop: a ZIP of them", out.zip.length > out.files.reduce((n, f) => n + f.data.length, 0) && new DataView(out.zip.buffer).getUint32(0, true) === 0x04034B50);
   const d2 = await deviceFromBackup(bytes, bk), all = renderPass(d2, 63, { mode: "loop", bars: 1, tail: 0.2 });
   check("every part left out: silence", peak(all.l) === 0 && peak(all.r) === 0);

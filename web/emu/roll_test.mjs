@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 // (piano roll) roll-proto.js on the firmware itself (felucca.wasm's editor protocol, as the page's edport answers it):
 //   node web/emu/roll_test.mjs build/emu/felucca.wasm
-// A generated piece read whole (six parts, their LEN, the song's rows, the parts stored), a note added and its step read
+// (v1.4.2) A piece ALIEN WRITE wrote (SONG) read whole (six parts, their LEN, the song's rows, the parts stored), a note added and its step read
 // back byte for byte (the whole step: MICRO, LEN kept), a drum lane's hit toggled, LEN written, the part saved and loaded.
 import fs from "fs";
 import * as R from "./roll-proto.js";
@@ -14,7 +14,8 @@ const { instance } = await WebAssembly.instantiate(fs.readFileSync(process.argv[
 const ex = instance.exports;
 ex._initialize(); ex.web_nor_erase(); ex.web_seed(5); ex.web_boot();
 const run = (n) => { for (let k = 0; k < n; k += 128) ex.web_render(128); };
-run(97020); ex.web_gen(1, 42, 60, 2); run(8820);
+run(97020); ex.web_test_alien(); run(51200);
+const aw = ex.web_alien_write(0, 0, 5); run(20480);   // (v1.4.2) ALIEN WRITE (SONG) writes the piece: GEN retired
 const side = { request: async ([c, a]) => edServe(ex, [c, ...a]) };
 
 const T = await R.tracks(side);
@@ -22,11 +23,11 @@ check(`TRACK: ${T.tracks.length} parts, engines ${T.tracks.map((t) => t.engine).
 const all = [];
 for (let t = 0; t < 6; t++) { const n = await R.trackLen(side, t); all.push({ n, steps: await R.readTrack(side, t, 64) }); }
 const notes = all.map((a) => R.bars(a.steps, a.n).length), hits = all.map((a) => a.steps.filter((s) => s.hit).length);
-check(`the piece read: LEN ${all.map((a) => a.n).join(" ")}; notes ${notes.join(" ")}; drum steps ${hits.join(" ")}`, notes.some((n) => n > 0) && hits.some((n) => n > 0) && all.every((a) => a.steps.every((s) => s.whole)));
+check(`the piece read (ALIEN WRITE ${aw}): LEN ${all.map((a) => a.n).join(" ")}; notes ${notes.join(" ")}; drum steps ${hits.join(" ")}`, aw === 0 && notes.some((n) => n > 0) && hits.some((n) => n > 0) && all.every((a) => a.steps.every((s) => s.whole)));
 const song = await R.song(side), used = await R.parts(side);
 check(`SONG: ${song.rows.length} rows (${song.rows.map((r) => "ABCD"[r.section] + r.bars).join(" ")}); parts stored ${used.map(Number).join("")}`, song.rows.length > 0 && used[0]);
 
-const mel = all.findIndex((a, t) => T.tracks[t].engine !== R.ENG_DRUM);
+const mel = all.findIndex((a, t) => T.tracks[t].engine !== R.ENG_DRUM && notes[t] > 0);   // (v1.4.2) a written part (T1 the radio)
 const s = structuredClone(all[mel].steps[5]);
 s.time = 0; s.notes = [60, 64]; s.vel = 99; s.flags = 1; s.chance = 80; s.whole.micro = -8; s.whole.len = 6;
 const back = await R.writeStep(side, s), again = await R.readStep(side, mel, 5);

@@ -80,9 +80,10 @@ check("DELETE project 4", !L[3].used);
 
 const file = viaJSON(await B.exportItem(E, "project", 1));
 const name = PM.fileName(B, "project", 1, file.name);
-check(`DOWNLOAD: ${name}: "${file.format}" v${file.version}, firmware "${file.firmware}", gen ${file.gen ? "seed " + file.gen.seed + ", state " + (file.gen.state || []).length : "none"}`,
+// (v1.4.2) GEN retired: the file's gen key kept (Studio reads it), its state null (no generator state on BYTE any more)
+check(`DOWNLOAD: ${name}: "${file.format}" v${file.version}, firmware "${file.firmware}", gen ${file.gen ? "seed " + file.gen.seed + ", state " + JSON.stringify(file.gen.state) : "none"}`,
   name === "JIANT-BYTE-project-2-NIGHT_TWO.b1t3" && file.format === "jiant-b1t3" && file.version === 1 && /BYTE/.test(file.firmware) &&
-  file.gen && Array.isArray(file.gen.state) && file.web.pm.project === 1 && file.parts.length === 4);
+  "gen" in file && (file.gen === null || file.gen.state === null) && file.web.pm.project === 1 && file.parts.length === 4);
 let studioOk = false;
 try { const a = X.readBackup(file.backup); studioOk = a.objects.some((o) => o.id === 44 && o.size) && a.objects.some((o) => o.id === 10); } catch (_) {}
 check("JIANT Studio's import (readBackup(file.backup)) takes it: a complete backup with the project and the index", studioOk);
