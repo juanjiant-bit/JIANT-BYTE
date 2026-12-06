@@ -418,7 +418,7 @@ export function handTerms(text, eng) {
 const HAND = { build: (terms) => [{ d: terms[0].d, s: "mano" }], make: () => null, plain: () => "una fórmula escrita a mano (sin la historia de cada término).", win: () => 0 };
 
 export const ENGINES = { FUNC: ENG_FUNC, BYTE: ENG_BYTE, FLOAT: ENG_FLOAT, WAVE: ENG_WAVE, DRUM: ENG_DRUM };
-export const TABS = [["BYTE", "MATH", "BYTE"], ["FLOAT", "MATH", "FLOAT"], ["WAVE", "tabla", "WAVE"], ["DRUM", "pad", "DRUM-W"]];
+export const TABS = [["FUNC", "programa", "FUNC"], ["BYTE", "MATH", "BYTE"], ["FLOAT", "MATH", "FLOAT"], ["WAVE", "tabla", "WAVE"], ["DRUM", "pad", "DRUM-W"]];
 export const isHand = (s) => !!(s && s.hand);
 /* the engine's own functions for a snapshot (a hand-written one: one term, no drawings) */
 export const engOf = (s) => isHand(s) ? { ...ENGINES[s.eng], ...HAND } : ENGINES[s.eng];

@@ -76,39 +76,6 @@ footer { margin-top: 12px; font-size: 12px; }
 .stems button { padding: 4px 12px; background: #fff; color: #000; border: 0; cursor: pointer; }
 .stems button:disabled { opacity: .4; cursor: default; }
 .stems a { color: var(--fg); }
-/* (the bar, emu-bar.js) record, a song to stems / audio / MIDI, export: BYTE's thermal palette (violet, red, orange,
-   cream: the site's --heat), its cards outlined in it */
-.emubar { --heat: linear-gradient(90deg, #5b2bff, #b45cff 30%, #ff5a6a 62%, #ff9a2a 82%, #ffe9c2); --panel: #0b0912; --hfg: #f2f0f7;
-          --hdim: #9d94b8; --hacc: #b45cff; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; justify-content: center; margin: 16px auto 0; max-width: 60em; }
-.emubar .emusong { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
-.emubar .arrow { align-self: center; font-size: 20px; font-weight: 700; color: #ff9a2a; }
-.emubar .hb { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px;
-              align-items: center; align-content: center; padding: 6px 12px; min-height: 46px; min-width: 44px; white-space: nowrap; color: var(--hfg); border-radius: 6px;
-              border: 2px solid transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--heat) border-box; }
-.emubar .hb i { grid-row: 1 / 3; font-style: normal; font-size: 20px; background: var(--heat); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.emubar .hb b { font: 600 12px/1.1 "IBM Plex Mono", ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
-.emubar .hb small { font: 11px/1.2 "IBM Plex Mono", ui-monospace, Menlo, monospace; color: var(--hdim); }
-.emubar .hb:hover, .emubar .hb:focus-visible { background: linear-gradient(color-mix(in srgb, var(--hacc) 18%, var(--panel)), color-mix(in srgb, var(--hacc) 18%, var(--panel))) padding-box, var(--heat) border-box; }
-.emubar .hb:focus-visible, .emubar select:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
-.emubar .hb:disabled { opacity: .45; cursor: progress; }
-.emubar .hb.rec i { color: #ff5a6a; background: none; }
-.emubar .hb.rec.on { background: #ff5a6a; border-color: #ff5a6a; color: #000; }
-.emubar .hb.rec.on i, .emubar .hb.rec.on small { color: #000; }
-.emubar .hb.sel { grid-template-columns: auto; cursor: default; row-gap: 2px; }
-.emubar .hb.sel span { font: 10px "IBM Plex Mono", ui-monospace, Menlo, monospace; color: var(--hdim); letter-spacing: .12em; }
-.emubar select { background: #000; color: var(--hfg); border: 1px solid rgba(167, 123, 255, .4); border-radius: 4px; padding: 2px 4px; font: 13px "IBM Plex Mono", ui-monospace, Menlo, monospace; min-height: 26px; }
-.emubar .emustat { flex: 1 1 100%; margin: 0; min-height: 1.4em; text-align: center; color: var(--dim); font: 12px/1.5 "IBM Plex Mono", ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
-.emubar .emustat a { font-weight: 700; color: #ff9a2a; }
-/* a phone: one column, the song's three renders side by side under its choice */
-@media (max-width: 640px) {
-  .emubar { display: grid; grid-template-columns: 1fr; gap: 6px; }
-  .emubar .emusong { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .emubar .emusong .sel { grid-column: 1 / -1; grid-template-columns: auto 1fr; column-gap: 10px; }
-  .emubar .emusong .sel select { width: 100%; }
-  .emubar .arrow { display: none; }
-  .emubar .hb { padding: 6px 10px; min-height: 44px; justify-content: center; }
-  .emubar .hb b { font-size: 11px; }
-}
 footer nav a { margin: 0 6px; }
 footer small { font-size: 11px; opacity: .8; }
 </style>
@@ -159,25 +126,12 @@ footer small { font-size: 11px; opacity: .8; }
   <span><kbd>Shift</kbd>-click holds a button</span>
 </p>
 
-<div class="emubar" id="emubar"></div>
 <details class="stems" id="func-editor">
   <summary>FUNC · GENERADOR: fórmulas para FUNC, MATH, WAVE y DRUM-W</summary>
 </details>
 <details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
 <details class="stems" id="pm"><summary>Project manager</summary></details>
 <details class="stems" id="xfer-box"><summary>BYTE ⇄ emulator: backups, everything at once</summary></details>
-<details class="stems" id="extin">
-  <summary>EXT: AUDIO IN and SWARM</summary>
-  <p>A part on the EXT engine plays an outside signal. On the FM-1 that is its USB audio input (MENU &gt; USB IN+OUT from a
-    computer, or an audio interface on the USB host port); here, your microphone or line input, or a test signal.
-    SOURCE SWARM plays the Bluetooth devices around (MENU &gt; SYSTEM &gt; BLUETOOTH AIR); here, a simulated swarm.</p>
-  <div class="row">
-    <label>Audio in <select id="extmode"><option value="0">off</option><option value="1">microphone / line in</option><option value="2">test signal</option></select></label>
-    <label><input type="checkbox" id="extbt"> simulated Bluetooth swarm</label>
-    <label>nearest <input type="range" id="exthand" min="-1" max="100" value="-1" aria-label="the first device's closeness (-1: it drifts)"></label>
-  </div>
-  <p id="extstatus" hidden></p>
-</details>
 <details class="stems" id="stems">
   <summary>Stems: a backup's song or section as separate WAV tracks (ZIP)</summary>
   <p>Back up the FM-1 from the editor or the installer ("Back up": a <code>JIANT-backup-….json</code> file), then load it here.
@@ -196,10 +150,10 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.4 · <a href="build.json">9424aaa</a></small><br>
+  <small class="version">BYTE v1.2.1 · <a href="build.json">b0cf443</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
-    <a href="../webapp/editor/">Editor</a> · <a href="../webapp/wavetables/">Wavetables</a></nav>
+    <a href="../webapp/editor/">Editor</a></nav>
   <small>M-VAVE and FM-1 are trademarks of their respective owners. JIANT is not affiliated with or endorsed by them, nor with Hügelton Instruments.</small>
 </footer>
 </main>
@@ -564,34 +518,6 @@ try {
     } else { midiHeld = 0; midiBind(); }
   };
 } catch (_) {}
-/* (v1.3b5) JIANT Studio's wavetable converter (webapp/wavetables/, another page of this site, open beside this one) lists,
-   sends, reads, renames, moves and deletes this emulator's user wavetables as an FM-1's: its editor requests (101..106,
-   web/EDITOR_PROTOCOL.md) come over the channel "jiant-wt" and go to the firmware's own editor.c through a port into the
-   worklet ("edport", as the panels'); the reply goes back with the request's id. The tables live in the emulator's flash,
-   kept in this browser with the projects (worklet.js STORE_AREAS). { type: "who" } -> { type: "emulator", on } */
-try {
-  const wt = new BroadcastChannel("jiant-wt");
-  const wait = new Map();
-  let port = null, portOf = null, seq = 0;
-  const edport = () => {
-    if (port && portOf === node) return port;
-    const ch = new MessageChannel();
-    node.port.postMessage({ type: "edport", port: ch.port2 }, [ch.port2]);
-    port = ch.port1; portOf = node;
-    port.onmessage = (e) => { const m = e.data || {}, w = wait.get(m.seq); if (w) { wait.delete(m.seq); w(m); } };
-    port.start();
-    return port;
-  };
-  wt.onmessage = (e) => {
-    const m = e.data || {};
-    if (m.type === "who") { wt.postMessage({ type: "emulator", on: !!node }); return; }
-    if (m.type !== "req" || !Array.isArray(m.req)) return;
-    if (!node) { wt.postMessage({ type: "rep", id: m.id, error: "off" }); return; }
-    const s = ++seq;
-    wait.set(s, (r) => wt.postMessage({ type: "rep", id: m.id, reply: r.reply, error: r.error, version: r.version }));
-    edport().postMessage({ seq: s, req: m.req });
-  };
-} catch (_) {}
 async function midiOn() {
   if (!navigator.requestMIDIAccess) return;
   try {
@@ -728,12 +654,6 @@ const panels = [
   })),
 ];
 
-// ------------------------------------------------------------------ the bar (emu-bar.js): ● REC, a song to STEMS / AUDIO / MIDI,
-// EXPORTAR PROYECTO; attached once the emulator is on
-let bar = null;
-import("./emu-bar.js").then((m) => { bar = m.mountBar(document.getElementById("emubar"), window.jiantEmu); if (node) bar.attach(node); },
-                            (e) => console.warn("JIANT: the record / export bar did not load", e));
-
 // ------------------------------------------------------------------ switching on
 const status = document.getElementById("status");
 const say = (t) => { status.textContent = t; status.hidden = !t; };
@@ -746,8 +666,7 @@ async function switchOn() {
     const [wasm] = await Promise.all([
       fetch("felucca.wasm", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`felucca.wasm: ${r.status}`); return r.arrayBuffer(); }),
       ac.audioWorklet.addModule("worklet.js?v=" + Date.now())]);
-    node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });   /* (v1.3b7:
-                                                                   the input EXT's AUDIO IN, extInSet) */
+    node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     audio.ac = ac; audio.wasm = wasm.slice(0);                    // (func panel: the preview's own instance, later)
     /* (the owner: the emulator quiet at full volume next to the phone's other sound) the speakers' path only: +8 dB and a
      * limiter (the firmware's master peaks near -9 dBFS, as the device's DAC wants); the recording stream and stems as
@@ -797,7 +716,6 @@ async function switchOn() {
     syncKeys();
     send({ type: "visible", on: !document.hidden });
     panels.forEach((p) => p.attach());
-    bar?.attach(node);
     midiOn();
   } catch (err) {
     node = null;
@@ -807,36 +725,6 @@ async function switchOn() {
   }
 }
 document.getElementById("go").addEventListener("click", switchOn);
-/* (v1.3b7) EXT: AUDIO IN (the page's input into the worklet, or the firmware's test signal) and the simulated swarm */
-let extStream = null, extSrc = null;
-async function extInSet() {
-  const mode = +document.getElementById("extmode").value, st = document.getElementById("extstatus");
-  st.hidden = true;
-  if (!node || !audio.ac) { st.textContent = "Switch the emulator on first."; st.hidden = false; return; }
-  if (extSrc) { extSrc.disconnect(); extSrc = null; }
-  if (extStream) { extStream.getTracks().forEach((t) => t.stop()); extStream = null; }
-  if (mode === 1) {
-    try {
-      extStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
-      extSrc = audio.ac.createMediaStreamSource(extStream);
-      extSrc.connect(node);
-    } catch (err) {
-      st.textContent = "No audio input: " + (err && err.message || err) + ". The test signal still works.";
-      st.hidden = false;
-      document.getElementById("extmode").value = "0";
-      send({ type: "audio-in", mode: 0 });
-      return;
-    }
-  }
-  send({ type: "audio-in", mode });
-}
-function extBtSet() {
-  const on = document.getElementById("extbt").checked, h = +document.getElementById("exthand").value;
-  send({ type: "bt-sim", on, seed: 1, hand: h < 0 ? -1 : Math.round(h * 327.67) });
-}
-document.getElementById("extmode").addEventListener("change", extInSet);
-document.getElementById("extbt").addEventListener("change", extBtSet);
-document.getElementById("exthand").addEventListener("input", extBtSet);
 document.addEventListener("visibilitychange", () => send({ type: "visible", on: !document.hidden }));
 </script>
 </body>
