@@ -121,19 +121,3 @@ static void og_node(int32_t cx, int32_t cy, int32_t r, uint16_t c)
                 og_plot(x0 + i, y0 + j, c, 128 - d * 128 / r);
         }
 }
-
-/* a shape from assets/ui-shapes (tools/gen_ui_shapes.py: build/gen/ui_shapes.h) */
-typedef struct {
-    uint8_t nseg, mirror;
-    const int8_t *a, *b;
-} og_shape_t;
-#include "ui_shapes.h"
-#define og_mix ux_mix
-/* a plate (og_ill's bytes) alive: glow[k] (-256..256, 0 none) takes role k toward white (+) or into the surface (-);
- * lit[i] (0..256) lights the i-th dot of role dot_role (a hit, a voice: its own size up to 2 px more); sway (Q4 px)
- * bends every point sideways by its height, a wave of 64 units at phase ph (16 bits a turn); u Q4 per unit */
-
-/* an illustration (assets/ui-shapes, an SVG without ids: tools/gen_ui_shapes.py) at (cx, cy) (Q4), u Q4 per unit;
- * col[k] the colour of role k (tools/gen_ui_shapes.py colour_class: 0 cream, 1 red, 2 teal, 3 cyan, 4 green, 5 yellow,
- * 6 orange, 7 blue / purple); parts are polylines (kind 2), dots (1) or cubic outlines (0); glow[k] (0..256) lights role k: its lines toward
- * cream, its dots a pixel larger (a hit, a value: the caller's) */

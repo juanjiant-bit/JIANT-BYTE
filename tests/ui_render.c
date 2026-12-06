@@ -162,13 +162,10 @@ static void ual_flush(void)                      /* a canvas blitted or begun: d
     ual_lost += ual_n;
     ual_n = 0;
 }
-static int32_t icon_cell(uint32_t *size, uint32_t id);
-static void hk_icon(int32_t x, int32_t y, uint32_t size, uint32_t id);   /* (after the icons: their cells' nibbles) */
 #define GFX_HOOK_ALIGN(x0, y0, x1, y1, mode, tag) (cv_band ? (void)0 : hk_align(x0, (y0) + cv_oy, x1, (y1) + cv_oy, mode, tag))
 #define AL_CAPC(f) (glyph_at((f), 'H') < 0 ? '0' : 'H')   /* (V, the figures' face: a figure) */
 #define GFX_HOOK_PEN(y, f) (ual_n && !cv_band ? (ual_cy0 = (y) + cv_oy + ag((f), glyph((f), AL_CAPC(f))).by - (f)->rise, ual_cy1 = ual_cy0 + ag((f), glyph((f), AL_CAPC(f))).bh) : 0)
 #define GFX_HOOK_ITEM(x0, y0, x1, y1) (cv_band ? (void)0 : ual_item(x0, (y0) + cv_oy, x1, (y1) + cv_oy, 1, "cushion"))
-#define GFX_HOOK_ICON(x, y, size, id) (cv_band ? (void)0 : hk_icon(x, (y) + cv_oy, size, id))
 static char splash_seen[96];                    /* the splash scene: its texts as drawn, '|' between (draw) */
 static uint8_t in_splash;
 static void hk_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s, uint32_t flags)
@@ -259,47 +256,6 @@ static void lg_hook(const char *s, int why)
         for (i = 0; i < *n && strcmp(l[i], s); i++) ;
         if (i == *n && *n < 16u) snprintf(l[(*n)++], 12, "%s", s);
     }
-}
-
-/* an icon drawn: its ink, read from its cell's nibbles here (not icons.c icon_ink's table: measured, not trusted) */
-/* n alpha values of a cell from its bit stream (the canonical Huffman code AI_HC, as gen_aa_font.py huff_unpack:
- * decoded here bit by bit, not by gfx.c's table) */
-static void icon_unpack(const uint8_t *d, uint8_t *out, uint32_t n)
-{
-    uint32_t k = 0, pos = 0;
-    while (k < n) {
-        uint32_t code = 0, first = 0, idx = 0, len, s, r;
-        for (len = 0; len < 15u; len++) {
-            code |= (d[pos >> 3] >> (7u - (pos & 7u))) & 1u;
-            pos++;
-            if (code - first < AI_HC[len]) break;
-            idx += AI_HC[len];
-            first = (first + AI_HC[len]) << 1;
-            code <<= 1;
-        }
-        s = AI_HC[15u + idx + code - first];
-        for (r = 0; r <= s >> 4 && k < n; r++) out[k++] = (uint8_t)(s & 15u);
-    }
-}
-static void hk_icon(int32_t x, int32_t y, uint32_t size, uint32_t id)
-{
-    int32_t k, x0 = 99, y0 = 99, x1 = -1, y1 = -1;
-    uint32_t i;
-    const uint8_t *c;
-    uint8_t cell[24 * 24];
-    if (!ual_n || (k = icon_cell(&size, id)) < 0) return;
-    c = size == 24u ? AI24_DATA + AI24_OFF[k] : size == 16u ? AI16_DATA + AI16_OFF[k] : AI12_DATA + AI12_OFF[k];
-    icon_unpack(c, cell, size * size);
-    for (i = 0; i < size * size; i++)
-        if (cell[i]) {
-            int32_t px = (int32_t)(i % size), py = (int32_t)(i / size);
-            if (px < x0) x0 = px;
-            if (px + 1 > x1) x1 = px + 1;
-            if (py < y0) y0 = py;
-            if (py + 1 > y1) y1 = py + 1;
-        }
-    if (cv_flip) { int32_t t = x0; x0 = (int32_t)size - x1; x1 = (int32_t)size - t; }   /* (mirrored: the metronome) */
-    ual_item(x + x0, y + y0, x + x1, y + y1, 1, "icon");
 }
 
 /* (0.9.6) the FM6 colony lint: each operator's bicho (its centre, its largest radius, Q4 px) as drawn; at the sixth the
@@ -2096,7 +2052,7 @@ static void align_sweeps(void)
         for (k = 0; k < NTRK; k++)
             for (i = 0; i < 3u; i++) {
                 cv_begin(40, 40, T_SURF);
-                cv_icon_on(4, 4, i == 0u ? 12u : i == 1u ? 16u : 24u, trk_icon(k, 1), T_ACCENT, T_SURF);
+                cv_trk(4, 4, i == 0u ? 12u : i == 1u ? 16u : 24u, k, T_ACCENT, T_SURF);   /* (icons.c's cushion) */
             }
         cur_name = st ? "sweep LINE: card icons" : "sweep FLAT: card icons";
         for (i = 0; i < ICON_COUNT; i++) {
