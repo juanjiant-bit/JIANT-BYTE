@@ -1186,11 +1186,16 @@ def audio_map(syms, dis):
 # voice.c comb_buf (eng_alien.c al_gen_t, eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
 # proj_scratch (gq_work_t), params.c fx_gt (fx.c reads both as one word). Each must be 4-aligned in the device's link (check)
 PUNNED = ("dc_hash", "comb_buf", "drum_kit", "proj_scratch", "fx_gt")
-# (v1.4.2) RAM arrays of 8- or 16-bit elements (or structs of them) in .bss/.data/.lowbuf that sit 2 mod 4: reviewed,
-# nothing casts them to a wider type (their elements, or memcpy). A local static named name.N in the link: its name. wt_x:
-# the compiler splits that struct into one global per field (wt_x.0 ..), and wt_x.8 is its flag, read as a byte
+# (v1.4.2) RAM arrays of 8- or 16-bit elements (or structs of them) in .bss/.data/.lowbuf/.eu_keep that sit 2 mod 4:
+# reviewed, nothing casts them to a wider type (their elements, or memcpy). A local static named name.N in the link: its
+# name. wt_x.8: the compiler splits wt_x (wt_store.c) into one global per field (wt_x.0 ..), and wt_x.8, the one at 2 mod
+# 4, is only read and written as a byte (b[..]); the entry names that field alone, so another wt_x field misaligned stops
+# the build. .eu_keep (app.ld, RAMTEXT's room): clay_km (clay.c, int16_t[NTRK]: MOD's knob, read as its elements and
+# through the int16_t edit pointer), clay_nn (eng_form.c, uint8_t[NTRK]), eu_bk (ui_euclid.c, eu_bk_t: an int16_t and
+# step_t's bytes, memcpy only)
 NARROW_OK = {"apply_preset.m", "bpc", "dnz_v", "dx_pcur", "dx_snd", "form_scope", "gsr", "kx_amt", "kx_ph", "ly_card",
-             "mac_id", "math_fade", "math_seen", "pst_cur", "snd_at", "uh_cfg", "vd_cap", "wt_x"}
+             "mac_id", "math_fade", "math_seen", "pst_cur", "snd_at", "uh_cfg", "vd_cap", "wt_x.8",
+             "clay_km", "clay_nn", "eu_bk"}
 
 
 def check(img, syms, dis, rt):
@@ -1223,20 +1228,35 @@ def check(img, syms, dis, rt):
     else:
         notes.append("type-punned RAM arrays 4-aligned: " + " ".join(PUNNED))
     # .. and every RAM object whose size is a multiple of 4 must be 4-aligned, every pool object of 2 bytes or more too
-    # (its source says aligned(4)), but those of 8- or 16-bit elements that nothing reads as wider (NARROW_OK: each
-    # reviewed, read and written only as its elements or by memcpy): a new one misaligned stops the build until it is
-    # aligned or reviewed into the list
+    # (its source says aligned(4)), every .eu_keep object of 4 bytes or more (RAMTEXT's room, app.ld: nothing in the
+    # sources aligns them, the linker packs them by their elements), but those of 8- or 16-bit elements that nothing
+    # reads as wider (NARROW_OK: each reviewed, read and written only as its elements or by memcpy; an entry with a
+    # field's number, name.N, that field alone): a new one misaligned stops the build until it is aligned or reviewed
+    # into the list
     odd = []
-    for m in re.finditer(r"^([0-9a-f]{8}) .{7} (\.pool\S*|\.bss\S*|\.data\S*|\.noinit|\.lowbuf)\s+([0-9a-f]{8}) (\S+)$", syms, re.M):
-        a, sz, name = int(m.group(1), 16), int(m.group(3), 16), m.group(4)
-        pool = m.group(2).startswith(".pool")             # every pool object is aligned(4) in its source (v1.4.2)
-        if a % 4 and (sz >= 2 if pool else sz >= 4 and sz % 4 == 0) and re.sub(r"\.\d+$", "", name) not in NARROW_OK:
-            odd.append(f"{name} ({m.group(2)} {m.group(1)}, {sz} B)")
+    for m in re.finditer(r"^([0-9a-f]{8}) .{7} (\.pool\S*|\.bss\S*|\.data\S*|\.noinit|\.lowbuf|\.eu_keep)\s+([0-9a-f]{8}) (\S+)$",
+                         syms, re.M):
+        a, sz, name, sec = int(m.group(1), 16), int(m.group(3), 16), m.group(4), m.group(2)
+        pool = sec.startswith(".pool")                    # every pool object is aligned(4) in its source (v1.4.2)
+        big = sz >= 2 if pool else sz >= 4 if sec == ".eu_keep" else sz >= 4 and sz % 4 == 0
+        if a % 4 and big and name not in NARROW_OK and re.sub(r"\.\d+$", "", name) not in NARROW_OK:
+            odd.append(f"{name} ({sec} {m.group(1)}, {sz} B)")
     if odd:
         errors.append("RAM objects of a multiple of 4 bytes not 4-aligned and not reviewed (tools/build.py NARROW_OK): "
                       + ", ".join(odd[:12]) + (" ..." if len(odd) > 12 else ""))
     else:
-        notes.append("RAM objects of a multiple of 4 bytes and pool objects: 4-aligned, or narrow and reviewed (NARROW_OK)")
+        notes.append("RAM objects of a multiple of 4 bytes, pool and .eu_keep objects: 4-aligned, or narrow and reviewed "
+                     "(NARROW_OK)")
+    # (v1.4.2) .. and the code itself: every 16- and 32-bit access whose base may hold a constant address (a symbol + an
+    # offset or a known index, tools/misalign_scan.py) on its width's alignment (the audit's scan: v1.4's dc_hash showed
+    # as 73 such accesses)
+    import misalign_scan
+    mis = misalign_scan.scan(dis, syms)
+    if mis:
+        errors.append(f"misaligned word accesses with a constant base (tools/misalign_scan.py): {len(mis)}: "
+                      + "; ".join(mis[:6]) + (" ..." if len(mis) > 6 else ""))
+    else:
+        notes.append("misaligned word accesses with a constant base (tools/misalign_scan.py): 0")
     m = re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M)
     if not m or int(m.group(1), 16) != APP_XIP:
         errors.append(f"_start is not at {APP_XIP:#x}")
