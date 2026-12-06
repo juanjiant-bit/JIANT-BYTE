@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The FM-1 in its chip's boot mode, WL80UBOOT: USB 4C4A:8057 (JieLi mask ROM UBOOT1.00). -->
+<resources>
+    <usb-device vendor-id="19530" product-id="32855" />
+</resources>

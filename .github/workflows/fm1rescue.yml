@@ -1,0 +1,33 @@
+# FM-1 Rescue (android/fm1rescue): host tests against the simulated FM-1, then the debug APK as an artifact.
+name: fm1rescue
+on:
+  push:
+    branches: [rescue-apk]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: juanjiant-bit/JIANT
+          path: jiant-fm
+          sparse-checkout: rescue/firmware
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Simulator tests (protocol vs JIANT FM's RP2040 code, V15/V16 x BYTE/FM, downloads)
+        run: TMPDIR=$RUNNER_TEMP android/fm1rescue/test/run.sh "$GITHUB_WORKSPACE/jiant-fm"
+      - name: assembleDebug
+        run: gradle -p android/fm1rescue assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fm1-rescue-apk
+          path: android/fm1rescue/app/build/outputs/apk/debug/app-debug.apk

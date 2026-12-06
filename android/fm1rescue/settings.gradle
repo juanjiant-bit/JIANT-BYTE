@@ -1,0 +1,9 @@
+// FM-1 Rescue for Android (README.md)
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "fm1-rescue"
+include ":app"
