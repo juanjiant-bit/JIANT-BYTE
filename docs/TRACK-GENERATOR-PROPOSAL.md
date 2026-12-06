@@ -2,7 +2,7 @@
 
 Implemented in `V10.6c-gen`, after the DRUM/VOICE beta. ADD only, without a sampler. Public releases and the preceding beta packages stay available unchanged.
 
-Open the last page of a track's **SEQ → GENERATE** chain. K1 selects GENRE (including RANDOM and EXPLORE), K2 SEED, K3 ROLE on tonal tracks (BASS, CHORDS, LEAD, ARP) or COMPLEX on DRUM-X, and K4 ENERGY. **OCT+ / MAKE** replaces the selected track's phrase. The existing **GLO + G4 UNDO** restores the previous patterns. The page previews the existing drum grid or piano roll. INPUT has no GENERATE page.
+Open the last page of a track's **SEQ → GENERATE** chain. K1 selects GENRE (including RANDOM), K2 SEED, K3 ROLE on tonal tracks (BASS, CHORDS, LEAD, ARP) or COMPLEX on DRUM-X, and K4 ENERGY. **OCT+ / MAKE** replaces the selected track's phrase. The existing **GLO + G4 UNDO** restores the previous patterns. The page previews the existing drum grid or piano roll. INPUT has no GENERATE page.
 
 For example: select DRUM-X, DNB and MAKE; select a tonal track, DNB, BASS and MAKE; play the other tracks yourself. A fixed seed and settings reproduce the same phrase; change SEED to obtain another variation. The role changes the notes, not the selected engine or sound. CHORDS generates up to four notes; choose a polyphonic patch when you want to hear them together.
 

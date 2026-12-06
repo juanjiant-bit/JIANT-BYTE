@@ -622,22 +622,18 @@ window.jiantEmu = {
     tapListeners.add(f);
     if (tapListeners.size === 1) node.port.postMessage({ type: "tap", on: true });
     return () => { tapListeners.delete(f); if (!tapListeners.size && node) node.port.postMessage({ type: "tap", on: false }); };
-  },  /* (studio) the RADIO page: gen(cmd, arg, genres) -> a promise of { info: { radio, genre (-1 EXPLORE, -2 RANDOM),
-     seed, mood, energy, form (0 LOOP 1 PARTS 2 SONG 3 MY LOOP), n (the piece's number), playing }, genres: [names] when
-     asked }. cmd (felucca_web.c web_gen_cmd): 0 RADIO arg, 1 the next piece, 2 GENRE arg, 3 MOOD arg, 4 PLAY 1 / STOP 0;
-     (v1.1b2) 5 track arg & 15 made again (arg >> 4 its salt, 0 a new one: info.salt), 6 section arg & 15 made again
-     (0 A: the whole piece); null: the state alone. Every reply has state: the generator's whole state (19 numbers,
-     felucca_web.c web_gen_state; v1.1b4: 44, the 19 then the regenerations since the piece, [19] their count (-1 past
-     8), a triple each: kind 5 / 6, index, salt); opt.state (the 19 or the 44) sets it first, opt.regen the piece made
-     again from it, its regenerations replayed in order (rc 0, 1 refused, 2 made without them: the log was full);
-     (v1.1b5) cmd 10 RESOUND with seed arg (0..9999; rc 0 done, 1 nothing to resound, 2 a part not packed), 11 its undo
-     (rc 0, 1 nothing to undo); every reply has resound (the build has it) and rs (the last RESOUND's seed, null none) */
+  },  /* (studio) the generator: gen(cmd, arg, genres) -> a promise of { info: { genre (-2 RANDOM), seed, energy, form
+     (0 LOOP 1 PARTS 2 SONG 3 MY LOOP), playing, salt }, genres: [names] when asked }. cmd (felucca_web.c web_gen_cmd):
+     1 the next piece, 2 GENRE arg, 4 PLAY 1 / STOP 0; (v1.1b2) 5 track arg & 15 made again (arg >> 4 its salt, 0 a new
+     one: info.salt), 6 section arg & 15 made again (0 A: the whole piece); null: the info alone. (v1.1b5) cmd 10
+     RESOUND with seed arg (0..9999; rc 0 done, 1 nothing to resound, 2 a part not packed), 11 its undo (rc 0, 1 nothing
+     to undo); every reply has resound (the build has it) and rs (the last RESOUND's seed, null none); state null (the
+     generator's whole state retired with RADIO, MOOD and EXPLORE) */
   gen: (cmd, arg, genres, opt) => new Promise((res, rej) => {
     if (!node) { rej(new Error("emulator off")); return; }
     const id = ++genId;
     genWait.set(id, { res, rej });
-    node.port.postMessage({ type: "gen", id, cmd: typeof cmd === "number" ? cmd : null, arg: arg | 0, genres: !!genres,
-      state: opt && opt.state, regen: !!(opt && opt.regen) });
+    node.port.postMessage({ type: "gen", id, cmd: typeof cmd === "number" ? cmd : null, arg: arg | 0, genres: !!genres });
   }),
   /* (visgen) JIANT Studio's VIS (docs/VISGEN.md): a promise of { seed, recipe, genre (27 none), energy, engines (mask),
      section (0..3), palette (K3: 0 AUTO), mix, deform, react, levels [T1..T6 0..127], hits (bits KICK SNARE HAT PERC

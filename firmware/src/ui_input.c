@@ -2708,7 +2708,6 @@ static void ui_input(void)
     ui_input_frame();
     clay_card_poll();                                   /* (BYTE) DRONE CLAY's key cards */
     eu_tick();                                          /* (V10.16) EUCLID's MUTATE, on the bar */
-    gen_tick();                                         /* (GEN 4) RADIO: the next piece, on the bar */
     hm_load();                                          /* (BYTE) SCL > HARMONY's progression, for the audio side */
     scale_link();                                       /* (JIANT 0.4) one scale for every melodic track (after the
                                                          * frame's edits) */
@@ -3085,7 +3084,7 @@ static void ui_input_frame(void)
             } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS: everything as at power-on; */
                 if (!project_clear()) {                 /* (V10.7.22) CLEAR PROJECT, stopped (project.c) */
                     hints_reset();                      /* (0.9.5) the teaching hints start over */
-                    gp.genre = GEN_EXPLORE;             /* (0.8.6) GEN's GENRE as at power-on: EXPLORE */
+                    gp.genre = 0;                       /* GEN's GENRE as at power-on: RANDOM */
                 }
             } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
                 if (!chain_busy()) {

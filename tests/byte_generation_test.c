@@ -32,8 +32,8 @@ int main(void)
     int bad = 0, life_off = 1, native = 1, reproducible = 1, varied = 1, bounded = 1, tonal = 1;
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-    for (uint32_t g = 0; g <= NGENRE + 1u; g++) {
-        uint32_t genre = g > NGENRE ? GEN_EXPLORE : g;
+    for (uint32_t g = 0; g <= NGENRE; g++) {
+        uint32_t genre = g;
         uint32_t previous = 0;
         for (uint32_t seed = 1; seed <= 3u; seed++) {
             make_byte_song(genre, seed * 37u, 0);

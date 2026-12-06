@@ -188,7 +188,7 @@ Si tu FM-1 tiene otro firmware custom (Felucca, Skiff, baudgirl…), volvé prim
 ### Tu primer tema (5 minutos)
 
 1. Mantené **HOME** y girá **SELECT**: se abre el **generador** (GEN 1). Elegí un género con **KNOB 1**, o dejalo en
-   **EXPLORE**, y apretá **OCT+**. Sale una idea de tema completa: motores, sonidos, partes, escala, tempo y efectos.
+   **RANDOM**, y apretá **OCT+**. Sale una idea de tema completa: motores, sonidos, partes, escala, tempo y efectos.
    Apretá **PLAY**.
 2. ¿No te convence? **OCT+** otra vez: semilla nueva, pieza nueva. Si querés volver a lo de antes: mantené **GLO** y
    apretá **G4** (UNDO).
@@ -1003,7 +1003,7 @@ Hay dos generadores: **GEN**, que arma un tema entero, y **TRACK GEN**, que escr
 ### GEN: un tema entero (HOME › GEN)
 
 Mantené **HOME** y girá **SELECT** desde cualquier página, o tocá **HOME** hasta llegar a **GEN** (el último grupo de
-HOME). Son cuatro páginas: **SELECT** pasa de una a otra, **KNOB 1–4** fijan los valores, **OCT+** arma la pieza y
+HOME). Son tres páginas: **SELECT** pasa de una a otra, **KNOB 1–4** fijan los valores, **OCT+** arma la pieza y
 **OCT−** vuelve a MACROS (la pieza queda). **PLAY** arranca y para sin salir.
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
@@ -1011,10 +1011,8 @@ HOME). Son cuatro páginas: **SELECT** pasa de una a otra, **KNOB 1–4** fijan 
 | **GEN 1** | **GENRE** | **SEED** 0000–9999 | **ENERGY** 0–100 % | **FORM**: LOOP, PARTS, SONG, MY LOOP |
 | **GEN 2** | **DRUMS** | **BASS** | **CHORDS** | **ARP** |
 | **GEN 3** | **LEAD** | **COMPLEX** 0–100 % | **SWING** AUTO o 0–100 % | **HUMAN** 0–100 % |
-| **GEN 4** | — | — | **RADIO** OFF / ON | **MOOD** CALM … MID … DANCE |
 
-- **GENRE**: **EXPLORE** (ningún género, todas las reglas rotas; así arranca al encender), **RANDOM** (a veces un mutante
-  de dos géneros) o uno de: MINIMAL TECHNO, HARD TECHNO, HARD BASS, HOUSE, DEEP HOUSE, TECH HOUSE, TRIBAL, CUMBIA,
+- **GENRE**: **RANDOM** (así arranca al encender; a veces un mutante de dos géneros) o uno de: MINIMAL TECHNO, HARD TECHNO, HARD BASS, HOUSE, DEEP HOUSE, TECH HOUSE, TRIBAL, CUMBIA,
   REGGAETON, DEMBOW, ELECTRO, BREAKBEAT, DRUM & BASS, IDM GLITCH, EBM, FUGA, TECHNO ROCK, PHONK, BAILE FUNK, HIP HOP. El
   género queda elegido entre visitas. (v1.2b1: IDM AMBIENT, IDM WEIRD, KRAUT, NEO CLASSIC, ELECTRO METAL, DREAM POP y JAZZ
   salieron para hacer lugar; RANDOM sortea como antes y donde caía uno de ellos toma el siguiente; el bajo ácido de
@@ -1024,12 +1022,8 @@ HOME). Son cuatro páginas: **SELECT** pasa de una a otra, **KNOB 1–4** fijan 
 - **FORM**: **LOOP** (un loop), **PARTS** (partes A B A C en ARRANGE), **SONG** (un tema con plan: intro, build, drop,
   break, outro) o **MY LOOP** (ver abajo). En todos los géneros las secciones se mueven: cada fila con sus macros, y
   una sección que vuelve trae variaciones.
-- **MOOD** (GEN 4): **MID** es el generador de siempre. Hacia **CALM** las piezas son más cortas y suaves (ataques y
-  releases largos, acordes sostenidos, más reverb y delay, una batería baja y oscura); hacia **DANCE** hay batería en
-  todas las piezas, el bombo en el tiempo y el kit más arriba. Con EXPLORE y RANDOM, MOOD también lleva el tempo.
-- **RADIO** (GEN 4): cuando termina una pieza (la última fila de un tema, o 16 compases de un loop), arranca la
-  siguiente, como la haría OCT+. Solo con un borrador de GEN (una pieza guardada se queda), nunca con MY LOOP; OCT+ una
-  vez para empezar. Un STOP en el último compás para. RADIO y MOOD no se guardan (al encender: OFF, MID).
+- **EXPLORE**, **MOOD** y **RADIO** (GEN 4) salieron: la radio generativa ahora es **ALIEN** (ver
+  [ALIEN](#42-alien-la-radio-generativa)). Un ajuste viejo que pedía EXPLORE toma RANDOM.
 
 **Es determinista.** Los mismos ajustes dan siempre la misma pieza. **OCT+ sin tocar nada tira una semilla nueva**;
 girá una perilla y apretá OCT+ y tenés la misma pieza con esa sola cosa cambiada: cada parte saca sus números de su
@@ -1968,8 +1962,8 @@ instalar BYTE, usá el editor de JIANT FM.
 ### JIANT Studio — <https://juanjiant-bit.github.io/JIANT/studio/>
 
 Todo en una página, para JIANT BYTE y JIANT FM, desde una computadora o un teléfono Android: instalar, editar el FM-1 o
-el emulador, ver la **pantalla** del FM-1 en grande (el espejo de pantalla, con una guía de la página que muestra), la
-página **RADIO** (las piezas del generador una detrás de otra, por género y MOOD), tocar el emulador con un teclado MIDI,
+el emulador, ver la **pantalla** del FM-1 en grande (el espejo de pantalla, con una guía de la página que muestra), tocar
+el emulador con un teclado MIDI,
 grabar el master o los stems en WAV y lo que tocás en MIDI. Habla con el FM-1 por el protocolo del editor
 ([web/EDITOR_PROTOCOL.md](../web/EDITOR_PROTOCOL.md)).
 

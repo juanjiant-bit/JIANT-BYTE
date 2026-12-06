@@ -27,8 +27,8 @@ NBLK = int(os.environ.get("CL_NBLK", "16"))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAMDATA = {"SINE_Q", "ENGINES", "ENG_LIVE", "MOT_24", "LOFI_FDCY", "DIV_DEN", "DLY_REV_SET", "TRACK_FOLLOW", "PF_BK", "ID", "U"}
 HOSTMAP = {"mix_part": "mix_part_m0", "mix_part_m": "mix_part_m0", "fx_run": "fx_run0", "events_block": "mix_block"}
-NAMES = {"101": "GEN s123 + CLOUD, delay, chorus", "102": "GEN EXPLORE s7 DANCE", "103": "GEN genre 7 s42",
-         "104": "GEN HIP HOP s2024 DANCE", "105": "GEN EXPLORE s999", "0f": "the owner's project, 4 parts",
+NAMES = {"101": "GEN s125 + CLOUD, delay, chorus", "102": "GEN RANDOM s7", "103": "GEN genre 7 s42",
+         "104": "GEN HIP HOP s2024", "105": "GEN RANDOM s999", "0f": "the owner's project, 4 parts",
          "200": "  its parts idle", "300": "  its parts asleep",
          "1101": "  101 with HOME > VIS on the screen"}
 

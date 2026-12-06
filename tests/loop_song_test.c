@@ -290,10 +290,10 @@ int main(void)
                                          "a power riff without a third (distorted): E MINOR, not major",
                                          "a dark techno loop (one note, a m7 stab): A MINOR"};
         static const int16_t ROOT[3] = {4, 4, 9}, SC[3] = {SC_PHRY, SC_MIN, SC_MIN};
-        static const unsigned GN[4] = {9, 3, 2, GEN_EXPLORE};   /* REGGAETON HARD BASS HARD TECHNO EXPLORE */
+        static const unsigned GN[3] = {9, 3, 2};        /* REGGAETON HARD BASS HARD TECHNO */
         for (r = 0; r < 3u; r++) {
-            uint32_t key = 1, fit = 1, nmj = 0, nal = 0, hs[16], hr[16], g;
-            for (g = 0; g < 4u; g++)
+            uint32_t key = 1, fit = 1, nmj = 0, nal = 0, hs[12], hr[12], g;
+            for (g = 0; g < 3u; g++)
                 for (k = 0; k < 4u; k++) {
                     uint32_t i = g * 4u + k;
                     lt_dark((int)r); lt_keep();
@@ -302,26 +302,21 @@ int main(void)
                     fit &= lt_fits(&nmj, &nal, &hs[i]);
                     hr[i] = lt_rows() ^ lt_song();
                 }
-            printf("  %s: root %d scale %d, %d drop progressions and %d songs of 16, %u%% of the drops' chords major\n",
-                   W[r], gs.root, gs.scale, lt_distinct(hs, 16), lt_distinct(hr, 16), nal ? nmj * 100u / nal : 0u);
+            printf("  %s: root %d scale %d, %d drop progressions and %d songs of 12, %u%% of the drops' chords major\n",
+                   W[r], gs.root, gs.scale, lt_distinct(hs, 12), lt_distinct(hr, 12), nal ? nmj * 100u / nal : 0u);
             bad += check(W[r], key);
             bad += check("  every drop chord holds the loop's notes; many progressions, every song another; mostly not major",
-                         fit && lt_distinct(hs, 16) >= (r == 2u ? 3 : 5) && lt_distinct(hr, 16) == 16 && nmj * 100u <= nal * 35u);
+                         fit && lt_distinct(hs, 12) >= (r == 2u ? 3 : 5) && lt_distinct(hr, 12) == 12 && nmj * 100u <= nal * 35u);
         }
     }
     {   /* (MY LOOP 2: "the genre does nothing") the genre's DNA in the verse: its drums on the loop's kit, another for
-         * another genre; its progression; EXPLORE a genre a seed (near the loop's tempo) */
-        uint32_t dA, dR, dH, gi[8], nv = 0;
+         * another genre; its progression */
+        uint32_t dA, dR, dH, nv = 0;
         lt_dark(0); lt_keep(); lt_go(9, 77); dA = lt_drums_of(0); dR = lt_drums_of(1); nv += gls.v.n != 0;
         lt_dark(0); lt_go(3, 77); dH = lt_drums_of(1); nv += gls.v.n != 0;
         printf("  verse drums: loop %08x REGGAETON %08x HARD BASS %08x\n", dA, dR, dH);
         bad += check("the verse's drums the genre's (not the loop's; REGGAETON's not HARD BASS's), its progression the genre's",
                      dA && dR && dH && dR != dA && dH != dA && dR != dH && nv == 2u);
-        for (k = 0; k < 8u; k++) { lt_dark(0); lt_go(GEN_EXPLORE, 100 + k); gi[k] = gs.gi; }
-        ok = 1;
-        for (k = 0; k < 8u; k++) ok &= song.g[G_BPM] + 24 >= GENRE[gi[k]].bpm_lo && song.g[G_BPM] <= GENRE[gi[k]].bpm_hi + 24;
-        printf("  EXPLORE: %d genres of 8 seeds\n", lt_distinct(gi, 8));
-        bad += check("EXPLORE: a genre a seed, near the loop's tempo", ok && lt_distinct(gi, 8) >= 4);
     }
     lt_clear(); lt_drums(16);
     {   /* an 808 line on DRUM-X's KICK, its chromatic run (EXTENDED: notes 0..12 the kick a semitone each) */
@@ -349,8 +344,8 @@ int main(void)
     bad += check("drums without a tone: the genre's own key and progression (nothing heard)", !gls.heard && gs.pn >= 1u);
 
     /* ---- the song from a loop: untouched, derived, played, kept */
-    for (unsigned g = 0; g < 3; g++) {
-        static const unsigned GEN[3] = {4, 0, GEN_EXPLORE};   /* HOUSE, RANDOM (inferred), EXPLORE (inferred) */
+    for (unsigned g = 0; g < 2; g++) {
+        static const unsigned GEN[2] = {4, 0};          /* HOUSE, RANDOM (inferred) */
         lt_clear(); lt_drums(16); lt_prog(g == 1 ? AMIN : CMAJ, g == 1 ? MEL_A : MEL_C);
         load_begin(&trk[1], LOAD_PAT); track_defaults_steps(&trk[1]); load_end(&trk[1]);   /* (no bass: one is added) */
         if (g != 2u) { load_begin(&trk[2], LOAD_PAT); track_defaults_steps(&trk[2]); load_end(&trk[2]); }   /* (nor chords) */
@@ -367,9 +362,8 @@ int main(void)
         bad += check("the drop's notes and drum lanes the loop's own (A as it was)", lt_derived(0));
         ok = lt_in_key(g == 1 ? 90u : 95u, &n) && n >= 1u && !(gls.add & lt_used);
         bad += check("its new parts only on empty tracks, in the heard key", ok);
-        if (g == 0) bad += check("RANDOM / EXPLORE aside: the genre the knob chose", gs.gi == 3u);
-        else if (g == 1) bad += check("RANDOM: a club genre for a four-on-the-floor loop at 124 BPM", gs.g->form != FM_ARC);
-        else bad += check("EXPLORE: a genre near the loop's tempo", song.g[G_BPM] + 24 >= gs.g->bpm_lo && song.g[G_BPM] <= gs.g->bpm_hi + 24);
+        if (g == 0) bad += check("RANDOM aside: the genre the knob chose", gs.gi == 3u);
+        else bad += check("RANDOM: a club genre for a four-on-the-floor loop at 124 BPM", gs.g->form != FM_ARC);
         /* played from the first row to the last and round again */
         press(B_PLAY); events_block(CTL); song_poll(); frame();
         ok = chain.running && chain.row == 0;

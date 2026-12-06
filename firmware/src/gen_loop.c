@@ -11,11 +11,11 @@
  * heavy). (MY LOOP 2, the owner: "every seed the same major chords, the aggression gone, the genre does nothing") Its
  * chords made again each seed (gls_reharm): a chord a segment (a bar; a half bar in a one-bar loop) holding the loop's
  * notes there, the heard progression a quarter of the seeds, else drawn by fit with the genre's own chords and a dark
- * loop's minor ones likelier (EXPLORE: wider). No tone in it: GEN's own key and progression in the genre. Each track a
+ * loop's minor ones likelier. No tone in it: GEN's own key and progression in the genre. Each track a
  * role by what it plays (gls_role). On EMPTY tracks only (no note), by GEN's knobs (BASS CHORDS ARP; AUTO: the
  * genre's): a bass where the loop has none, chords on the progression where it has none, an arp: a counter-melody made
  * of the loop's own melody (gls_counter) or, without one, an arp of the chords. The genre (GENRE; RANDOM: inferred,
- * gls_genre; EXPLORE: a seed's, near the loop's tempo) gives the sounds and the mix of those parts, and its DNA to every
+ * gls_genre) gives the sounds and the mix of those parts, and its DNA to every
  * section but the drop (gen_parts): the verse (B) its drums (its map, on the loop's kit), its bass, chords, arp and
  * lead on the loop's sounds over its own progression (gls.v); the build (C) the genre's parts on the drop's chords, the
  * drums the verse's or the loop's (half the seeds) repeated with a roll on its snare (clap, rim), the high-pass and the
@@ -112,12 +112,12 @@ BTAPP_FN static uint32_t gls_hear(uint32_t span, uint16_t (*w)[12], uint16_t (*b
 /* (MY LOOP) the drop's chords, a seed's own: a chord a segment that holds the loop's notes there (its root, third and
  * fifth what sounds most, the bass's note one of them, no note of the loop a semitone off them louder than half its
  * tones but the tonic's own, the mode's b2 and b6; a seventh where it sounds; the genre's power chords where it plays
- * them): a quarter of the seeds the heard one (each segment's likeliest), else each segment's drawn by how well it fits
- * (EXPLORE: more often, and chords fitting less well), the genre's own chord there (gen_pick's progression) and a dark
+ * them): a quarter of the seeds the heard one (each segment's likeliest), else each segment's drawn by how well it fits,
+ * the genre's own chord there (gen_pick's progression) and a dark
  * loop's minor chords likelier. The verse's (gen_parts' B): the genre's own where the loop's mode takes it (gls.v) */
 C2_IN static __attribute__((noinline)) void gls_reharm(const uint16_t (*w)[12], const uint16_t (*b)[12], uint32_t ns)
 {
-    uint32_t i, d, l, x = gp.genre == GEN_EXPLORE, way = gr() % 100u, s7[7], best, bd, sum;
+    uint32_t i, d, l, way = gr() % 100u, s7[7], best, bd, sum;
     uint8_t pc[14];
     for (d = 0; d < 14u; d++) pc[d] = (uint8_t)gpc((int32_t)d);
     for (i = 0; i < ns; i++) {
@@ -137,8 +137,8 @@ C2_IN static __attribute__((noinline)) void gls_reharm(const uint16_t (*w)[12], 
                     (uint32_t)v << ((gls.dark && giv(&c, 2) == 3) + (gls.v.n && d == (uint32_t)gls.v.deg[i % gls.v.n])) : 0u;
             if (s7[d] > best) { best = s7[d]; bd = d; }
         }
-        for (d = sum = 0; d < 7u; d++) sum += s7[d] = s7[d] * (x ? 4u : 3u) >= best ? s7[d] : 0u;
-        if (way >= (x ? 10u : 25u) && sum)              /* (drawn by its fit) */
+        for (d = sum = 0; d < 7u; d++) sum += s7[d] = s7[d] * 3u >= best ? s7[d] : 0u;
+        if (way >= 25u && sum)              /* (drawn by its fit) */
             for (l = gr() % sum, bd = 0; l >= s7[bd]; bd++) l -= s7[bd];
         gs.pdeg[i] = (uint8_t)bd;
         gs.pq[i] = (uint8_t)(2u * w[i][pc[bd + 6u]] > w[i][pc[bd]] ? Q_7 : gs.vm == VM_POWER ? Q_POWER : Q_TRI);
@@ -183,10 +183,10 @@ BTAPP_FN static uint32_t gls_snare(const track_t *t)   /* (BYTE 0.17: gen.c gen_
     }
     return best;
 }
-/* the genre (RANDOM, EXPLORE: by the loop's tempo and drums: four kicks a bar or more from 100 BPM HOUSE, or HARD
- * TECHNO past 138; else an arc: KRAUT from 110 BPM, DREAM POP under) */
-/* (v1.1b5) a genre of the stream's (gr) whose tempo is near the song's, 32 throws (NGENRE: none); FROM LOOP's EXPLORE,
- * RESOUND's (gen_rs_prep) */
+/* the genre (RANDOM: by the loop's tempo and drums: four kicks a bar or more from 100 BPM HOUSE, or HARD
+ * TECHNO past 138; else TECHNO ROCK) */
+/* (v1.1b5) a genre of the stream's (gr) whose tempo is near the song's, 32 throws (NGENRE: none); RESOUND's
+ * (gen_rs_prep) */
 static __attribute__((noinline)) uint32_t gen_near(void)
 {
     uint32_t bpm = (uint32_t)song.g[G_BPM], i, n;
@@ -197,10 +197,10 @@ static uint32_t gls_genre(void)
 {
     uint32_t bpm = (uint32_t)song.g[G_BPM], i, n = 0, dr = gs.trk_of[RL_DRUM] % NTRK;
     if (gp.genre && gp.genre <= NGENRE) return gp.genre - 1u;
-    if (gp.genre == GEN_EXPLORE && (n = gen_near()) < NGENRE)   /* (EXPLORE: a seed's, any whose tempo is near the loop's) */
-        return n;
     for (i = n = 0; i < 64u; i++) n += gkick(i);
-    return bpm >= 100u && n * 4u >= dlen(&trk[dr]) ? (bpm > 138u ? 1u : 3u) : bpm >= 110u ? 16u : 22u;
+    return bpm >= 100u && n * 4u >= dlen(&trk[dr]) ? (bpm > 138u ? 1u : 3u) : 16u;   /* (16 TECHNO ROCK; DREAM POP's
+                                                         * 22, a place of v1.1's left when it retired, read past GENRE:
+                                                         * the kept genre before it, gi_pick, the same 16) */
 }
 BTAPP_FN static uint32_t gls_any(void)                  /* the music has a note */
 {
@@ -228,7 +228,6 @@ C2_IN static __attribute__((noinline)) void gls_prep(void)
     gls.add = 0;
     memset(&gs, 0, sizeof gs);
     memset(gs.role, RL_TEX, sizeof gs.role);   /* inactive tracks have no musical role */
-    gx.on = 0; gx.odd = 0; gx.eng = -1;
     gls.on = 1; gls.mute = 0;
     for (k = 0; k < RL_N; k++) gs.trk_of[k] = NTRK;
     for (k = 0; k < trk_live && k < NTRK; k++) {                        /* the roles the loop's tracks play */

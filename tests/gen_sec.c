@@ -19,9 +19,8 @@ int main(void)
         double sec = 0, mx = 0, mot = 0, bpm = 0; uint32_t rows = 0, same = 0;
         for (r = 0; r < 4u; r++) {
             uint32_t i, j;
-            gp.genre = (uint8_t)(g == NGENRE ? GEN_EXPLORE : g + 1u);
+            gp.genre = (uint8_t)(g == NGENRE ? 0u : g + 1u);
             gp.form = 2; gp.seed = (uint16_t)(300u + r * 91u);
-            grd.on = 0; grd.mood = 0;
             gen_make();
             bpm += song.g[G_BPM];
             mot += motion.count;
@@ -43,7 +42,7 @@ int main(void)
                 env[role][3] += trk[k].p[P_REL]; env[role][4] += trk[k].p[P_ED_FLT]; envn[role]++;
             }
         }
-        printf("%-16s %5.0f %7.1f %7.1f %6.0f %7.1f\n", g == NGENRE ? "EXPLORE" : GENRE[g].name, bpm / 4, rows ? sec / rows : 0, mx,
+        printf("%-16s %5.0f %7.1f %7.1f %6.0f %7.1f\n", g == NGENRE ? "RANDOM" : GENRE[g].name, bpm / 4, rows ? sec / rows : 0, mx,
                rows ? 100.0 * same / rows : 0, mot / 4);
         tsec += sec; trow += rows; tsame += same; tmot += mot; if (mx > tmax) tmax = mx;
     }

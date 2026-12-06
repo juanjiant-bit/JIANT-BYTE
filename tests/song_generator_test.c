@@ -21,8 +21,8 @@ int main(void)
     int bad = 0, ok;
     unsigned total = 0;
     uint32_t h[4], sig;
-    for (unsigned genre = 0; genre <= NGENRE + 1u; ++genre) {
-        make_song(genre > NGENRE ? GEN_EXPLORE : genre, 31);
+    for (unsigned genre = 0; genre <= NGENRE; ++genre) {
+        make_song(genre, 31);
         ok = live.mode && chain_config.count >= 4 && dice_secs == 15;
         for (unsigned s = 0; s < 4; ++s) {
             ok &= proj_import(&proj_scratch, &proj_slot[s], sizeof(project_store_t));

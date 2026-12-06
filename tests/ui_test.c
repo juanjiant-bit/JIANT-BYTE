@@ -12213,8 +12213,7 @@ static int test_lz_home(void)
         ok &= gp.genre == k && gen_on() && (TSEL->preset != pr || TSEL->eng_req != en);
     }
     turn(EN_K1, 1); frame();
-    ok &= gp.genre == (k == GEN_EXPLORE ? 0u : k == NGENRE ? GEN_EXPLORE : k + 1u);   /* KNOB 1: the GENRE, its order
-                                                         * (0.8.6: EXPLORE, RANDOM, the genres) */
+    ok &= gp.genre == (k >= NGENRE ? 0u : k + 1u);      /* KNOB 1: the GENRE, its order (RANDOM, the genres) */
     turn(EN_SELECT, 1); frame();
     ok &= gen_on() && gen_page() == 1u && lz_crumb_is("HOME \xB7 GEN \xB7 GEN 2") && lz_count_is("9/10");
     turn(EN_SELECT, -2); frame();                                   /* back: PARTS, GEN shut */
@@ -12266,9 +12265,9 @@ static int test_lz_home(void)
         open_family(FAM_ENV); frame();
         go_home(); frames(64);
         press(B_HOME); turn(EN_SELECT, 5); frame();
-        ok &= gen_on() && gp.genre == g0 && g0 != GEN_EXPLORE;
+        ok &= gen_on() && gp.genre == g0 && g0 != 0u;
         press(B_OCTDN); frame();
-        bad += check("V10.8 GEN: the GENRE picked stays after leaving GEN (was EXPLORE again each visit)", ok);
+        bad += check("V10.8 GEN: the GENRE picked stays after leaving GEN (was the default again each visit)", ok);
     }
     press(B_HOME); frame();                                         /* LIVE MIX (V10.7.36: MACROS' next) */
     open_family(FAM_ENV); frame();

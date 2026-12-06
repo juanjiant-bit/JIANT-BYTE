@@ -27,7 +27,6 @@ static int song_select(uint32_t n);
 static void undo_mark(void);                    /* (0.6.21) project.c: the music before a change, */
 static int trackgen_ok(const track_t *t);
 static void trackgen_knob(uint32_t k,int32_t s);
-static void gen_tick(void);                              /* (gen.c) GEN 4's RADIO */
 static void trackgen_cards(void);
 static void trackgen_make(void);
 static void system_init(void);                  /* (0.6.40) project.c: INIT SYSTEM */

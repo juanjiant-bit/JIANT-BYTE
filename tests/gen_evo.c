@@ -15,9 +15,8 @@ int main(void)
     for (g = 0; g <= NGENRE; g++) {
         double mv = 0, env[6][5] = {{0}}; uint32_t n = 0, none = 0, en[6] = {0};
         for (r = 0; r < 6u; r++) {
-            gp.genre = (uint8_t)(g == NGENRE ? GEN_EXPLORE : g + 1u);
+            gp.genre = (uint8_t)(g == NGENRE ? 0u : g + 1u);
             gp.form = 0; gp.seed = (uint16_t)(300u + r * 91u);
-            grd.on = 0; grd.mood = 0;
             gen_make();
             for (k = 0; k < NTRK; k++) {
                 const track_t *t = &trk[k];
@@ -29,7 +28,7 @@ int main(void)
                 env[role][4] += t->p[P_ED_FLT]; en[role]++;
             }
         }
-        printf("%-15s %4.1f %3.0f%% |", g == NGENRE ? "EXPLORE" : GENRE[g].name, n ? mv / n : 0, n ? 100.0 * none / n : 0);
+        printf("%-15s %4.1f %3.0f%% |", g == NGENRE ? "RANDOM" : GENRE[g].name, n ? mv / n : 0, n ? 100.0 * none / n : 0);
         for (r = 1; r < 5u; r++)
             if (en[r]) printf(" %2.0f/%2.0f/%3.0f/%3.0f>%2.0f", env[r][0] / en[r], env[r][1] / en[r], env[r][2] / en[r], env[r][3] / en[r], env[r][4] / en[r]);
             else printf(" %-15s", "-");

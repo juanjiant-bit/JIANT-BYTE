@@ -56,8 +56,8 @@ int main(void)
 
     /* 1. a song nobody touches: every section in, nothing held (every genre) */
     ok = 1;
-    for (k = 0; k <= NGENRE + 1u; k++) {
-        make_song(k > NGENRE ? GEN_EXPLORE : k, 31 + k);
+    for (k = 0; k <= NGENRE; k++) {
+        make_song(k, 31 + k);
         press(B_PLAY); events_block(CTL); song_poll(); frame();
         ok &= chain.running && snd_held == 0u;
         for (rows = 0; rows < 10 && next_row(); rows++)

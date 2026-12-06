@@ -355,17 +355,8 @@ index for a COPY). The library on the device (SAVE > LIBRARY) shows the change a
 ### The emulator's generator (not the protocol)
 
 JIANT Studio's emulator (`web/emu/felucca_web.c`, compiled with `FELUCCA_WEB_EDITOR`: nothing of this is on the device)
-adds to its GEN entry points (`web/emu/editor-api.h`; the page's `gen(cmd, arg, genres, opt)`, `web/emu/index.html`):
+adds to its GEN entry points (`web/emu/editor-api.h`; the page's `gen(cmd, arg, genres)`, `web/emu/index.html`):
 
-- `web_gen_state()` → 19 int32, what makes the piece (more than the four numbers of `web_gen`): `[0]` 1 (the layout),
-  `[1]` genre (0 RANDOM, 1 + the genre's index, NGENRE + 1 EXPLORE), `[2]` seed 0..9999, `[3]` energy 0..100, `[4]`
-  form (0 LOOP, 1 PARTS, 2 SONG), `[5..9]` the amounts DRUMS BASS CHORDS ARP LEAD (0..100, 255 the genre's), `[10]`
-  complex, `[11]` swing (255 the genre's), `[12]` human, `[13]` mood −50..50, `[14]` the tracks live (4 or 6: MENU
-  TRACKS), `[15]` a RADIO piece's tempo before it (MOOD DANCE keeps it), −1 none, `[16]` BPM LOCK 0/1, `[17]` the tempo,
-  `[18]` RADIO 0/1.
-- `web_gen_set_state(regen)`: those 19, written into `web_gen_state()`'s buffer, into the generator (MENU TRACKS too;
-  BPM LOCK only while it makes the piece); `regen` 1 makes the piece again: the same piece, byte for byte (its sections,
-  its tracks, its tempo), a GEN OCT+ one (its seed thrown) too. 0 done, 1 a number out of its range (nothing changed).
 - `web_gen_cmd(5, track | salt << 4)`: that track made again: the piece made from the same settings with a salt in its
   parts' streams (not in the key's, the progression's, the form's or the mix's: the key, the chords, the rows and the
   tempo stay), and of it that track alone taken into every stored section (its sound, steps, motion, its kit if a DRUM
@@ -375,16 +366,9 @@ adds to its GEN entry points (`web/emu/editor-api.h`; the page's `gen(cmd, arg, 
   section new, the tempo kept.
 - The salt: 1.. (0: a new one each call); `web_gen_info()[8]` (a ninth number) the one used last. The same salt on the
   same piece gives the same result.
-- (BYTE v1.1b4) The regenerations in the state: `web_gen_state()` holds `web_gen_state_len()` int32 (44): the 19 as
-  above (unchanged), then `[19]` how many regenerations (`web_gen_cmd` 5 / 6) were made of the piece since it was made
-  (0..8; −1 more than 8: the first 8 kept), and from `[20]` a triple each in their order: the kind (5 a track, 6 a
-  section), its index (the track 0..5, the section 0..3), the salt it used (1..2^28−1). A new piece (OCT+, RADIO,
-  `web_gen`, `web_gen_set_state(1)`) starts the log empty. `web_gen_set_state(1)` with a log makes the piece, then
-  replays each regeneration in order: the same piece byte for byte as the one the state was read from; rc 2 (the piece
-  made, none replayed) when `[19]` is −1. The log is read once (the buffer's `[19..]` cleared after the call): a page
-  writing only the first 19 numbers writes `[19]` 0 first (`worklet.js` pads a 19-number state with zeros), and an
-  entry out of range refuses the whole state (rc 1). The page's `gen(cmd, arg, genres, opt)` returns the 44 and takes
-  either form in `opt.state`.
+- The generator's whole state (`web_gen_state`, `web_gen_set_state`, `web_gen_state_len`) and its regeneration log
+  are retired, with GEN's RADIO, MOOD and EXPLORE; `web_gen_info()` keeps its nine numbers, `[0]` (RADIO) and `[3]`
+  (MOOD) and `[6]` (the piece count) always 0, and a genre past the list (EXPLORE's old number) is RANDOM.
 
 ## 1.1: the velocity diagnostic (81)
 
