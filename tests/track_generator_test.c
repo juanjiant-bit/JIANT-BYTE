@@ -41,14 +41,14 @@ static int verify(track_t *t,unsigned genre,unsigned role,unsigned len)
     motion_clear(t);motion_set_lock(t,0,P_E0,20);
     tg_config[k]=(tg_config_t){367,(uint8_t)genre,(uint8_t)role,60,70};
     project_capture(&before);
-    __typeof__(gp) p=gp;__typeof__(gs) s=gs;__typeof__(gx) x=gx;ggenre_t g=gmut;uint32_t q=gq;
+    __typeof__(gp) p=gp;__typeof__(gs) s=gs;ggenre_t g=gmut;uint32_t q=gq;
     char name[20];memcpy(name,gmut_name,20);
     shift_valid[0][k]=shift_valid[1][k]=1;
     t->jump_to=5;t->rev=1;
     trackgen_make();project_capture(&after);
     ok &= !shift_valid[0][k]&&!shift_valid[1][k];
     ok &= !t->jump_to&&!t->rev;
-    ok &= !memcmp(&p,&gp,sizeof p)&&!memcmp(&s,&gs,sizeof s)&&!memcmp(&x,&gx,sizeof x)&&
+    ok &= !memcmp(&p,&gp,sizeof p)&&!memcmp(&s,&gs,sizeof s)&&
           !memcmp(&g,&gmut,sizeof g)&&q==gq&&!memcmp(name,gmut_name,20);
     ok &= !memcmp(before.g,after.g,sizeof before.g)&&before.sel==after.sel&&
           !memcmp(&before.chain,&after.chain,sizeof before.chain)&&!memcmp(&before.motion,&after.motion,sizeof before.motion);
@@ -100,13 +100,13 @@ int main(void)
     printf("track GEN: %u engine/role/length configurations\n",count);
     ok=1;song.sel=0;set_engine_of(&trk[0],ENGI_DRUM);trk[0].engine=ENGI_DRUM;
     for(unsigned g=0;g<=NGENRE;g++) ok &= verify(&trk[0],g,0,16);
-    ok &= verify(&trk[0],GEN_EXPLORE,0,16);
-    bad+=check("track GEN all drum genres and EXPLORE are bounded, deterministic and isolated",ok);
+    ok &= verify(&trk[0],NGENRE+1u,0,16);                 /* (an old EXPLORE number: RANDOM) */
+    bad+=check("track GEN all drum genres (and a retired EXPLORE number) are bounded, deterministic and isolated",ok);
     ui_power_on();song.sel=1;set_engine_of(&trk[1],ENGI_ANALOG);trk[1].engine=ENGI_ANALOG;
     ok=1;song.playing=1;
     for(unsigned scale=0;scale<NELEM(SCALE_MASK);scale++) {
         trk[1].p[P_SCALE]=(int16_t)scale;
-        for(unsigned role=0;role<4;role++) ok &= verify(&trk[1],GEN_EXPLORE,role,18);
+        for(unsigned role=0;role<4;role++) ok &= verify(&trk[1],0u,role,18);
     }
     bad+=check("track GEN respects every selected scale, including non-heptatonic scales",ok);
     ui_power_on();song.sel=1;set_engine_of(&trk[1],ENGI_ANALOG);trk[1].engine=ENGI_ANALOG;

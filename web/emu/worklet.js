@@ -44,7 +44,7 @@ export function edServe(ex, req) {
 /* (pm) the project manager's device actions the editor protocol has no command for (pm-api.h): { pm: "save", n, name }
  * (SAVE > PROJECT n of the music playing), { pm: "load", n } (PROJECT n opened), { pm: "cur" }: the reply [rc] (pm-api.h's
  * codes; "cur": [the open project | 128 for a generator draft]), [255] when this build has neither. (BYTE) { pm: "gen" }:
- * the generator's info and whole state (web_gen_info, web_gen_state), [255] without them: [rc 0, ...9 info, ...state] */
+ * the generator's info (web_gen_info), [255] without it: [rc 0, ...9 info] */
 export function pmServe(ex, q) {
   if (q.pm === "cur") return ex.web_pm_cur ? [ex.web_pm_cur() & 255] : ex.web_song_cur ? [ex.web_song_cur() & 127] : [255];
   if (q.pm === "load") return ex.web_pm_load ? [ex.web_pm_load(q.n >>> 0)] : [255];
@@ -56,10 +56,8 @@ export function pmServe(ex, q) {
     return [ex.web_pm_save(q.n >>> 0)];
   }
   if (q.pm === "gen") {
-    if (!ex.web_gen_info || !ex.web_gen_state) return [255];
-    const glen = ex.web_gen_state_len ? ex.web_gen_state_len() : 19;
-    const st = Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen));
-    return [0, ...Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9)), ...st];
+    if (!ex.web_gen_info) return [255];
+    return [0, ...Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9))];
   }
   return [255];
 }
@@ -353,23 +351,15 @@ class Felucca extends AudioWorkletProcessor {
           quality: o[18], step: o[19], playing: o[20] };
         this.port.postMessage({ type: "vis", id: m.id, info });
       }
-      else if (m.type === "gen") {                 // (studio) the RADIO page: a command (cmd a number), then the state
+      else if (m.type === "gen") {                 // (studio) the generator: a command (cmd a number), then its info
         if (!ex.web_gen_info) { this.port.postMessage({ type: "gen", id: m.id, error: "This engine has no GEN for the page." }); return; }
         let rc;
-        const glen = ex.web_gen_state_len ? ex.web_gen_state_len() : 19;   // (v1.1b4) the 19 and the regenerations' log
-        if (Array.isArray(m.state) && (m.state.length === 19 || m.state.length === glen) && ex.web_gen_state) {   // (v1.1b2)
-          const st = new Int32Array(glen);                                 // the generator's whole state; a 19: no log
-          st.set(m.state.map((v) => v | 0));
-          new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen).set(st);
-          rc = ex.web_gen_set_state(m.regen ? 1 : 0);
-        }
         if (m.cmd === 10) rc = ex.web_gen_resound ? ex.web_gen_resound(m.arg >>> 0) : null;   // (v1.1b5) RESOUND (arg: a seed
         else if (m.cmd === 11) rc = ex.web_gen_resound_undo ? ex.web_gen_resound_undo() : null;   // 0..9999), 11 its undo
         else if (typeof m.cmd === "number") ex.web_gen_cmd(m.cmd >>> 0, m.arg | 0);
-        const o = new Int32Array(ex.memory.buffer, ex.web_gen_info(), ex.web_gen_state ? 9 : 8);
-        const info = { radio: o[0], genre: o[1], seed: o[2], mood: o[3], energy: o[4], form: o[5], n: o[6], playing: o[7],
-          salt: ex.web_gen_state ? o[8] : 0 };
-        const state = ex.web_gen_state ? Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen)) : null;
+        const o = new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9);
+        const info = { genre: o[1], seed: o[2], energy: o[4], form: o[5], playing: o[7], salt: o[8] };
+        const state = null;                        // (the generator's whole state retired with RADIO, MOOD and EXPLORE)
         let genres;
         if (m.genres) {
           genres = [];

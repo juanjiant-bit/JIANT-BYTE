@@ -4,7 +4,7 @@
  * flash the sound reads each block (code and constants), core by core, more than its instructions. Run under valgrind's
  * lackey: each block of the scene between two stores to cl_mark, core 1's work (mc_job) between two to cl_c1, each part
  * (fx.c mix_part_t) between two to cl_part[k], the host's own main loop (engines.c fvm_host_serve) between two to cl_ex.
- *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 the heaviest GEN song, s123, CLOUD, delay and chorus; 102 .. 105 other
+ *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 a heavy GEN song, RANDOM s125, CLOUD, delay and chorus; 102 .. 105 other
  *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep)
  * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split */
 #include <stdint.h>
@@ -166,16 +166,15 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     mask &= 0xFFFu;
     if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
     else if (mask == 0x300u) { project(); unmute(0x0Fu); cpu_pause = 0x3F; }   /* .. asleep: the block without them */
-    else if (mask >= 0x100u) {                           /* GEN songs: EXPLORE s123 (relief_test.c's heaviest), with CLOUD,
-                                                         * the delay and the chorus (101); EXPLORE s7 DANCE; genre 7 s42;
-                                                         * HIP HOP s2024 DANCE; EXPLORE s999 at full energy */
-        static const struct { uint8_t g; uint16_t s; uint8_t e; int8_t m; } GS[6] = {
-            {0, 123, 85, 0}, {0, 123, 85, 0}, {0, 7, 90, 50}, {7, 42, 85, 0}, {NGENRE, 2024, 85, 50}, {0, 999, 100, 0}};
+    else if (mask >= 0x100u) {                           /* GEN songs: RANDOM s125 (relief_test.c's; EXPLORE s123 retired),
+                                                         * with CLOUD, the delay and the chorus (101); RANDOM s7; genre 7
+                                                         * s42; HIP HOP s2024; RANDOM s999 at full energy (MOOD retired) */
+        static const struct { uint8_t g; uint16_t s; uint8_t e; } GS[6] = {
+            {0, 125, 85}, {0, 125, 85}, {0, 7, 90}, {7, 42, 85}, {NGENRE, 2024, 85}, {0, 999, 100}};
         uint32_t k, gi = (mask & 0xFFu) < 6u ? mask & 0xFFu : 0u;
         ui_power_on();
         ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-        gp.genre = GS[gi].g ? GS[gi].g : GEN_EXPLORE; gp.seed = GS[gi].s; gp.energy = GS[gi].e; gp.form = 0;
-        grd.mood = GS[gi].m;
+        gp.genre = GS[gi].g; gp.seed = GS[gi].s; gp.energy = GS[gi].e; gp.form = 0;
         gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
         for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
         life_v[LIFE_TIMBRE] = 100;

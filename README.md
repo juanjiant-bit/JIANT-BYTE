@@ -34,8 +34,8 @@ keyboard, the mouse, a touch screen or a MIDI keyboard. It is the best place to 
 
 - Write and apply **MATH** formulas in a text box under the instrument.
 - Render a backup's song or section as **stems** (one WAV per track, in a ZIP).
-- Inside JIANT Studio, the web editor edits the emulator as if it were an FM-1, Studio records its stems and its MIDI
-  OUT, and Studio's RADIO page drives its generator.
+- Inside JIANT Studio, the web editor edits the emulator as if it were an FM-1, and Studio records its stems and its
+  MIDI OUT.
 
 ## JIANT Studio
 
@@ -47,7 +47,6 @@ JIANT FM**, from a computer or an Android phone. It finds the FM-1, says which f
 - **Edit** the FM-1 or the emulator: every engine's pages, the steps, the mixer, songs, backups (the editor protocol,
   [web/EDITOR_PROTOCOL.md](web/EDITOR_PROTOCOL.md)).
 - See the FM-1's **screen** big, full screen on a phone (the screen mirror), with a live guide to the page it shows.
-- **RADIO**: the generator's pieces one after another, by genre and MOOD.
 - Play the **emulator** from a MIDI keyboard.
 - **Record** the master or the stems as WAV, and what you play as MIDI.
 - Find JIANT on **other devices**.
@@ -127,11 +126,9 @@ chip, IDM and noise. When a song ends the station plays its next one.
 
 ## The generator and the harmony
 
-- **GEN** (HOME): a whole song idea in 27 genres (JAZZ among them), **EXPLORE** or **RANDOM**, deterministic by seed,
-  as a LOOP, PARTS, a SONG or **MY LOOP** (a song around the loop you made). Sounds are picked by musical role among
-  MATH, WAVE and DRUM-W presets; every genre moves through its sections.
-- **GEN 4**: **MOOD** from **CALM** (shorter, softer, held chords, wetter) through MID to **DANCE** (drums on every
-  piece, the kick on the beat), and **RADIO**: when a piece ends, the next one starts.
+- **GEN** (HOME): a whole song idea in 20 genres or **RANDOM**, deterministic by seed, as a LOOP, PARTS, a SONG or
+  **MY LOOP** (a song around the loop you made). Sounds are picked by musical role among MATH, WAVE and DRUM-W presets;
+  every genre moves through its sections. (GEN's EXPLORE, MOOD and RADIO are retired: ALIEN is the generative radio.)
 - **SCL > HARMONY**: a chord progression every melodic source follows (the steps, PLAYHEADS, the ARP, melodic EUCLID,
   FUNC, DRONE CLAY's drone; kits never): PROG (46 progressions, jazz ones among them), LENGTH (1/4 to 4 bars a chord),
   **EXTENS** (sevenths, ninths, suspensions, elevenths and thirteenths, per chord) and SKIP (the track that does not

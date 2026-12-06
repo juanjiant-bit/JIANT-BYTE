@@ -357,7 +357,7 @@ int main(void)
             uint32_t on = 0, gi = g % NGENRE;
             gp.genre = (uint8_t)(gi + 1u); gp.form = 0; gp.seed = (uint16_t)(300u + g * 7u);
             for (i = 0; i < GP_N; i++) gp.amt[i] = GA_AUTO;
-            gp.energy = 60; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30; grd.on = 0; grd.mood = 0;
+            gp.energy = 60; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
             gen_make();
             for (k = 0; k < NTRK; k++) {
                 int32_t d = ott_v[k][OT_DEPTH], r = gs.role[k];
@@ -381,7 +381,7 @@ int main(void)
         uint16_t seed0;
         int16_t o1[NTRK][OT_N];
         ui_power_on();
-        gp.genre = 3u + 1u; gp.form = 0; gp.seed = 421; gp.energy = 60; grd.on = 0; grd.mood = 0;   /* (HOUSE: GOTT_G's) */
+        gp.genre = 3u + 1u; gp.form = 0; gp.seed = 421; gp.energy = 60;   /* (HOUSE: GOTT_G's) */
         gen_make();
         song_draft = 1;
         for (k = 0; k < NTRK; k++) { sig[k] = steps_sig(&trk[k]); e0[k] = trk[k].eng_req << 8 | trk[k].preset; ott_put(k, 0); }

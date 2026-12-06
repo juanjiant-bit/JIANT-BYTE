@@ -29,8 +29,8 @@ int main(void)
         uint32_t k, none = 1;
         for (k = 0; k < 7u; k++) none &= !genre_of(GONE[k]);
         bad += check("GEN's retired genres gone, IDM GLITCH FUGA HIP HOP kept", none && genre_of("IDM GLITCH") && genre_of("FUGA") && genre_of("HIP HOP") == NGENRE && NGENRE == 20u);
-        bad += check("a v1.1 place: HIP HOP 26, PHONK 23, IDM GLITCH 13; EXPLORE 27", gi_v11(NGENRE - 1u) == 26u && gi_v11(genre_of("PHONK") - 1u) == 23u &&
-                     gi_v11(genre_of("IDM GLITCH") - 1u) == 13u && gi_v11(NGENRE) == 27u);
+        bad += check("a v1.1 place: HIP HOP 26, PHONK 23, IDM GLITCH 13", gi_v11(NGENRE - 1u) == 26u && gi_v11(genre_of("PHONK") - 1u) == 23u &&
+                     gi_v11(genre_of("IDM GLITCH") - 1u) == 13u);
         bad += check("a random draw of a retired genre: the kept one before it", gi_pick(25u) == genre_of("BAILE FUNK") - 1u && gi_pick(14u) == genre_of("IDM GLITCH") - 1u && gi_pick(0u) == 0u && gi_pick(26u) == NGENRE - 1u);
     }
 #if FELUCCA_VIS                                         /* (v14i: VIS retired from the release; tests/visgen_test.c builds it) */
@@ -44,7 +44,6 @@ int main(void)
             for (r = 0; r < 3u; r++) {
                 uint32_t i, j;
                 gp.genre = (uint8_t)g; gp.form = 2; gp.seed = (uint16_t)(300u + r * 91u);
-                grd.on = 0; grd.mood = (int8_t)(r == 2u ? -30 : 0);
                 gen_make();
                 for (i = 0; i < chain_config.count; i++) {
                     double sec = chain_config.row[i].bars * 240.0 / song.g[G_BPM];

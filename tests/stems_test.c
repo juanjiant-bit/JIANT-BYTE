@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.9.8) MENU > USB STEMS, the render side (fx.c stem_buf / stem_fx, what usb.c uac_tap8 sends), on the host build of
- * the UI tests: dense DICE (EXPLORE) songs of six tracks played for seconds, the stems tapped each block as the audio
+ * the UI tests: dense DICE (RANDOM) songs of six tracks played for seconds, the stems tapped each block as the audio
  * ISR does, against each track rendered alone in the same take (the others played but left out of the mix: mix_skip, as
  * the emulator's offline stems), from the same state (fork):
  *   null       every stem bit for bit its track's solo render, in LOAD FULL, LITE and ECO, one core and CORES 2 (no bleed,
@@ -44,7 +44,7 @@ static void song_from(uint32_t seed, uint32_t load)
     ui_rec_prefs |= PREF_SIX >> 8;
     ui_load = (uint8_t)load;
     rp_apply();                                          /* TRACKS 6, LOAD */
-    gp.genre = GEN_EXPLORE; gp.seed = (uint16_t)seed; gp.energy = 95; gp.form = 0;
+    gp.genre = 0; gp.seed = (uint16_t)seed; gp.energy = 95; gp.form = 0;
     for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
     gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
     gen_go();
@@ -147,7 +147,8 @@ static uint32_t take(uint32_t nb, uint32_t cores, int tight, uint32_t *sounding,
 int main(void)
 {
     static const char *const LOADS[3] = {"FULL", "LITE", "ECO"};
-    static const uint32_t SEEDS[3] = {43, 11, 123};   /* (p4: EXPLORE sparser; 3 came to three tracks; V10.6z10: 42's
+    static const uint32_t SEEDS[3] = {43, 11, 124};   /* (EXPLORE retired: RANDOM's 123 three tracks, 124 six; p4:
+                                                         * EXPLORE sparser; 3 came to three tracks; V10.6z10: 42's
                                                          * piece now dense enough on FULL that the shared voice budget
                                                          * cuts a bass tail in the mix the solo render keeps: 43, five
                                                          * tracks sounding) */

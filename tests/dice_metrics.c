@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
  * (0.9.18; seq-v2 p2) the dice measured (not a test: numbers): consecutive presses of every DICE path from a fresh power-on and
- * mid-session, as the owner presses them. GEN (HOME + SELECT, OCT+ again: a new seed) per genre and EXPLORE; SEQ +
+ * mid-session, as the owner presses them. GEN (HOME + SELECT, OCT+ again: a new seed) per genre and RANDOM; SEQ +
  * SELECT (the selected track's sequence); EDIT + SELECT (its sound). Per role: the share of a press's part the same as
  * the press before (exact, near: 90 % of its steps, transposition-invariant) and as one of the 8 before; the distinct
  * presets; the lead's melody (in the key, steps, leaps past a fifth and their resolution, range, rests, syncopation,
@@ -166,14 +166,14 @@ int main(int argc, char **argv)
         return 0;
     }
     printf("== GEN: %u presses of OCT+ a genre (the same settings: a new seed each), mid-session\n", N);
-    for (g = 0; g <= NGENRE; g++) {             /* (NGENRE: EXPLORE) */
+    for (g = 0; g <= NGENRE; g++) {             /* (NGENRE: RANDOM) */
         dm_dup_t d[DM_NR] = {{0}};
         dm_snd_t sn[DM_NR] = {{0}};
         uint32_t lastp[DM_NR], prep[DM_NR] = {0};
         uint16_t lastseed = 0xFFFF;
         dm_reset();
         for (k = 0; k < DM_NR; k++) lastp[k] = 0xFFFFu;
-        gp.genre = (uint8_t)(g < NGENRE ? g + 1u : GEN_EXPLORE);
+        gp.genre = (uint8_t)(g < NGENRE ? g + 1u : 0u);
         gp.energy = 50; gp.form = 0; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
         for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
         gp.seed = (uint16_t)(dm_rnd() % 10000u);
@@ -209,7 +209,7 @@ int main(int argc, char **argv)
                 }
             }
         }
-        printf("%-13s", g < NGENRE ? GENRE[g].name : "EXPLORE");
+        printf("%-13s", g < NGENRE ? GENRE[g].name : "RANDOM");
         for (r = 0; r < DM_NR; r++) {
             if (!d[r].n) { printf(" %s -", RLN[r]); continue; }
             printf(" %s %2u/%2u/%2u", RLN[r], d[r].ex1 * 100u / d[r].n, d[r].near1 * 100u / d[r].n, d[r].near8 * 100u / d[r].n);
@@ -234,7 +234,7 @@ int main(int argc, char **argv)
             rng_state = 0x1234567u;
             host_ticks = 1000000u + i * 7777777u;
             session_dice(host_ticks ^ (i * 3u) << 16);   /* (main.c: the ticks and the battery's ADC) */
-            gp.genre = GEN_EXPLORE; gp.seed = 1; gp.sig = 0;   /* (gp as at power-on) */
+            gp.genre = 0; gp.seed = 1; gp.sig = 0;   /* (gp as at power-on) */
             gen_press();
             h[i] = dice_print();
             for (j = 0; j < i; j++) same += h[j] == h[i];

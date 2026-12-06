@@ -584,40 +584,34 @@ EXPORT uint8_t *web_anim_levels(void)
 }
 
 /* (0.6.91) the song generator from the page or a bench (web/emu/gen_bench.mjs): a genre (0 RANDOM, 1 + the genre's
- * index, 0.8.6: web_gen_count() + 1 EXPLORE), a seed 0..9999, an energy 0..100, a form (0 LOOP, 1 PARTS, 2 SONG); the
- * piece's name after */
-static void web_rg_clear(void);
+ * index; past them, EXPLORE's old number among them: RANDOM), a seed 0..9999, an energy 0..100, a form (0 LOOP, 1 PARTS,
+ * 2 SONG); the piece's name after */
 EXPORT void web_gen(uint32_t genre, uint32_t seed, uint32_t energy, uint32_t form)
 {
-    gp.genre = (uint8_t)(genre % (NGENRE + 2u));
+    gp.genre = (uint8_t)(genre <= NGENRE ? genre : 0u);
     gp.seed = (uint16_t)(seed % 10000u);
     gp.energy = (uint8_t)(energy > 100u ? 100u : energy);
     gp.form = (uint8_t)(form % 3u);
     gen_go();
     gp.sig = gen_sig();
-    web_rg_clear();                                     /* (v1.1b5) a new piece: no regeneration of it, the log all 0 */
 }
 EXPORT const char *web_gen_last(void) { return gp.last; }
 EXPORT uint32_t web_gen_count(void) { return NGENRE; }
 EXPORT const char *web_gen_name(uint32_t i) { return GENRE[i % NGENRE].name; }
 
 static uint32_t web_rg_salt;                            /* (v1.1b2: web_gen_cmd 5 / 6's last salt, web_regen) */
-/* (studio) JIANT Studio's RADIO page: the generator's state as eight numbers (v1.1b2: nine, [8] the salt web_gen_cmd 5
- * or 6 used last), a static the page reads: radio 0/1, the
- * genre (-1 EXPLORE, -2 RANDOM, else web_gen_genre's index), the seed, MOOD -50..50, ENERGY 0..100, FORM (0 LOOP,
- * 1 PARTS, 2 SONG, 3 MY LOOP), the piece's number (gen.c web_gen_n: every piece made, OCT+'s, RADIO's, the page's),
- * playing */
+/* (studio) the generator's settings as nine numbers, a static the page reads: [0] 0 (was RADIO, retired), the genre
+ * (-2 RANDOM, else web_gen_genre's index), the seed, [3] 0 (was MOOD, retired), ENERGY 0..100, FORM (0 LOOP, 1 PARTS,
+ * 2 SONG, 3 MY LOOP), [6] 0 (was the RADIO page's piece count, retired), playing, (v1.1b2) [8] the salt web_gen_cmd 5
+ * or 6 used last */
 EXPORT int32_t *web_gen_info(void)
 {
     static int32_t o[9];
-    o[8] = (int32_t)web_rg_salt;                        /* (v1.1b2) the salt web_gen_cmd 5 / 6 used last */
-    o[0] = grd.on != 0;
-    o[1] = gp.genre == GEN_EXPLORE ? -1 : gp.genre ? (int32_t)((gp.genre - 1u) % NGENRE) : -2;
+    o[8] = (int32_t)web_rg_salt;
+    o[1] = gp.genre && gp.genre <= NGENRE ? (int32_t)(gp.genre - 1u) : -2;
     o[2] = gp.seed;
-    o[3] = grd.mood;
     o[4] = gp.energy;
     o[5] = gp.form;
-    o[6] = (int32_t)web_gen_n;
     o[7] = song.playing || chain_busy() || seq_counting();
     return o;
 }
@@ -633,106 +627,6 @@ EXPORT int32_t *web_vis_info(void)
 #endif
 EXPORT const char *web_gen_genre(uint32_t i) { return i < NGENRE ? GENRE[i].name : 0; }
 
-/* (v1.1b2) JIANT Studio: the generator's whole state, what makes the piece (gen.c gen_sig and what gen_make reads beside
- * it), so a project made by GEN is made again identically from it: web_gen_state() the 19 numbers as they are (a static
- * the page reads, and writes for web_gen_set_state):
- *   [0] 1 (the layout)  [1] genre (0 RANDOM, 1 + the genre's index, web_gen_count() + 1 EXPLORE)  [2] seed 0..9999
- *   [3] energy 0..100  [4] form 0 LOOP 1 PARTS 2 SONG  [5..9] the parts' amounts DRUMS BASS CHORDS ARP LEAD (0..100,
- *   255 the genre's)  [10] complex 0..100  [11] swing 0..100 (255 the genre's)  [12] human 0..100  [13] mood -50..50
- *   [14] the tracks live (4 or 6: MENU TRACKS)  [15] a RADIO piece's tempo before it (the one MOOD DANCE kept, gen.c
- *   gmood_bpm), -1 none  [16] BPM LOCK (MENU) 0/1  [17] the tempo (G_BPM)  [18] RADIO on 0/1 */
-#define WEB_GEN_NS 19u
-_Static_assert(GP_N == 5u, "web_gen_state: five amounts");
-/* (v1.1b4) after the 19, the regenerations since the piece (web_gen_cmd 5 / 6), so a restore replays them: [19] how many
- * (0..WEB_RG_LOG; -1 more than that: the first WEB_RG_LOG kept, not replayed), then a triple each, [20 + 3 i] the kind
- * (5 a track, 6 a section), [21 + 3 i] its index, [22 + 3 i] its salt. web_gen_state_len() the whole length (44) */
-#define WEB_RG_LOG 8u
-#define WEB_GEN_NL (WEB_GEN_NS + 1u + 3u * WEB_RG_LOG)
-static int32_t web_gst[WEB_GEN_NL];
-static int32_t web_rg_log[1u + 3u * WEB_RG_LOG];        /* [0] the count (-1 full), then the triples */
-static uint32_t web_rg_at = ~0u;                        /* web_gen_n after the last regeneration logged (another: a new piece) */
-EXPORT uint32_t web_gen_state_len(void) { return WEB_GEN_NL; }
-static void web_rg_clear(void) { memset(web_rg_log, 0, sizeof web_rg_log); }   /* (v1.1b5) no entry left past the count */
-static void web_rg_note(uint32_t cmd, uint32_t which, uint32_t salt)   /* a regeneration done: into the log */
-{
-    int32_t n = web_rg_at == web_gen_n - 1u ? web_rg_log[0] : 0;   /* (its own gen_go counted one: the piece before) */
-    if (!n) web_rg_clear();                             /* (v1.1b5) the first of a piece: the older entries gone */
-    if (n >= 0 && (uint32_t)n < WEB_RG_LOG) {
-        web_rg_log[1 + 3 * n] = (int32_t)cmd; web_rg_log[2 + 3 * n] = (int32_t)which; web_rg_log[3 + 3 * n] = (int32_t)salt;
-        web_rg_log[0] = n + 1;
-    } else
-        web_rg_log[0] = -1;
-    web_rg_at = web_gen_n;
-}
-EXPORT int32_t *web_gen_state(void)
-{
-    uint32_t k;
-    web_gst[0] = 1;
-    web_gst[1] = gp.genre; web_gst[2] = gp.seed; web_gst[3] = gp.energy; web_gst[4] = gp.form;
-    for (k = 0; k < GP_N; k++) web_gst[5 + k] = gp.amt[k];
-    web_gst[10] = gp.complex; web_gst[11] = gp.swing; web_gst[12] = gp.human; web_gst[13] = grd.mood;
-    web_gst[14] = (int32_t)trk_live;
-    web_gst[15] = grd.rn && grd.mood > 10 ? grd.bpm0 : -1;
-    web_gst[16] = (ui_prefs & PREF_BPM_LOCK) != 0;
-    web_gst[17] = song.g[G_BPM];
-    web_gst[18] = grd.on != 0;
-    if (web_rg_at != web_gen_n) web_rg_clear();        /* (a piece made since: no regeneration of it; v1.1b5: every entry 0) */
-    memcpy(web_gst + WEB_GEN_NS, web_rg_log, sizeof web_rg_log);
-    return web_gst;
-}
-static uint32_t web_regen(uint32_t cmd, uint32_t which, uint32_t salt);
-static int web_gen_amt_ok(int32_t v) { return (v >= 0 && v <= 100) || v == (int32_t)GA_AUTO; }
-/* web_gen_state()'s numbers (written there by the page) into the generator; regen 1: the piece made from them (as
- * web_gen: identical to the one they were read after, its tempo too), (v1.1b4) then the regenerations of its log [19..]
- * replayed in order (identical to the piece the state was read from); 0 the settings alone. 0 done, 1 a number out of
- * its range (nothing changed), 2 made without its regenerations (the log was full, [19] -1). The log is consumed: a
- * page writing only the first 19 sets [19] 0 (worklet.js does) */
-EXPORT uint32_t web_gen_set_state(uint32_t regen)
-{
-    const int32_t *s = web_gst;
-    uint32_t k, lock = ui_prefs & PREF_BPM_LOCK;
-    if (s[0] != 1 || s[1] < 0 || s[1] > (int32_t)NGENRE + 1 || s[2] < 0 || s[2] > 9999 || s[3] < 0 || s[3] > 100 ||
-        s[4] < 0 || s[4] > 2 || !web_gen_amt_ok(s[10]) || s[10] == (int32_t)GA_AUTO || !web_gen_amt_ok(s[11]) ||
-        !web_gen_amt_ok(s[12]) || s[12] == (int32_t)GA_AUTO || s[13] < -50 || s[13] > 50 || (s[14] != 4 && s[14] != NTRK) ||
-        s[15] < -1 || s[15] > 300 || (uint32_t)s[16] > 1u || s[17] < 20 || s[17] > 300 || (uint32_t)s[18] > 1u)
-        return 1;
-    for (k = 0; k < GP_N; k++)
-        if (!web_gen_amt_ok(s[5 + k])) return 1;
-    if (s[19] < -1 || s[19] > (int32_t)WEB_RG_LOG) return 1;   /* (v1.1b4) the log: each entry checked first */
-    for (k = 0; s[19] > 0 && k < (uint32_t)s[19]; k++) {
-        const int32_t *e = s + WEB_GEN_NS + 1u + 3u * k;
-        if ((e[0] != 5 && e[0] != 6) || e[1] < 0 || e[1] > (e[0] == 5 ? (int32_t)s[14] - 1 : 3) || e[2] <= 0 || e[2] > 0x0FFFFFFF)
-            return 1;
-    }
-    gp.genre = (uint8_t)s[1]; gp.seed = (uint16_t)s[2]; gp.energy = (uint8_t)s[3]; gp.form = (uint8_t)s[4];
-    for (k = 0; k < GP_N; k++) gp.amt[k] = (uint8_t)s[5 + k];
-    gp.complex = (uint8_t)s[10]; gp.swing = (uint8_t)s[11]; gp.human = (uint8_t)s[12];
-    grd.mood = (int8_t)s[13];
-    trks_put(s[14] == NTRK);
-    grd.on = (uint8_t)s[18];
-    if (regen) {
-        gsr.thrown = 0;                                 /* (the seed as given: never thrown again) */
-        if (s[15] >= 0) { song.g[G_BPM] = (int16_t)s[15]; grd.on = 1; web_gen_rn = 1; }   /* (a RADIO piece: its tempo kept) */
-        else if (s[16]) song.g[G_BPM] = (int16_t)s[17];
-        if (s[16]) ui_prefs |= PREF_BPM_LOCK; else ui_prefs &= ~PREF_BPM_LOCK;
-        gen_go();
-        web_rg_clear();                                 /* (v1.1b5) the piece's log from 0: only what is replayed below */
-        ui_prefs = (ui_prefs & ~PREF_BPM_LOCK) | lock;  /* (the player's MENU as it was) */
-        grd.on = (uint8_t)s[18];
-        web_gen_rn = 0;
-        if (s[19] > 0) {                                /* (v1.1b4) the regenerations replayed, in their order */
-            int32_t log[1u + 3u * WEB_RG_LOG];
-            memcpy(log, s + WEB_GEN_NS, sizeof log);
-            for (k = 0; k < (uint32_t)log[0]; k++)
-                (void)web_regen((uint32_t)log[1 + 3 * k], (uint32_t)log[2 + 3 * k], (uint32_t)log[3 + 3 * k]);
-        }
-    }
-    k = regen && s[19] < 0;                             /* (a log past WEB_RG_LOG: the piece alone, rc 2) */
-    memset(web_gst + WEB_GEN_NS, 0, sizeof web_rg_log); /* (consumed: a 19-number write after it reads no log) */
-    gp.sig = gen_sig();
-    ui.force = 1;
-    return k ? 2u : 0u;
-}
 
 /* (v1.1b2) web_gen_cmd 5 / 6: the piece made again from GEN's settings with a salt in the parts' streams (gen.c
  * web_gen_salt: the key, the progression, the rows and the tempo as they were), then of it only one track (5) or one
@@ -806,28 +700,22 @@ static uint32_t web_regen(uint32_t cmd, uint32_t which, uint32_t salt)
         memcpy(song.g, g, sizeof g);                    /* (the song's tempo and globals as they were) */
     } else
         song.g[G_BPM] = g[G_BPM];                       /* (A: everything new, the tempo kept) */
-    web_rg_note(cmd, which, web_rg_salt);               /* (v1.1b4) the state's log: a restore replays it */
     proj_wire_gen++;
     ui.force = 1;
     return 0;
 }
-/* 0 RADIO OFF / ON (arg); 1 the next piece now (RADIO on: its advance, a new seed and on playing; else OCT+ on GEN);
- * 2 GENRE = arg (-1 EXPLORE, -2 RANDOM, else the genre's index); 3 MOOD = arg (-50..50); 4 PLAY (arg 1) / STOP (0);
+/* 1 the next piece now (OCT+ on GEN); 2 GENRE = arg (-2 RANDOM, else the genre's index; -1, EXPLORE's, retired:
+ * RANDOM); 4 PLAY (arg 1) / STOP (0) (0 and 3, RADIO and MOOD, retired: nothing);
  * (v1.1b2) 5 track arg & 15 made again (arg >> 4: the salt, 0 a new one; web_gen_info()[8] the one used), the rest as
  * it is; 6 section arg & 15 made again (1 B .. 3 D: the others as they are; 0 A: the whole piece, its sections all new),
  * the salt likewise. 5 and 6 keep the key and the tempo (and 5 / 6 B..D the rows and the song's globals) */
 EXPORT void web_gen_cmd(uint32_t cmd, int32_t arg)
 {
-    if (cmd == 0u) grd.on = arg != 0;
-    else if (cmd == 1u) {
-        if (grd.on) { gen_new_seed(); grd.go = (uint8_t)transport_busy(); }
-        gen_press();
-    } else if (cmd == 2u) {
-        if (arg == -1) gp.genre = (uint8_t)GEN_EXPLORE;
-        else if (arg == -2) gp.genre = 0;
+    if (cmd == 1u) gen_press();
+    else if (cmd == 2u) {
+        if (arg == -1 || arg == -2) gp.genre = 0;
         else if (arg >= 0 && (uint32_t)arg < NGENRE) gp.genre = (uint8_t)(arg + 1);
-    } else if (cmd == 3u) grd.mood = (int8_t)clamp(arg, -50, 50);
-    else if (cmd == 4u) {
+    } else if (cmd == 4u) {
         int busy = transport_busy();
         if (!arg && busy) transport_req = 2;
         else if (arg && !busy) { if (live.mode) chain_play_ui(); else transport_req = 1; }
@@ -836,7 +724,7 @@ EXPORT void web_gen_cmd(uint32_t cmd, int32_t arg)
     ui.force = 1;
 }
 
-/* (v1.1b5, as JIANT FM V10.8.54) RESOUND from the page (JIANT Studio's RADIO: gen messages cmd 10 / 11, worklet.js): the
+/* (v1.1b5, as JIANT FM V10.8.54) RESOUND from the page (JIANT Studio: gen messages cmd 10 / 11, worklet.js): the
  * firmware's own (gen.c gen_rs_prep / gen_rs_apply, GLO + A4), and the four parts in proj_slot given the same new sounds
  * (web_rs_part), so the song's next section brings them; nothing loaded, the music plays on; the staged next section
  * dropped (song_poll stages it again). One UNDO point (GLO + G4: the playing part) and web_gen_resound_undo: the parts

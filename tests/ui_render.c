@@ -1373,9 +1373,10 @@ static void setup(int s)
         go_title(s == S_KEY_ARP ? "ARP" : "ARP 2");
         break;           /* (0.8.5) LFO . MOD's lens: MSEQ 2 */
     case S_ED_OPERATOR: eng(ENGI_FM6); go_title("OPERATOR"); break;
-    case S_GEN_EXPLORE:                                 /* (0.8.6) GEN 1/3 on EXPLORE, where it opens, after a piece */
-        ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0; gp.genre = GEN_EXPLORE; gp.seed = 421;
-        str_cpy(gp.last, "EXPLORE 0421", sizeof gp.last);
+    case S_GEN_EXPLORE:                                 /* (the name kept: its render's file) GEN 1/3 on RANDOM, where it
+                                                         * opens (EXPLORE retired), after a piece */
+        ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0; gp.genre = 0; gp.seed = 421;
+        str_cpy(gp.last, "HOUSE 0421", sizeof gp.last);
         break;
     case S_GEN_LEAD: ui.confirm = CF_DICE_ALL; gp.page = 2; gp.hot = 1; gp.form = 2; break;   /* (0.8.5) GEN 3/3, SONG */
     case S_MIXER_PAN:                            /* PAN just turned, the ends of each knob, OFF, armed while stopped */

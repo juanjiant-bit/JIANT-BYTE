@@ -197,8 +197,8 @@ enum { BA_OFFBEAT, BA_OFFOCT, BA_BOUNCE, BA_DEEPWALK, BA_ROLL16, BA_OCTBNC, BA_S
        BA_RF1 = BA_N, BA_RF2, BA_RF3, BA_RF4, BA_FL1, BA_MANDEL, BA_CUMB2, BA_CUMB3, BA_RGTRES, BA_WALK3, BA_FUNK3, BA_MT1, BA_MT2, BA_MT3, BA_RUMB,
        BA_RF5, BA_RFE, BA_NALL };   /* (V10.7.2:
                                                          * the latin basses and V10.6z10's WALK3 (JAZZ's) after the last, the
-                                                         * indices as they were) */   /* (V10.6p: the riffs past the basses: EXPLORE's
-                                                         * basses never one; gen.c gen_riff) */
+                                                         * indices as they were) */   /* (V10.6p: the riffs past the basses: gen.c
+                                                         * gen_riff) */
 /* (0.9.7, flash) the archetypes below are the text tools/gen_drum_maps.py reads (not compiled): build/gen/gen_bass.h holds
  * them a byte a step (BA_STEP: the note's code | the flag's << 4; gen.c ba_note, ba_flag), each its first step and bars */
 typedef struct { uint16_t at : 13, bars : 3; } barch_t;   /* (V10.7.21: 2 B, was 4; tools/gen_drum_maps.py checks they fit) */
@@ -252,7 +252,7 @@ static const barch_t BASS_ARCH[BA_NALL] = {
     [BA_HBASS]    = {"..R...R...R...R...R...R...3...5.", "..a...a...a...a...a...a...a...a.", 2},
     [BA_REGG]     = {"R..R..R.R..R..R.", "a.......a.....s.", 1},
     /* (V10.6p) baile funk's 808 on the tamborzao's kick, held; phonk's 808 (V10.6u: the Brazilian map's, its 3 3 2
-     * accents), sliding up the octave and back; (V10.6u, past the riffs: EXPLORE's never) the mandelao's boom on the one */
+     * accents), sliding up the octave and back; (V10.6u, past the riffs) the mandelao's boom on the one */
     /* (V10.7.8, the owner: "more aggressive basses with lots of space") baile funk's 808 short and punchy on the
      * tamborzao's kick, its last note gliding up the octave; the mandelao's boom on the one and a slide at the bar's
      * end; a third, the boom and its answer pushed */
@@ -260,7 +260,7 @@ static const barch_t BASS_ARCH[BA_NALL] = {
     [BA_PH808]    = {"R==R==R=R===R=8=", "a..a..a.a...s.s.", 1},
     [BA_MANDEL]   = {"R=..........R=8.", "a...........s...", 1},
     [BA_FUNK3]    = {"R..R....R=8.....", "a..a....s.......", 1},
-    /* (V10.7.2, past the riffs: EXPLORE's never; V10.7.5 after Compas) the tecnocumbia's bass (the root on 1, the
+    /* (V10.7.2, past the riffs; V10.7.5 after Compas) the tecnocumbia's bass (the root on 1, the
      * fifth on 2, the root on 2's "and" and on 3, the fifth on 4, the root on 4's "and"; the second bar's turn the
      * seventh) and villera's (the root on 1, the fifth on 2, the root on 2's "and" held over 3, the fifth on 4; the
      * second bar's turn a fourth);
@@ -286,7 +286,7 @@ static const barch_t BASS_ARCH[BA_NALL] = {
     [BA_RF3]      = {"8535853585358536", "a...a...a...a...", 1},
     [BA_RF4]      = {"R.R..R.2.R..3.2.", "a....a...a..a...", 1},
     [BA_FL1]      = {"LR35853R23423AR=535875423R2AR=..", "a...a...a...a...a...a...a...a...", 2},
-    /* (the owner's minimal techno reference, 128 BPM: past the riffs, EXPLORE's never) the sub's one note in the kick's
+    /* (the owner's minimal techno reference, 128 BPM: past the riffs) the sub's one note in the kick's
      * gaps, never on its steps: every other sixteenth, or three after each beat (.xXX: the "and" and the "a" accented;
      * .XXX: all three); (the dark techno / industrial EBM reference) the sub's rumble retriggered a step
      * after every kick and fading under the next (-10 and -12 dB: an accent, a ghost, a dead note; the kick's duck on
@@ -648,7 +648,7 @@ typedef struct {
 #define GSP_HEAVY 0x80u                                 /* (V10.6p) the drums heavy, distorted: the kit driven, the drum
                                                          * track's DIST, the bass's, the master's clip (EBM PHONK BAILE) */
 #define AMT(d, b, c, a, l) {d, b, c, a, l}
-/* (V10.6n, the owner's list, in its order: the knob's after EXPLORE and RANDOM) */
+/* (V10.6n, the owner's list, in its order: the knob's after RANDOM) */
 static const ggenre_t GENRE[] = {
     /* ---- the club: techno */
     /* (V10.6n) Richie Hawtin / Plastikman, Robert Hood, Ricardo Villalobos: a dry four on the floor, the hats off the
@@ -809,7 +809,7 @@ static const ggenre_t GENRE[] = {
                                                          * chords, the chops sparse, the 808 short (GATE 55) and up front
                                                          * (GMIX), drier) */
     /* (v1.2b1, the owner: flash) JAZZ retired from GEN: its row, its grammar, mix and DNA; a setting or a project past
-     * it reads the genre after (HIP HOP), EXPLORE as EXPLORE (gen.c gen_genre_in) */
+     * it reads the genre after (HIP HOP) */
     /* (V10.6w, the owner: "all the hip hop inside one HIP HOP") a throw one of five (GSUB below): trap (Metro Boomin,
      * Southside: half time, sixteenth hats rolled, the 808 long and sliding, bells over minor chords), UK drill (the
      * snare's pickup, the hats' skips, the 808 sliding, dark strings), pluggnb (trap's beat soft, an EP's seventh chords),
@@ -891,7 +891,7 @@ static const uint8_t GMIX[][3] = {
     GMX(-3, -2, -1, 7, 5, 4),   /* HIP HOP */
 };
 _Static_assert(sizeof GMIX / sizeof GMIX[0] == NGENRE, "GMIX: a mix a genre");
-/* (V10.6z10, the owner: "every throw of a genre the same song") each genre's groove DNA (GENRE's order, EXPLORE last):
+/* (V10.6z10, the owner: "every throw of a genre the same song") each genre's groove DNA (GENRE's order):
  * the two steps a throw's own extra kicks take, its idiom's (gen.c gdna: none to three of them a throw, in every bar;
  * the anchors never moved: house's and techno's four on the floor, the dembow's riddim, jazz's feathered kick (its
  * bombs on the "and"s), the motorik), the lanes the throw may take from the pools (GPL_*: the club's top end as
@@ -907,7 +907,7 @@ _Static_assert(sizeof GMIX / sizeof GMIX[0] == NGENRE, "GMIX: a mix a genre");
 #define GPL_SWAP 0x2000u                                /* (gdna: the snare and the clap swapped) */
 #define GPL_ALL 31u
 #define GD(a, b, pl) (uint16_t)((a) | (b) << 4 | (pl) << 8)   /* (two places, the second likelier past COMPLEX 40; the lanes) */
-static const uint16_t GDNA[NGENRE + 1u] = {
+static const uint16_t GDNA[] = {
     GD(0, 0, GPL_ALL),   /* MINIMAL TECHNO */
     GD(14, 15, GPL_ALL),   /* HARD TECHNO */
     GD(14, 15, GPL_HAT | GPL_RS | GPL_CB | GPL_TM),   /* HARD BASS */
@@ -928,8 +928,8 @@ static const uint16_t GDNA[NGENRE + 1u] = {
     GD(3, 13, GPL_RS | GPL_TM),   /* PHONK */
     GD(10, 13, GPL_RS),   /* BAILE FUNK */
     GD(3, 13, GPL_OH | GPL_RS | GPL_CB),   /* HIP HOP */
-    GD(6, 11, GPL_ALL) | GPL_SWAP,   /* EXPLORE */
 };
+_Static_assert(sizeof GDNA / sizeof GDNA[0] == NGENRE, "GDNA: a groove a genre");
 /* (V10.6z10) the IDM throws' breaks (GSP_EDIT 1 .. 3: AMBIENT, WEIRD, GLITCH): half the throws one of three others */
 static const uint8_t IDM_ALT[3][3] = {{DM_BOOMBAP, DM_FUNKY, DM_THINK}, {DM_AMEN, DM_FUNKY, DM_THINK}, {DM_BREAKS, DM_FUNKY, DM_THINK}};
 /* (V10.6w) a genre's throws, each its own style (gen.c gen_pick: a throw one of them, its fields over the genre's row,
@@ -996,42 +996,7 @@ static const uint8_t GSUB_TR[] = {
     GSO(prog[1], PR_EPIC), GSO(prog[2], PR_ANDAL), GSO(human, 0), GSO(kick_mode, KM_DOUBLE), GSO(wet, 50),
 };
 
-/* ------------------------------------------------------------------------------------------- (0.8.6) EXPLORE --- */
-/* GENRE's first choice and the dice's default: no genre's template, every one of its rules thrown (gen.c gx_genre).
- * gp.genre keeps its values (0 RANDOM, 1 + a genre's index) and EXPLORE comes after them, so every number that names a
- * genre (the web emulator's web_gen, the tests, the tools) still names it; the knob shows it first (gen_knob) */
-#define GEN_EXPLORE ((uint32_t)NGENRE + 1u)
-#define GEN_NPOS ((uint32_t)NGENRE + 2u)
-                                                        /* (the knob's places: EXPLORE, RANDOM, the genres; V10.6n: the
-                                                         * owner's list in its order, every number before it gone: no
-                                                         * project keeps one) */
-/* its keys: the SCALE page's modes of seven, the exotic ones likeliest (LOC too: its tonic chord a diminished one the
- * plan never takes, the other six degrees do) */
-static const uint8_t GX_SCALE[9] = {SC_MAJ, SC_MIN, SC_DOR, SC_MIX, SC_HARM, SC_PHRY, SC_LYD, 10u /* LOC */, SC_MEL};
-static const uint8_t GX_SCALE_W[9] = {10, 10, 14, 12, 12, 10, 14, 2, 10};   /* (the owner: EXPLORE "weird": the
-                                                         * exotic ones still there, LOC seldom) */
-/* the lead's degrees over the mode: all seven, the pentatonics, hexatonics, a gapped one, an odd five */
-static const uint8_t GX_PAL[8] = {0x7Fu, 0x5Du, 0x37u, 0x6Fu, 0x3Bu, 0x77u, 0x2Du, 0x5Bu};
-/* the recipes a role may take (beyond its usual ones: a plucked bass, a bell lead, an organ texture ..) */
-static const uint8_t GX_BASS[14] = {SR_SUB, SR_ACID, SR_REESE, SR_FMBASS, SR_ROCKBASS, SR_HOOK, SR_WOW, SR_EBMBASS, SR_PLUCK, SR_CHIP, SR_GTR,
-                                    SR_808, SR_UPRIGHT, SR_TECHBASS};
-static const uint8_t GX_PADS[13] = {SR_PAD, SR_STRINGS, SR_PIANO, SR_ORGAN, SR_EP, SR_PAD, SR_DUBCHORD, SR_STRINGS, SR_WALL, SR_DRONE, SR_KEYS, SR_BELL, SR_DRONE};   /* (V10.6n:
-                                                         * no VOICE on the chords; the owner: more pads and swells, the
-                                                         * STAB and the HOOVER out) */
-static const uint8_t GX_ARPS[8] = {SR_PLUCK, SR_BELL, SR_CHIP, SR_KEYS, SR_SINEKEY, SR_EP, SR_GTR, SR_STAB};
-static const uint8_t GX_LEADS[8] = {SR_LEAD, SR_VOXLEAD, SR_LEAD, SR_EP, SR_BELL, SR_PLUCK, SR_WOW, SR_ORGAN};
-static const uint8_t GX_TEX[8] = {SR_DRONE, SR_TEXTURE, SR_DRONE, SR_CHOIR, SR_PAD, SR_ORGAN, SR_BELL, SR_STRINGS};
-/* how often a role keeps the cycle (V10.6n: else half of it or a quarter, over one chord: gen.c gen_make) */
-static const uint8_t GX_KEEP[RL_N] = {60, 70, 80, 45, 45, 50};
-/* (the fix of V10.6n's: every loop on the bar) the lead's, the arp's, the texture's loop off the bar half the time:
- * beats of their own over the cycle (gen.c gen_make; whole beats: no odd step) */
-static const uint8_t GX_LEN[10] = {12, 20, 24, 28, 36, 40, 44, 52, 56, 60};
-/* the step components it scatters (gen.c gx_comps): their weights on a melodic track */
-static const uint8_t GX_COMP[10] = {CP_RAND, CP_OCT, CP_BEND, CP_ECHO, CP_PULSE, CP_WALK, CP_CLIMB, CP_ARPQ, CP_ARPN,
-                                    CP_TONAL};
-static const uint8_t GX_COMP_W[10] = {2, 12, 3, 16, 6, 4, 4, 18, 16, 8};   /* (V10.6l, the owner: no JUMP, no REV: steps
-                                                         * thrown about are not music, V10.6v: gone; less RAND and WALK;
-                                                         * BYTE: EXPLORE "weird": RAND and BEND seldom, the arpeggios and
-                                                         * the echoes first) */
-/* a DRUM-X sound's own way on a step (LM_X2 .. LM_FLAM) */
-static const uint8_t GX_LM_W[LM_N] = {0, 30, 14, 4, 20, 22, 10};
+/* the GENRE knob's places: RANDOM (0), then 1 + a genre's index, the owner's list in its order (V10.6n; EXPLORE, which
+ * came after them, retired: a number past them is RANDOM); the GEN screen's pages: GEN 1..3 */
+#define GEN_NPOS ((uint32_t)NGENRE + 1u)
+#define GEN_NPAGE 3u
