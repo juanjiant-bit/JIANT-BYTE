@@ -264,7 +264,7 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 | **GLO** | The GLO section: from elsewhere the page last shown; inside **MIX → COMP → SETUP**, round (at power-on MIXER; V10.37 COMP after MIX; codex/coherence: SETUP holds GLOBAL, SYSTEM and PORTS; V10.7.30 LIVE out, V10.7.32 KEY SPLIT out). | **GLO** layer: mutes, solos, levels, tap tempo, UNDO. |
 | **SAVE** | The SAVE section: from elsewhere the page last shown, and USER or PART SLOTS come with their **SAVE already picked** (SAVE, OCT+, OCT+ as before); inside **TOOLS → PROJECTS → USER → PRESETS → PART SLOTS**, round (V10.7.32: save and load only, the song's pages on HOME; at power-on PROJECTS, TOOLS with CLEAR PROJECT one SELECT left of it). | **SAVE** layer: play/store parts live; C5 NAME. |
 | **ARP** | The ARP section (ARP · ARP 2, one group): from elsewhere the page last shown; inside, back to ARP. A chord held + ARP during step recording still arpeggiates it. | (no layer) |
-| **SEQ** | The SEQ section: from elsewhere the page last shown (at power-on STEP, the piano roll); inside the next group (V10.6): **STEP → PATTERN → EUCLID → PLAYHEADS → STRETCH → STEP COND → LOCKS → TRACK GEN**, round. | **SEQ TOOLS** layer (on every SEQ page); G5 CLR STEP. |
+| **SEQ** | The SEQ section: from elsewhere the page last shown (at power-on STEP, the piano roll); inside the next group (V10.6): **STEP → PATTERN → EUCLID → PLAYHEADS → STRETCH → STEP COND → LOCKS → TRACK GEN**, round. | **SEQ EDIT** layer (on every SEQ page): the selection, an ACTION on it; G5 CLR STEP. |
 | **PLAY** | Start / stop. Held (~0.7 s): **PANIC**. | — |
 | **REC** | Arms / disarms recording on the selected track. | **REC** layer: CLEAR, CLICK. (V10.7) Held past HOLD and let go with nothing else touched: **UNDO** (again: redo). |
 | **OCT− / OCT+** | Keyboard octave (−3 to +3; both together: back to 0; on a DRUM track the kit stays on its keys: ratchets above, SHORT / GHOST / FLAM below, see [5](#5-drum-x)). On action pages and in dialogs: **OCT−** = back / NO, **OCT+** = do it / YES. | — |
@@ -790,13 +790,31 @@ The knobs are **MOMENTARY** (below).
    actions) say **NOT MOMENTARY HERE**. SELECT with EDIT held is always the sound dice, never MOMENTARY (a dice rolled
    during MOMENTARY stays, and that track's values are not put back).
 
-**SEQ TOOLS** (on every SEQ page) — F3 CLEAR, G3 REVERSE, A3 / B3 SHIFT left / right,
-F4 CLR AUTO (the track's automation and locks; the steps stay). On a DRUM track the
-lane tools: G4 CLR, A4 REV, B4 FILL on the lane picked with black keys 1–8. (V10.6: C4 RANDOM, D4 COOK, E4 BEAT and
-C5, the lane's RANDOM, are gone; SEQ › EUCLID writes patterns, SEQ + SELECT still dices.) **G5 CLR STEP** (0.9.2; was
-the EDIT tap): clears the cursor step and its locks, the cursor on to the next (on NOTE with a note in focus: that note
-alone; on LOCKS, **DELETE**: deletes the row's record). **REC** (while SEQ is held): CLEAR
-ALL. Knobs: LEN, DIV, SWING, GATE. These tools have no undo.
+**SEQ EDIT** (on every SEQ page; JIANT FM V10.8.52 .. V10.8.92) — the screen shows the roll (a kit: its lanes) with the
+steps selected marked on top. **The selection** is the track's own and stays until you change it: hold two or more step
+keys on the roll (STEP), the banner says **SEL 5-8**; one key alone drops it. With SEQ held: **KNOB 1 START**, **KNOB 2
+END**; **A3** turns them into **MOVE** and **WIDTH**; **G3** (or **OCT−**) **ALL STEPS**; **B3 … E4** select bar 1 … 4.
+With nothing selected every action works on steps 1..LEN.
+
+**KNOB 3** picks the **ACTION**, **KNOB 4** its amount, **OCT+** (or **D5**) does it: ROTATE, SHIFT (the steps slid
+along, the ones there round them; the selection moves with them), REVERSE, COPY, PASTE (over the steps from the first
+selected; none selected: the whole sequence and its LEN), CLEAR, CLR AUTO (the automation and locks of those steps; none
+selected: the track's), CLR STEP (the cursor step), VEL RND, TRANSP, OCTAVE, INVERT (the notes' actions refuse a kit:
+NOTES ONLY). The banner says what was done: **TRANSP +3 5-8**.
+
+**The moves** (ROTATE, SHIFT, TRANSP, OCTAVE) are done by KNOB 4 itself, a detent at a time, no OCT+ needed: the card
+shows the turn's total, and 1.5 s after the knob rests (or when SEQ is held again) it goes back to 0; the notes stay
+where you left them. One turn is one UNDO point (GLO + G4 takes the whole turn back).
+
+The keys: **F3** CLEAR, **F4** CLR AUTO, **E5** COPY, **F5** PASTE, **G5** CLR STEP (on NOTE with a note in focus: that
+note alone; on LOCKS, the row's record), and on a DRUM track the lane tools **G4** CLR, **A4** REV, **B4** FILL on the
+lane picked with black keys 1–8. **REC** (while SEQ is held): CLEAR ALL. **PLAY** (playing): RESYNC. **SELECT**: the
+sequence dice. Every action is one UNDO point (GLO + G4); none works while a song plays. LEN, DIV, SWING and GATE are on
+SEQ › PATTERN. Step keys held + **EDIT** clear those steps' locks (BYTE; JIANT FM clears the steps).
+
+Not in BYTE (flash): JIANT FM's STRETCH / SQUEEZE / REPEAT on the selection (SEQ › STRETCH does them on the whole
+sequence), NUDGE / HUMANIZE (C#5 / D#5), the named UNDO on F#5, DUP, PASTE INSERT, NOTE RND, THIN, STUTTER, ARP,
+MUTATE, GEN and RANDOM.
 
 **REC** — F3 **CLEAR** the selected track's steps and automation (no dialog; UNDO can bring it back), G3 **CLICK**
 (OFF / REC / ON). KNOB 1: CLICK. (V10.7) REC held past HOLD and let go with **nothing else touched** is **UNDO** (held
@@ -1969,12 +1987,12 @@ note glides from the held one instead of replacing it, and a held note's key tap
 
 | To clear | Do |
 | --- | --- |
-| The selected track's steps and automation | **REC held + F3**, or SAVE > TOOLS > CLEAR SEQ, or SEQ TOOLS F3 |
+| The selected track's steps and automation | **REC held + F3**, or SAVE > TOOLS > CLEAR SEQ, or SEQ EDIT F3 (the steps selected, or all) |
 | All six tracks' steps, automation and the punch-in lane | **SEQ held + REC**, then OCT+ |
 | **Everything** (CLEAR PROJECT, V10.7.22; was NEW PROJECT): the music as at power-on: every track its power-on sound (V10.7.11: T1 DRUM-X ACOUSTIC, T2 ANALOG PLUCK, T3 PHASE INIT SAW, T4 FM6 FM BASS, T5 VOICE CHANT, T6 ANIMAL WHISTLE, dry), no steps, lengths or automation, the mix, effects, master EQ / TAPE, tempo and SLICER at their defaults, the song's rows and parts A–D empty, no name, macros at 0, no lyrics, the factory DRUM-X kit, GEN on EXPLORE. Stopped only (**STOP TO CLEAR**). The **saved** project is not touched: the cleared music is a draft (as GEN's) until you SAVE it in PROJECTS; PROJECTS > LOAD brings the saved one back. User presets, MENU, CLOCK, TUNE and MIDI stay | **SAVE > TOOLS** (SAVE's first page; KNOB 1 picks **CLEAR PROJECT**, the first action) (codex/coherence: MENU's INIT SYSTEM, the same dialog, gone): **CLEAR PROJECT?** OCT+ yes, OCT− no (UNDO brings the music back, not the rows or A–D) |
 | Only one part's automation on the selected track | **REC held + FX / EDIT / ENV / LFO / SCL / ARP / GLO** |
 | *(not a clear)* A heavy test song, to measure the CPU on the device and listen for clicks (every live track chords of four with two step components a step and long glides, the kit on every lane, every FX on, 160 BPM) | **SAVE > TOOLS > 6 CPU TEST**, OCT+, then PLAY (UNDO brings your music back) |
-| The track's automation, keeping the steps | SEQ TOOLS **F4 CLR AUTO**, or SEQ > LOCKS, its top row, OCT+ (CLEAR ALL) |
+| The track's automation, keeping the steps | SEQ EDIT **F4 CLR AUTO** (none selected), or SEQ > LOCKS, its top row, OCT+ (CLEAR ALL) |
 
 A track clear says **T3 CLEARED** with **SEQ+REC: TRANSPOSEACKS** under it as a reminder of the all-tracks combo.
 

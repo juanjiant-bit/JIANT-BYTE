@@ -222,7 +222,7 @@ Ese es todo el ciclo: **hacer música → guardarla en una parte → encadenar p
 | --- | --- | --- |
 | **HOME** | La sección HOME. Adentro, el grupo siguiente, en ronda: **LIFE → MACROS → LIVE MIX → TRACKS → TIMELINE → ARRANGE → PARTS → GEN**. Al encender abre en MACROS. | Unos 0,7 s: el **MENU**. Mantenido + SELECT: **GEN**. |
 | **EDIT** | La sección EDIT (el sonido de la pista). Adentro, el grupo siguiente. | Capa **EDIT**: INIT, RECALL, mutes de los sonidos del kit. Mantenido + SELECT: los **dados de sonido**. Mantenido + KNOB 1–4: un cambio momentáneo que vuelve al soltar. |
-| **SEQ** | La sección SEQ. Adentro, el grupo siguiente. | Capa **SEQ TOOLS**; **G5** CLR STEP. Mantenido + SELECT: los **dados de secuencia**. |
+| **SEQ** | La sección SEQ. Adentro, el grupo siguiente. | Capa **SEQ EDIT**: la selección y una acción sobre ella; **G5** CLR STEP. Mantenido + SELECT: los **dados de secuencia**. |
 | **FX** | La sección FX. Adentro, el módulo siguiente. | Capa de **FX punch-in** (ver [Tocar en vivo](#12-tocar-en-vivo)). Mantenido + SELECT: los dados de efectos. |
 | **LFO** | La sección LFO: LFO → STEP MOD → MATRIX. | Capa **MACRO**: KNOB 1–4 son M1–M4. Mantenido + SELECT: los dados del LFO. |
 | **ENV** | La sección ENV (ENV · ENV DEST · ENV 2). | — |
@@ -477,7 +477,20 @@ Mientras mantenés un botón, las teclas y las perillas cambian de función y un
 - **GLO**: teclas negras 1–6 mutean T1–T6, blancas F3.. hacen solo mientras las mantenés, teclas negras 7–10 mutean los
   grupos del kit (KICK, SNARE, HAT, PERC), **F4** TAP tempo, **G4** UNDO.
 - **SCL**: las teclas fijan la tónica.
-- **SEQ** (SEQ TOOLS): herramientas de la secuencia; **G5** CLR STEP.
+- **SEQ** (SEQ EDIT, de JIANT FM): la pantalla muestra el roll (en un kit, sus carriles) con los pasos seleccionados
+  marcados. **La selección** es de cada pista y queda hasta que la cambiás: mantené dos o más teclas de paso en el roll
+  (STEP) y dice **SEL 5-8**; una sola la saca. Con SEQ mantenido: **KNOB 1** INICIO, **KNOB 2** FIN (**A3**: MOVER y
+  ANCHO), **G3** u **OCT−** TODOS LOS PASOS, **B3 … E4** el compás 1 … 4. Sin selección, todo actúa sobre los pasos
+  1..LEN. **KNOB 3** elige la **ACCIÓN** y **KNOB 4** su monto; **OCT+** (o **D5**) la hace: ROTATE, SHIFT (la selección
+  se mueve con las notas), REVERSE, COPY, PASTE, CLEAR, CLR AUTO, CLR STEP, VEL RND, TRANSP, OCTAVE, INVERT (las de notas no
+  van en un kit: NOTES ONLY). **Los movimientos** (ROTATE, SHIFT, TRANSP, OCTAVE) los hace KNOB 4 solo, de a un paso de
+  la perilla: la tarjeta muestra el total del giro y a los 1,5 s quieta vuelve a 0; las notas quedan donde las dejaste.
+  Un giro es un punto de UNDO (GLO + G4). Teclas: **F3** CLEAR, **F4** CLR AUTO, **E5** COPY, **F5** PASTE, **G5** CLR
+  STEP; en una pista DRUM-W **G4** CLR, **A4** REV, **B4** FILL sobre el carril elegido con las negras 1–8. **REC**
+  mantenido SEQ: CLEAR ALL; **PLAY** tocando: RESYNC. LEN, DIV, SWING y GATE están en SEQ › PATTERN. Teclas de paso
+  mantenidas + **EDIT** borran los locks de esos pasos. No entraron en la flash de BYTE: STRETCH / SQUEEZE / REPEAT sobre
+  la selección (SEQ › STRETCH los hace sobre toda la secuencia), NUDGE / HUMANIZE, el UNDO con nombre de F#5, DUP, PASTE
+  INSERT, NOTE RND, THIN, STUTTER, ARP, MUTATE, GEN y RANDOM.
 - **REC**: CLEAR, CLICK, UNDO, REC Q, **C4** QUANT.
 - **SAVE**: tocar y guardar partes en vivo (ver [ARRANGE](#tocar-partes-en-vivo-capa-save)); **C5** NAME.
 - **LFO** (MACRO): KNOB 1–4 son M1–M4; **F3** tira rutas de macro nuevas, **G3** las borra.
