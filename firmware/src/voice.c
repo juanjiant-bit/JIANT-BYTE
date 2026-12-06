@@ -71,7 +71,7 @@ static __attribute__((noinline)) int32_t trk_newest(const track_t *t, int32_t p1
     return p16;
 }
 #define COMB_LEN 1024u
-static int16_t comb_buf[NTRK][COMB_LEN] __attribute__((section(".pool")));   /* (0.6: six tracks, in the pool; BYTE 0.17: a
+static int16_t comb_buf[NTRK][COMB_LEN] __attribute__((section(".pool"), aligned(4)));   /* (v1.4.2: 4-aligned: ALIEN's captures, al_gen_t, live in it) */   /* (0.6: six tracks, in the pool; BYTE 0.17: a
                                                          * HIVE part's four strings, eng_hive.c: COMB and METAL dry there) */
 static uint16_t comb_w[NTRK];
 static int16_t comb_p16[NTRK];

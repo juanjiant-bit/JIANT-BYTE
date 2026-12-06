@@ -855,7 +855,7 @@ enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_SPEED, FK_N };
 static int16_t fp_kp[NTRK][FK_N] __attribute__((section(".pool")));
 static int32_t spd_of(const track_t *t) { return fp_kp[(uint32_t)(t - trk) % NTRK][FK_SPEED]; }
 static const param_desc_t MATH_SPEED_D = {"SPEED", F_INT, -64, 64, 0, 0};
-static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool")));   /* (voice.c's, COMB_LEN) */
+static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool"), aligned(4)));   /* (voice.c's, COMB_LEN) */
 static char lyr_txt[NTRK][256] __attribute__((section(".pool")));      /* (math_text.c's, LYR_LEN) */
 static uint8_t lyr_gen[NTRK];
 static int wf_line_busy(uint32_t tr);

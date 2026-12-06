@@ -220,7 +220,7 @@ static inline void wt_read(const int16_t *t, const uint32_t *W, uint32_t n, uint
  * (wt_get) as before. STEP (FRAMES): no glide between frames, the nearest one (a PPG's grain) */
 #define WF_N 128u
 #define WF_LIN(f) ((f) == 0u || (f) == 4u || (f) == 8u || (f) == 14u)   /* (A in them: (1 - A) x + A y) */
-static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool")));   /* (voice.c's, COMB_LEN) */
+static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool"), aligned(4)));   /* (voice.c's, COMB_LEN) */
 typedef struct {
     uint32_t key;                                    /* A B, the layout, the spectral warp and AMT drawn (0: none) */
     int32_t g0, gs, rq;                              /* A's grid: frame 0's POS, the step (Q8; 0: one frame), 1 / step */

@@ -1182,6 +1182,12 @@ def audio_map(syms, dis):
     AUDIO_MAP.write_text("\n".join(out) + "\n")
 
 
+# (v1.4.2) the RAM arrays of narrow elements cast to structures with 32-bit fields: gfx.c dc_hash (ui.c anim_st),
+# voice.c comb_buf (eng_alien.c al_gen_t, eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
+# proj_scratch (gq_work_t), params.c fx_gt (fx.c reads both as one word). Each must be 4-aligned in the device's link (check)
+PUNNED = ("dc_hash", "comb_buf", "drum_kit", "proj_scratch", "fx_gt")
+
+
 def check(img, syms, dis, rt):
     errors, notes = [], []
     mul64 = mul64_near_loads(dis)       # (0.9.9-stab) the CPU fault of felucca-bsp docs/CPU.md: a note, the code may be fine
@@ -1197,6 +1203,20 @@ def check(img, syms, dis, rt):
         errors.append(f"soft-double routines linked (a double crept in): {dbl}")
     else:
         notes.append("no soft-double routine linked")
+    # (v1.4.2) arrays of 16-bit or 8-bit elements the code reads as 32-bit structures (type-punned): the linker gives them
+    # their element's alignment only, and the FM-1 faults on a misaligned word (MA-01: v1.4's dc_hash at 2 mod 4, anim_st
+    # read every frame); the hosts (x86) never fault, so only the device's link can be checked
+    bad = []
+    for name in PUNNED:
+        m = re.search(r"^([0-9a-f]{8}) .*\s" + re.escape(name) + r"$", syms, re.M)
+        if not m:
+            bad.append(f"{name} (not found)")
+        elif int(m.group(1), 16) % 4:
+            bad.append(f"{name} at {m.group(1)}")
+    if bad:
+        errors.append("type-punned RAM arrays not 4-aligned (a misaligned word faults on the FM-1): " + ", ".join(bad))
+    else:
+        notes.append("type-punned RAM arrays 4-aligned: " + " ".join(PUNNED))
     m = re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M)
     if not m or int(m.group(1), 16) != APP_XIP:
         errors.append(f"_start is not at {APP_XIP:#x}")
