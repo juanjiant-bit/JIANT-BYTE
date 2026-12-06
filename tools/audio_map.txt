@@ -123,12 +123,13 @@ aw_open 72 text bt_hw_seg seg_missing
 aw_panel_bt 566 bt al_sty_name aw_plan aw_src cv_rect cv_text cv_text_in cv_text_r fmt_cat str_cat str_cpy str_len
 aw_plan 268 bt aw_free
 aw_rec 350 bt aw_note gdrum_hit glane_rat
+aw_rise 56 bt gdjf
 aw_row 338 bt al_layers clamp memcpy
 aw_slots 280 bt al_sec_prog
 aw_sounds 664 bt clamp gen_mix gen_ott gen_voices gseed memcpy memset scale_mask set_engine_of
 aw_src 114 text al_cap_get
 aw_third 104 bt seq_is_empty
-aw_write 1586 bt al_advance al_ladder al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_row aw_slots aw_sounds aw_src aw_third chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load section_store song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
+aw_write 1612 bt al_advance al_ladder al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_rise aw_row aw_slots aw_sounds aw_src aw_third chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load section_store song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
 bar_cells 582 text cv_rect cv_rrect cv_text_on kit_grid lz_note pat_range seq_src step_accents_of step_lanes_of step_on tsel_p
 batt_shown 56 text
 bcen_fail 40 bt ble_hw_time_us
@@ -812,6 +813,7 @@ gclear 18 text memset
 gclear_all 24 text gclear
 gclub 22 text
 gcolour 266 text gminor
+gdjf 84 text motion_set_event
 gdna 206 text gch gr memcpy
 gdrum_clear_region 54 text gclear
 gdrum_hit 118 text gclear

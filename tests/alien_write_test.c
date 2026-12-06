@@ -186,6 +186,28 @@ int main(void)
         }
         xcheck(found && ok3, "a chorus's (a drop's) lead: a counter-line a third under it (FUGUE x1, -2), the other sections none");
     }
+    /* (design 5.2) a build's riser: the DJ FILTER on the drums' track in its section, none in the others */
+    {
+        uint32_t d2, found = 0, ok4 = 1, any = 0;
+        for (d2 = 0; d2 < 256u && found < 3u; d2 += 5u) {
+            al_gen_t g;
+            uint8_t so[12], first[4], ns2;
+            part((int32_t)d2 - 128);
+            memcpy(&g, &al_rt[0].g, sizeof g);
+            aw.tr = 0; aw.scope = AW_SONG; aw.roles = 3; aw.into = 1;
+            if (aw_write() || aw.to[RL_DRUM] >= NTRK) continue;
+            ns2 = (uint8_t)aw_slots(&g, so, first);
+            for (k = 0; k < ns2; k++) {
+                uint32_t t = SE_T(g.form[first[k]]), n = 0;
+                section_load(k);
+                for (i = 0; i < motion.count; i++) n += MOTION_TRK(&motion.event[i]) == aw.to[RL_DRUM] && MOTION_ID(&motion.event[i]) == MOT_DJF;
+                if (t == SE_BUILD || t == SE_PRE) { found++; any += n > 0u; ok4 &= !n || n == 8u; }
+                else ok4 &= !n;
+            }
+        }
+        printf("alien_write: %u builds, %u with the DJ FILTER's riser\n", found, any);
+        xcheck(found && any && ok4, "a build's riser: the DJ FILTER's opening on the drums (by the seed), the other sections none");
+    }
     /* LOOP + FREE */
     {
         uint32_t sig;

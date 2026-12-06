@@ -189,6 +189,13 @@ BTAPP_FN static void aw_third(const al_gen_t *g, uint32_t sec, const uint8_t *to
     f = &fg_set[to[RL_LEAD]][0];
     f->rate = (uint8_t)(on ? 5u : 0u); f->dir = FG_FWD; f->ivl = (int8_t)(on ? -2 : 0);
 }
+/* (v1.4.2, the design's second) a build's (a pre-chorus's) riser: the DJ FILTER opening over its last bar on the drums'
+ * track (gen.c gdjf: a third of the songs, by the seed), its section's only (the window's motion cleared after) */
+BTAPP_FN static void aw_rise(const al_gen_t *g, uint32_t sec, const uint8_t *to)
+{
+    uint32_t t = SE_T(g->form[sec % 12u]);
+    if (to[RL_DRUM] < NTRK && (t == SE_BUILD || t == SE_PRE)) gdjf(&trk[to[RL_DRUM]]);
+}
 /* the write: 0 done; else nothing written (said why) */
 BTAPP_FN static int aw_write(void)
 {
@@ -230,9 +237,10 @@ BTAPP_FN static int aw_write(void)
             if (cur != 0xFFu && aw.scope == AW_LOOP) break;   /* (LOOP: its window written, the rest not needed) */
             if (cur != 0xFFu) {                         /* a window over: its section; the tracks clear for the next */
                 aw_third(&g, first[cur], to, 1);        /* (v1.4.2, design 5.1) a chorus's counter-line */
+                aw_rise(&g, first[cur], to);            /* (5.2) a build's riser */
                 section_store(cur); dice_secs |= (uint8_t)(1u << cur); slots |= 1u << cur;
                 aw_third(&g, first[cur], to, 0);
-                for (k = 0; k < RL_N; k++) if (to[k] < NTRK) { load_begin(&trk[to[k]], LOAD_PAT); gclear_all(&trk[to[k]]); load_end(&trk[to[k]]); }
+                for (k = 0; k < RL_N; k++) if (to[k] < NTRK) { load_begin(&trk[to[k]], LOAD_PAT); gclear_all(&trk[to[k]]); motion_clear(&trk[to[k]]); load_end(&trk[to[k]]); }
             }
             if (w != 0xFFu)
                 for (k = 0; k < RL_N; k++) if (to[k] < NTRK) trk[to[k]].p[P_SLEN] = (int16_t)(wb * L);
@@ -246,6 +254,7 @@ BTAPP_FN static int aw_write(void)
     }
     if (cur != 0xFFu && aw.scope == AW_SONG) {
         aw_third(&g, first[cur], to, 1);
+        aw_rise(&g, first[cur], to);
         section_store(cur); dice_secs |= (uint8_t)(1u << cur); slots |= 1u << cur;
         aw_third(&g, first[cur], to, 0);
     }
