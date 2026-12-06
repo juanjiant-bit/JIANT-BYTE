@@ -2086,7 +2086,8 @@ static void seg_screen(uint32_t full)
     draw_text_box(0, 64, 240, &AF_S, SEG_MISS, T_ACCENT, 1);
     draw_text_box(0, 98, 240, &AF_S, "REINSTALL WITH THE", T_TEXT, 1);
     draw_text_box(0, 114, 240, &AF_S, "JIANT WEB INSTALLER:", T_TEXT, 1);
-    draw_text_box(0, 140, 240, &AF_S, "juanjiant-bit.github.io/JIANT", T_THEME, 1);
+    draw_text_box(0, 140, 240, &AF_S, "juanjiant-bit.github.io", T_THEME, 1);   /* (v1.4.1: BYTE's installer, was JIANT */
+    draw_text_box(0, 156, 240, &AF_S, "/JIANT-BYTE", T_THEME, 1);                /* FM's site) */
     if (full)
         draw_text_box(0, 190, 240, &AF_S, "ANY KEY: CONTINUE", T_TEXT, 1);
 }
