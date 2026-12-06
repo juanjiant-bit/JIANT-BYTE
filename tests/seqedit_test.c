@@ -6,6 +6,7 @@
 int main(void)
 {
     int bad = test_seq_edit();
+    bad += test_seq_edit_more();                         /* (v1.4.2: the rest of FM's SEQ EDIT) */
     printf("seqedit: %s\n", bad ? "FAIL" : "all ok");
     return !!bad;
 }

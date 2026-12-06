@@ -987,6 +987,7 @@ C2_GATES = {
     "al_radio": "eng_alien.c: (v1.4b3) a station's song (alien_comp.c al_gen) after bt_hw_seg(), else a silent one",
     "al_csync": "eng_alien.c: (v14h) the CAP EDIT knobs into a capture (al_p2g) after bt_hw_seg(), else not kept",
     "se_do": "ui_tools.c: SEQ EDIT's action (seq_sel, se_words): its callers tools_key and se_knob ask bt_hw_seg() first",
+    "se_undo": "ui_tools.c: (v1.4.2) SEQ EDIT's F#5 UNDO (se_words): its caller layer_key asks bt_hw_seg() first",
     "se_knob": "ui_layer.c: SEQ EDIT's knobs (seq_sel, se_live) after bt_hw_seg(), else seg_missing()",
     "layer_cards": "ui_layer.c: SEQ EDIT's cards (seq_sel, se_live, se_amt) only once bt_hw_seg(), else the page's",
     "draw_layer": "ui_layer.c: SEQ EDIT's roll marks (seq_sel) only once bt_hw_seg(), else none",

@@ -984,12 +984,15 @@ static void cp_copy(uint64_t held)
     ui.force = 1;
 }
 
-/* Shared by range paste (whole 0) and SEQ EDIT's PASTE of the whole sequence (1). One clipboard and one undo level. */
+/* Shared by range paste (whole 0) and SEQ EDIT's PASTE of the whole sequence (1); (v1.4.2) 2: a range's, its UNDO point
+ * the caller's (SEQ EDIT's PASTE over a selection, INSERT, DUP). One clipboard and one undo level. */
 static void cp_put(track_t *t, uint32_t a, uint32_t whole)
 {
-    uint32_t j, len = whole ? clip.n : (uint32_t)clamp(t->p[P_SLEN],1,NSTEP), n = clip.n < len ? clip.n : len;
+    uint32_t j, len, n, own = whole != 2u;
+    whole &= 1u;
+    len = whole ? clip.n : (uint32_t)clamp(t->p[P_SLEN],1,NSTEP); n = clip.n < len ? clip.n : len;
     if (clip.drum != (uint8_t)drum_track(t)) { ui_message("DRUM <-> NOTES: NO"); return; }
-    undo_mark();
+    if (own) undo_mark();
     if (whole) {
         motion_clear_locks(t,NSTEP);
         for(j=0;j<NSTEP;j++) step_clear(&t->step[j]);

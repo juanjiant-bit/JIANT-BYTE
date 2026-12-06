@@ -505,12 +505,12 @@ static void glo_tap(void)
 }
 
 /* (JIANT FM V10.8.52) SEQ EDIT's white keys (ui_tools.c): F3 CLEAR, G3 ALL (no selection), A3 KNOB 1 / 2 START END <->
- * MOVE WIDTH, B3 .. E4 BAR 1 .. 4 selected, F4 CLR AUTO, G4 .. B4 the lane's (DRUM), D5 the ACTION, E5 COPY, F5 PASTE,
- * G5 CLR STEP; black: the lanes (DRUM) (ui_tools.c se_do: the steps selected or all). (FM's C5 DUP, C#5 / D#5 NUDGE and
- * F#5 UNDO: not in BYTE's flash) */
+ * MOVE WIDTH, B3 .. E4 BAR 1 .. 4 selected, F4 CLR AUTO, G4 .. B4 the lane's (DRUM), C5 DUP, D5 the ACTION, E5 COPY,
+ * F5 PASTE, G5 CLR STEP; black: the lanes (DRUM), C#5 / D#5 NUDGE < / >, F#5 UNDO the last edit (layer_key) (ui_tools.c
+ * se_do: the steps selected or all) */
 static __attribute__((noinline)) void tools_key(uint32_t p)
 {
-    static const uint8_t TK[16] = {SE_CLEAR, 64, 65, 66, 66, 66, 66, SE_CAUTO, 67, 67, 67, 99, 68, SE_COPY, SE_PASTE, SE_CSTEP};
+    static const uint8_t TK[16] = {SE_CLEAR, 64, 65, 66, 66, 66, 66, SE_CAUTO, 67, 67, 67, SE_DUP, 68, SE_COPY, SE_PASTE, SE_CSTEP};
     uint32_t len = tl_len(TSEL), a = TK[p & 15u], b = (p - 3u) * 16u;   /* (64 ALL, 65 MOVE-WIDTH, 66 a bar, 67 the lane's,
                                                          * 68 the ACTION, 99 none) */
     if (!bt_hw_seg()) { seg_missing(); return; }        /* (SEQ EDIT: the second and the Bluetooth segments') */
@@ -535,19 +535,22 @@ static __attribute__((noinline)) void se_knob(uint32_t k, int32_t d)
     a = lo; b = lo + n - 1u;
     if (k == 2u) { act = (uint32_t)clamp((int32_t)act + d, 0, SE_CNT - 1); se.st = (int16_t)((se.st & 128) | act); se.md = SEA[act].def; return; }
     if (k == 3u) {                                      /* (V10.8.92) a move (b: 2 a turn going on): done now, a detent
-                                                         * at a time, the selection with it; the amount the turn's so
-                                                         * far; one UNDO point a turn. Else the amount OCT+ does */
-        int32_t was, m;
-        b = (uint32_t)se_live(act);                     /* (first: at rest, the amount back to 0) */
+                                                         * at a time (STRETCH: x2 -> x3 is SQUEEZE /2 then STRETCH x3),
+                                                         * the selection with it; the amount the turn's so far (F#5's
+                                                         * words too); one UNDO point a turn. Else the amount OCT+ does */
+        int32_t was, m, st = act == SE_STRETCH;
+        b = (uint32_t)se_live(act);                     /* (first: at rest, the amount back to 0, STRETCH's x1) */
         was = se.md;
         m = clamp(was + d, SEA[act].lo, SEA[act].hi);
         if (!b || m == was) { se.md = (int16_t)m; return; }
         se.co = (int16_t)(b - 1u);
         se.ms = fm1_ms;
+        if (st && was > 1) { se_do(SE_SQUEEZE, was); se.co = 1; }
         se.md = (int16_t)m;
         se.ok = 0;
-        se_do(act, d);
-        if (!se.ok) se.md = (int16_t)was;               /* (nothing done: at the edge) */
+        se_do(act, st ? m : d);
+        if (!se.ok) se.md = (int16_t)was;               /* (nothing done: at the edge; STRETCH only at x1, LEN 64) */
+        se.la = (int16_t)((se.la & 255) | (se.md & 255) << 8);
         se.co = 0;
         return;
     }
@@ -828,7 +831,13 @@ static __attribute__((noinline)) void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_SEQ) {
         if (!key_black(k))
             tools_key(p);
-        else if (p < NLANE && drum_track(TSEL))
+        else if (p == 8u || p == 9u || p == 10u) {      /* (v1.4.2, FM V10.8.49 / 52) C#5 / D#5 NUDGE
+                                                         * < / >, F#5 UNDO the last edit */
+            if (!bt_hw_seg()) seg_missing();
+            else if (p == 10u) se_undo();
+            else se_do(SE_NUDGE, p == 9u ? 4 : -4);
+            ui.force = 1;
+        } else if (p < NLANE && drum_track(TSEL))
             ui.lane = (uint8_t)p;                       /* (black keys 1..8: the lane, as on the grid) */
     } else if (l == LAYER_SAVE && !key_black(k)) {
         song_key(p);
@@ -991,8 +1000,8 @@ static uint32_t layer_leds(uint32_t *br)
             on = !dx_lane_muted(p);
         } else if (l == LAYER_SEQ) {                    /* the tools breathe (not while a song plays); DRUM: the lane */
             on = b ? p < NLANE && drum_track(TSEL) && p == ui.lane : p == 2u && (se.st & 128);   /* lit, the other lanes breathe */
-            can = b ? p < NLANE && drum_track(TSEL) :
-                  !chain_busy() && (p < 8u || p > 11u || (p < 11u && drum_track(TSEL))) && (p != 14u || clip.n);
+            can = b ? (p < NLANE && drum_track(TSEL)) || (p - 8u < 3u && !chain_busy()) :   /* (C#5 D#5 NUDGE, F#5 UNDO) */
+                  !chain_busy() && (p < 8u || p > 10u || drum_track(TSEL)) && (p != 14u || clip.n);   /* (C5 DUP) */
         } else if (l == LAYER_SAVE && !b) {             /* the section playing lit, the saved ones and the */
             on = (p < SK_STORE && live.cur == (int8_t)p) || (p == SK_REC && live.srec) ||   /* actions breathe */
                  (p == SK_MODE && live.mode);

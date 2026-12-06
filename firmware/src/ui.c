@@ -932,6 +932,9 @@ static struct {
     int16_t sel[NTRK], st, md, co, ok;
     uint16_t held, pad;
     uint32_t ms;
+    int16_t la, lr, sw, pad2;                           /* (v1.4.2, FM's clay_sp[10, 11, 14]) F#5's UNDO: the last action |
+                                                         * its amount << 8, its steps (first | count << 6, bit 15 undone),
+                                                         * the selection before it */
 } se __attribute__((section(".pool"), aligned(4)));   /* (the pool: zeroed; out of the merged globals) */
 #define cp_sel (se.sel[song.sel % NTRK])
 /* a message led by an icon: its first byte (ui_draw.c draw_head draws the icon, then the words) */

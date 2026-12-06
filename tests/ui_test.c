@@ -9160,7 +9160,7 @@ static int test_seq_edit(void)
     ok &= ui.lane == DV_CLAP && msg_is("CLAP EVERY STEP");
     a = leds_at(0); b2 = leds_at(250);
     ok &= ((a ^ b2) >> white(0)) & 1u && ((a ^ b2) >> white(12)) & 1u && ((a ^ b2) >> white(8)) & 1u &&
-          ((a & b2) >> black(DV_CLAP)) & 1u && !(((a | b2) >> white(11)) & 1u);
+          ((a & b2) >> black(DV_CLAP)) & 1u && ((a ^ b2) >> white(11)) & 1u;   /* (v1.4.2: C5 DUP) */
     btn_up(B_SEQ); frame();
     ui_power_on(); stop_transport();
     se_melody();
@@ -9201,6 +9201,166 @@ static int test_seq_edit(void)
     turn(EN_K2, 1);                                      /* REPEAT x2 */
     ok &= TSEL->p[P_SLEN] == 8 && se_notes(0, 4, 60) && se_notes(4, 4, 60) && se_lock(3) && se_lock(7);
     bad += check("SEQ > STRETCH (tl_reshape): x2 the note held and its lock along, /2, REPEAT x2 with its lock", ok);
+    return bad;
+}
+/* (v1.4.2: the flash GEN's screen left) SEQ EDIT's rest from JIANT FM V10.8.49 .. V10.8.92: STRETCH SQUEEZE REPEAT on the
+ * selection (KNOB 4's live STRETCH), F#5's named UNDO with the selection, C#5 / D#5 NUDGE, HUMANIZE, C5 DUP, PASTE
+ * INSERT, NOTE RND, THIN, STUTTER, ARP, MUTATE, GEN in the selection, RANDOM (FM's tests/ui_test.c, ported) */
+static void se_key_black(uint32_t b) { key_down(black(b)); frame(); key_up(black(b)); frame(); }
+static int test_seq_edit_more(void)
+{
+    int bad = 0, ok;
+    uint32_t i;
+    int16_t v, s0;
+    track_t *t;
+    static step_t mid_steps[NSTEP];
+    ui_power_on(); stop_transport();
+    track_select(0);
+    t = TSEL;
+    for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
+    t->p[P_SLEN] = 8;
+    for (i = 0; i < 8u; i++) se_note(&t->step[i], 60u + i);
+    motion_clear(t);
+    sel_of(0) = 0;
+    ok = motion_set_lock(t, 5, P_PAN, 30) == 0 && motion_set_lock(t, 7, P_PAN, 40) == 0;
+    go_page(GR_ROLL); frame();
+    se_held(4, 7);
+    ok &= msg_is("SEL 5-8");
+    btn_down(B_SEQ); frames(500);
+    se_run(SE_STRETCH, 2);
+    ok &= msg_is("STRETCH x2 5-8") && t->p[P_SLEN] == 12 && t->step[3].note[0] == 63 && t->step[4].note[0] == 64 &&
+          t->step[6].note[0] == 65 && t->step[8].note[0] == 66 && t->step[10].note[0] == 67 && t->step[5].time != ST_NOTE &&
+          motion_lock_get(t, 6, P_PAN, &v) && v == 30 && motion_lock_get(t, 10, P_PAN, &v) && v == 40 &&
+          !motion_lock_get(t, 5, P_PAN, &v);
+    bad += check("SEQ EDIT: SEL 5-8 + STRETCH x2: steps 5-8 over 5-12, LEN 8 -> 12, the locks with their steps", ok);
+    ok = !undo_do() && t->p[P_SLEN] == 8 && t->step[5].note[0] == 65 && motion_lock_get(t, 5, P_PAN, &v);
+    bad += check("  one UNDO takes it back", ok);
+    se_key(1);                                           /* G3: ALL STEPS */
+    se_run(SE_STRETCH, 2);
+    ok = msg_is("STRETCH x2 1-8") && t->p[P_SLEN] == 16 && t->step[14].note[0] == 67;
+    bad += check("  G3 ALL: STRETCH is the whole track (LEN 8 > 16)", ok);
+    (void)undo_do();
+    sel_of(0) = (int16_t)(0x8000u | 7u << 8 | 4u);
+    se_run(SE_SQUEEZE, 2);
+    ok = msg_is("SQUEEZE /2 5-8") && t->p[P_SLEN] == 6 && t->step[4].note[0] == 64 && t->step[5].note[0] == 66 &&
+         motion_lock_get(t, 5, P_PAN, &v) && v == 40;
+    bad += check("  SEL 5-8 + SQUEEZE /2: 5-8 into 5-6, LEN 8 -> 6, step 8's lock on step 6", ok);
+    (void)undo_do();
+    sel_of(0) = (int16_t)(0x8000u | 7u << 8 | 4u);
+    se_run(SE_REPEAT, 2);
+    ok = msg_is("REPEAT x2 5-8") && t->p[P_SLEN] == 12 && t->step[8].note[0] == 64 && t->step[11].note[0] == 67 &&
+         motion_lock_get(t, 9, P_PAN, &v) && v == 30 && motion_lock_get(t, 5, P_PAN, &v);
+    bad += check("  SEL 5-8 + REPEAT x2: 5-8 again at 9-12, LEN 8 -> 12, its locks copied", ok);
+    (void)undo_do();
+    /* F#5: UNDO, again REDO, named */
+    sel_of(0) = 0;
+    se_run(SE_TRANSP, 3);
+    ok = msg_is("TRANSP +3 1-8") && t->step[0].note[0] == 63;
+    se_key_black(10);
+    ok &= msg_is("UNDO TRANSP +3 1-8") && t->step[0].note[0] == 60;
+    se_key_black(10);
+    ok &= msg_is("REDO TRANSP +3 1-8") && t->step[0].note[0] == 63;
+    bad += check("  TRANSP +3; F#5 UNDO, again REDO, each named", ok);
+    (void)undo_do();
+    /* SHIFT +2 by KNOB 4 on SEL 2-4; F#5 brings the notes and the selection back */
+    for (i = 0; i < 8u; i++) se_note(&t->step[i], 60u + i);
+    sel_of(0) = s0 = (int16_t)(0x8000u | 3u << 8 | 1u);
+    se.st = SE_SHIFT; frames(1600);
+    turn(EN_K4, 1); turn(EN_K4, 1);
+    ok = t->step[3].note[0] == 61 && t->step[5].note[0] == 63 && sel_of(0) == (int16_t)(0x8000u | 5u << 8 | 3u);
+    frames(1600);
+    se_key_black(10);
+    ok &= t->step[1].note[0] == 61 && t->step[3].note[0] == 63 && sel_of(0) == s0 && msg_is("UNDO SHIFT +2 3-5");
+    bad += check("  SHIFT +2 by KNOB 4 on SEL 2-4, F#5 UNDO: the notes and the selection back", ok);
+    /* STRETCH x1 .. x4 by KNOB 4: x2 -> x3 is SQUEEZE /2 then STRETCH x3; at rest x1 again; one UNDO */
+    for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
+    for (i = 0; i < 8u; i++) se_note(&t->step[i], 60u + i);
+    t->p[P_SLEN] = 8;
+    sel_of(0) = s0 = (int16_t)(0x8000u | 7u << 8 | 4u);
+    se.st = SE_STRETCH; frames(1600);
+    ok = se.md == 1 && str_eq(ly_card[3].v, "x1");
+    turn(EN_K4, 1);
+    ok &= t->p[P_SLEN] == 12 && t->step[6].note[0] == 65 && msg_is("STRETCH x2 5-8");
+    turn(EN_K4, 1);
+    ok &= t->p[P_SLEN] == 16 && t->step[4].note[0] == 64 && t->step[7].note[0] == 65 && t->step[10].note[0] == 66 &&
+          t->step[13].note[0] == 67 && t->step[5].time != ST_NOTE && sel_of(0) == (int16_t)(0x8000u | 15u << 8 | 4u) &&
+          str_eq(ly_card[3].v, "x3");
+    turn(EN_K4, -1);
+    ok &= t->p[P_SLEN] == 12 && t->step[6].note[0] == 65 && t->step[8].note[0] == 66 && sel_of(0) == (int16_t)(0x8000u | 11u << 8 | 4u);
+    frames(1600);
+    ok &= se.md == 1 && str_eq(ly_card[3].v, "x1") && t->p[P_SLEN] == 12;
+    se_key_black(10);
+    ok &= t->p[P_SLEN] == 8 && t->step[5].note[0] == 65 && sel_of(0) == s0;
+    bad += check("  STRETCH by KNOB 4: x2, x3 (16 steps), back to x2; at rest x1; F#5 UNDO: 8 steps, SEL 5-8", ok);
+    /* C#5 / D#5 NUDGE, HUMANIZE */
+    sel_of(0) = 0;
+    se_key_black(9);
+    ok = msg_is("NUDGE +4/64") && ST_MICRO(&t->step[0]) == 4 && ST_MICRO(&t->step[7]) == 4;
+    se_key_black(8); se_key_black(8);
+    ok &= msg_is("NUDGE -4/64") && ST_MICRO(&t->step[3]) == -4;
+    se_run(SE_HUMAN, 4);
+    ok &= msg_is("HUMANIZED");
+    for (i = 0; i < 8u; i++) ok &= ST_MICRO(&t->step[i]) >= -8 && ST_MICRO(&t->step[i]) <= 0;
+    bad += check("  D#5 NUDGE +4/64, C#5 twice -4/64 (every note together), HUMANIZE 4 each its own", ok);
+    /* C5 DUP; PASTE INSERT */
+    for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
+    for (i = 0; i < 8u; i++) se_note(&t->step[i], 60u + i);
+    t->p[P_SLEN] = 8; motion_clear(t);
+    sel_of(0) = (int16_t)(0x8000u | 5u << 8 | 4u);       /* 5-6 */
+    se_key(11);                                          /* C5: DUP */
+    ok = t->p[P_SLEN] == 10 && t->step[6].note[0] == 64 && t->step[7].note[0] == 65 && t->step[8].note[0] == 66 &&
+         t->step[9].note[0] == 67 && sel_of(0) == (int16_t)(0x8000u | 7u << 8 | 6u);
+    ok &= !undo_do() && t->p[P_SLEN] == 8 && t->step[6].note[0] == 66;
+    sel_of(0) = (int16_t)(0x8000u | 1u << 8 | 0u);       /* COPY 1-2, INSERT at 5 */
+    se_key(13);
+    sel_of(0) = (int16_t)(0x8000u | 4u << 8 | 4u);
+    se_run(SE_PASTE, 1);
+    ok &= t->p[P_SLEN] == 10 && t->step[4].note[0] == 60 && t->step[5].note[0] == 61 && t->step[6].note[0] == 64 && t->step[9].note[0] == 67;
+    ok &= !undo_do() && t->p[P_SLEN] == 8 && t->step[4].note[0] == 64;
+    bad += check("  C5 DUP 5-6 (right after them, LEN 10, the selection on the copy); PASTE INSERT 1-2 at 5; one UNDO each", ok);
+    /* NOTE RND, THIN, STUTTER, ARP, MUTATE */
+    t->p[P_SCALE] = 1; t->p[P_ROOT] = 0;                 /* (C major: NOTE RND and MUTATE in it) */
+    for (i = 0; i < 8u; i++) se_note(&t->step[i], 60u + 2u * (i % 3u));
+    sel_of(0) = 0;
+    se_run(SE_NOTES, 2);
+    ok = msg_is("NOTE RND +2 1-8");
+    for (i = 0; i < 8u; i++) ok &= t->step[i].time == ST_NOTE && (0xAB5u >> (t->step[i].note[0] % 12u) & 1u) &&
+                                  t->step[i].note[0] >= 55 && t->step[i].note[0] <= 69;
+    se_run(SE_STUT, 3);
+    ok &= msg_is("STUTTER x3 1-8") && ((t->step[2].flags & SF_RATCH) >> SF_RATCH_SH) == 2u;
+    se_run(SE_THIN, 100);
+    for (i = 0; i < 8u; i++) ok &= t->step[i].time == ST_REST;
+    ok &= !undo_do();
+    se_run(SE_MUTATE, 100);
+    for (i = 0; i < 8u; i++) ok &= t->step[i].time == ST_NOTE && (0xAB5u >> (t->step[i].note[0] % 12u) & 1u);
+    for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
+    t->step[0].time = ST_NOTE; t->step[0].n = 3; t->step[0].note[0] = 67; t->step[0].note[1] = 60; t->step[0].note[2] = 64; t->step[0].vel = 90;
+    for (i = 1; i < 6u; i++) t->step[i].time = ST_TIE;
+    se_run(SE_ARP, 2);                                   /* UP+DN */
+    ok &= msg_is("ARP UP+DN 1-8") && t->step[0].note[0] == 60 && t->step[1].note[0] == 64 && t->step[2].note[0] == 67 &&
+          t->step[3].note[0] == 64 && t->step[4].note[0] == 60 && t->step[5].note[0] == 64 && t->step[5].n == 1u;
+    bad += check("  NOTE RND +2 (in C major), STUTTER x3, THIN 100% (all gone, UNDO), MUTATE 100% in the scale, ARP UP+DN over the TIEs", ok);
+    t->p[P_SCALE] = 0;
+    /* (V10.8.53) GEN in the selection (KNOB 4 the genre, a new seed), the rest kept; RANDOM on a grid */
+    for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
+    for (i = 0; i < 8u; i++) se_note(&t->step[i], 60u + i);
+    memcpy(mid_steps, t->step, sizeof mid_steps);
+    sel_of(0) = (int16_t)(0x8000u | 7u << 8 | 4u);
+    se_run(SE_GEN, 1);
+    ok = !memcmp(t->step, mid_steps, 4 * sizeof(step_t)) && str_len(ui.msg) > 10 && ui.msg[0] == 'G' && ui.msg[1] == 'E' &&
+         ui.msg[2] == 'N' && t->p[P_SLEN] == 8;
+    for (i = 0; i < str_len(ui.msg) && ui.msg[i] != '#'; i++) ;
+    ok &= i < str_len(ui.msg);                           /* "GEN <genre> 5-8 #seed" */
+    bad += check("  GEN in SEL 5-8: steps 1-4 kept, \"GEN <genre> 5-8 #seed\"", ok);
+    (void)undo_do();
+    se_key(1);
+    se_run(SE_RAND, 0);
+    ok = msg_is("RANDOM 1/4 1-8");
+    for (i = 0; i < 8u; i++) ok &= (i % 4u == 0u) || t->step[i].time != ST_NOTE;
+    bad += check("  RANDOM 1/4: notes only on every fourth step", ok);
+    (void)undo_do();
+    btn_up(B_SEQ); frame();
+    motion_clear(t);
     return bad;
 }
 static void rec_down(void) { btn_down(B_REC); }
@@ -14448,6 +14608,7 @@ int main(void)
     bad += test_lane_mutes();
     bad += test_seq_tools();
     bad += test_seq_edit();                              /* (JIANT FM V10.8.52 .. V10.8.92, ported) */
+    bad += test_seq_edit_more();                         /* (v1.4.2: the rest of it) */
     bad += test_menu_prefs();
     bad += test_style();
     bad += test_head_centres();

@@ -481,16 +481,18 @@ Mientras mantenés un botón, las teclas y las perillas cambian de función y un
   marcados. **La selección** es de cada pista y queda hasta que la cambiás: mantené dos o más teclas de paso en el roll
   (STEP) y dice **SEL 5-8**; una sola la saca. Con SEQ mantenido: **KNOB 1** INICIO, **KNOB 2** FIN (**A3**: MOVER y
   ANCHO), **G3** u **OCT−** TODOS LOS PASOS, **B3 … E4** el compás 1 … 4. Sin selección, todo actúa sobre los pasos
-  1..LEN. **KNOB 3** elige la **ACCIÓN** y **KNOB 4** su monto; **OCT+** (o **D5**) la hace: ROTATE, SHIFT (la selección
-  se mueve con las notas), REVERSE, COPY, PASTE, CLEAR, CLR AUTO, CLR STEP, VEL RND, TRANSP, OCTAVE, INVERT (las de notas no
-  van en un kit: NOTES ONLY). **Los movimientos** (ROTATE, SHIFT, TRANSP, OCTAVE) los hace KNOB 4 solo, de a un paso de
-  la perilla: la tarjeta muestra el total del giro y a los 1,5 s quieta vuelve a 0; las notas quedan donde las dejaste.
-  Un giro es un punto de UNDO (GLO + G4). Teclas: **F3** CLEAR, **F4** CLR AUTO, **E5** COPY, **F5** PASTE, **G5** CLR
-  STEP; en una pista DRUM-W **G4** CLR, **A4** REV, **B4** FILL sobre el carril elegido con las negras 1–8. **REC**
+  1..LEN. **KNOB 3** elige la **ACCIÓN** y **KNOB 4** su monto; **OCT+** (o **D5**) la hace: STRETCH (x1–x4), SQUEEZE
+  (/2–/4), REPEAT (x2–x8, FILL), NUDGE, ROTATE, SHIFT (la selección se mueve con las notas), REVERSE, DUP, COPY, PASTE
+  (OVER o INSERT), CLEAR, CLR AUTO, CLR STEP, VEL RND, NOTE RND, HUMANIZE, TRANSP, OCTAVE, THIN, INVERT, STUTTER (x2–x4),
+  ARP (UP, DOWN, UP+DN, RANDOM sobre los TIE de un acorde), MUTATE, GEN (TRACK GEN dentro de la selección, el género en
+  KNOB 4) y RANDOM (en una grilla de 1/4 a 1/32). Las de notas no van en un kit: NOTES ONLY. **Los movimientos** (STRETCH,
+  NUDGE, ROTATE, SHIFT, TRANSP, OCTAVE) los hace KNOB 4 solo, de a un paso de la perilla: la tarjeta muestra el total del
+  giro y a los 1,5 s quieta vuelve a 0 (STRETCH a x1); las notas quedan donde las dejaste. Un giro es un punto de UNDO
+  (GLO + G4). Teclas: **F3** CLEAR, **F4** CLR AUTO, **C5** DUP, **E5** COPY, **F5** PASTE, **G5** CLR STEP; **C#5 / D#5**
+  NUDGE < / >; **F#5** deshace la última edición diciendo cuál ("UNDO STRETCH x2 5-8") y devuelve la selección; otra vez,
+  la rehace. En una pista DRUM-W **G4** CLR, **A4** REV, **B4** FILL sobre el carril elegido con las negras 1–8. **REC**
   mantenido SEQ: CLEAR ALL; **PLAY** tocando: RESYNC. LEN, DIV, SWING y GATE están en SEQ › PATTERN. Teclas de paso
-  mantenidas + **EDIT** borran los locks de esos pasos. No entraron en la flash de BYTE: STRETCH / SQUEEZE / REPEAT sobre
-  la selección (SEQ › STRETCH los hace sobre toda la secuencia), NUDGE / HUMANIZE, el UNDO con nombre de F#5, DUP, PASTE
-  INSERT, NOTE RND, THIN, STUTTER, ARP, MUTATE, GEN y RANDOM.
+  mantenidas + **EDIT** borran los locks de esos pasos.
 - **REC**: CLEAR, CLICK, UNDO, REC Q, **C4** QUANT.
 - **SAVE**: tocar y guardar partes en vivo (ver [ARRANGE](#tocar-partes-en-vivo-capa-save)); **C5** NAME.
 - **LFO** (MACRO): KNOB 1–4 son M1–M4; **F3** tira rutas de macro nuevas, **G3** las borra.

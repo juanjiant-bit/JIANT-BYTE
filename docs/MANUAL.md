@@ -813,9 +813,11 @@ lane picked with black keys 1–8. **REC** (while SEQ is held): CLEAR ALL. **PLA
 sequence dice. Every action is one UNDO point (GLO + G4); none works while a song plays. LEN, DIV, SWING and GATE are on
 SEQ › PATTERN. Step keys held + **EDIT** clear those steps' locks (BYTE; JIANT FM clears the steps).
 
-Not in BYTE (flash): JIANT FM's STRETCH / SQUEEZE / REPEAT on the selection (SEQ › STRETCH does them on the whole
-sequence), NUDGE / HUMANIZE (C#5 / D#5), the named UNDO on F#5, DUP, PASTE INSERT, NOTE RND, THIN, STUTTER, ARP,
-MUTATE, GEN and RANDOM.
+(v1.4.2) The rest of JIANT FM's SEQ EDIT: STRETCH (x1–x4, a move: KNOB 4 does it at once), SQUEEZE, REPEAT (FILL past
+x8) on the selection, NUDGE (C#5 / D#5, a move) and HUMANIZE, DUP (C5: the selection again right after it, LEN grown),
+PASTE INSERT (KNOB 4: OVER / INSERT), NOTE RND, THIN, STUTTER, ARP (a chord's notes over its TIEs: UP, DOWN, UP+DN,
+RANDOM), MUTATE, GEN (TRACK GEN inside the selection, KNOB 4 the genre) and RANDOM (a grid of 1/4 .. 1/32). **F#5**
+undoes the last edit by name (**UNDO STRETCH x2 5-8**) and brings the selection back with it; again: REDO.
 
 **REC** — F3 **CLEAR** the selected track's steps and automation (no dialog; UNDO can bring it back), G3 **CLICK**
 (OFF / REC / ON). KNOB 1: CLICK. (V10.7) REC held past HOLD and let go with **nothing else touched** is **UNDO** (held
