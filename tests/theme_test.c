@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The palettes and the real canvas/text renderer (src/gfx.c): the family of seven in MENU's order, each token the
+/* The palettes and the real canvas/text renderer (src/gfx.c): the family of eight in MENU's order (JIANT BYTE: BYTE
+ * the eighth, the default), each token the
  * stored one (JIANT's as it has been since 0.8.9), INK black, REC red, the knobs' colours and
  * every palette's text contrast, the alpha blend, the ramp cache, the fonts' metrics and the ellipsis.
  * Optional: a palette sheet (PPM). */
@@ -45,11 +46,12 @@ int main(int argc, char **argv)
     static const uint8_t pd[] = {0x08, 0xf0};
     const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, 0, pd, 0, 0, 0};
     double worst = 100;
-    {   /* MENU > DISPLAY > COLOR: exactly these seven, in this order; JIANT the first, the default */
-        static const char *const FAMILY[] = {"JIANT", "C64", "CONTRAST", "AMIGA", "CGA", "GAMEBOY", "ATARI"};
+    {   /* MENU > DISPLAY > COLOR: exactly these eight, in this order; JIANT the first, BYTE the last, the default */
+        static const char *const FAMILY[] = {"JIANT", "C64", "CONTRAST", "AMIGA", "CGA", "GAMEBOY", "ATARI", "BYTE"};
         /* JIANT's tokens as they have been since 0.8.9 (five colours and their blends): unchanged */
         static const uint16_t JIANT[12] = {0x0000, 0x0841, 0xf79d, 0xbb9f, 0xfbc0, 0xad54, 0x6b2c, 0x2965, 0x92d9, 0x1864, 0xfa49, 0x1082};
-        assert(NPALETTES == 7u && UI_JIANT_INDEX == 0u && sizeof UI_PALETTES / sizeof UI_PALETTES[0] == 7u);
+        assert(NPALETTES == 8u && UI_JIANT_INDEX == 0u && UI_BYTE_INDEX == 7u &&
+               sizeof UI_PALETTES / sizeof UI_PALETTES[0] == 8u);
         for (unsigned p = 0; p < NPALETTES; p++) assert(!strcmp(UI_PALETTES[p].name, FAMILY[p]));
         assert(!memcmp(UI_PALETTES[UI_JIANT_INDEX].c, JIANT, sizeof JIANT));
         assert(&ux.raise - &ux.bg == 11 && &ux.grid - &ux.bg == 14);   /* (palette_set copies the stored twelve) */
@@ -87,11 +89,13 @@ int main(int argc, char **argv)
         if (min < worst) worst = min;
         printf("%-7s text %.1f:1, labels %.1f:1, values %.1f:1, selection %.1f:1\n", UI_PALETTES[p].name,
                contrast(T_TEXT, T_BG), contrast(T_MID, T_BG), contrast(T_THEME, T_BG), contrast(T_INK, T_SEL));
-        assert(contrast(T_BG, 0) < 1.1);                       /* every palette is dark (one coverage curve) */
-        for (unsigned i = 0; i < 4; i++) {                     /* the four knobs apart from each other, and (but GAMEBOY's
-                                                                * fourth, its one orange) from the ACCENT, the active thing */
+        assert(contrast(T_BG, 0) < 1.4);                       /* every palette is dark (one coverage curve; C64's blue the
+                                                                * lightest, 1.35) */
+        for (unsigned i = 0; i < 4; i++) {                     /* the four knobs apart from each other, and (JIANT's and
+                                                                * CONTRAST's) from the ACCENT, the active thing (the retro
+                                                                * palettes, 30c00c06: the ACCENT one of their four) */
             for (unsigned j = i + 1; j < 4; j++) assert(T_K(i) != T_K(j));
-            assert(T_K(i) != T_ACCENT || (p == 5u && i == 3u));
+            assert(T_K(i) != T_ACCENT || (p != UI_JIANT_INDEX && strcmp(UI_PALETTES[p].name, "CONTRAST")));
         }
         {   /* JIANT's as they were (the 0.6 colours); GAMEBOY greys and the orange */
             static const uint16_t J[4] = {0x8b7f, 0xfe87, 0x5bbf, 0xfa49};
@@ -109,29 +113,30 @@ int main(int argc, char **argv)
             }
         }
         assert(text_w(&AF_S, UI_PALETTES[p].name) <= 60);     /* the COLOR row's value */
-        cv_begin(240, 124, T_BG);
-        cv_text(4, 2, &AF_M, UI_PALETTES[p].name, T_TEXT);
-        for (unsigned k = 0; k < 5; k++) cv_rect(150 + k * 16, 4, 12, 12, tok[k]);
-        cv_text(4, 26, &AF_S, "LABEL", T_MID);
-        cv_text(70, 22, &AF_M, "VALUE 127", T_THEME);
-        cv_text(170, 22, &AF_M, "HOT", T_ACCENT);
-        cv_text(4, 46, &AF_S, "INACTIVE", T_DIM);
-        cv_rect(80, 44, 150, 17, T_SEL);
-        cv_text_on(86, 45, &AF_S, "SELECTED ROW", T_INK, T_SEL);
-        cv_rect(4, 66, 232, 1, T_LINE);
-        cv_rect(4, 72, 120, 3, T_LINE);
-        cv_rect(4, 72, 70, 3, T_SEL);
-        cv_rect(74, 70, 1, 7, T_THEME);
-        cv_text(136, 66, &AF_S, "REC", T_REC);
-        cv_text(4, 82, &AF_L, "124", T_THEME);
-        cv_text(80, 92, &AF_S, "Mixed case text", T_TEXT);
-        cv_key_hint(80, 108, KC_OCTUP, "LOAD", 1, T_BG);          /* keycaps: available, unavailable */
-        cv_key_hint(150, 108, KC_OCTDN, "BACK", 0, T_BG);
-        for (unsigned y = 0; y < 124; y++)
-            for (unsigned x = 0; x < 240; x++) {
-                uint16_t v = swap16(cv_px[y * 240 + x]);
-                sheet[(p / 4 * 124 + y) * 960 + p % 4 * 240 + x] = v;
-            }
+        CV_BANDS(240, 124, T_BG) {                           /* (the canvas is 240 x 76 since devcpu3: the sheet in bands) */
+            cv_text(4, 2, &AF_M, UI_PALETTES[p].name, T_TEXT);
+            for (unsigned k = 0; k < 5; k++) cv_rect(150 + k * 16, 4, 12, 12, tok[k]);
+            cv_text(4, 26, &AF_S, "LABEL", T_MID);
+            cv_text(70, 22, &AF_M, "VALUE 127", T_THEME);
+            cv_text(170, 22, &AF_M, "HOT", T_ACCENT);
+            cv_text(4, 46, &AF_S, "INACTIVE", T_DIM);
+            cv_rect(80, 44, 150, 17, T_SEL);
+            cv_text_on(86, 45, &AF_S, "SELECTED ROW", T_INK, T_SEL);
+            cv_rect(4, 66, 232, 1, T_LINE);
+            cv_rect(4, 72, 120, 3, T_LINE);
+            cv_rect(4, 72, 70, 3, T_SEL);
+            cv_rect(74, 70, 1, 7, T_THEME);
+            cv_text(136, 66, &AF_S, "REC", T_REC);
+            cv_text(4, 82, &AF_L, "124", T_THEME);
+            cv_text(80, 92, &AF_S, "Mixed case text", T_TEXT);
+            cv_key_hint(80, 108, KC_OCTUP, "LOAD", 1, T_BG);          /* keycaps: available, unavailable */
+            cv_key_hint(150, 108, KC_OCTDN, "BACK", 0, T_BG);
+            for (unsigned y = 0; y < cv_bh; y++)
+                for (unsigned x = 0; x < 240; x++) {
+                    uint16_t v = swap16(cv_px[y * 240 + x]);
+                    sheet[(p / 4 * 124 + (unsigned)cv_by + y) * 960 + p % 4 * 240 + x] = v;
+                }
+        }
     }
     /* the ramp cache follows the palette (a stale ramp would blend toward the old background) */
     palette_set(1);
@@ -163,6 +168,6 @@ int main(int argc, char **argv)
         }
         fclose(f);
     }
-    printf("Palettes: the family of seven, stored tokens, contrast (worst margin x%.2f), blending, ramp cache, font metrics and ellipsis passed.\n", worst);
+    printf("Palettes: the family of eight, stored tokens, contrast (worst margin x%.2f), blending, ramp cache, font metrics and ellipsis passed.\n", worst);
     return 0;
 }
