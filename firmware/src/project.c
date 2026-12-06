@@ -1506,7 +1506,10 @@ static project_t proj_scratch __attribute__((section(".pool"), aligned(4)));   /
 /* (JIANT BYTE) MATH's USER parts (engines.c math_poll_ws): the scratch its work space, between the main loop's jobs */
 _Static_assert(sizeof(gq_work_t) <= sizeof(project_t), "the generator's work space in the project scratch");
 _Static_assert(sizeof(gq_work_t) + AL_SCRATCH <= sizeof(project_t), "(v1.4a1) ALIEN's texts past it (eng_alien.c al_music)");
-static void math_poll(void) { math_poll_ws((gq_work_t *)(void *)&proj_scratch); }
+static __attribute__((noinline)) void math_poll(void) { math_poll_ws((gq_work_t *)(void *)&proj_scratch); }
+                                                        /* (UI phase 1: out of line, as when FUNC's NAME editor called it too:
+                                                         * ui_input_frame, its one caller since, lies before a pinned run of
+                                                         * the sound, tools/audio_layout.txt) */
 #if UG_FUNC
 static void *proj_work(void) { return &proj_scratch; }   /* (v1.1b12) FUNC USER's piece (usergen_func.c), as math_poll's */
 #endif

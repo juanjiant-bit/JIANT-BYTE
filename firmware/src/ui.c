@@ -2172,8 +2172,6 @@ static uint32_t dx_pagen(const page_t *pg)            /* SOUND 1..3; (0.5.1) X-M
         return 4u;
     return pg->title[5] == ' ' ? (pg->title[6] == '4' ? 8u : (uint32_t)(pg->title[6] - '0')) : 1u;
 }
-static int func_formula_page(void) { return 0; }   /* (funcui: OCT the keys' while they play) */
-#define dx_formula_page() 0                             /* (DRUM-W: DRUM-X's FORMULA page gone) */
 static void dx_knob(const page_t *pg, uint32_t k, int32_t s);
 static void dx_cards(const page_t *pg);
 static void dw_panel(void);
@@ -2206,7 +2204,6 @@ static uint32_t act_cols(void)                   /* the columns that are actions
     uint32_t c, m = 0;
     if (ui.home)
         return 0;
-    if (dx_formula_page() || func_formula_page()) return 16u;
     if (pg->graph == GR_EVENTS || pg->graph==GR_TRACKGEN) return 16u;
     if (pg->graph == GR_TOOLS) return 15u;
     if (0 /* (VOICE retired) */ || 0 /* (VOICE retired) */) return 8u;
@@ -2234,7 +2231,6 @@ static uint32_t shp_rep(void) { return shp_r == 0u ? 1u : shp_r < 8u ? shp_r + 1
 
 static uint32_t act_col(void)
 {
-    if (dx_formula_page() || func_formula_page()) return 5u;
     if (!ui.home && cur_page()->graph == GR_SONG) return 1u;
     if (!ui.home && (cur_page()->graph == GR_EVENTS || cur_page()->graph==GR_TRACKGEN)) return 5u;
     if (!ui.home && (0 /* (VOICE retired) */ || 0 /* (VOICE retired) */)) return 4u;
@@ -2245,7 +2241,6 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
 {
     static const char *const UP_GO[3] = {"LOAD", "ERASE", "SAVE"};
     uint32_t id = cur_page()->id[c & 3u];
-    if (dx_formula_page() || func_formula_page()) return "EDIT FORMULA";
     if (cur_page()->graph == GR_EVENTS) return ev_act_name();
     if (0 /* (VOICE retired) */) return "TYPE";
     if (0 /* (VOICE retired) */) return "PLACE";
@@ -2274,7 +2269,6 @@ static int track_clearable(const track_t *t)
 }
 static int act_ready(void)
 {
-    if (dx_formula_page() || func_formula_page()) return 1;
     uint32_t c = act_col(), s = song.sel, id;
     if (!c--)
         return 0;

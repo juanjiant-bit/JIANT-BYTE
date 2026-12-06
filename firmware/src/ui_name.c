@@ -21,8 +21,10 @@
  *   LEDs         every key that types or edits is lit; the key whose letters are being cycled blinks.
  * Spaces at either end are dropped when it is written; an empty name: USER the automatic one, PROJECT none.
  * (BYTE) VOICE's LYRIC (JIANT 0.8.5) and its phonemes' pages are removed with VOICE. */
-enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_LYRIC_, NK_SONG_SAVE, NK_DX_FORM, NK_FUNC };
-/* (BYTE) NK_LYRIC_ (5): VOICE's lyric, removed with VOICE (its dice, its phonemes' pages); the number stays unused */
+enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_LYRIC_, NK_SONG_SAVE };
+/* (BYTE) NK_LYRIC_ (5): VOICE's lyric, removed with VOICE (its dice, its phonemes' pages); the number stays unused.
+ * (UI phase 1) the FORMULA EDITOR (NK_DX_FORM: DRUM-X's FORMULA page; NK_FUNC: FUNC's formula, v1.1b12's library on
+ * KNOB 3 4) removed with DRUM-X's page and FUNC: nothing opened it any more */
 #define NM_LEN 12u
 #define NM_MAX (LYR_LEN - 1u)                          /* the buffer: a lyric's length */
 #define NM_TAP_MS 800u                                 /* multi-tap: the next letter within this */
@@ -31,9 +33,6 @@ enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_L
 enum { NB_LEFT, NB_SPACE, NB_RIGHT, NB_DEL, NB_MODE, NB_NONE };
 static const char NM_ABC[] = "AB\0CD\0EF\0GH\0IJK\0LM\0NO\0PQ\0RS\0TU\0VW\0XYZ\0""123\0""456\0""789\0""0-.";   /* (str_nth: a text each, no pointer each) */
 static const char NM_NUM[17] = "1234567890-._/#+";
-static const char NM_FORM_ABC[] = "ab\0cd\0ef\0gh\0ijk\0lm\0no\0pq\0rs\0tu\0vw\0xyz\0ABCDT\0""012\0""345\0""6789";   /* (str_nth: a text each, no pointer each) */
-static const char NM_FORM_OP[] = "+\0-\0*\0/\0({\0)}\0.;\0,\0%\0&\0|\0^\0~!\0<\0>\0=?";   /* (str_nth: a text each, no pointer each) */
-static const char NM_FORM_SET[] = " tTwABCDnv0123456789.+-*/(),;%&|^~!<>=?:{}[]_\"abcdefghijklmnopqrstuvwxyz";
 static const char NM_SET[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/#+";   /* KNOB 2 */
 static struct {
     uint8_t kind;                                      /* NK_*: NK_NONE = closed */
@@ -45,20 +44,13 @@ static struct {
     uint8_t rep;                                       /* the key (+ 1) of a held arrow / DELETE, 0 none */
     uint32_t t, rep_t;                                 /* fm1_ms of the last tap; of the next repeat */
     uint32_t sig;                                      /* drawn-state cache */
-    uint8_t ferr, fpos;                             /* formula validation error, persistent until next apply */
+    uint8_t ferr, fpos;                             /* (unused since the FORMULA EDITOR: the RAM's layout kept) */
     char s[NM_MAX + 1u];
     char ph[NM_LEN + 1u];                              /* what an empty name saves as / shows ("PROJECT A") */
 } nm __attribute__((section(".pool"), aligned(4)));                /* (zero-initialised; main loop only: off the audio code's .bss) */
 
-/* (v1.1b12) FUNC's library on the FORMULA EDITOR: KNOB 3 browses it (each call's signature on the hint line; what each
- * does: the manual, the emulator's editor), KNOB 4 writes the call's name and its ( at the cursor (fvm_lib.c FVM_LIB's order) */
-static const char NM_LIB[] = "nw(n)\0sw(n)\0pl(n,d)\0ss(n,d)\0hm(n,k)\0fm(n,r,i)\0fo(x,g)\0cr(x,k)\0ev(a,r,c)\0du(a,r,c)\0"
-    "pe(a,r,c)\0ag(m,r)\0hx(m,i)\0sq(s,r)\0sx(s,i)\0cd(k,j)\0hz(n)\0rf(x,f,q)\0rh(x,f,q)\0rb(x,f,q)\0sl(x,r)\0ds(x,f)\0"
-    "th(x)\0at(x)\0ks(x,n,g)\0dl(x,ms,g)\0wt(k,x,m)\0y\0tw(r)\0fb(x,b)\0lg(r)\0lz(s,a,b,c)\0ca(r,x)\0dk(a)\0bt(i)\0bn()\0bh(i)";
-#define nm_lib nm.fpos                                 /* (the call KNOB 3 shows: the error's place's byte while there is none) */
 static int name_on(void) { return nm.kind != NK_NONE; }
-static int nm_formula(void){return nm.kind==NK_DX_FORM||nm.kind==NK_FUNC;}
-static uint32_t nm_len_max(void) { return nm.kind==NK_FUNC ? NM_MAX : nm.kind==NK_DX_FORM ? 63u : NM_LEN; }
+#define nm_len_max() NM_LEN
 static void name_close(void)
 {
     if (nm.kind)
@@ -71,13 +63,11 @@ static uint32_t keys_mode(void) { return name_on() || ckeys_on() || skeys_on() |
 #define nm_modes() 2u                                  /* ABC 123 */
 static const char *nm_mode_name(uint32_t m)            /* ABC 123 */
 {
-    if (nm_formula()) return m ? "OPS" : "abc";
     return m ? "123" : "ABC";
 }
 static const char *nm_group(uint32_t p)                /* white key place p's characters */
 {
     static char one[3];
-    if (nm_formula()) return nm.num ? str_nth(NM_FORM_OP, p & 15u) : str_nth(NM_FORM_ABC, p & 15u);
     if (!nm.num)
         return str_nth(NM_ABC, p & 15u);
     one[0] = NM_NUM[p & 15u], one[1] = 0;
@@ -102,10 +92,6 @@ static void name_open(uint32_t kind, uint32_t slot)
     nm.slot = (uint8_t)slot;
     nm.num = nm.key = nm.rep = nm.ferr = nm.fpos = 0;
     b[0] = 0;
-    if(kind==NK_FUNC){
-        const char *text=lyr_get(slot);
-        str_cpy(nm.s,text,sizeof nm.s);nm.len=(uint8_t)str_len(nm.s);nm.cur=0;return;
-    }
     if (kind == NK_SONG_SAVE) {
         str_cpy(nm.ph, song_save_loop ? "LOOP" : "SONG", sizeof nm.ph);
         song_name(b);
@@ -218,21 +204,9 @@ static void nm_do(uint32_t f)                          /* a black key's function
 }
 static void nm_knob(uint32_t k, int32_t s)             /* KNOB 1 the cursor, KNOB 2 the character there */
 {
-    const char *set = nm_formula() ? NM_FORM_SET : NM_SET;
+    const char *set = NM_SET;
     int32_t i, n = (int32_t)str_len(set);
     nm_commit();
-    if (k == 2u) {                                     /* (v1.1b12) KNOB 3: the library */
-        nm_lib = (uint8_t)(((int32_t)(nm.ferr ? 0 : nm_lib) + s % (int32_t)FL_N + (int32_t)FL_N) % (int32_t)FL_N);
-        nm.ferr = 0;
-        return;
-    }
-    if (k == 3u) {                                     /* .. KNOB 4: its name and ( written */
-        const char *c = str_nth(NM_LIB, nm.ferr ? 0u : nm_lib % FL_N);
-        if (s > 0)
-            for (i = 0; i < 3 && c[i] && nm_insert(c[i]); i++) nm.cur++;
-        nm.ferr = 0;
-        return;
-    }
     if (k == 0u) {
         nm.cur = (uint8_t)clamp((int32_t)nm.cur + s, 0, nm.len);
         return;
@@ -257,12 +231,6 @@ static void name_ok(void)
         a++;
     for (z -= a, b[z] = 0; z--;)
         b[z] = nm.s[a + z];
-    if(nm.kind==NK_FUNC){
-        gq_work_t*w=proj_ws();fvm_err_t err={0,0};uint32_t rc=fvm_compile(&w->cc,FVM_FULL(&w->pg),b,str_len(b),&err);
-        if(!rc&&(!w->pg.p.func||w->pg.p.nstate>2u)){rc=FE_STATE;err.pos=0;}
-        if(rc){nm.ferr=(uint8_t)rc;nm.fpos=(uint8_t)err.pos;nm.cur=err.pos<nm.len?(uint8_t)err.pos:nm.len;ui.force=1;return;}
-        trk[nm.slot].p[P_E7]=0;lyr_set(nm.slot,b);math_hash[nm.slot]=0;math_poll();name_close();ui_message("FUNC APPLIED");return;
-    }
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return;
@@ -314,7 +282,7 @@ static void name_input(uint32_t notes, uint32_t oct)
         nm_do(nm_black(nm.rep - 1u));
         nm.rep_t = fm1_ms + NM_RATE_MS;
     }
-    for (k = 0; k < (nm.kind == NK_FUNC ? 4u : 2u); k++)   /* (v1.1b12: FUNC's KNOB 3 4 the library) */
+    for (k = 0; k < 2u; k++)
         if ((s = panel_enc(EN_K1 + k)) != 0)
             nm_knob(k, s);
     if (nm.kind == NK_SONG_SAVE && (s = panel_enc(EN_K3)) != 0) {   /* (V10.7.20) KNOB 3: the whole SONG, or the LOOP alone */
@@ -350,7 +318,6 @@ static uint32_t name_leds(void)
 #define NM_CX(i) (12 + 18 * (int32_t)(i))              /* cell i: 18 x 22 at y 18 of the card */
 static void nm_title(char *b)
 {
-    if(nm.kind==NK_FUNC){str_cpy(b,"FUNC T",24);fmt_int(b+6,nm.slot+1);return;}
     if (nm.kind == NK_SONG_SAVE) {
         str_cpy(b, song_save_loop ? "SAVE LOOP TO PROJECT " : "SAVE SONG TO PROJECT ", 24);
         fmt_cat(b, (int32_t)nm.slot + 1);
@@ -381,11 +348,9 @@ static void nm_draw_field(void)
     c[0] = nm.cur < nm.len ? nm.s[nm.cur] : ' ';
     nm_card(1, "CHAR", c[0] == ' ' ? "_" : c, T_TEXT);
     fmt_int(b, nm.len);
-    if (nm_formula())
-        str_cat(b, nm.kind==NK_DX_FORM?"/63":"/255", 5);
     if (nm.kind == NK_SONG_SAVE) nm_card(2, "SCOPE", song_save_loop ? "LOOP" : "SONG", T_THEME);
     else nm_card(2, "LEN", b, nm.len >= nm_len_max() ? T_ACCENT : T_TEXT);
-    nm_card(3, "OCT +", nm_formula() ? "APPLY" : nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE || nm.kind == NK_SONG_SAVE ? "SAVE" : "WRITE",
+    nm_card(3, "OCT +", nm.kind == NK_USER_SAVE || nm.kind == NK_PROJ_SAVE || nm.kind == NK_SONG_SAVE ? "SAVE" : "WRITE",
             T_ACCENT);                                 /* (WRITE: the new name; SET: the lyric) */
 }
 static void nm_panel_band(void)        /* (devcpu3: a band of it; nm_draw_panel) */
@@ -395,30 +360,6 @@ static void nm_panel_band(void)        /* (devcpu3: a band of it; nm_draw_panel)
     char b[24];
     cv_rect(4, 0, 232, LZ_GRAPH_H, T_SURF);
     cv_bg = T_SURF;
-    if (nm_formula()) {
-        uint32_t row, col, first=nm.cur/28u>1u?(nm.cur/28u-1u)*28u:0u;
-        nm_title(b); cv_text(10, 5 - AF_X_CAP_Y, &AF_X, b, T_THEME);
-        cv_text_r(230, 5 - AF_X_CAP_Y, &AF_X, nm_mode_name(nm.num), T_ACCENT, T_SURF);
-        for (i = first; i <= nm.len && i<first+84u; i++) {
-            char c[2] = {i < nm.len ? nm.s[i] : ' ', 0};
-            int32_t x, y; row = (i-first) / 28u; col = i % 28u; x = 10 + (int32_t)col * 8; y = 23 + (int32_t)row * 13;
-            if (i == nm.cur) cv_rect(x - 1, y - 1, 8, 11, T_ACCENT);
-            cv_text(x, y - AF_F_CAP_Y, &AF_F, c, i == nm.cur ? T_INK : T_TEXT);
-        }
-        if (nm.ferr) {
-            str_cpy(b, nm.ferr == FE_LONG ? "TOO COMPLEX @" : nm.ferr == FE_NAME ? "UNKNOWN NAME @" : "SYNTAX @", sizeof b); fmt_cat(b, nm.fpos + 1);
-            cv_text(10, 68 - AF_X_CAP_Y, &AF_X, b, T_ACCENT);
-        } else if (nm.kind == NK_FUNC) cv_text(10, 68 - AF_X_CAP_Y, &AF_X, str_nth(NM_LIB, nm_lib % FL_N), T_THEME);   /* (v1.1b12) */
-        else cv_text(10, 68 - AF_X_CAP_Y, &AF_X, "K1 CURSOR / K2 CHARACTER", T_DIM);
-        for (i = 0; i < 16u; i++) {
-            int32_t x = 9 + 28 * (int32_t)(i % 8u), y = i < 8u ? 78 : 96;
-            cv_rect(x, y, 26, 15, T_RAISE);
-            cv_text_in(x, y + CAP_IN(F, 15), 26, &AF_F, nm_group(i), T_TEXT, T_RAISE);
-        }
-        cv_text(10, 117 - AF_X_CAP_Y, &AF_X, "F# <  G# SPACE  A# >  C# DEL", T_TEXT);
-        cv_text(10, 130 - AF_X_CAP_Y, &AF_X, nm.kind == NK_FUNC ? "D# abc/OPS K3 LIB K4 PUT" : "D# abc / OPS    OCT+ APPLY", T_THEME);
-        return;
-    }
     nm_title(b);
     cv_text(10, 6 - AF_X_CAP_Y, &AF_X, b, T_THEME);
     cv_text_r(230, 6 - AF_X_CAP_Y, &AF_X, nm_mode_name(nm.num), T_ACCENT, T_SURF);
@@ -486,8 +427,7 @@ static __attribute__((noinline)) void nm_draw_panel(void)
 static void nm_draw_foot(void)
 {
     cv_begin(240, LZ_FOOT_H, T_BG);
-    cv_text(6, CRUMB_Y, &AF_X, nm_formula() ? "FORMULA \xB7 OCT+ APPLY \xB7 OCT- CANCEL" :    /* (0.8.5: playing too) */
-            transport_busy() ? "LENTE \xB7 NAME \xB7 STOP TO SAVE" :
+    cv_text(6, CRUMB_Y, &AF_X, transport_busy() ? "LENTE \xB7 NAME \xB7 STOP TO SAVE" :
             nm.kind == NK_SONG_SAVE ? "NAME \xB7 K3 SONG/LOOP \xB7 OCT- CANCEL" : "LENTE \xB7 NAME \xB7 OCT- CANCEL", T_TEXT);
     cv_blit(0, LZ_FOOT_Y);
 }
@@ -503,8 +443,7 @@ static void name_draw(void)
                                  {0, LZ_FOOT_Y, 240, LZ_FOOT_H}};
         fill_around(R, 7);                             /* (0.8.5: the lens's layout, the dialogs' tabs; 0.9.0: round its
                                                         * strips, not under them too) */
-        if (nm_formula()) { static const char *const tabs[] = {"FORMULA EDITOR"}; tabs_paint(1, 0, tabs, 0, 0, 0); }
-        else dlg_tabs(2u);
+        dlg_tabs(2u);
         nm.sig = ~sig;
     }
     draw_head();
