@@ -272,7 +272,7 @@ static void eco_water(int32_t bot, uint32_t still)       /* the cytoplasm: granu
  * meridians; the far side faint), each track a satellite on its own orbit (inclined its own way), running with its
  * sound (eco.tm), its size its level; the orbit dotted, its last stretch a trail in the track's colour; a leader to its
  * tag (its number, its engine, in its colour); the selected one bracketed; muted, dim */
-#define OB_BL 0x7EDFu                                 /* (v14i, the owner: the blue too dark on black: a light sky-cyan, more contrast) */
+#define OB_BL 0x29FFu
 static int32_t ob_cx, ob_cy, ob_r;
 static uint32_t ob_rot;
 static int ob_pt(uint32_t la, uint32_t lo, int32_t *x, int32_t *y)   /* a point of the sphere (turns): 1 on the near side */
@@ -301,13 +301,13 @@ static void ob_sphere(int32_t bot, uint32_t still)
     for (k = 0; k < 5u; k++)                            /* the latitudes: -60 .. 60 */
         for (i = 0; i <= 24u; i++) {
             f = ob_pt((uint32_t)((int32_t)k - 2) * 5461u, i * 2731u, &x, &y);
-            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 92 : 40));
+            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 75 : 28));
             px = x; py = y; pf = f;
         }
     for (k = 0; k < 6u; k++)                            /* the meridians */
         for (i = 0; i <= 24u; i++) {
             f = ob_pt(i * 2731u, k * 5461u, &x, &y);
-            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 80 : 32));
+            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 60 : 22));
             px = x; py = y; pf = f;
         }
     for (i = 0; i < 48u; i += 2) {                      /* its rim, dotted */
