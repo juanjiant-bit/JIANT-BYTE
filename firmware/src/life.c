@@ -141,6 +141,7 @@ static LIFE_SZ void life_formula_block(uint32_t hush)
     uint32_t i,j;
     fl.rd^=1u;
     fl_blk++;
+    fl_cap_ph=(uint8_t)(fl_blk&3u);
     punch_exchange_tick();
     if(!life_v[LIFE_TIMBRE]&&fl_idle&&!(punch_amount[0]|punch_amount[1]|punch_amount[2])){
         /* (devcpu2) TIMBRE 0, no punch, cleared already: what the pass below does then, alone */
@@ -180,9 +181,11 @@ static LIFE_SZ void life_formula_block(uint32_t hush)
         uint32_t tr=i/NVOICE, vi=i%NVOICE,g=0;
         const voice_t *v=&trk[tr].v[vi];const fl_node_t *p=&fl.node[fl.rd][i];
         {   /* (byte-cpu-light) a donor's spectrum captured one block in four (2.9 ms): the other three keep the
-             * last one while the same note sounds (formula_life.c fl_capture: a VM run and a 16 x 32 projection) */
+             * last one while the same note sounds (formula_life.c fl_capture: a VM run and a 16 x 32 projection);
+             * (v1.4.5, CPU) each voice its own block of the four, a new note's first one too (fl_post): a chord's
+             * captures one a block, not all in one (the 101 song's worst blocks); a new voice a donor within 3 blocks */
             fl_node_t *w=&fl.node[fl.rd^1u][i];
-            if((fl_blk&3u)&&p->valid&&v->active&&v->note==p->note)*w=*p;
+            if(((fl_blk+i)&3u)&&p->valid&&v->active&&v->note==p->note)*w=*p;
             else w->valid=0;
         }
         if(fl.on&&p->valid&&tr<trk_live&&!trk[tr].p[P_MUTE]&&!((hush>>tr)&1u)&&

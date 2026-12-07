@@ -13,17 +13,20 @@ gives the host's calls. The device's functions (tools/audio_map.txt, written by 
 section, what it calls) say where each host function's code is on the FM-1: its own function where the device calls it
 (else it was inlined into its caller's), in RAM (free) or in the flash (its host lines x RHO, at most the device
 function's own). A first pass gives each part's cost, the second plays the device's split with it (fx.c mc_split, as
-the FM-1 measures them). The FM-1 runs a block in 1451 us.
-   python3 tests/cpu_lines_test.py [SCENE ...]      (run_byte_tests.sh: 101, the heaviest GEN song with CLOUD, the delay
+the FM-1 measures them; v1.4.5: block by block, smoothed as fx.c does, CL_COSTF). The FM-1 runs a block in 1451 us.
+   python3 tests/cpu_lines_test.py [SCENE ...]      (run_byte_tests.sh: 101 over 200 blocks (CL_NBLK), the heaviest GEN
+                                                      song with CLOUD, the delay
                                                       and the chorus; fails past LIMIT on either core, its worst block;
                                                       1101: 101 with HOME > VIS drawn between the blocks, which must
                                                       read the same and sound the same; CL_DEFS: -D flags)"""
 import bisect, collections, json, os, re, subprocess, sys, tempfile
 
 K_US, RHO, MHZ, BLOCK = 1.25, 0.77, 360.0, 64 / 44100 * 1e6
-LIMIT = {"101": 0.65}           # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
-                                # the owner's 70 % a core reached)
-NBLK = int(os.environ.get("CL_NBLK", "16"))
+LIMIT = {"101": 0.60}           # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
+                                # the owner's 70 % a core reached) (v1.4.5: 60 % over 200 blocks, 101 reads 55 / 55 %;
+                                # v1.4.4 read 88 % on core 0 there: its 4-voice WAVE pad with LIFE from block 175, the
+                                # chord's LIFE captures in one block and the pad beside core 0's own work)
+NBLK = int(os.environ.get("CL_NBLK", "200"))   # (v1.4.5: 200 blocks, 0.29 s; 16 saw none of the song's pad)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAMDATA = {"SINE_Q", "ENGINES", "ENG_LIVE", "MOT_24", "LOFI_FDCY", "DIV_DEN", "DLY_REV_SET", "TRACK_FOLLOW", "PF_BK", "ID", "U"}
 HOSTMAP = {"mix_part": "mix_part_m0", "mix_part_m": "mix_part_m0", "fx_run": "fx_run0", "events_block": "mix_block"}
@@ -50,7 +53,7 @@ def build(out):
     return exe, lk
 
 
-def run(exe, lk, scene, prefix, cost):
+def run(exe, lk, scene, prefix, cost, costf=None):
     nm = {p[2]: p[0] for p in (ln.split() for ln in sh("nm", exe).stdout.splitlines()) if len(p) == 3}
     sec = {}
     for ln in sh("readelf", "-S", "-W", exe).stdout.splitlines():
@@ -58,8 +61,11 @@ def run(exe, lk, scene, prefix, cost):
         if m: sec[m.group(1)] = (int(m.group(2), 16), int(m.group(3), 16))
     env = dict(os.environ)
     env.pop("CL_COST", None)
+    env.pop("CL_COSTF", None)
     if cost:
         env["CL_COST"] = cost
+    if costf:
+        env["CL_COSTF"] = costf
     lo, n = sec[".rodata"]; tlo, tn = sec[".text"]
     args = [lk, nm["cl_mark"], nm["cl_c1"], nm["cl_part"], nm["cl_ex"], f"{lo:x}", f"{lo + n:x}", f"{tlo:x}",
             f"{tlo + tn:x}", prefix]
@@ -176,7 +182,11 @@ def scene(exe, lk, M, out, sc):
     parts = [M.slot(pre + "p", 2 + k, CAL) for k in range(6)]
     fx = M.slot(pre + "p", 8, CAL)
     cost = ",".join(str(int(sum(us(r) for r in p) / max(1, len(p)))) for p in parts) + f",{int(sum(us(r) for r in fx) / max(1, len(fx)))}"
-    return pre, run(exe, lk, sc, pre, cost), cost
+    costf = pre + ".costs"                       # (v1.4.5) each block's, as the device measures them block by block (its
+    with open(costf, "w") as f:                  # split follows the part that grew: the 101 song's pad, ~0.8 ms, from
+        for b in range(len(fx)):                 # block 175; a mean over the song put it beside core 0's own work)
+            f.write(" ".join(str(int(us(p[b]))) if b < len(p) else "0" for p in parts) + f" {int(us(fx[b]))}\n")
+    return pre, run(exe, lk, sc, pre, cost, costf), cost
 
 
 def main():

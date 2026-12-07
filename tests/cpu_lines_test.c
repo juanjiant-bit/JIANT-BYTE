@@ -6,7 +6,8 @@
  * (fx.c mix_part_t) between two to cl_part[k], the host's own main loop (engines.c fvm_host_serve) between two to cl_ex.
  *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 a heavy GEN song, RANDOM s125, CLOUD, delay and chorus; 102 .. 105 other
  *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep)
- * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split */
+ * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split;
+ * (v1.4.5) CL_COSTF=FILE: the same a block (a line each), smoothed as the device does, the split of each block its own */
 #include <stdint.h>
 #define UI_TEST_NO_MAIN 1
 #define MC_HOST_ASYNC
@@ -14,6 +15,7 @@ static int cl_mc_run(void (*f)(uint32_t), uint32_t a);
 #define mc_run(f, a) cl_mc_run(f, a)
 #define mc_wait() 0
 #define HOST_LIFE 0
+#define MC_C0 120u                                       /* (v1.4.5) core 0's own block, as the FM-1's split reckons it (us) */
 volatile int cl_mark, cl_c1, cl_ex, cl_part[8];
 #define CPU_LINES_PART(i, v) (cl_part[(i) & 7u] = (v))
 #define CPU_LINES_EX(v) (cl_ex = (v))
@@ -149,10 +151,23 @@ static void move(void)                                   /* the matrix's sources
     for (k = 0; k < 4u; k++) macro_v[k] = (uint8_t)(64 + 50 * ((int32_t)((ph * (3 + k)) % 128u) - 64) / 64);
     for (k = 0; k < NTRK; k++) { trk[k].at = (uint8_t)((ph * 5u + k * 17u) % 128u); trk[k].mw = (uint8_t)((ph * 2u) % 128u); }
 }
-static uint32_t cl_cost[NTRK + 1u], cl_cost_on;
-static void cost_in(void)                                /* (the device's split: what each part took, as it measures it) */
+static uint32_t cl_cost[NTRK + 1u], cl_cost_on, *cl_costb, cl_ncostb, cl_sm[NTRK + 1u];
+static void cost_in(uint32_t b)                          /* (the device's split: what each part took, as it measures it) */
 {
     uint32_t k;
+    if (cl_costb && cl_ncostb) {                         /* (v1.4.5) CL_COSTF: each part's every block (the first pass's),
+                                                         * smoothed as fx.c mix_part_t does (up fast, down slow): the split
+                                                         * of block b by the blocks before it, as the FM-1's */
+        const uint32_t *c = cl_costb + (NTRK + 1u) * (b > 64u && b - 65u < cl_ncostb ? b - 65u : 0u);
+        for (k = 0; k <= NTRK; k++) {
+            uint32_t d = c[k], *m = &cl_sm[k];
+            if (!b) *m = d;
+            else if (b > 64u) *m = d > *m ? *m + ((d - *m) >> 1) : *m - ((*m - d) >> 3);
+        }
+        for (k = 0; k < NTRK; k++) mc_tk[k] = cl_sm[k];
+        mc_fx_tk = cl_sm[NTRK];
+        return;
+    }
     if (!cl_cost_on) return;
     for (k = 0; k < NTRK; k++) mc_tk[k] = cl_cost[k];
     mc_fx_tk = cl_cost[NTRK];
@@ -202,7 +217,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
         if (mask < 0x100u && b % 43u == 0u && (mask & 2u)) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
                                                          * their steps) */
         move();
-        cost_in();
+        cost_in(b);
         if (b >= 64u) cl_mark = 1;
         mix_block(vo, CTL);
         if (b >= 64u) cl_mark = 2;
@@ -220,6 +235,17 @@ int main(int argc, char **argv)
         char *p = getenv("CL_COST");
         cl_cost_on = 1;
         for (k = 0; k <= NTRK && *p; k++) { cl_cost[k] = strtoul(p, &p, 10); if (*p == ',') p++; }
+    }
+    if (getenv("CL_COSTF")) {                            /* (v1.4.5) a line a block: the six parts' and the buses' us */
+        FILE *f = fopen(getenv("CL_COSTF"), "r");
+        uint32_t v;
+        cl_costb = calloc((size_t)(NTRK + 1u) * (nblk + 1u), sizeof *cl_costb);
+        while (f && cl_ncostb < nblk && fscanf(f, "%u", &v) == 1) {
+            cl_costb[cl_ncostb * (NTRK + 1u)] = v;
+            for (k = 1; k <= NTRK && fscanf(f, "%u", &v) == 1; k++) cl_costb[cl_ncostb * (NTRK + 1u) + k] = v;
+            cl_ncostb++;
+        }
+        if (f) fclose(f);
     }
     h = scene(m, nblk);
     printf("cpu_lines: scene %03x hash %08x parts sounding", m, h);

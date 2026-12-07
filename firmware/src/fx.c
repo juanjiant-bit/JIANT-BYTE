@@ -3572,7 +3572,13 @@ static int mc_voice_noise(const track_t *t)
 }
 /* The greedy measured-cost split keeps dependency groups together: DRUM's kit, VOICE's breath noise, AUTO PAN's
  * random stream. Shared-rng LFOs follow the buses on core 1. As in SLOOP's units_split, ownership outranks cost. */
-static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what core 1 has already (0.6.75: the buses) */
+#ifndef MC_C0                                            /* (v1.4.5) core 0's own work a block (the events, LIFE, the mix and
+                                                         * the master; ~120 us on the FM-1), in mc_tk's units: 0, the buses
+                                                         * on core 1 always (the host's voice-count split, as before) */
+#define MC_C0 (FELUCCA_DUAL_CORE ? 120u * MC_VW : 0u)
+#endif
+static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what core 1 has already (0.6.75: the buses);
+                                                         * the parts for core 1, MC_FX: the buses too */
 {
     uint32_t i, j, k, c0 = 0, mask = 0, fixed = 0, cost[NPART], unit[NPART], dep[3] = {0, 0, 0}, left = 0;
     for (i = 0; i < NPART; i++) {
@@ -3586,7 +3592,7 @@ static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what co
         /* Parts put to sleep still fade: render that transition serially, including voice_kill's counters. */
         if (i >= trk_live)
             for (k = 0; k < NVOICE; k++)
-                if (t->v[k].active) return (1u << NPART) - 1u;
+                if (t->v[k].active) return ((1u << NPART) - 1u) | MC_FX;
     }
     for (k = 0; k < NELEM(dep); k++) {
         uint32_t group = 0, first = NPART;
@@ -3609,6 +3615,25 @@ static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what co
             left |= 1u << i;
         }
     }
+#if MC_C0
+    {   /* (v1.4.5, CPU) the buses (and the parts that follow them) on core 0 instead, when that leaves the busier core
+         * less: one part dearer than the rest (the 101 song's 4-voice WAVE pad with LIFE, ~0.8 ms) then has core 1 to
+         * itself, core 0 its own block's work (MC_C0) and the buses; was always beside core 0's work (~70 % of a block).
+         * The same sound either way, as with core 1 off (fx_run0 where it was) */
+        uint32_t lb = left, m1 = 0, b0 = MC_C0 + c1, b1 = 0, a0 = MC_C0, a1 = c1;
+        while (lb) {
+            for (j = NPART, i = 0; i < NPART; i++)
+                if (((lb >> i) & 1u) && (j == NPART || cost[i] > cost[j]))
+                    j = i;
+            lb &= ~(1u << j);
+            if (a1 < a0) { a1 += cost[j]; mask |= unit[j]; } else a0 += cost[j];   /* (as below: the buses on core 1) */
+            if (b1 < b0) { b1 += cost[j]; m1 |= unit[j]; } else b0 += cost[j];     /* (the buses on core 0) */
+        }
+        if ((b0 > b1 ? b0 : b1) < (a0 > a1 ? a0 : a1))
+            return m1;                                  /* (the parts that follow the buses with them, core 0's) */
+        return mask | MC_FX;
+    }
+#endif
     while (left) {
         for (j = NPART, i = 0; i < NPART; i++)
             if (((left >> i) & 1u) && (j == NPART || cost[i] > cost[j]))
@@ -3621,7 +3646,7 @@ static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what co
             c0 += cost[j];
         }
     }
-    return mask;
+    return mask | MC_FX;
 }
 /* (0.6.75) the buses, a block behind: on the sends of the block before (fxq_*), their return into fx_wet, their sides
  * into fx_sl (the right's: its negative); mix_block puts them in the mix. On core 1 while core 0 renders its parts (mc_job), else on core
@@ -3784,32 +3809,34 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     { void (*f)(uint32_t)=life_formula_block; FM1_OPAQUE(f); f(trk_hush); }
     if (!mc_off && mc_live()) {                         /* (0.6.71) core 1 at its parts meanwhile; (0.6.75) and the buses */
         c1m = mc_split(mc_fx_tk + 4u * MC_VW);
-        if (mc_run(mc_job, c1m | MC_FX | n << 8))
+        if (mc_run(mc_job, c1m | n << 8))
             c1j = 1;
         else
             c1m = 0;
     }
-    if (!c1j)
-        fx_run0(n);                                     /* (0.6.75) the buses here: one core */
+    if (!(c1m & MC_FX))
+        fx_run0(n);                                     /* (0.6.75) the buses here: one core (v1.4.5: or core 1 at a part
+                                                         * dearer than they are, mc_split) */
     for (i = 0; i < NPART; i++)
         if (!((c1m >> i) & 1u))
             mix_part_m0(&trk[i], n);
     if (c1j) {
         if (!mc_wait()) {
-            if (c1m)
+            if (c1m & ((1u << NPART) - 1u))
                 mc_join(n);
             mc_jobs++;
         } else {
             mc_lost();                                  /* (its parts' block and the buses' dropped; one core from here) */
             for (i = 0; i < NPART; i++)
                 if ((c1m >> i) & 1u) track_pk[i] = 0;
-            for (i = 0; i < n; i++)
-                fx_wet[i] = fx_sl[i] = 0;
+            if (c1m & MC_FX)
+                for (i = 0; i < n; i++)
+                    fx_wet[i] = fx_sl[i] = 0;
         }
     }
     if (fx_bad)
-        fx_trip(c1j, n);
-    mc_mask_last = (uint8_t)c1m;
+        fx_trip(c1j && (c1m & MC_FX), n);               /* (core 1 given up if it ran them) */
+    mc_mask_last = (uint8_t)(c1m & ((1u << NPART) - 1u));
     pfx_end();                                          /* (DEC- / DEC+ back; LIFE MAX's; JIANT BYTE: CAOS MAX's. punchfx:
                                                          * its tests moved into it, in the flash: the room in the RAM code
                                                          * for track_crush's BITS test) */

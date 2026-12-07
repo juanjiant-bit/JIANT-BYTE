@@ -41,13 +41,15 @@ static void fl_unbind(void){fl_ctx[MC_CPU()&1u].id=0;}
 static void fl_project(fl_node_t *a,const int32_t *y)
 {
     int32_t h[FL_POINTS],total=0;
+    int16_t S[FVM_BLK];   /* (v1.4.5, CPU) every phase below a multiple of 1/32 turn: the cycle's 32 sines once, read
+                           * by index, the same values bit for bit (sine_i's interpolation is 0 there); was 512 sine_i
+                           * a capture, every voice's in the same block: the 101 song's 88 % blocks */
+    for(uint32_t j=0;j<FVM_BLK;j++)S[j]=(int16_t)sine_i(j<<27);
     for(uint32_t k=0;k<FL_POINTS;k++){
         int32_t sum=0;
-        for(uint32_t i=0;i<FVM_BLK;i++){
-            uint32_t phase=(i*(k/2u+1u))<<27;
-            if(k&1u)phase+=0x40000000u;
-            sum+=(y[i]*sine_i(phase))>>5;
-        }
+        uint32_t hk=k/2u+1u,ix=(k&1u)?FVM_BLK/4u:0u;   /* (cos: a quarter turn on) */
+        for(uint32_t i=0;i<FVM_BLK;i++,ix+=hk)
+            sum+=(y[i]*S[ix&(FVM_BLK-1u)])>>5;
         h[k]=sum>>14;total+=h[k]<0?-h[k]:h[k];
     }
     a->n=total>64;
@@ -119,6 +121,9 @@ static int32_t fl_other_h(uint32_t id,uint32_t k,uint32_t weight)
     return (fl.sum[k]-(int32_t)fl.node[fl.rd][id].wave[k]*(int32_t)fl.gate[id])/(int32_t)weight;
 }
 /* (byte-cpu-light) LIFE on a formula's output already made (fl_run's, or WAVE's table read: eng_wave.c) */
+static uint8_t fl_cap_ph;              /* (v1.4.5, CPU) the block's place in the captures' four (life.c): voice id captures
+                                         * when (fl_cap_ph + id) % 4 is 0, a new note too, so a chord's four never fall in
+                                         * one block (the 101 song's pad: its onset 64 % of a block) */
 static uint8_t fl_cap_m=0xFF;           /* (byte-cpu-light, life.c) bit p: part p's voices captured (its LIFE on, not shed) */
 static __attribute__((noinline)) void fl_post(const fvm_prog_t*p,const fvm_env_t*e,fvm_scratch_t*sc,uint32_t n,uint32_t*out)
 {
@@ -127,7 +132,7 @@ static __attribute__((noinline)) void fl_post(const fvm_prog_t*p,const fvm_env_t
     if(n>FVM_BLK)n=FVM_BLK;
     id--;const fl_node_t*self=&fl.node[fl.rd][id];fl_node_t*write=&fl.node[fl.rd^1u][id];
     uint32_t g=fl.gate[id],other=fl.count-(g!=0),weight=fl.weight-g,depth=fl_ctx[c].depth;
-    if(!write->valid&&(g||depth||((fl_cap_m>>(id/NVOICE))&1u)))fl_capture(p,e,sc,write); /* once, even for WAVE's A/B/unison;
+    if(!write->valid&&!((fl_cap_ph+id)&3u)&&(g||depth||((fl_cap_m>>(id/NVOICE))&1u)))fl_capture(p,e,sc,write); /* once, even for WAVE's A/B/unison;
                                          * (byte-cpu-light) not for a voice LIFE neither hears nor gives (shed) */
     fl_shape_t*z=&fl.shape[id];
     if(!depth||!(fl.numbers_amt|fl.fragments_amt|fl.link_amt)){memset(z,0,sizeof *z);return;}
