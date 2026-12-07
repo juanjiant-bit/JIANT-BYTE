@@ -174,6 +174,15 @@ static int32_t ut_cv_w(void) { return (int32_t)cv_w; }
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
 #include "legacy_proj.h"                        /* (V10.6s) FUN6, retired: refused */
+/* (v1.4.2: GEN retired, ALIEN WRITE in its dialog slot) what the GEN tests below name, so the suite still builds alone
+ * (tests/run_byte_tests.sh: compiled, not run) */
+#define CF_DICE_ALL CF_AL_WRITE
+#define HE_GEN HE_N
+static struct { uint32_t page, form, hot; char last[16]; } ut_gp;
+static int gen_on(void) { return 0; }
+static uint32_t ut_gen_page(void) { return 0; }
+static void dice_all(void) {}
+static void gen_go(void) {}
 
 static int check(const char *what, int ok)
 {
@@ -8761,21 +8770,21 @@ static int test_dice_all(void)
     ok &= !ui.confirm && steps_sig(&trk[0]) == sig0[0];
     bad += check("DICE ALL: HOME + SELECT asks first (OCT- NO: nothing changed)", ok);
     fm1_ms += 1200u;
-    gp.page = 0;                                        /* (0.9.2: GEN opens at its page left: from GEN 1 here) */
-    gp.form = 1;                                        /* (V10.7.33: FORM as at power-on; the #63 soak's random turns can
+    ut_gp.page = 0;                                        /* (0.9.2: GEN opens at its page left: from GEN 1 here) */
+    ut_gp.form = 1;                                        /* (V10.7.33: FORM as at power-on; the #63 soak's random turns can
                                                          * leave it at MY LOOP, which dices nothing from an empty loop) */
     held_turn(B_HOME, 1); frames(64);
     {   /* (0.7.4) GEN's knobs and SELECT repaint their cards, never the whole body (it flickered on every turn) */
-        uint32_t f0 = host_big_fills, e0 = gp.energy, p0 = gp.page;
+        uint32_t f0 = host_big_fills, e0 = gp.energy, p0 = ut_gp.page;
         for (i = 0; i < 6u; i++) { turn(EN_K3, e0 >= 50u ? -1 : 1); frames(32); }
         ok = gp.energy != e0 && host_big_fills == f0;
         fm1_ms += 500u;                                 /* (past the SELECT turn that opened it) */
         turn(EN_SELECT, 1); frames(32);                 /* (0.9.2: SELECT GEN's next page; was a HOME tap) */
-        ok &= gp.page != p0 && host_big_fills == f0;
+        ok &= ut_gp.page != p0 && host_big_fills == f0;
         turn(EN_SELECT, 5); frames(32);                 /* (right: GEN 3, the chain's end) */
-        ok &= ui.confirm == CF_DICE_ALL && gp.page == 2u;
+        ok &= ui.confirm == CF_DICE_ALL && ut_gp.page == 2u;
         turn(EN_SELECT, -2); frames(8);                 /* (GEN 1 again) */
-        ok &= gp.page == p0;
+        ok &= ut_gp.page == p0;
         bad += check("GEN: a knob or SELECT (its page) repaints the cards, the body is never cleared (no flicker)", ok && ui.confirm == CF_DICE_ALL);
     }
     press(B_OCTUP); frames(4);
@@ -8841,7 +8850,7 @@ static int test_dice_all(void)
         {   /* (0.6.27) 40 throws: never the same piece, the tempo moved every time (even from the same random state) */
             uint32_t h[40], n2, m, same = 0, bpm_same = 0;
             int16_t b0;
-            gp.genre = 0; gp.energy = 50; gp.form = 1; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;   /* (0.8.5: the
+            gp.genre = 0; gp.energy = 50; ut_gp.form = 1; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;   /* (0.8.5: the
                                                          * settings as at power-on, whatever the GEN tests left: the 40
                                                          * throws the same whatever ran before, as 0.6.92 meant) */
             for (n2 = 0; n2 < GP_N; n2++) gp.amt[n2] = GA_AUTO;
@@ -10644,7 +10653,7 @@ static int test_click_menu(void)
         {   /* (0.6.92) the same generated song whatever ran before (dice_all's seed mixes the ticks in): the
              * generator's settings set here, seed 1, any genre (a drum in it) */
             uint32_t q;
-            gp.genre = 0; gp.seed = 1; gp.energy = 50; gp.form = 0; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
+            gp.genre = 0; gp.seed = 1; gp.energy = 50; ut_gp.form = 0; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
             for (q = 0; q < GP_N; q++) gp.amt[q] = GA_AUTO;
             gen_go();
         }
@@ -12475,7 +12484,7 @@ static int test_lz_home(void)
     }
     fm1_ms += 1000u;
     turn(EN_SELECT, 5); frame();                                    /* GEN 1 (TRACKS TIMELINE ARRANGE PARTS on the way) */
-    ok = gen_on() && gen_page() == 0u && home_level() == 2u && lz_on() && lz_tab_lit(7) && lz_crumb_is("HOME \xB7 GEN \xB7 GEN 1") &&
+    ok = gen_on() && ut_gen_page() == 0u && home_level() == 2u && lz_on() && lz_tab_lit(7) && lz_crumb_is("HOME \xB7 GEN \xB7 GEN 1") &&
           lz_count_is("8/10");
     k = gp.genre;
     {   /* (V10.7.22, the owner) PRESETS on GEN: the sound, as on every page but SEQ's; the GENRE only by KNOB 1 */
@@ -12486,11 +12495,11 @@ static int test_lz_home(void)
     turn(EN_K1, 1); frame();
     ok &= gp.genre == (k >= NGENRE ? 0u : k + 1u);      /* KNOB 1: the GENRE, its order (RANDOM, the genres) */
     turn(EN_SELECT, 1); frame();
-    ok &= gen_on() && gen_page() == 1u && lz_crumb_is("HOME \xB7 GEN \xB7 GEN 2") && lz_count_is("9/10");
+    ok &= gen_on() && ut_gen_page() == 1u && lz_crumb_is("HOME \xB7 GEN \xB7 GEN 2") && lz_count_is("9/10");
     turn(EN_SELECT, -2); frame();                                   /* back: PARTS, GEN shut */
     ok &= !ui.confirm && !gen_on() && str_eq(cur_page()->title, "PARTS");
     turn(EN_SELECT, 1); frame();
-    ok &= gen_on() && gen_page() == 0u;
+    ok &= gen_on() && ut_gen_page() == 0u;
     press(B_HOME); frame();                                         /* a HOME tap on GEN: round to LIFE (V10.7.34) */
     ok &= !ui.confirm && ui.home && home_level() == 3u && home_life() && !home_macros() && lz_tab_lit(0) &&
           lz_crumb_is("HOME \xB7 LIFE \xB7 LIFE") && lz_count_is("1/10");
@@ -12515,11 +12524,11 @@ static int test_lz_home(void)
     bad += check("V10.7.24 HOME: PARTS, then GEN 1..3 (KNOB 1 its GENRE, PRESETS the sound); SELECT back out of GEN; a HOME tap on GEN: "
                  "LIFE (V10.7.34: its KNOB 1..4 LIFE FILTER PITCH FX), SELECT on to MACROS", ok);
     press(B_HOME); turn(EN_SELECT, 6); frame();                     /* GEN 2 */
-    ok = gen_on() && gen_page() == 1u;
+    ok = gen_on() && ut_gen_page() == 1u;
     press(B_ENV); frame();                                          /* not modal: a section's button leaves it */
     ok &= !ui.confirm && !ui.home && str_eq(cur_page()->title, "ENV");
     press(B_HOME); frame();                                         /* HOME: back where it was left, GEN 2 */
-    ok &= gen_on() && gen_page() == 1u && ui.home;
+    ok &= gen_on() && ut_gen_page() == 1u && ui.home;
     turn(EN_ALGO, 1); frame();
     ok &= song.sel == 1u && gen_on();                               /* (ALGORITHM the track there too) */
     turn(EN_ALGO, -1); frame();
@@ -12529,7 +12538,7 @@ static int test_lz_home(void)
     {   /* (V10.8, testers) GEN's GENRE kept when GEN is left and opened again */
         uint32_t g0;
         press(B_HOME); turn(EN_SELECT, 5); frame();     /* GEN 1 */
-        ok = gen_on() && gen_page() == 0u;
+        ok = gen_on() && ut_gen_page() == 0u;
         turn(EN_K1, 3); frame();                        /* (V10.7.22: KNOB 1 the GENRE; PRESETS the sound) */
         g0 = gp.genre;
         press(B_OCTDN); frame();                        /* out (MACROS) */
@@ -12568,7 +12577,7 @@ static int test_lz_home(void)
         ui_prefs = 0;
         bad += check("V10.7.24 HOME MACROS: a macro turned, its routes shown at the panel's top", ok);
     }
-    gp.page = 0;                                                    /* (GEN's page is kept: the next tests' start) */
+    ut_gp.page = 0;                                                    /* (GEN's page is kept: the next tests' start) */
     gp.genre = 0;
     ui_power_on();
     return bad;
@@ -13603,7 +13612,7 @@ static int test_lz_reach(void)
                 turn(EN_SELECT, -10); frames(2);
                 for (k = 0; k < 10u; k++) {                 /* (V10.7.34: LIFE first, TRACKS after MACROS) */
                     n += nav_cur() == k && nav_sec() == SEC_HOME &&
-                         (k >= HE_GEN ? gen_on() && home_level() == 2u && gen_page() == k - HE_GEN :
+                         (k >= HE_GEN ? gen_on() && home_level() == 2u && ut_gen_page() == k - HE_GEN :
                           k == HE_LIFE ? ui.home && home_life() && home_level() == 3u :
                           k == HE_MACROS ? ui.home && home_macros() && !home_scope() :
                           k == HE_TRACKS ? ui.home && home_tracks() && home_level() == 4u && !home_macros() :

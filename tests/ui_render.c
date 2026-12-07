@@ -1300,10 +1300,10 @@ static void setup(int s)
     case S_ED_OPERATOR: eng(ENGI_FM6); go_title("OPERATOR"); break;
     case S_GEN_EXPLORE:                                 /* (the name kept: its render's file) GEN 1/3 on RANDOM, where it
                                                          * opens (EXPLORE retired), after a piece */
-        ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0; gp.genre = 0; gp.seed = 421;
-        str_cpy(gp.last, "HOUSE 0421", sizeof gp.last);
+        ui.confirm = CF_DICE_ALL; ut_gp.page = 0; ut_gp.hot = 0; gp.genre = 0; gp.seed = 421;
+        str_cpy(ut_gp.last, "HOUSE 0421", sizeof ut_gp.last);
         break;
-    case S_GEN_LEAD: ui.confirm = CF_DICE_ALL; gp.page = 2; gp.hot = 1; gp.form = 2; break;   /* (0.8.5) GEN 3/3, SONG */
+    case S_GEN_LEAD: ui.confirm = CF_DICE_ALL; ut_gp.page = 2; ut_gp.hot = 1; ut_gp.form = 2; break;   /* (0.8.5) GEN 3/3, SONG */
     case S_MIXER_PAN:                            /* PAN just turned, the ends of each knob, OFF, armed while stopped */
         go_page(GR_TRK); song.playing = 0; song.sel = 1;
         trk[0].p[P_LEVEL] = 127; trk[1].p[P_LEVEL] = 0; trk[2].p[P_LEVEL] = 1; trk[3].p[P_LEVEL] = 104;
@@ -1379,10 +1379,10 @@ static void setup(int s)
         chain_config.count = 6;
         chain_config.row[0] = (chain_row_t){1, 16}; chain_config.row[1] = (chain_row_t){2, 16}; chain_config.row[2] = (chain_row_t){0, 32};
         chain_config.row[3] = (chain_row_t){3, 16}; chain_config.row[4] = (chain_row_t){2, 16}; chain_config.row[5] = (chain_row_t){0, 32};
-        ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0;
+        ui.confirm = CF_DICE_ALL; ut_gp.page = 0; ut_gp.hot = 0;
         break;
-    case S_GEN: ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0; gp.genre = 1; gp.seed = 421; str_cpy(gp.last, "HOUSE 0421", sizeof gp.last); break;   /* (0.6.91) GEN */
-    case S_GEN_PARTS: ui.confirm = CF_DICE_ALL; gp.page = 1; gp.hot = 2; gp.amt[GP_CHORDS] = 70; gp.amt[GP_ARP] = 0; break;
+    case S_GEN: ui.confirm = CF_DICE_ALL; ut_gp.page = 0; ut_gp.hot = 0; gp.genre = 1; gp.seed = 421; str_cpy(ut_gp.last, "HOUSE 0421", sizeof ut_gp.last); break;   /* (0.6.91) GEN */
+    case S_GEN_PARTS: ui.confirm = CF_DICE_ALL; ut_gp.page = 1; ut_gp.hot = 2; gp.amt[GP_CHORDS] = 70; gp.amt[GP_ARP] = 0; break;
     case S_MENU: ui.menu = 1; ui.menu_sel = 0; song.rec = 1; break;
     case S_MENU_SPEAKER: ui.menu = 1; ui.menu_sel = MI_LOWCUT; settings.lowcut = 2; break;
     case S_ABOUT: ui.menu = 2; ui.menu_scroll = 0; break;
