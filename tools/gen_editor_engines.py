@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-"""(JIANT BYTE) web/editor.html's engine tables from the firmware itself: FORM, DRUM, WAVE and MATH as the device has
-them (their EDIT 1 / EDIT 2 descriptors, value names and factory presets with their MODS), the engine numbers
-(engines.c ENGINES[], ENG_LIVE, ENGINE_ORDER), FORM's own labels of common parameters (eng_form.c form_common_desc) and
-its pages (params.c PAGES, SC_FORM).
+"""(JIANT BYTE) web/editor.html's engine tables from the firmware itself: the engines the device shows as it has them
+(their EDIT 1 / EDIT 2 descriptors, value names and factory presets with their MODS) and the engine numbers
+(engines.c ENGINES[], ENG_LIVE, ENGINE_ORDER). (v1.4.4 cleanup: FORM's own labels of common parameters and its pages,
+empty since FORM's retirement, no longer written.)
 
 The firmware's initializers are full of macros (FP / FP2, MODS, FX, TAG, WAVE_NF ..), so nothing is parsed: a small C
 program is built with the host compiler against the firmware's sources the way the host tests build them
@@ -81,9 +81,8 @@ int main(void)
         }
         printf("]}");
     }
-    printf("},\"form_common\":{");               /* (BYTE: FORM retired, its number WAVE's: none of its own) */
-    printf("},\"form_pages\":[");
-    printf("],\"engsel\":");
+    printf("},\"engsel\":");                     /* (v1.4.4 cleanup: FORM's own labels and pages, none since FORM's
+                                                 * retirement, no longer dumped) */
     desc(&GP[G_ENGSEL]);
     printf(",\"ids\":{\"P_ED_FLT\":%u,\"P_LRATE\":%u,\"P_LWAVE\":%u,\"P_LD_PIT\":%u,\"P_LD_FLT\":%u,\"P_DIST\":%u,"
            "\"P_VOICE\":%u,\"P_TVEL\":%u,\"P_LRTRG\":%u,\"P_DKEYMODE\":%u,\"V_LEGATO\":%u,\"V_POLY\":%u,\"PT_BASS\":%u,"
@@ -215,12 +214,6 @@ def render(t):
         L += [f"      {js_preset(p)}," for p in e["presets"]]
         L.append("    ] },")
     L.append("});")
-    L.append("/* FORM's own descriptors of common parameters (eng_form.c form_common_desc), by parameter id */")
-    L.append("const BYTE_FORM_COMMON = (D) => ({")
-    L += [f"  {i}: {js_desc(d)}," for i, d in t["form_common"].items()]
-    L.append("});")
-    L.append("/* FORM's pages (params.c PAGES, scope SC_FORM): title, parameter ids */")
-    L.append(f"const BYTE_FORM_PAGES = {json.dumps(t['form_pages'])};")
     L.append("/* GLOBAL's ENG (G_ENGSEL): the engine numbers' names; the parameter ids the mock's preset load sets (core.h);")
     L.append("   the parts' sounds at power-on: engine, preset, pattern (engines.c TRK_DEF) */")
     L.append(f"const BYTE_ENGSEL = {json.dumps(t['engsel']['names'])};")

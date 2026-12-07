@@ -1531,11 +1531,6 @@ const BYTE_ENG_DEFS = (D, P) => ({
       P("SWARM CHOIR", [4, 20, 0, 0, 60, 60, 15, 90], [0, 64, 127, 20], 7, 0, 0, [], 0, [1, 51, 26, 81]),
     ] },
 });
-/* FORM's own descriptors of common parameters (eng_form.c form_common_desc), by parameter id */
-const BYTE_FORM_COMMON = (D) => ({
-});
-/* FORM's pages (params.c PAGES, scope SC_FORM): title, parameter ids */
-const BYTE_FORM_PAGES = [];
 /* GLOBAL's ENG (G_ENGSEL): the engine numbers' names; the parameter ids the mock's preset load sets (core.h);
    the parts' sounds at power-on: engine, preset, pattern (engines.c TRK_DEF) */
 const BYTE_ENGSEL = ["ANALOG", "-", "PHASE", "MATH", "-", "VOICE", "-", "WHEEL", "STRING", "-", "DRUM", "WEST", "FM6", "ADD", "ANIMAL", "EXT", "FORM", "HIVE", "ALIEN", "DRUM-F"];
@@ -1624,7 +1619,6 @@ function makeMockDevice(opt = {}) {
   const GONE = { name: "-", titles: ["-", "-"], edit: Array.from({ length: 8 }, () => D("-", F.INT, 0, 127, 0)), presets: [] };
   const BYTE_DEF = BYTE_ENG_DEFS(D, P);
   const ENG = BYTE_ENG_NAMES.map((n, i) => BYTE_DEF[BYTE_ENG_LIVE[i]] || GONE);
-  const FORM_E = BYTE_ENG_NAMES.indexOf("FORM"), FORM_COMMON = BYTE_FORM_COMMON(D);
   const DRUM_E = ENG.findIndex((e) => isDrumName(e.name));
   /* factory PATTERNS[] (engines.c; the device loads them from SEQ > PATTERNS, presets only suggest one): absolute
      notes, 0 rest; flags 1 accent, 2 slide, 4 tie (holds the previous note) */
@@ -1678,8 +1672,8 @@ function makeMockDevice(opt = {}) {
     Object.defineProperty(st, k, { enumerable: false, get: () => st.tracks[st.sel][k], set: (v) => { st.tracks[st.sel][k] = v; } });
   }
   const watchMs = opt.watchMs || 3000;
-  /* a track's descriptor of id (params.c track_desc): FORM's own labels of common parameters (form_common_desc) */
-  const tdesc = (t, id) => (id >= P_E0 ? ENG[t.engine].edit[id - P_E0] : t.engine === FORM_E && FORM_COMMON[id] || TP[id]);
+  /* a track's descriptor of id (params.c track_desc; v1.4.4 cleanup: FORM's own labels gone with FORM) */
+  const tdesc = (t, id) => (id >= P_E0 ? ENG[t.engine].edit[id - P_E0] : TP[id]);
   const desc = (scope, id) => (scope === 0 && id < P_COUNT ? tdesc(st.tracks[st.sel], id)
     : scope === 1 && id < G_COUNT ? GP[id] : null);
   const EMPTY = { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0, chance: 100, ratchet: 1 };
@@ -1727,9 +1721,6 @@ function makeMockDevice(opt = {}) {
     ei %= ENG.length;                            /* (JIANT BYTE, ui.c set_engine_of) a reserved number: ANALOG's 0, DIGITAL's 1
                                                      12 (FM6's, retired); then the engine that number plays as (ENG_LIVE) */
     if (ENG[ei] === GONE) ei = ei === 1 ? 12 : 0;
-    if (st.engine === FORM_E && BYTE_ENG_LIVE[ei] !== FORM_E)   /* (BYTE 0.16, ui.c) out of FORM: the slots it owned back to
-                                                     their own defaults */
-      for (const id of Object.keys(FORM_COMMON)) if (TP[id]) st.p[id] = TP[id].def;
     st.engine = BYTE_ENG_LIVE[ei];
     for (let i = 0; i < 8; i++) st.p[P_E0 + i] = ENG[st.engine].edit[i].def;
     applyPreset(0);
@@ -2626,12 +2617,6 @@ const LAYOUT = (pe0) => [
     pages: devicePages(BYTE_EDIT_PAGES[dev.dump.engine]) } :   /* (v1.1b9) the engine's pages as the device shows them */
   { t: "EDIT", engine: true, pages: [["EDIT 1", 0, [pe0, pe0 + 1, pe0 + 2, pe0 + 3]], ["EDIT 2", 0, [pe0 + 4, pe0 + 5, pe0 + 6, pe0 + 7]],
     ...(pe0 >= 91 && isDrumName(engName()) ? [["LANES", 0, P_LANES.slice(0, 4)], ["LANES 2", 0, P_LANES.slice(4)]] : [])] },   /* lane levels 83..90 */
-  ...(engName() === "FORM" ? [{ t: "FORM", pages: BYTE_FORM_PAGES.map(([title, ids]) => [title, 0, ids]) }] : []),   /* (JIANT BYTE)
-                                                    FORM's own pages (params.c PAGES, SC_FORM; generated): its labels over DESC */
-  ...(pe0 >= 81 && engName() === "DIGITAL" ? [{ t: "OP ENV", pages: [   /* P_FM1_ATK 61: ATK DEC SUS REL LVL per operator (a
-                                                    FELUCCA_FM4=1 firmware only: DIGITAL retired, its engine is "-") */
-    ...[0, 1, 2, 3].map((k) => [`OP${k + 1}`, 0, [61 + 5 * k, 62 + 5 * k, 63 + 5 * k, 64 + 5 * k]]),
-    ["OP LVL", 0, [65, 70, 75, 80]]] }] : []),
   { t: "VOICES", pages: [["LEVEL", 0, [0]], ["VOICES", 0, [37, 38, 41, 42]],   /* (V10.7.33: VOICES, the device's EDIT > VOICES; PLAY before, VOICE before it) */   /* (JIANT 0.4: no VOICE 2: PAN on MIXER, MUTE there and GLO) */
     ...(dev && dev.pdesc && dev.pdesc[80] && dev.pdesc[80].label === "VEL" ? [["VEL", 0, [80]]] : [])] },   /* (after V10.7.2) the sound's
                                                     velocity amount (P_TVEL 80), where the device names it so */
