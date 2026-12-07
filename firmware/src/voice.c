@@ -739,21 +739,18 @@ static void lfo_fade_restart(uint32_t mask)
 /* voices the engine may use (POLY and UNISON): its cap, else all of them */
 /* (JIANT 0.6.29, 0.6.30) GLO > SYSTEM > LOAD (MENU > SYSTEM > LOAD): how much of the CPU the heavy parts may take,
  * swapped while they sound, the project keeping its settings (ui.c ui_load, rp_apply). FULL: all as set. LITE: their
- * light kin: FM6 two voices, the reverb SHIMMER / CLOUD as ROOM, RESO as SPRING, the GRAIN delay plain (fx.c). ECO:
+ * light kin: the reverb SHIMMER / CLOUD as ROOM, RESO as SPRING, the GRAIN delay plain (fx.c). ECO:
  * LITE, and every reverb a SPRING (0.6.70: its chain shortened, fx.c SP_N_ECO), no chorus, no SLICER (slicer.c: its
  * tracks straight to the mix, its pages hidden), at most ECO_POLY voices a track (an engine of hits, DRUM, as ever),
  * ECO_VOICES between all (voice_cap), the load budget sooner (audio.c TIGHT_ON_ECO) */
 enum { LOAD_FULL, LOAD_LITE, LOAD_ECO };
 static volatile uint8_t sys_load;
-#define LITE_FM6_POLY 2u
 #define ECO_POLY 4u
 #define ECO_VOICES 6u            /* (0.6.70) LOAD ECO: the voices all parts share (NVOICE else) */
 static inline __attribute__((always_inline)) uint32_t trk_nvoice_q(const track_t *t)   /* (devcpu2: the RAM code's
                                                          * copy, voice_limit_apply's; trk_nvoice the flash's) */
 {
     uint32_t c = ENGINES[t->engine]->poly;
-    if (sys_load && t->engine == ENGI_FM6 && c > LITE_FM6_POLY)
-        c = LITE_FM6_POLY;
     if (sys_load == LOAD_ECO && !ENGINES[t->engine]->oneshot && (!c || c > ECO_POLY))
         c = ECO_POLY;
     c = c && c < NVOICE ? c : NVOICE;
@@ -930,7 +927,8 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 #endif
 #define HURRY_ROOM 2u                                   /* the free voices the budget likes to keep */
 #define TAIL_END 33                                     /* a released voice under this (Q15: -60 dB) is let go */
-/* (HURRY_LVL, eng_fm6.c: 3277, a released voice under this, -20 dB, is hurried) */
+#define HURRY_LVL 3277                                  /* a released voice under this (-20 dB) is hurried (v1.4.4 cleanup:
+                                                         * here, eng_fm6.c gone) */
 #define HALF_NEAR 15u
 #define HALF_BACK 55u
 #define HALF_WAIT (1024u / CTL)                         /* passes of voice_soft, ~93 ms: the guard's average has seen the
@@ -938,7 +936,7 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 #define HALF_CUT 3589                                   /* an octave of the filters' cutoff (SVF_G: 127 steps, 30 Hz .. 16 kHz) */
 enum { VH_OFF, VH_IN, VH_RE, VH_ON, VH_OUT };           /* a voice's rate: full; half from its next whole block (IN: its
                                                          * state a sample on first, RE: as it is); half; back to full */
-static uint8_t rel_hurry[NTRK];                         /* (eng_fm6.c reads it) */
+static uint8_t rel_hurry[NTRK];
 static uint8_t vh_wait, vh_held;                        /* blocks tripped; bit p: part p's held voices at half */
 static volatile uint8_t cpu_pause;                     /* (BYTE 0.16) bit p: part p paused, the audio late and no voice to
                                                          * shed (audio.c shed_voice): silent a second, not the device reset */

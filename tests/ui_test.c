@@ -2210,7 +2210,7 @@ static int test_init_system(void)
         }
         ok2 &= !memcmp(now.t, ref.t, sizeof now.t) && !memcmp(now.g, ref.g, sizeof now.g) &&
                !memcmp(&now.motion, &ref.motion, sizeof now.motion) && !memcmp(&now.chain, &ref.chain, sizeof now.chain) &&
-               !memcmp(now.dx, ref.dx, sizeof now.dx) && !memcmp(now.fm6, ref.fm6, sizeof now.fm6) &&
+               !memcmp(now.dx, ref.dx, sizeof now.dx) &&
                !memcmp(&now, &ref, sizeof now);
         for (k = 0; k < NTRK; k++)
             ok2 &= seq_is_empty(&trk[k]) && !motion_count(&trk[k]) && trk[k].eng_req == trk_def_engine(k) && !lyr_get(k)[0];
@@ -6136,7 +6136,6 @@ static int test_bughunt_ui2(void)
 #define AN_GLOTT 4u                 /* ANIMAL's MODE GLOTT */
 #define AW_SAW3 7u                  /* ANALOG's WAVE SAW3 */
 #define WEST_PC 8u                  /* PROGRAM CHANGE: NOISE's eight before WEST's */
-#define FM6_POLY 4u                 /* FM6's engine_t.poly */
 /* L is a sparse face (tools/gen_aa_font.py L_CHARS): every string drawn in it has all its glyphs */
 static int test_large_face(void)
 {
@@ -10596,16 +10595,14 @@ static int test_click_menu(void)
         ok &= fx.rtype == 1u;                           /* RESO as SPRING */
         song.g[G_RTYPE] = 4; mix_block(o, CTL); mix_block(o, CTL);
         ok &= fx.rtype == 0u;                           /* CLOUD as ROOM */
-        ft.engine = ENGI_FM6;
-        ok &= trk_nvoice(&ft) == LITE_FM6_POLY;         /* FM6: two voices */
         song.g[G_RTYPE] = 2; go_title("REVERB"); frame();
         ok &= strstr(ui.col[0], "|SHIMR|LITE") != 0;   /* the card says it is swapped */
         load_put(2u);
-        ok &= !sys_load && trk_nvoice(&ft) == FM6_POLY;
+        ok &= !sys_load;
         song.g[G_RTYPE] = 2; mix_block(o, CTL); mix_block(o, CTL);
         ok &= fx.rtype == 2u;                           /* FULL: SHIMMER again */
         press(B_HOME); frame();
-        bad += check("LOAD LITE: SHIMMER / CLOUD sound as ROOM, RESO as SPRING, FM6 two voices, TYPE says LITE; FULL as saved", ok);
+        bad += check("LOAD LITE: SHIMMER / CLOUD sound as ROOM, RESO as SPRING, TYPE says LITE; FULL as saved", ok);
         {   /* (0.6.30) LOAD ECO: every reverb a SPRING, no SLICER (its tracks to the mix, its pages gone), no chorus
              * page, ECO_POLY voices a track (DRUM as ever) */
             int16_t sm0 = song.g[G_SLMODE];
@@ -10618,8 +10615,6 @@ static int test_click_menu(void)
                                                          * send, or the buses rest and SPRING's chain is set at the wake) */
             ok &= sys_load == LOAD_ECO && fx.rtype == 1u && !slicer_on() && song.g[G_SLMODE] == 1;
             ok &= trk_nvoice(&ft) == ECO_POLY;
-            ft.engine = ENGI_FM6;
-            ok &= trk_nvoice(&ft) == LITE_FM6_POLY;
             ft.engine = ENGI_DRUM;
             ok &= trk_nvoice(&ft) == (ENGINES[ENGI_DRUM]->poly ? ENGINES[ENGI_DRUM]->poly : NVOICE);
             for (i = 0; i < NPAGES; i++) {

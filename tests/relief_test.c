@@ -102,7 +102,7 @@ static void scene(uint32_t s)
         quiet();
         for (k = 0; k < 4u; k++) {
             part(k, ENGI_FUNC, FP[k]);
-            fp_kp[k][4] = 64; fp_kp[k][5] = 90; fp_kp[k][2] = 64;
+            /* (v1.4.4 cleanup: FUNC's MOTION knobs, fp_kp[k][2..5], gone: already inert since v1.4a1, ENGI_FUNC ALIEN's) */
             notes(k, 2);
         }
         transport_req = 1; ui_input();

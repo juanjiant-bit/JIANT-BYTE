@@ -448,24 +448,6 @@ static __attribute__((noinline)) void clay_mod(track_t *t, mod_t *mp, int32_t *o
         }
     }
 }
-/* (funcmotion) a FUNC part's MOTION (fp_kp[2..5]) by its formula's own (fn_sg): STEREO the PAN by MOVE (NOTE: over its
- * line right, under it left; HIT: each onset the other side, the low ones, a kick, nearer the middle; BAR: a sweep over four
- * bars; ALL: HIT and BAR), TIMBRE the voices' CUT and knob A (open on the hits, drifting with the bars; COLOR's fold,
- * eng_lofi.c) */
-static __attribute__((noinline)) void func_mod(track_t *t, mod_t *mp, int32_t *off, uint32_t tr)
-{
-    const fn_sg_t *g = &fn_sg[tr];
-    const int16_t *k = fp_kp[tr];
-    int32_t h = g->v[0], b = g->v[2], z = g->v[1], x = (16384 + (h >> 1)) * (16384 + (z >> 1)) >> 15;
-    if (g->side) x = -x;
-    x = k[3] == 0 ? (z - g->line) * 4 : k[3] == 1 ? x : k[3] == 2 ? b : (x + b) >> 1;
-    if (k[2]) clay_off(t, mp, off, P_PAN, x * k[2] >> 7);
-    if (k[4]) {
-        x = k[4] * (h - 16384 + (b >> 1));
-        mp->cut += x >> 7;
-        clay_off(t, mp, off, P_E2, x >> 8);
-    }
-}
 /* (JIANT FM V10.8.89's) GLO > GLOBAL ENVELOPE (params.c genv_v) on track t, once a part's block while a knob is off its
  * middle (life.mr: life_master's mask, LIFE's routes or this): ATK DEC REL each moved by its knob's steps (their times x
  * 10000^(k/127)), SUS times that factor (GENV_F), and a DRUM-W kit's DECAY (P_E3: its hits') moved by DECAY's steps x1.5
@@ -512,15 +494,14 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT + 9u];
-    uint32_t k, j, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0,
-             fm = 0;                                    /* (funcmotion: FUNC retired, v1.4a1) */
+    uint32_t k, j, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0;
     mp->on = 0;
     math_request[(uint32_t)(t-trk)]=0;
     math_request_base[(uint32_t)(t-trk)]=(uint32_t)clamp(t->p[P_E2],0,191)|((uint32_t)clamp(t->p[P_E3],0,127)<<8);
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !cl && !fm && !(((life.mr | al_on) >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master);
+    if (k == NMSLOT && !cl && !(((life.mr | al_on) >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master);
                                                          * GLOBAL ENVELOPE on (life.mr: every track); (v1.4a1) an ALIEN station's layer */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
@@ -578,8 +559,6 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     }
     if (cl)                                             /* (BYTE) DRONE CLAY's four, off the hot path (clay_mod) */
         clay_mod(t, mp, off, tr);
-    if (fm)
-        func_mod(t, mp, off, tr);
     if ((al_on >> tr) & 1u)                             /* (v1.4a1) ALIEN's station: its sends and MOD on the part's */
         AL_MOD(t, mp, off);
     if ((life.mr >> tr) & 1u)                           /* (v1.3b6, JIANT FM's LIFE) FILTER TIMBRE STEREO FX: after the slots

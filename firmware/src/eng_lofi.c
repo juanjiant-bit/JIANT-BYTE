@@ -849,9 +849,9 @@ static int math_is_func(const char*s){while(*s&&(uint8_t)*s<=32u)s++;return s[0]
 typedef struct { int16_t v[3], slow, line; uint8_t side, rsv; } fn_sg_t;
 #define FN_SRC0 29u                                     /* (mod.c MS_FNHIT: checked there) */
 static fn_sg_t fn_sg[NTRK] __attribute__((section(".pool"), aligned(4)));
-/* (v1.1b12 speed) SPEED: MATH's time factor (spd_q16), fp_kp[FK_SPEED], the project's 'F' 'S' (FUNC's other knobs of
- * these rows gone with it) */
-enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_SPEED, FK_N };
+/* (v1.1b12 speed) SPEED: MATH's time factor (spd_q16), fp_kp[FK_SPEED], the project's 'F' 'S' (v1.4.4 cleanup: FUNC's
+ * other knobs of these rows, MOTION RATE LAYER B, gone from them: a part's SPEED alone) */
+enum { FK_SPEED, FK_N };
 static int16_t fp_kp[NTRK][FK_N] __attribute__((section(".pool"), aligned(4)));
 static int32_t spd_of(const track_t *t) { return fp_kp[(uint32_t)(t - trk) % NTRK][FK_SPEED]; }
 static const param_desc_t MATH_SPEED_D = {"SPEED", F_INT, -64, 64, 0, 0};

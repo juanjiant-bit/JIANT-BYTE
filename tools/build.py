@@ -523,11 +523,12 @@ def late_tables():
     """the generator's own constant tables (gen.c, gen_tables.c): out of .rodata like the UI's recorded ones ('n'), so a
     new one never moves the sound's merged constants after .rodata"""
     names = set()
-    for f in ("gen.c", "gen_tables.c", "eng_string.c", "eng_add.c", "ui_engvis.c", "ui_vis.c", "vis_recipe.c",
+    for f in ("gen.c", "gen_tables.c", "ui_engvis.c", "ui_vis.c", "vis_recipe.c",
               "wt_play.c", "wt_store.c", "editor_wt.c"):   # (v1.3b5: the user wavetables' main-loop tables: MULAW's,
-        # copied into RAM at power-on, the slots' names)   # (0.9.9-snd5: the two engines' own
-        # tables and descriptors, the creatures' new ones: out of .rodata too, the sound's tables where they were)
-        if not (FW / "src" / f).exists():            # (JIANT BYTE: retired engines' files gone)
+        # copied into RAM at power-on, the slots' names)   # (0.9.9-snd5: STRING's and ADD's own tables and descriptors
+        # were here too, until v1.4.4's cleanup: their files gone with the engines; the creatures' new ones: out of
+        # .rodata too, the sound's tables where they were)
+        if not (FW / "src" / f).exists():
             continue
         txt = (FW / "src" / f).read_text()
         names |= set(re.findall(r"^static const [^=;(]*?\b(\w+)\s*\[", txt, flags=re.M))
