@@ -446,8 +446,8 @@ C2_IN static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_
 /* (v1.4.7, the owner: "each radio song the system's FX, chosen by its song") the project's FX set from the station: the
  * reverb's model and size (a room, a plate's RESO, SPRING for dub, a hall, CLOUD or SHIMMER huge for the ambients), its
  * damping, pre-delay and width; the delay's time, feedback, type, ping-pong, drive; the master's CLIP; FX GATE (the
- * chopped styles' reverb and delay cut on the beat, a sampler's); with ALIEN WRITE (wr) OTT on the written drums and
- * bass, the heavy styles' bass driven. Each the style's, a little of it the song's own (its seed). Main loop */
+ * chopped styles' reverb and delay cut on the beat, a sampler's); with ALIEN WRITE (wr) the written drums' and bass's
+ * OTT (where GEN's gives one: the electronic genres) by the style (45 .. 60), the heavy styles' bass driven. Each the style's, a little of it the song's own (its seed). Main loop */
 C2_FN static void al_fx(const al_gen_t *g, uint32_t tr, uint32_t wr)
 {
     const al_sty_t *S = &AL_STY[g->sty % AL_NSTY];
@@ -476,7 +476,7 @@ C2_FN static void al_fx(const al_gen_t *g, uint32_t tr, uint32_t wr)
         fx_gt[0] = (int16_t)X[13]; fx_gt[1] = (int16_t)(X[13] / 2u);
         song.g[G_WIDTH] = (int16_t)(40 + (h >> 8 & 31u));
     }
-    v[OT_DEPTH] = (int8_t)(f == 0u ? 0 : f == 2u ? 70 : f == 3u ? 55 : 35); v[OT_TIME] = 48; v[OT_UPDN] = -32; v[OT_XO] = 37;
+    v[OT_DEPTH] = (int8_t)(f == 2u ? 60 : f == 3u ? 55 : 45); v[OT_TIME] = 48; v[OT_UPDN] = -32; v[OT_XO] = 37;
     (void)tr;
     if (!wr) return;                                    /* (the radio: the buses' FX; a part's OTT is the project's, ALIEN
                                                          * WRITE's) */
@@ -484,7 +484,7 @@ C2_FN static void al_fx(const al_gen_t *g, uint32_t tr, uint32_t wr)
         uint32_t r = gs.role[k];
         if (r != RL_DRUM && r != RL_BASS) continue;
         v[OT_XO] = (int8_t)(r == RL_BASS ? 28 : 37);
-        if (f) ott_put(k, v);
+        if (ott_v[k][OT_DEPTH]) ott_put(k, v);          /* (where GEN's OTT put one: the electronic genres, 40 .. 60) */
         if (r == RL_BASS && hv) trk[k].p[P_DIST] = (int16_t)(30 + (h >> 12 & 31u));
     }
 }

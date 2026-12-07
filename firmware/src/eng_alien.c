@@ -638,7 +638,9 @@ static AL_SZ void al_unit(al_rx_t *x, const al_gen_t *g, uint32_t sec, uint32_t 
 static const uint16_t AL_KIT[10][6] = {   /* kick: start Hz, end Hz, decay; snare: tone Hz, noise decay; hats' decay */
     {170, 50, 9, 190, 7, 4}, {150, 45, 11, 180, 8, 4}, {130, 42, 12, 170, 9, 5}, {200, 55, 7, 240, 6, 3},
     {180, 48, 10, 200, 9, 5}, {120, 50, 8, 160, 8, 6}, {160, 52, 9, 210, 7, 4}, {220, 60, 6, 300, 5, 3},
-    {330, 54, 10, 230, 6, 3}, {190, 50, 8, 250, 5, 3}};   /* (8 GABBER: driven; 9 BREAKCORE) */
+    {330, 54, 10, 230, 6, 3}, {12, 48, 10, 250, 5, 3}};   /* (8 GABBER: driven; 9 BREAKCORE; v1.4.7: kick start the law's
+                                                         * height, x 80 / 256 .. 9 breakcore's barely swept, long: its ref's
+                                                         * 53 -> 48 Hz) */
 static int32_t al_wt_at(const int8_t *w, uint32_t ph)  /* a table of 64, read between its points */
 {
     uint32_t i = ph >> 26, f = (ph >> 18) & 255u;
@@ -1213,7 +1215,7 @@ static __attribute__((noinline)) void al_dr_run(al_rx_t *x, uint32_t k, const ui
             if (a >= L) { env = 0; y = 0; break; }
             if (!(a & 7u)) {
                 uint32_t b0 = (uint32_t)d->env2;
-                inc = b0 + b0 / (256u + 7u * a) * 17067u;
+                inc = b0 + b0 / (256u + 7u * a) * ((uint32_t)K[0] * 80u);   /* (the kit's height: 170 Hz's 66.7 x) */
                 env = (int32_t)isqrt32((((L - a) << 15) / L) << 15) << 8;
             }
             ph += inc; a++;
@@ -1382,7 +1384,7 @@ static int32_t al_walk(uint32_t seed, uint32_t t, uint32_t sh)
 }
 /* (v14h, the owner's mix rule: "a long note over the whole mix is sidechained to the kick"; v1.4.7, the owner: "everything
  * ducks with each kick, a fast curve") the references' sidechain (ref06: k = min(64 A^3, 1), CURVE's CUBE): the bass and
- * the chords to silence at the kick, back as (t / R)^3 (R a third of a beat, 90 .. 250 ms: ref06's 250 at 87 BPM), the
+ * the chords to a quarter at the kick, back as (t / R)^3 (R a third of a beat, 90 .. 250 ms: ref06's 250 at 87 BPM), the
  * lead and the arp to half; chords still held a quarter beat on: a distant pad (a high-pass at ~220 Hz, -6 dB). Each
  * chunk's gains at its ends, ramped */
 static __attribute__((noinline)) int32_t al_kg(uint32_t a, uint32_t R, int32_t floor_)
@@ -1394,7 +1396,7 @@ static __attribute__((noinline)) int32_t al_kg(uint32_t a, uint32_t R, int32_t f
 static __attribute__((noinline)) void al_long(al_rx_t *x, int32_t *B, int32_t *C, int32_t *L, uint32_t n)
 {
     uint32_t sp = ((1u << 24) / (x->inc | 1u)) * 4u, i, a = x->kage, R = (uint32_t)clamp((int32_t)(sp / 3u), 3969, 11025);
-    int32_t g0 = al_kg(a, R, 0), d = (al_kg(a + n, R, 0) - g0) / (int32_t)n, h = x->chp, lc = x->ch.gate > sp / 4u;
+    int32_t g0 = al_kg(a, R, 8192), d = (al_kg(a + n, R, 8192) - g0) / (int32_t)n, h = x->chp, lc = x->ch.gate > sp / 4u;
     for (i = 0; i < n; i++, g0 += d) {
         int32_t c = C[i];
         B[i] = ((B[i] >> 3) * (g0 >> 3)) >> 9;          /* (32 bits: no far call from seg2) */

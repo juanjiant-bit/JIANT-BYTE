@@ -210,8 +210,8 @@ BTAPP_FN static void aw_sound(track_t *t, const al_gen_t *g, uint32_t r)
 }
 /* (v1.4.7, the owner: "very far from the references; at their level") what the radio plays, written: the drums on the
  * references' laws (DRUM-W's CURVE: SWEEP the one swept sine to ~45 Hz, SNAP, METAL; the kick's lane at the law's end,
- * no CLICK, gabber's DRIVE), their sidechain (CUBE: R a third of a beat; the bass and the chords to silence at each kick,
- * the lead and the arp to half); with SOUND ALIEN the ports' stations' bass ref06's XOR3 (its station's own table: the
+ * no CLICK, gabber's DRIVE), their sidechain (CUBE: R a third of a beat; the bass 80 %, the pads 70 %, the lead and the
+ * arp 40 % down at each kick); with SOUND ALIEN the ports' stations' bass ref06's XOR3 (its station's own table: the
  * chopped ones' lead OCT3), their pads long and far (slow, the reverb). The brushes' kit and the drumless as before */
 BTAPP_FN static void aw_ports(const al_gen_t *g)
 {
@@ -220,7 +220,8 @@ BTAPP_FN static void aw_ports(const al_gen_t *g)
     if (law) {
         memset(duck_dp, 0, sizeof duck_dp);
         song.g[G_DUCK] = 0;
-        c[0] = 64; c[1] = 100; c[2] = 110; c[3] = (uint8_t)clamp(5011 / (int32_t)(g->bpm ? g->bpm : 120u), 22, 62);
+        c[0] = (uint8_t)(g->kit % 10u == 9u ? 0u : 64u); c[1] = 100;   /* (breakcore's kick its kit's: the deep long one
+                                                         * its reference has, 53 -> 48 Hz) */ c[2] = 110; c[3] = (uint8_t)clamp(5011 / (int32_t)(g->bpm ? g->bpm : 120u), 22, 62);
         kk[1] = (uint8_t)(g->fl2 & F2_GABBER ? 80u : 0u);
         dx_kit[DV_KICK].a[DXP_PITCH] = dx_kit[DV_KICK].b[DXP_PITCH] = 7; dx_kit[DV_KICK].a[DXP_PMOD] = dx_kit[DV_KICK].b[DXP_PMOD] = 0;
         song.g[G_DREL] = 30;
@@ -230,17 +231,17 @@ BTAPP_FN static void aw_ports(const al_gen_t *g)
         track_t *t = &trk[k];
         uint32_t r = gs.role[k];
         if (r >= RL_N || r == RL_DRUM) continue;
-        duck_dp[k] = (uint8_t)(r == RL_BASS || r == RL_PAD ? 101u : 51u);
-        if (r == RL_BASS) t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL], 110, 127);   /* (the references' bass:
-                                                         * as loud as the drums, its sub under the kick) */
+        duck_dp[k] = (uint8_t)(r == RL_BASS ? 81u : r == RL_PAD ? 71u : 41u);
         if (aw.snd || !AL_EXT(g) || t->eng_req != ENGI_WAVE || t->p[P_E2] != WW_OFF) continue;
-        if (r == RL_BASS) { t->p[P_E2] = WW_XOR3; t->p[P_E3] = 0; t->p[P_VOICE] = V_MONO; t->p[P_LEVEL] = 127; }
+        if (r == RL_BASS) { t->p[P_E2] = WW_XOR3; t->p[P_E3] = 0; t->p[P_VOICE] = V_MONO; t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL] + 12, 1, 127); }   /* (XOR3 under
+                                                         * the table's level: up to it, still 3 dB under the drums) */
         else if (r == RL_LEAD && (g->fl2 & F2_CHOPS)) { t->p[P_E2] = WW_OCT3; t->p[P_E3] = 0; t->p[P_VOICE] = V_MONO; }
     }
     for (k = 0; k < NTRK; k++)
         if (gs.role[k] == RL_PAD && AL_PAD(g)) {
             trk[k].p[P_REV] = (int16_t)clamp(trk[k].p[P_REV], 96, 127); trk[k].p[P_ATK] = (int16_t)clamp(trk[k].p[P_ATK], 60, 127);
             trk[k].p[P_REL] = (int16_t)clamp(trk[k].p[P_REL], 80, 127);
+            trk[k].p[P_LEVEL] = (int16_t)clamp(trk[k].p[P_LEVEL] - 10, 1, 127);   /* (far: under the drums and the bass) */
         }
 }
 /* the sounds by role (GEN's for the style's genre; v1.4.3 SOUND ALIEN: then ALIEN's own), the mix, the key, the tempo,
