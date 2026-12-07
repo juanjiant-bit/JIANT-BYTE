@@ -2114,14 +2114,6 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     proj_name[0] = 0;
     ui.force = 1;
 }
-/* (0.9.9-gen1) GEN's clean base (gen.c gen_clean): NEW PROJECT's state, the music's name kept */
-static void system_init_named(void)
-{
-    char nm[sizeof proj_name];
-    memcpy(nm, proj_name, sizeof nm);
-    system_init();
-    memcpy(proj_name, nm, sizeof nm);
-}
 /* (V10.7.22) SAVE > TOOLS > CLEAR PROJECT (and MENU > INIT SYSTEM: one dialog, CF_INIT_SYS), stopped: the music as at
  * power-on (system_init: every track's steps, automation and sound, the effects, the master, the rows; GEN's GENRE, the
  * hints) and sections A-D empty, no name. The saved project is not touched: the music becomes a draft (as GEN's, nothing

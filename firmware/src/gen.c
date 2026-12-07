@@ -728,17 +728,6 @@ static void hm_load(void)
 }
 _Static_assert(N_HPROG_N == PR_N + 1u, "SCL > HARMONY: a name a progression");   /* (tests/harmony_test.c counts them) */
 BTAPP_FN static void gprog_fam(uint32_t fam);
-/* (BYTE, FM V10.8.34, the owner: "different parts within a song") gen_parts' contrast section (PARTS' B, the others' D):
- * its own progression, the family's grammar's (as many chords as A's pn, A's qualities pq), not A's degrees pdeg; else
- * A's. Not MY LOOP's, not the latin genres' */
-BTAPP_FN static void gsec_prog(uint32_t fam, const uint8_t *pdeg, const uint8_t *pq, uint32_t pn)
-{
-    uint32_t i;
-    if (pn < 2u || glatin() || !gch(80)) return;
-    for (i = 0; i < 6u && (gprog_fam(fam), gs.pn != pn || !memcmp(gs.pdeg, pdeg, pn)); i++) {}
-    if (i < 6u) for (i = 0; i < pn; i++) gs.pq[i] = QQ(pq[i]);
-    else { memcpy(gs.pdeg, pdeg, 4); memcpy(gs.pq, pq, 4); gs.pn = (uint8_t)pn; }
-}
 BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.36: the segment's, as gen_role: its only caller) */
 {
     const ggenre_t *g = gs.g;
@@ -1872,11 +1861,6 @@ static __attribute__((noinline)) void gdjf(track_t *t)
     for (i = 0; i < 8u; i++)
         (void)motion_set_event(t, 48u + 2u * i, MOT_DJF, DJ[i + (q ? 0u : 8u)]);
 }
-/* (V10.6m) an automation record (a new one: the last), a ramp from the one before (motion.c: MOTION_RAMP) */
-static void gmot(track_t *t, uint32_t step, uint32_t id, int32_t v, int ramp)
-{
-    if (!motion_set_event(t, step, id, (int16_t)clamp(v, 0, 127)) && ramp) motion.event[motion.count - 1u].value ^= (int16_t)(1 << 13);
-}
 /* (V10.6z10) the progression a genre's grammar writes (fam: its harmony's family): two or four chords from its tonic,
  * the root moving the family's way (the modal loops by a step and a third, the sevenths' and film's by thirds and
  * fourths, pop's by fourths, jazz's up a fourth into its ii V, or down a third), each the family's quality (gen_pick
@@ -1909,53 +1893,6 @@ BTAPP_FN static void gprog_fam(uint32_t fam)    /* (V10.6y: gen_pick's, in the s
     if (!gs.pn) { gs.pdeg[0] = 0; gs.pq[0] = Q_TRI; gs.pn = 1; }
 }
 
-static uint32_t gchord_page(void)
-{
-    static const uint8_t CD[5] = {CD_TRI, CD_SEV, CD_ADD9, CD_SUS2, CD_SUS4};
-    uint8_t n[5] = {0};
-    uint32_t k, best = 0;
-    for (k = 0; k < gs.nch; k++) {
-        uint32_t q = gs.ch[k].q;
-        n[q == Q_7 || q == Q_9 || q == Q_11 || q == Q_6 || q == Q_R9 ? 1 : q == Q_ADD9 ? 2 : q == Q_SUS2 ? 3 :
-          q == Q_SUS4 || q == Q_QUART || q == Q_7NO5 ? 4 : 0]++;
-    }
-    for (k = 1; k < 5u; k++) if (n[k] > n[best]) best = k;
-    return CD[best];
-}
-BTAPP_FN static void gen_scale_page(void)   /* (gen_make's, in the segment with it) */
-{
-    uint32_t k, pd = gs.trk_of[RL_PAD];
-    int16_t qn = QN_OFF;
-    for (k = 0; k < NTRK; k++) if (!drum_track(&trk[k])) { qn = trk[k].p[P_QUANT]; break; }
-    if (qn == QN_OFF) qn = QN_SNAP;
-    for (k = 0; k < NTRK; k++) {
-        track_t *t = &trk[k];
-        t->p[P_ROOT] = gs.root; t->p[P_SCALE] = gs.scale; t->p[P_QUANT] = qn;
-        t->p[P_CHRD] = 0; t->p[P_CVOI] = CV_CLOSE; t->p[P_CSTR] = 0;
-        if (k == pd && gs.act[RL_PAD]) {
-            uint32_t ri = gs.g->snd[GP_CHORDS];
-            t->p[P_CHRD] = (int16_t)gchord_page();
-            t->p[P_CVOI] = CV_LEAD;
-            t->p[P_CSTR] = (int16_t)(ri == SR_GTR ? 24 : 0);
-        }
-    }
-    sl_root = gs.root; sl_scale = gs.scale; sl_quant = qn;
-}
-/* (0.9.9-gen1) the clean base: a piece starts from NEW PROJECT's state (project.c system_init: the song's globals but
- * the clock, tune, MIDI and routing; every track's parameters, sound, steps and automation;
- * DRUM-X's kit, GLUE, octaves and sends, FUGUE's playheads, MUTATE's anchor, PLAY's SONG mode) and the
- * generator's own state cleared; kept: what the player locked (the tempo under BPM LOCK), SCL > HARMONY, the project's name, the
- * sections of theirs (gen_parts). Nothing of the piece before stays in this one */
-static void system_init_named(void);                   /* (project.c: system_init, the project's name kept) */
-BTAPP_FN static void gen_clean(void)   /* (BYTE 0.17: gen_make's, in the segment with it) */
-{
-    int16_t bpm = song.g[G_BPM], hm[4];
-    memcpy(hm, &song.g[G_HPROG], sizeof hm);            /* (BYTE) SCL > HARMONY the player's: kept */
-    system_init_named();
-    memcpy(&song.g[G_HPROG], hm, sizeof hm);
-    if (ui_prefs & PREF_BPM_LOCK) song.g[G_BPM] = bpm;
-    memset(&gs, 0, sizeof gs);                          /* (LOOP: system_init) */
-}
 static int8_t dice_force_style = -1, dice_force_energy = -1;   /* (a film's script, the renders: this genre, this energy) */
 /* (p2, main 0.9.18) the piece's choices after its genre (gen_make's, from the GS_PICK stream: the same calls in the same
  * order): the key, the energy and the amounts, the progression, the loop, the plan, the bass's archetype. SEQ + SELECT's

@@ -751,27 +751,6 @@ static __attribute__((noinline)) int perf_rtp(int32_t l, int32_t r)
     return 1;
 }
 
-/* ------------------------------------------------------------------- RING --- */
-/* (V10.7.36) the master times a sine two octaves over the root of the selected track's scale (C5 523 Hz .. B5), its
- * depth wobbling 12 % .. 98 % once a bar: x (1 - d + d sin), never louder than x; in and out over 2.9 ms */
-#define RING_C5 50960238u                   /* 523.25 Hz as a phase step a sample (2^32 / 44100) */
-static __attribute__((noinline)) void perf_ring(int32_t *bl, int32_t *br, uint32_t n)
-{
-    uint32_t i, bar = 16u * (pf.P ? pf.P : 1u);
-    uint32_t inc = (uint32_t)(umul64(RING_C5, semi_q16(clamp(trk[song.sel % NTRK].p[P_ROOT], 0, 11))) >> 16);
-    int32_t t = (pf.act >> PF_RING) & 1u ? 32768 : 0, d;
-    pfw.wph += 0xFFFFFFFFu / bar * n;
-    d = 18000 + ((sine_i(pfw.wph) * 14000) >> 15);
-    for (i = 0; i < n; i++) {
-        int32_t gd, k;
-        pfw.rg += clamp(t - pfw.rg, -SL_SLOPE, SL_SLOPE);
-        gd = (pfw.rg * d) >> 15;
-        k = 65536 - gd + ((gd * sine_i(pfw.rph)) >> 15);   /* ((1 - d + d sin) + 1) / 2, Q16: 0 .. 1 */
-        pfw.rph += inc;
-        bl[i] = 2 * mulq16(bl[i], (uint32_t)k) - bl[i];
-        br[i] = 2 * mulq16(br[i], (uint32_t)k) - br[i];
-    }
-}
 /* ----------------------------------------------------------------- WOBBLE --- */
 /* (V10.7.36) a resonant low-pass on the master (a state-variable filter, Q 2, out at 3/4), its cutoff opening and closing once every
  * 1/8 of the transport (80 Hz shut on the 1/8s, ~1.8 kHz open between them: 54 semitones on a raised cosine); the
@@ -991,11 +970,6 @@ static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint3
         }
         bl[i] = l;
         br[i] = r;
-    }
-    if (0) {                                         /* (JIANT BYTE: RING retired, its key CAOS MAX: pfx.c) */
-        void (*f)(int32_t *, int32_t *, uint32_t) = perf_ring;
-        FM1_OPAQUE(f);
-        f(bl, br, n);
     }
     if ((pf.act & PF_BIT(PF_WOB)) || pfw.wg) {
         void (*f)(int32_t *, int32_t *, uint32_t) = perf_wobble;

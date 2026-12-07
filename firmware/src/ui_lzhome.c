@@ -41,20 +41,6 @@ static struct {
 enum { EF_SHUT = 1, EF_SLEEP = 2, EF_UP = 4 };
 #define eco_ft (eco_fc.ms[ECO_N])                       /* (codex/anim, in the room left: the levels' last look, ticks) */          /* (0.9.7) the face's: eyes shut (a hit), asleep, looking up */
 static int eco_off(uint32_t c) { return trk[c].p[P_MUTE] || c >= trk_live; }   /* (muted, or asleep: TRACKS 4) */
-static const genome_t *eco_genome(uint32_t c)
-{
-    uint32_t e = trk_eng(&trk[c]);
-    return e == ENGI_DRUM ? &LANE_G_HOME : &GENOME[EGEN[e]];
-}
-/* track c's features: its genome, its HOME knobs, excited by its level k-fold (ui_being.c) */
-static void eco_feat(uint32_t c, bfeat_t *f, int32_t k)
-{
-    uint8_t ids[4];
-    uint32_t v, e = trk_eng(&trk[c]);
-    for (v = 0; v < 4u; v++) ids[v] = (uint8_t)ENGINES[e]->knob[v];
-    bg_feat(&trk[c], eco_genome(c), ids, f);
-    bg_excite(f, eco.en[c], k);
-}
 /* (JIANT 0.5, as 0.8.4's HOME: graph_ecosys's life) the beings once a drawn frame (dt frames since the last): each
  * track's level (the part's peak, slewed: a hit at once, a quick fall), its time, its size (it pulses, and swells up to
  * ~2.2 x; the selected one larger), its swim over the whole panel (wandering, bouncing off the walls, a hit kicking it
@@ -189,40 +175,6 @@ static void eco_face(int32_t cx, int32_t cy, int32_t r, int32_t k, int32_t e, ui
         cv_rect(((cx + 8) >> 4) - w, (my + 8) >> 4, 2 * w + 1, 1, vk_heat(200));
     }
 }
-/* track c's being at (cx, cy) Q4, radius rq Q4, as HOME draws it (the most excited): (0.9.7, variant A) three isotherms by
- * its own level (outer: its species' spikes), its face; muted: asleep, a dim outline without spikes, its eyes shut. A
- * mutation just landed (mut_flash): it looks up, a ring in the accent opens round it */
-static void eco_being(uint32_t c, int32_t cx, int32_t cy, int32_t rq)
-{
-#if FELUCCA_PIXEL
-    if (1) {                                            /* (JIANT BYTE) the part's own being, born from its formula */
-        int32_t en = eco.en[c];
-        ub_being_at(&trk[c], cx >> 4, cy >> 4, (rq + rq * en * 30 / 65536) >> 4, en, eco_off(c));
-        return;
-    }
-#endif
-    static const int16_t SC[3] = {256, 179, 113};
-    const genome_t *g = eco_genome(c);
-    bfeat_t f;
-    int32_t en = eco.en[c], rr = rq + rq * en * 30 / 65536, i;
-    uint32_t t = eco.tm[c] + c * 20000u;
-    if (eco_off(c)) {
-        bfeat_t a = {0, 0, 40, 3, 1, 0, 0, 0};
-        uint16_t dc = T_DIM;
-        bg_nv_in = 40;
-        bg_outline(g, &a, cx, cy, rq, 0, eco.tm[c], dc);
-        bg_nv_in = 0;
-        eco_face(cx, cy, rq, 230, 0, EF_SLEEP);
-        return;
-    }
-    uint16_t col[3] = {eco_fc.c0[c], eco_fc.c1[c], eco_fc.c2[c]};
-    eco_feat(c, &f, 4);
-    bg_nv_in = 40;                                      /* (the inner two: 40 vertices) */
-    for (i = 0; i < 3; i++)                             /* (their colours by its level: eco_step) */
-        bg_outline(g, &f, cx, cy, rr * SC[i] >> 8, !i, t, col[i]);
-    bg_nv_in = 0;
-    eco_face(cx, cy, rr, 159, en, eco_fc.fl[c]);
-}
 
 /* (0.8.5) a gauge, as the mock-up's: an arc of 270 degrees (from 7:30, clockwise) round (cx, cy) px, radius r, w px
  * thick, the value f (0..1000) in vc over the track tc; antialiased lines (og_line), 24 a turn */
@@ -256,17 +208,6 @@ static uint32_t routes_count(void)                      /* the MOD slots whose S
 /* ECO: 0.8.4's HOME (graph_ecosys) in the lens's panel: the cytoplasm's granules drifting, the six beings swimming free
  * over the whole panel (0.9.7: variant A, eco_being), each with its number under it (the selected one larger, its number in
  * the theme's colour; a mutation landed, white) */
-static void eco_water(int32_t bot, uint32_t still)       /* the cytoplasm: granules drifting (MACROS, LIFE) */
-{
-    uint32_t k;
-    for (k = 0; k < 22u; k++) {                         /* the cytoplasm: granules drifting */
-        uint32_t h = k * 2654435761u;
-        int32_t gx = 10 + (int32_t)((h >> 8) % 220u + anim_fr * (1u + (h >> 28)) / 6u) % 220;   /* (still: where they were) */
-        int32_t gy = 6 + (int32_t)(((h >> 16) % (uint32_t)(bot + 6)) + (still ? 0 : (uint32_t)(bg_sin((uint32_t)(anim_fr * 300u + h)) >> 13))) %
-                         (uint32_t)(bot + 6);
-        cv_rect(gx, gy, 1 + (int32_t)(h >> 31), 1 + (int32_t)(h >> 31), ux_mix(T_SURF, T_THEME, 22 + (int32_t)(h >> 29) * 4));
-    }
-}
 #if FELUCCA_PIXEL
 /* (BYTE, the owner's references: the satellites' HUD) ORBIT: the sphere a wireframe turning (its latitudes, its
  * meridians; the far side faint), each track a satellite on its own orbit (inclined its own way), running with its

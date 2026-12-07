@@ -1074,18 +1074,6 @@ static volatile uint8_t fx_lowcut;     /* settings: 1 LOWCUT 12 dB/oct ~110 Hz, 
                                         * 12 dB/oct ~220 Hz plus the harmonics of the bass (spk_bass) */
 static int32_t lc_l1, lc_l2, lc_r1, lc_r2, dc_l, dc_r, dce_l, dce_r;
 
-/* DC blocker (~2 Hz), always on: a leaky integrator of the input (Q6 state) subtracted from it.
- * The >> 12 step keeps its remainder (error feedback, 0..4095) and adds it to the next one, so no
- * part of the step is lost: the state follows the input exactly, down to 0 after the sound stops.
- * (A rounded step of (x - dc) / 4096 would stop moving at |x - dc| < 2048 and leave an offset of up
- * to +-31 at the output after silence.) */
-static inline int32_t dc_block(int32_t x, int32_t *dc, int32_t *err)
-{
-    int32_t e = (x << 6) - *dc + *err, d = e >> 12;
-    *err = e - (d << 12);
-    *dc += d;
-    return x - ((*dc + 32) >> 6);
-}
 
 static int32_t lce[4];
 static inline int32_t lowcut1(int32_t x, int32_t *lc, int32_t *err, uint32_t sh)   /* x minus its one-pole low-pass */
@@ -3558,18 +3546,6 @@ static int mc_rng_part(uint32_t i)
             return 1;
     return t->lfo_ph + LFO_INC[t->p[P_LRATE] & 127] < t->lfo_ph;
 }
-/* LANG OFF with BREATH exactly zero never consumes or writes breath noise.
- * Note-on RNG runs before dispatch. Fades and a live matrix destination that
- * could open BREATH remain grouped, regardless of the stored zero value. */
-static int mc_voice_noise(const track_t *t)
-{
-    uint32_t k;
-    if (t->p[P_VLANG] || t->p[P_E5] || t->xf_on) return 1;
-    for (k = 0; k < NMSLOT; k++)
-        if (t->p[P_M1SRC + 3u*k] && t->p[P_M1AMT + 3u*k] &&
-            t->p[P_M1DST + 3u*k] == MD_E1 + 5u) return 1;
-    return 0;
-}
 /* The greedy measured-cost split keeps dependency groups together: DRUM's kit, VOICE's breath noise, AUTO PAN's
  * random stream. Shared-rng LFOs follow the buses on core 1. As in SLOOP's units_split, ownership outranks cost. */
 #ifndef MC_C0                                            /* (v1.4.5) core 0's own work a block (the events, LIFE, the mix and
@@ -3586,7 +3562,6 @@ static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what co
         uint32_t bit = 1u << i;
         unit[i] = bit; cost[i] = 0;
         if (ENGINES[t->engine] == &ENG_DRUM) dep[0] |= bit;
-        if (0 /* (BYTE: never) */ && mc_voice_noise(t)) dep[1] |= bit;
         if ((t->p[P_APDEP] && t->p[P_APWAVE] >= 4) || t->xf_on) dep[2] |= bit;
         if (mc_rng_part(i)) fixed |= bit;
         /* Parts put to sleep still fade: render that transition serially, including voice_kill's counters. */

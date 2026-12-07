@@ -56,32 +56,6 @@ static __attribute__((unused)) void dx_kit3_knob(uint32_t k, int32_t s)   /* (KI
     else dx_glue = (uint8_t)clamp((int32_t)dx_glue + (s > 0 ? 1 : -1), 0, 15);
     dx_tone = (uint8_t)(bp | fb << 4);
 }
-static __attribute__((noinline, unused)) void dx_kit3_cards(void)
-{
-    if(cur_page()->title[4]=='4') {
-        empty_column(1);
-        hot_unit_column(0,"KEY MAP",drum_ext(TSEL)?"EXT":"CLASS",!drum_ext(TSEL)?"":drum_chrom(TSEL)<0?"K/T":drum_lane_abbr(TSEL,(uint32_t)drum_chrom(TSEL)&7u));
-        empty_column(2);
-        empty_column(3);
-        return;
-    }
-    uint32_t bp = DX_TONE_BP(dx_tone), fb = DX_TONE_FB(dx_tone);
-    char val[12];
-    if (bp) {                                           /* (its centre, as the filter sets it) */
-        uint32_t hz = CUTOFF_HZ[78u + bp * 2u];
-        if (hz < 1000u) fmt_int(val, (int32_t)hz);
-        else fmt_fix(val, (int32_t)(hz / 100u), 1);
-    } else
-        str_cpy(val, "OFF", sizeof val);
-    draw_column(0, "METAL", val, bp ? (CUTOFF_HZ[78u + bp * 2u] < 1000u ? "Hz" : "kHz") : "", bp ? VAL(0u) : T_DIM,
-                (int32_t)bp * 1000 / 15, ICON_TONE);
-    (void)fb;
-    empty_column(1);                                    /* (DRUM-W: FEEDBK gone with DRUM-X's oscillator) */
-    fmt_int(val, (int32_t)dx_hands);                    /* (0.7.9) the CLAP's HANDS */
-    gauge_column(2, "HANDS", dx_hands ? val : "OFF", dx_hands ? VAL(2u) : T_DIM, (int32_t)dx_hands * 1000 / 15);
-    fmt_int(val, (int32_t)dx_glue);                     /* (0.9.9-snd1) the bus's GLUE */
-    gauge_column(3, "GLUE", dx_glue ? val : "OFF", dx_glue ? VAL(3u) : T_DIM, (int32_t)dx_glue * 1000 / 15);
-}
 
 /* the four cards of a SOUND page or X-MOD */
 static void dx_cards(const page_t *pg)

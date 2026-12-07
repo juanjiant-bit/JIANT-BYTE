@@ -2205,7 +2205,6 @@ static void sw_ui_cards(const page_t *pg);
  * reaches) */
 #define BYTE_DX_OLD 0
 #define DX_KIT3(pg) (BYTE_DX_OLD && (pg)->graph == GR_DXIMG && (pg)->title[0] == 'K')
-static void dx_kit3_cards(void);
 static uint32_t dx_sig(void);
 
 /* ---------------------------------------------------- action pages --- */

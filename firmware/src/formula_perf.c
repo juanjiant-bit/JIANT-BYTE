@@ -77,36 +77,6 @@ static uint8_t pt_lpn;                                  /* (its 1/16s: 3, 5, 7; 
  * beat backwards, SCRAMBLE each half bar's four 1/8s out of order, WOBBLE the time swayed +-1/16 at the 1/8, CAOS MAX
  * a 1/16 in four thrown somewhere else in its bar, LOOP 3 / 5 / 7 the last 3 / 5 / 7 1/16s again (as the steps', pfx.c:
  * from the one playing as it went in; the others then on the looped time). BITS: the part's crush (fx.c), not the time */
-static __attribute__((noinline)) uint32_t pt_beat_x(uint32_t p, uint32_t song_p)
-{
-    const uint32_t B = 1u << 16;
-    uint32_t o = pt_ops, bar, q;
-    if ((o & (1u << PT_LOOP)) && song_p && pt_lpn && p - pt_lp0 < 0x40000000u)   /* (song_p: p the song's, as pt_lp0) */
-        p = pt_lp0 + (p - pt_lp0) % (pt_lpn * (B / 4u));
-    bar = p & ~(4u * B - 1u);
-    q = p - bar;
-    if (o & (1u << PT_HALF))
-        q >>= 1;
-    if (o & (1u << PT_REP))
-        q &= ~(2u * B - 1u) | (B / 2u - 1u);
-    if (o & (1u << PT_S8))
-        q &= ~(B / 2u - 1u) | (B / 4u - 1u);
-    if (o & (1u << PT_S16))
-        q &= ~(B / 4u - 1u) | (B / 8u - 1u);
-    if ((o & (1u << PT_MIR)) && (q & B))
-        q ^= B - 1u;
-    if (o & (1u << PT_SCR))
-        q ^= (fvm_hash((p >> 17) * 977u + 3u) & 3u) << 15;
-    if (o & (1u << PT_CAOS)) {
-        uint32_t h = fvm_hash((p >> 14) * 0x9E3779B1u + 11u);
-        if (!(h & 3u))
-            q = (q + ((h >> 8) & 15u) * (B / 4u)) & (4u * B - 1u);
-    }
-    p = bar + q;
-    if (o & (1u << PT_WOB))
-        p += (uint32_t)(sine_i(p << 17) >> 1);
-    return p;
-}
 #define PT_BEAT_OPS (PT_TIME_OPS & ~(1u << PT_BITS) | 1u << PT_CAOS | 1u << PT_LOOP)
 
 #define formula_run fl_run

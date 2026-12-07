@@ -435,10 +435,6 @@ static void card_mot_of(const int16_t *vp)
  * high, the gauge in it and the value lifted a fifth toward the text (so the cold end reads); a bipolar parameter (its
  * range across 0) by its distance from the centre, cold in the middle */
 static uint8_t card_bip;                                /* the card being drawn: a bipolar parameter (ratio_of) */
-static uint16_t gauge_col(int32_t ratio)
-{
-    return heat_on(ratio) ? card_heat(ratio, card_bip) : T_THEME;
-}
 static uint8_t card_free_next;                          /* (0.8.5) the next draw_column's value is a name: free text */
 static uint8_t card_arm_next;                           /* (0.8.5) the next draw_column is an action armed (OCT+ does it):
                                                          * the card TINT, its label THEME, as the mock-up's */
@@ -1382,10 +1378,6 @@ static void draw_columns(void)
     }
     if (cur_page()->graph == GR_DXSND) {               /* EDIT > SOUND (ui_dx.c) */
         dx_cards(cur_page());
-        return;
-    }
-    if (DX_KIT3(cur_page())) {                         /* (0.6.54) EDIT > KIT 3 */
-        dx_kit3_cards();
         return;
     }
     if (SONG_PARTS(cur_page())) {                      /* (V10.7.32) PARTS (CLIPS' grid): TRACK (ALL: the parts' heads), PART,

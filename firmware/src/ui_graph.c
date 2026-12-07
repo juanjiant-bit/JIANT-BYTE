@@ -53,12 +53,6 @@ static uint16_t card_heat(int32_t ratio, int bip)
         r = (r > 500 ? r - 500 : 500 - r) * 2;
     return heat_col(r * 256 / 1000);
 }
-/* knob c's colour on a lens card, a layer's KNOBS, EDIT's chips: JIANT its value's heat; another palette the knob's own
- * (UI_KNOBS) */
-static uint16_t knob_col(uint32_t c, int32_t ratio, int bip)
-{
-    return heat_on(ratio) ? card_heat(ratio, bip) : T_K(c);
-}
 /* JIANT (thermal): a curve's colour at canvas row y, hot at the top (y0) and cold at the bottom (y1); else c */
 static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 {
@@ -195,59 +189,6 @@ static uint32_t vx_on_mask(const track_t *t)            /* (V10.49) the part's v
         if (t->v[i].active)
             m = (m ^ (1u << i) ^ (uint32_t)(clamp(t->v[i].env_out, 0, 32767) >> 12) << (i * 3u % 24u) ^ t->v[i].note << 8) * 16777619u;
     return m;
-}
-static __attribute__((unused)) void graph_dximg(const track_t *t)   /* (STEREO: in no chain, ui.c BYTE_DX_OLD) */
-{
-    const char *const *AB = DRUM_AB + 1;               /* (eumel, flash: eng_drum.c's) */
-    int32_t img = clamp(t->p[P_DXIMG], 0, 127), k = img ? dx_img_k(t) : 0, cx = PANEL_X0 + PANEL_W / 2;
-    uint32_t l;
-    if (trk_eng(t) != ENGI_DRUM) {                       /* (V10.52) a synth: the stereo field, L .. R; each voice sounding a
-                                                          * blob at its place (IMAGE: voice.c), its size its level now, its
-                                                          * note over it; the silent ones a tick where they would sit; the
-                                                          * span IMAGE opens as a bar under the field (POLY only) */
-        static const int8_t VP[8] = {-64, 64, -32, 32, -48, 48, -16, 16};
-        int poly = (t->p[P_VOICE] & 3) == V_POLY;      /* (DRONE: as POLY) */
-        int32_t half = PANEL_W / 2 - 16, fy = 62, sp;
-        char b[8];
-        img = poly ? 127 - clamp(t->p[P_SIMG], 0, 127) : 0;   /* (P_SIMG: stored inverted) */
-        sp = img * half / 127;
-        cv_text(PANEL_X0, 4 - AF_S_CAP_Y, &AF_S, "L", T_TEXT);
-        cv_text_r(PANEL_X0 + PANEL_W, 4 - AF_S_CAP_Y, &AF_S, "R", T_TEXT, T_SURF);
-        cv_rect(PANEL_X0 + 6, fy, PANEL_W - 12, 1, T_LINE);   /* the field */
-        cv_rect(cx, fy - 22, 1, 44, T_RAISE);                  /* the middle */
-        if (sp)
-            cv_rect(cx - sp, fy + 26, 2 * sp + 1, 3, heat_col(60u + (uint32_t)img));   /* the span */
-        for (l = 0; l < 8u && l < NVOICE; l++) {
-            const voice_t *v = &t->v[l];
-            int32_t x = cx + VP[l] * sp / 64;
-            if (!v->active) {
-                cv_rect(x, fy + 3, 1, 4, T_RAISE);
-                continue;
-            }
-            {
-                int32_t a = clamp(v->env_out, 0, 32767), r = 3 + a * 9 / 32767;
-                uint16_t c = heat_col(110u + (uint32_t)(a >> 8));
-                cv_rrect(x - r, fy - r, 2 * r + 1, 2 * r + 1, r, c, T_SURF);
-                note_name(b, v->note);
-                if (sp)                                  /* (in the middle, IMAGE 0: the notes in a row over it) */
-                    cv_text_in(x - 14, fy - r - 12, 28, &AF_S, b, T_TEXT, T_SURF);
-                else
-                    cv_text_in(PANEL_X0 + 6 + (int32_t)l * 26, 22, 26, &AF_S, b, T_TEXT, T_SURF);
-            }
-        }
-        cv_text(PANEL_X0, 100 - AF_S_CAP_Y, &AF_S, poly ? (img ? "IMAGE: VOICES SPREAD" : "IMAGE 0: ALL CENTRED") : "POLY ONLY",
-                T_TEXT);
-        return;
-    }
-    cv_rect(cx, 0, 1, 96, T_RAISE);
-    for (l = 0; l < DV_NLANE; l++) {
-        int32_t p = img ? dx_img_pan(l, img) * k >> 8 : 0, y = (int32_t)l * 12;
-        int32_t x = cx + p * (PANEL_W / 2 - 14) / 64;
-        uint16_t c = k < 256 && img ? T_MID : heat_col(60u + l * 22u);   /* (narrowed by DRV DIST FILTER: grey) */
-        cv_rect(p < 0 ? x : cx, y + 6, p < 0 ? cx - x : x - cx, 1, c);
-        cv_rrect(x - 13, y, 26, 12, 2, c, T_SURF);
-        cv_text_in(x - 13, y + CAP_IN(S, 12), 26, &AF_S, AB[l], T_INK, c);
-    }
 }
 
 

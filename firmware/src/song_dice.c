@@ -59,7 +59,6 @@ static void dlevel(track_t *t, uint32_t len)
 
 /* (0.6.81) a track's loop, a step that starts a note, the note sounding at a step (gen.c reads them too) */
 static uint32_t dlen(const track_t *t) { uint32_t l = (uint32_t)t->p[P_SLEN]; return l >= 1u && l <= NSTEP ? l : 16u; }
-static int dstarts(const track_t *t, uint32_t i) { const step_t *s = &t->step[i % dlen(t)]; return s->time == ST_NOTE && s->n; }
 static int32_t dsounding(const track_t *t, uint32_t i)  /* the note sounding at step i of t's loop (held), -1 none */
 {
     uint32_t len = dlen(t), j;

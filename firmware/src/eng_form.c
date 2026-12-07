@@ -56,13 +56,6 @@ static uint32_t clay_step(uint32_t e, uint32_t r)
         return q->den == 1u ? bar : q->den == 2u ? bar >> 1 : bar >> 2;
     return bar * q->spb + (q->den == 1u ? (pib * q->num) >> 18 : pib * q->num / ((uint32_t)q->den << 18));
 }
-/* (FORM's: its migration) a modulator's slots read as one: DEST + 8 x SHAPE + 512 x RATE */
-static uint32_t form_vds_x(const int16_t*p,const uint8_t (*mf)[4],uint32_t m){
- uint32_t c=(uint32_t)clamp(p[mf[m][0]]+64,0,191),e=(uint32_t)clamp(p[mf[m][1]]+64,0,174),s,d=0,j;
- if(c<161u){s=c/7u;d=c%7u;if(s>=12u)s+=12u;}
- else{j=c-161u;s=!j?35u:j<13u?11u+j:j<25u?23u+j:j==25u?48u:24u+j;}
- return d+8u*s+512u*(e/25u);
-}
 /* the modulators' slots: DEST+SHAPE (FORM_DS), EUCLID, AMOUNT, DECAY; PALET in P_FRA */
 static const uint8_t FORM_MF[4][4]={{P_E6,P_E7,P_CAOS,P_ASWING},{P_APROB,P_ARATE,P_AORDER,P_AGATE},{P_AOCT,P_DETUNE,P_CVOI,P_CSTR},{P_DXIMG,P_MORPH,P_FRB,P_KEY}};
 static int form_owned_param(uint32_t id){return id==P_LRTRG||id==P_ROOT||id==P_FRA||id==P_CAOS||id==P_ASWING||id==P_APROB||id==P_ARATE||id==P_AORDER||id==P_AGATE||
@@ -207,7 +200,6 @@ static uint32_t clay_ln[NTRK][4] __attribute__((section(".eu_keep")));
 static int clay_on(uint32_t tr) { return tr < NTRK && clay[tr][CL_ON]; }
 /* the knob's SHAPE order -> FORM's shape: the HITS (12..23) first, then the TABLES (0..11), then the rest */
 static uint32_t clay_sh(int32_t i) { uint32_t k = (uint32_t)clamp(i, 0, FORM_NSH - 1); return k < 12u ? k + 12u : k < 24u ? k - 12u : k; }
-static int32_t clay_sh_rank(uint32_t s) { return s < 12u ? (int32_t)s + 12 : s < 24u ? (int32_t)s - 12 : (int32_t)s; }
 static int clay_is_hit(const clay_t *c, uint32_t m) { return clay_sh(c[CL_MF(m, 1u)]) / 12u == FPG_HIT; }
 /* (claydec, the owner: "the decay of the modifiers isn't working") a gesture's envelope (Q15): struck (len: 64 +
  * DECAY x 32, clay.c clay_strike; a key's strike the same) decaying from its strike in its RATE's steps, a half-life of

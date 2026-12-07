@@ -419,33 +419,3 @@ static void ub_kit(const track_t *t, const int32_t *A, int32_t sel)
     }
 }
 
-/* HOME: part t's being about (cx, cy) px, about rad px across its half, its level lv (0 .. 256); off: muted, asleep
- * (dim, still). A formula part's from its formula; a kit's from its first lane's bytebeat */
-static void ub_being_at(const track_t *t, int32_t cx, int32_t cy, int32_t rad, int32_t lv, int off)
-{
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, fix = 0, fr = off || lv < 8 ? anim_fr / 16u : anim_fr / 3u, gy;
-    int32_t px = rad * 2 / 11 < 2 ? 2 : rad * 2 / 11;
-    uint16_t c = off ? T_DIM : heat_col(48 + clamp(lv, 0, 256) * 200 / 256), e = off ? T_SURF : T_TEXT;
-    const char *s = ub_text(t, &fix);
-    gq_work_t *w = ub_ws();
-    if (s && ub_compile(w, s)) {
-        if (fix)
-            ub_portrait(w, cx, cy, rad, fr, c, e);
-        else
-            ub_sprite(w, cx - px * 11 / 2, cy - px * 11 / 2, px, fr, c, e);
-        return;
-    }
-    if (trk_eng(t) == ENGI_DRUM) {
-        int32_t A[4] = {cx - rad, cy - rad, rad * 2, rad * 2};
-        ub_kit(t, A, -1); return;
-    }
-    {                                                   /* (a kit, or a part with no formula: a bytebeat of its own) */
-        uint8_t v[11];
-        for (gy = 0; gy < 11u; gy++) {
-            uint32_t tt = gy * 911u + 2048u + tr * 7919u + fr * 5u;
-            v[gy] = (uint8_t)(tt * (3u & tt >> 5) | tt >> (tr + 6u));
-        }
-        ub_bits(v, 11u, cx - px * 11 / 2, cy - px * 11 / 2, px, fr, lv > 200 ? 1u : 0u, c, e);
-    }
-}
-

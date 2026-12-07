@@ -127,34 +127,6 @@ static void vx_line(const vxf_t *f, int32_t x0, int32_t y0, int32_t x1, int32_t 
     int32_t X1 = f->cx + ((x1 * f->s) >> 8), Y1 = f->cy + ((y1 * f->s) >> 8);
     og_line_a(X0, Y0, X1, Y1, vx_col(h), 256 - vxs.dal);
 }
-/* a smooth curve through n points (Q4 units, x y pairs): quadratic arcs from midpoint to midpoint, each point their
- * control; closed or open (from the first point to the last). vx_bez: its 1 + 3 e points into o (e: its arcs, returned) */
-static uint32_t vx_bez(const int32_t *p, uint32_t n, int closed, int32_t *o)
-{
-    uint32_t i, k, e = closed ? n : n - 1u;
-    for (i = 0; i < e; i++, o += 6) {
-        const int32_t *a = &p[2u * (i ? i - 1u : (closed ? n - 1u : 0u))], *b = &p[2u * i], *c = &p[2u * ((i + 1u) % n)];
-        int32_t x0 = (a[0] + b[0]) / 2, y0 = (a[1] + b[1]) / 2, x1 = (b[0] + c[0]) / 2, y1 = (b[1] + c[1]) / 2;
-        if (!closed && i == 0u) { x0 = b[0]; y0 = b[1]; }
-        if (!closed && i + 1u == e) { x1 = c[0]; y1 = c[1]; }
-        if (i == 0u) { o[0] = x0; o[1] = y0; }
-        for (k = 1; k <= 3u; k++) {
-            int32_t t = (int32_t)k * 85, u = 256 - t;   /* (t / 256: thirds) */
-            o[2u * k] = k == 3u ? x1 : (u * u * x0 + 2 * u * t * b[0] + t * t * x1) >> 16;
-            o[2u * k + 1u] = k == 3u ? y1 : (u * u * y0 + 2 * u * t * b[1] + t * t * y1) >> 16;
-        }
-    }
-    return e;
-}
-static void vx_curve(const vxf_t *f, const int32_t *p, uint32_t n, int closed, int32_t h)
-{
-    int32_t o[2 * (1 + 3 * 24)];                         /* (24 points closed at most: seq-v2's STRING draws 24, its
-                                                         * silk; main's 16 overran the stack: p2, ui_render under ASan) */
-    uint32_t i, e = 3u * vx_bez(p, n, closed, o);
-    uint16_t c = vx_col(h);
-    for (i = 0; i <= e; i++)                             /* (codex/anim: at the load's detail, ui_organic.c pl_pt) */
-        pl_pt(i, e, f->cx + ((o[2u * i] * f->s) >> 8), f->cy + ((o[2u * i + 1u] * f->s) >> 8), c, 256 - vxs.dal);
-}
 /* an ellipse (Q4 units), n sides, its top at angle a0 .. a1 (16-bit turns) */
 static void vx_arc(const vxf_t *f, int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint32_t a0, uint32_t a1, uint32_t n,
                    int32_t h)
@@ -276,14 +248,6 @@ static void vx_face(const vxf_t *f, int32_t x, int32_t ey, int32_t ex, int32_t e
     else
         vx_line(f, x - mw, my, x + mw, my, hl);
 }
-/* .. as the mock-up's bface: at (x, y) for a body of radius r (Q4 units), m its shout (0..256), shut its eyes; hot
- * warms the mouth (0..256) */
-static void vx_bface(const vxf_t *f, int32_t x, int32_t y, int32_t r, int32_t m, int shut, int32_t hot)
-{
-    int32_t ey = y - r / 10, mo = clamp(m, 0, 256) * r * 42 / 25600, er = ((r * f->s) >> 8) / 10;
-    vx_face(f, x, ey, r * 36 / 100, er, shut, mo > 8 ? ey + r * 36 / 100 : ey + r * 34 / 100, r * 14 / 100,
-            mo > 8 ? mo : 0, r * 16 / 100 + mo * 22 / 100, 243, 205 + hot / 5, 154);
-}
 /* a drum's being at (x, y), rx x ry (Q4 units): e its hit now (0..256: the lane's envelope), age since it (ms), t its
  * time (it runs with the sound), sp its spikes, len their length, legs (Q4 units, 0: none); lit 1 the sound edited, -1
  * muted. Struck it squashes (springing back with the hit's age), shuts its eyes and shouts (the mouth open) */
@@ -393,151 +357,8 @@ static void vx_kit(const track_t *t, int32_t cx, int32_t cy, int32_t s, int32_t 
     vxs.kc = 0;
 }
 
-/* the squash of a hit (Q8): e (0..256) at age ms (22 rad/s, e^-6t) */
-static int32_t vx_sq(int32_t e, uint32_t age)
-{
-    return (((e * og_cos(age * 229u)) >> 15) * vx_fall(age, 115u)) >> 8;
-}
-/* ms since track t's newest note (k: which creature saw it; 4000 at most); *note: that note */
-static uint32_t vx_age(const track_t *t, uint32_t k, int32_t *note)
-{
-    uint32_t i, a = 0, n = 60;
-    for (i = 0; i < NVOICE; i++)
-        if (t->v[i].active && t->v[i].age > a) { a = t->v[i].age; n = t->v[i].note; }
-    if (a > vxs.nage[k])
-        vxs.nms[k] = fm1_ms;
-    vxs.nage[k] = a;
-    if (note) *note = (int32_t)n;
-    return fm1_ms - vxs.nms[k] < 4000u ? fm1_ms - vxs.nms[k] : 4000u;
-}
-/* a polyline of n points (Q4 units: x y pairs), closed or not */
-static void vx_poly(const vxf_t *f, const int32_t *p, uint32_t n, int closed, int32_t h)
-{
-    uint32_t i;
-    for (i = 1; i < n; i++)
-        vx_line(f, p[2u * i - 2u], p[2u * i - 1u], p[2u * i], p[2u * i + 1u], h);
-    if (closed)
-        vx_line(f, p[2u * n - 2u], p[2u * n - 1u], p[0], p[1], h);
-}
-/* a ring (Q4 units), its sides as many as its size asks */
-static void vx_ring(const vxf_t *f, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t h)
-{
-    uint32_t n = (uint32_t)clamp(((rx + ry) * f->s) >> 12, 8, 28);
-    vx_arc(f, x, y, rx, ry, 0, 65536u, n, h);
-}
-/* a bicho's body (isoU): its outer outline (the spikes) of radius r, its inner one ri (0: none); g its features (spikes,
- * their length, wobble, ripple, lobes, sharpness, x stretch) and its place (x, by, squashed sx sy about it) */
-static void vx_body(const vxf_t *f, const vxb_t *g, int32_t r, int32_t ri, uint32_t t, int32_t ho, int32_t hi, uint32_t no, uint32_t ni)
-{
-    if (sys_load) {                                      /* (LITE, ECO) */
-        no = no * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-        ni = ni * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-    }
-    vx_blob(f, g, r, 1, t, no, ho);
-    if (ri) vx_blob(f, g, ri, 0, t, ni, hi);
-}
 /* text s centred on (x, its capitals' top y) Q4 px */
 static uint8_t vx_small SW_POOL;                                 /* (V10.8) LARGE's strip: the creatures small, no labels */
-
-/* --------------------------------------------------------------------------------------------- LOFI --- */
-/* ORGANISMO DE CIRCUITO */
-static VX_SEG void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
-{
-    const int16_t *p = t->p;
-    int32_t a0 = A[2] * 256 / 124, b0 = (A[3] - 4) * 256 / 94, fl = p[P_E1] != RW_BYTE, new_fr = vxs.fr[8] != anim_fr;
-    int32_t en = vx_level(t, 8, en_home), i, j, pk = 6000, sx[9], sy[9], bc[8], px = 0, py = 0, qx = 0, qy = 0, q[2 * 22], g = fl ? 38 : 27;
-    uint32_t mt = vxs.mt[8], age = vx_age(t, 8, 0), w0 = scope_w - 256u, byte = 0, cr;
-    int32_t sq = vx_sq(vx_fall(age, 154u), age);
-    vxf_t f;
-    f.s = (a0 < b0 ? a0 : b0) * 112 / 100;
-    f.cx = (A[0] * 2 + A[2]) * 8 - ((32 * f.s) >> 8);
-    f.cy = (A[1] * 2 + A[3]) * 8;
-    vxs.kc = 1;
-    for (i = 0; !cv_band && i < 256; i++) {              /* the last 256 samples out (the scope's): their peak (devcpu3:
-                                                          * a panel's first band; the others draw what it took) */
-        int32_t v = scope_buf[(w0 + (uint32_t)i) & (SCOPE_N - 1u)];
-        v = v < 0 ? -v : v;
-        pk = v > pk ? v : pk;
-    }
-    for (i = 0, j = (4096 << 15) / pk; !cv_band && i < 256; i++)
-        vxs.wv[i] = (int16_t)((scope_buf[(w0 + (uint32_t)i) & (SCOPE_N - 1u)] * j) >> 15);
-#define VH(i) vxs.wv[i]
-    byte = (uint32_t)(VH(255) / 32 + 128) & 255u;       /* the byte now: BYTE's held sample, else the output's level */
-    for (i = 0, j = 0; i < NVOICE; i++)
-        if (!fl && t->v[i].active && t->v[i].age >= (uint32_t)j) { j = (int32_t)t->v[i].age; byte = (uint32_t)((t->v[i].s[0] + 32640) >> 8) & 255u; }
-    for (i = 0; i < 8; i++) {                            /* (its bits slewed, once a frame) */
-        if (new_fr)
-            vxs.bd[i] = (int16_t)(vxs.bd[i] + (((byte >> i & 1u) ? en : 0) - vxs.bd[i]) * 141 / 256);
-        bc[i] = clamp((vxs.bd[i] - 46) * 410 / 256, 0, 256);
-    }
-    vxs.crawl += ((mt - vxs.cmt) * (uint32_t)(307 + 4 * en) >> 8) * 10430u / 7680u;   /* the crawl */
-    vxs.cmt = mt;
-    cr = vxs.crawl;
-    for (i = 0; i <= 8; i++) {                           /* the spine: the head, then 8 segments back */
-        int32_t amp = (26 + (en * 54 >> 8)) * (77 + i * 179 / 8) / 256;
-        sx[i] = i ? (27 * 16 - (i - 1) * 149) : 38 * 16;
-        sy[i] = 6 * 16 + ((og_sin(cr * 22u / 10u - (uint32_t)i * 8344u) * amp) >> 15) - (i ? 0 : 64);
-    }
-#define VR(i) ((i) ? 147 - (i) * 8 : 176)
-    vx_line(&f, -54 * 16, 33 * 16, 54 * 16, 33 * 16, 26);
-    for (i = 1; i <= 8; i++) {                           /* legs: lifted where the bit is high */
-        int32_t r = VR(i), b = bc[8 - i], sw = (og_sin(cr * 4u + (uint32_t)i * 13560u) * 22) >> 15, k;
-        for (k = -1; k <= 1; k += 2) {
-            q[0] = sx[i] + k * 29; q[1] = sy[i] + (r * 179 >> 8);
-            q[2] = sx[i] + k * 45 + sw; q[3] = sy[i] + r + 38 - (b * 19 >> 8);
-            q[4] = sx[i] + k * 35 + (sw * 333 >> 8); q[5] = sy[i] + r + 96 - (b * 48 >> 8);
-            q[5] = q[5] < 33 * 16 ? q[5] : 33 * 16;
-            vx_poly(&f, q, 3, 0, 51 + b / 5);
-        }
-    }
-    for (j = 0; j <= 80; j++) {                          /* the two skins: the samples themselves along the body */
-        int32_t u = 256 + j * 7 * 256 / 80, i0 = u >> 8 < 7 ? u >> 8 : 7, fu = u - i0 * 256;
-        int32_t x = sx[i0] + (sx[i0 + 1] - sx[i0]) * fu / 256, y = sy[i0] + (sy[i0 + 1] - sy[i0]) * fu / 256;
-        int32_t dx = sx[i0 + 1] - sx[i0], dy = sy[i0 + 1] - sy[i0], adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
-        int32_t L = (adx > ady ? adx + ady * 3 / 8 : ady + adx * 3 / 8) + 1, j5 = j * 16 / 5;
-        int32_t r = (VR(i0) + (VR(i0 + 1) - VR(i0)) * fu / 256) * (256 - ((((j5 * j5 >> 8) * (j5 * j5 >> 8) >> 8) * j5 >> 8) * 141 >> 8)) / 256 + 26;   /* (thinner to the tail) */
-        int32_t s1 = VH(j * 127 / 80), s2 = VH(128 + j * 127 / 80), d1 = r + ((s1 * g) >> 12), d2 = r + ((s2 * g) >> 12);
-        int32_t tx = x + dy * d1 / L, ty = y - dx * d1 / L, bx = x - dy * d2 / L, by = y + dx * d2 / L;
-        if (j) {
-            vx_line(&f, px, py, tx, ty, 46 + (s1 < 0 ? -s1 : s1) * 130 / 4096 + (en * 40 >> 8));
-            vx_line(&f, qx, qy, bx, by, 46 + (s2 < 0 ? -s2 : s2) * 130 / 4096 + (en * 40 >> 8));
-        }
-        px = tx; py = ty; qx = bx; qy = by;
-    }
-    q[0] = px; q[1] = py; q[2] = sx[8] - 96; q[3] = sy[8]; q[4] = qx; q[5] = qy;
-    vx_curve(&f, q, 3, 0, 60);
-    for (i = 8; i >= 1; i--) {                           /* the segments: rings lit by their bit (or the wave's level) */
-        int32_t r = VR(i), v = VH(i * 30 + 6), m;
-        v = fl ? clamp((v < 0 ? -v : v) * 115 / 100, 0, 4096) * 218 / 4096 + 13 : bc[8 - i];
-        for (m = 0; m < 18; m++) {
-            uint32_t a = (uint32_t)m * 65536u / 18u;
-            int32_t w = 4096 + VH((i * 29 + m * 9) & 255) * 9 / 100;
-            q[2 * m] = sx[i] + ((((og_cos(a) * r * 66 / 100) >> 15) * w) >> 12);
-            q[2 * m + 1] = sy[i] + ((((og_sin(a) * r * 8 / 10) >> 15) * w) >> 12);
-        }
-        vx_poly(&f, q, 18, 1, 44 + (v * 200 >> 8));
-        vx_ring(&f, sx[i], sy[i], (r * 77 >> 8), (r * 97 >> 8), 28 + (v * 150 >> 8));
-        if (v > 115) vx_dot(&f, sx[i], sy[i], (v - 51) * f.s / 4267, 184 + (v * 72 >> 8));
-    }
-    for (i = -1; i <= 1; i += 2) {                       /* the antennae: tipped by the two lowest bits */
-        int32_t b = bc[i < 0 ? 0 : 1], tx = sx[0] + 48 + i * 96 + (b * 32 >> 8);
-        int32_t ty = sy[0] - 320 - (b * 64 >> 8) + ((og_sin(cr * 3u + (uint32_t)(i * 10430)) * 24) >> 15);
-        q[0] = sx[0] + i * 48; q[1] = sy[0] - 144; q[2] = sx[0] + i * 80; q[3] = sy[0] - 240; q[4] = tx; q[5] = ty;
-        vx_curve(&f, q, 3, 0, 77 + b / 5);
-        vx_dot(&f, tx, ty, ((256 + (b * 307 >> 8)) * f.s * 6 / 10) >> 12, 128 + b / 2);
-    }
-    {   /* the head: a bicho shouting with the level, squashed by the note */
-        uint32_t tt = mt * (uint32_t)(60 + (en * 260 >> 8)) >> 8;
-        int32_t hx = sx[0], hy = sy[0], ssx = 256 + (sq * 77 >> 8), ssy = 256 - (sq * 77 >> 8);
-        og_node(f.cx + ((hx * f.s) >> 8), f.cy + ((hy * f.s) >> 8), (10 * f.s) >> 8, T_SURF);
-        vxb_t g = {hx, 0, hy, 288, ssx, ssy, 4, 8 + (en * 30 >> 8), 40 + (en * 100 >> 8), (en * 80 >> 8), 4, 1};
-        vx_body(&f, &g, 168, 112, tt, 51 + (en * 77 >> 8), 102 + (en * 77 >> 8), 72, 40);
-        vx_bface(&f, hx + 16, hy, 168, (en * 333 >> 8), age < 177u, 0);
-    }
-#undef VH
-#undef VR
-    vxs.kc = 0;
-}
 
 /* (v1.4.4, hive_research's mock) HIVE (eng_hive.c): the body's modes, each a bar at its place over the note (the
  * material's span across the panel), its height its level now (the first body sounding; quiet: the material's shape,
