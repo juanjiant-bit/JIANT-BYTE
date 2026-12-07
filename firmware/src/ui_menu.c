@@ -350,16 +350,15 @@ static __attribute__((noinline)) void menu_panel(void)
         for (r = r0; r < n && r < r0 + 4u; r++) {
             uint32_t row = f + r;
             int32_t y = 2 + (int32_t)(r - r0) * 34, h = 32;
-            uint16_t bg = T_BG;
+            uint16_t bg = T_SURF;
             char kn[2] = {(char)('1' + r % 4u), 0};
-            frame_draw(FR_BOX, 8, y, 224, h, T_ACCENT, FRF_FILL | (row == ui.menu_sel ? FRF_HOT : 0u));   /* (v1.4.3, look F:
-                                                         * a census box; the row picked ACCENT, its bar) */
-            if (row == ui.menu_sel)
-                cv_rect(9, y + 1, 3, h - 2, T_ACCENT);
+            int sel = row == ui.menu_sel;               /* (v1.4.3, synthesis: no boxes; the row picked its ball and ACCENT) */
+            if (sel)
+                disc(13, y + h / 2, 4, T_ACCENT, bg);   /* (EAR's ball) */
             GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
-            cv_free_text(16, y + CAP_IN(M, h), &AF_M, str_nth(MI_NAME, row), T_TEXT, bg, 116);
+            cv_free_text(24, y + CAP_IN(M, h), &AF_M, str_nth(MI_NAME, row), sel ? T_ACCENT : T_TEXT, bg, 108);
             menu_val(row, v);
-            cv_text_r(214, y + CAP_IN(M, h), &AF_M, v, T_TEXT, bg);
+            cv_text_r(214, y + CAP_IN(M, h), &AF_M, v, sel ? T_ACCENT : T_MID, bg);
             cv_text(225, y + 3, &AF_F, kn, T_DIM);
         }
         return;
@@ -377,10 +376,11 @@ static __attribute__((noinline)) void menu_panel(void)
         }
         for (k = 0; k < nv && k < 18u; k++) {
             int32_t x = 8 + (int32_t)(k % 3u) * 75, y = 16 + (int32_t)(k / 3u) * 20;
-            uint16_t bg = T_BG;
-            frame_draw(FR_BOX, x, y, 72, 18, T_ACCENT, FRF_FILL | (k == cur ? FRF_HOT : 0u));   /* (look F: boxes) */
+            uint16_t bg = k == cur ? T_THEME : T_SURF;   /* (v1.4.3: the value set a pill, the others its words) */
+            if (k == cur)
+                pill(x, y, 72, 17, bg, T_SURF);
             cv_clip_text(x + 4, y + 6 - AF_X_CAP_Y, &AF_X, row == MI_HOLD ? str_nth(HOLD_N, k % 4u) : menu_vname(row, k),
-                         T_TEXT, bg, row == MI_COLOR ? 64 : 63);   /* the readable system face needs the full chip width */
+                         k == cur ? T_INK : T_TEXT, bg, row == MI_COLOR ? 64 : 63);   /* the readable system face needs the full chip width */
             if (row == MI_COLOR) {                     /* (the palette's THEME and ACCENT) */
                 uint32_t q;
                 for (q = 0; q < 2u; q++) {

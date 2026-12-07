@@ -362,9 +362,9 @@ BTAPP_FN static void aw_panel_bt(void)
     }
     cv_text_in(0, 40, 240, &AF_S, a, T_TEXT, T_BG);
     cv_text_in(0, 64, 240, &AF_X, b, T_THEME, T_BG);
-    dlg_button(4, 100, 76, 34, "OCT -", "CANCEL", 0, T_BG, &AF_M);   /* (v1.4.3, look F: the answers as the dialogs', the
-                                                         * one that acts the bigger box) */
-    dlg_button(84, 100, 152, 34, "OCT +", g ? "WRITE" : "ADD", 1, T_BG, &AF_M);
+    dlg_button(16, 100, 80, 35, "OCT-", "CANCEL", 0, T_BG, &AF_M);   /* (v1.4.3: the answers as the dialogs', the one that
+                                                         * acts an ACCENT pill) */
+    dlg_button(100, 100, 124, 35, "OCT+", g ? "WRITE" : "ADD", 1, T_BG, &AF_M);
 }
 static void aw_panel(void) { if (bt_hw_seg()) aw_panel_bt(); }
 static uint32_t aw_sig(void) { return (uint32_t)aw.scope * 7u + aw.roles * 31u + aw.into * 131u + aw.hot * 977u + aw.tr * 7919u + trk[aw.tr % NTRK].p[P_ARATE] * 104729u; }
