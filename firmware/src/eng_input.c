@@ -341,26 +341,14 @@ static void sw_heard(const uint8_t *p, uint32_t n, uint32_t lv, uint32_t ch, uin
 #endif
 void bt_air_tap(const uint8_t *p, uint32_t n, uint32_t w, uint32_t ch)   /* the BLE RX interrupt */
 {
-    uint32_t id, i, k = 0, o = 0, ms = (uint16_t)fm1_ms;
     if (n < 8u)
         return;
 #if FELUCCA_SWARM                                       /* (SWARM's voices: only while a part plays SWARM, mod.c ain_sw) */
     if (ain_sw)
         sw_heard(p, n, (w & 63u) + (w >> 8 & 63u), ch, fm1_ticks());
 #else
-    (void)ch;
+    (void)p; (void)w; (void)ch;
 #endif
-    /* (SWARM as a formula input: fvm_lib.c fl_tap, its slot by the address, sw_heard's hash) */
-    id = ((uint32_t)p[2] | (uint32_t)p[3] << 8 | (uint32_t)p[4] << 16 | (uint32_t)p[5] << 24) ^ ((uint32_t)p[6] << 5 | (uint32_t)p[7] << 13) ^ (p[0] & 15u) << 28;
-    id |= 1u;
-    for (i = 0; i < FL_BTN; i++) {
-        uint32_t age = fl_tap.id[i] ? (uint16_t)(ms - fl_tap.ms[i]) : 1u << 16;
-        if (fl_tap.id[i] == id) { k = i; break; }
-        if (age > o) { o = age; k = i; }                /* (a free one, else the longest unheard) */
-    }
-    fl_tap.id[k] = id;
-    fl_tap.ms[k] = (uint16_t)ms;
-    fl_tap.lv[k] = (uint8_t)((w & 63u) + (w >> 8 & 63u));
 }
 /* (v1.3b7) the sine through a pointer for sw_prep (built for size, it calls sine_i, which is in RAM: from past the
  * sound's tables, where the restored code is placed, out of a direct call's reach) */

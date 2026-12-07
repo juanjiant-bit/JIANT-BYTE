@@ -830,9 +830,8 @@ static int vh_always(const track_t *t)               /* (a formula with state, U
                                                          * XOR3 OCT3 laws too, their naive waves folded at 22 kHz) */
 {
     const engine_t *e = ENGINES[t->engine];
-    const fvm_prog_t *p = &lofi_prg[(uint32_t)(t - trk) % NTRK];   /* (funclib B2: a FUNC reading t's bits or y tw fb ca,
-                                                         * fvm_lib.c FL_FULL: at the full rate too) */
-    return (e == &ENG_WAVE && t->p[P_E2] <= WW_DISP) || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !(p->nstate | (p->lib & FL_FULL))));
+    const fvm_prog_t *p = &lofi_prg[(uint32_t)(t - trk) % NTRK];
+    return (e == &ENG_WAVE && t->p[P_E2] <= WW_DISP) || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !p->nstate));
 }
 #define VH_ALWAYS(t) vh_always(t)
 #ifndef VPOL

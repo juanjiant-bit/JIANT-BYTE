@@ -17,12 +17,6 @@ static uint32_t gq_next(uint32_t *s)                 /* xorshift32 */
 }
 static uint32_t gq_n(uint32_t *s, uint32_t n) { return n ? gq_next(s) % n : 0u; }
 typedef struct { char *b; uint32_t n, cap; } gq_out_t;
-static void gq_s(gq_out_t *o, const char *s)
-{
-    while (*s && o->n + 1u < o->cap)
-        o->b[o->n++] = *s++;
-    o->b[o->n] = 0;
-}
 static void gq_d(gq_out_t *o, uint32_t v)
 {
     char t[12];

@@ -286,8 +286,6 @@ HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reac
     "mul64", "umul64", "mul64_sh15",
     "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
     "dw_snare")                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
-# (v1.2b2) DRUM-F's lanes (fvm_music.c fdrum, 646 B) stay in the flash: the RAM code's room past .eu_keep's 2068 B was
-# ~300 B, and fdrum returns at once for a lane between its hits (the most of its calls)
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
 # two sines a block): their room for the GRAIN delay's constants held in fx_buses (fx.c grk_set, gr_one)
 
@@ -330,8 +328,7 @@ def share_strings(ir, keep=()):
 # audio's hottest functions each i32 udiv / urem / sdiv / srem by a constant becomes the multiply (one 32x32->64
 # instruction) by floor((2^32-1)/d) and one correction: exact for every input (the estimate is at most one low)
 DIV_FNS = ("form_render",
-           "fvm_music_env", "fvm_music", "fvm_music_tone", "fdrum", "fl_post", "fl_fm", "fl_run", "fvm_exec",   # (engopt: FUNC's
-                                                         # voices, a sample each: their / 2 / 3 / 4 / 5)
+           "fl_post", "fl_fm", "fl_run", "fvm_exec",
            "lofi_float_render", "lofi_byte_render", "voice_block")   # (DRUM-W's pads and bus, voice_half,
                                                          # track_render: their few out, the flash for FORM 4's recipes)   # (not the RAM code's, mix_part_m0 ..: its room)
 
@@ -545,10 +542,10 @@ def late_tables():
 # FX 434 us, was 17; a FUNC voice 432 us) with nothing else changed. FELUCCA_REPIN=1 records the order anew from the
 # compiler's: these follow their anchor again, in e649a32a's order (the new ones beside their callers), so the sound
 # sits at its addresses before c1fault, give or take the compiler's own few bytes
-ORDER_AFTER = ("pfx_block", ("fvm_ws", "fvm_ch", "fvm_isal", "fvm_eat", "fvm_word", "fvm_new", "fvm_un",
+ORDER_AFTER = ("pfx_block", ("fvm_ws", "fvm_ch", "fvm_isal", "fvm_eat", "fvm_new", "fvm_un",
                              "fvm_toint", "fvm_cmp", "fvm_tofix", "fvm_bin", "fvm_binop",
-                             "fvm_primary", "fvm_unary", "fvm_level", "fvm_cond", "fvm_expr", "fvm_ident",
-                             "fvm_free_name", "fvm_fail", "fvm_emit", "fvm_leaf", "fvm_mirror", "fvm_gen", "fvm_compile"))
+                             "fvm_primary", "fvm_unary", "fvm_level", "fvm_cond", "fvm_expr",
+                             "fvm_fail", "fvm_emit", "fvm_leaf", "fvm_mirror", "fvm_gen", "fvm_compile"))
 
 
 def order_after(ins):
@@ -792,10 +789,6 @@ def build_app():
                 keep = [name for name in keep if name not in clocks]
                 at = keep.index("seq_step") if "seq_step" in keep else 0
                 keep[at:at] = clocks
-            if keep and "fdrum" not in keep and "fl_run_fm" in keep:
-                # (v1.2b2) DRUM-F's lanes (fvm_music.c fdrum: flash code, called from the RAM code's fvm_music and
-                # calling its umul64 sine_i fvm_hash) in reach of the RAM code: beside fl_run_fm, not after the tables
-                keep.insert(keep.index("fl_run_fm") + 1, "fdrum")
             compile_hot([])
             if not keep:
                 LAYOUT_LD.write_text("*(.text*)\n")   # (cpu3) a clean build/: the first probe link in the compiler's order

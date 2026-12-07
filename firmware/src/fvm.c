@@ -39,7 +39,7 @@
 enum { FT_INT, FT_FIX };
 /* the per-sample variables (fvm_env_t arr[]) and the block's (u[]) */
 enum { FA_T, FA_W, FA_TS, FA_X, FA_XF, FA_O1, FA_O6 = FA_O1 + 5, FA_IN, FA_BEAT, FA_N };   /* (FA_IN: an effect's input) */   /* (FA_O1..: the parts' outputs, cross-mod) */
-enum { FU_A, FU_B, FU_C, FU_D, FU_AF, FU_BF, FU_CF, FU_DF, FU_NOTE, FU_VEL, FU_STEP, FU_BEAT, FU_HZ, FU_BPS, FU_SCL, FU_SCT, FU_N };   /* (func-scale) FU_SCL FU_SCT: fvm_music.c fu_scale */
+enum { FU_A, FU_B, FU_C, FU_D, FU_AF, FU_BF, FU_CF, FU_DF, FU_NOTE, FU_VEL, FU_STEP, FU_BEAT, FU_HZ, FU_N };
 
 typedef struct {
     uint8_t op, md;              /* md: the right operand (or a push's value): FM_STK FM_IMM FM_UNI FM_ARR */
@@ -54,12 +54,9 @@ typedef struct {
     fvm_ins_t *ins;
     uint8_t cap, n, depth, nstate, ty;   /* ty: the result's type */
     uint16_t uses;               /* the per-sample variables it reads (1 << FA_..): the host makes only those */
-    uint8_t npool, func;
+    uint8_t npool;
     uint8_t life_in, life_num, life_fn, life_ft; /* typed input/literal indices (+1), safe prefix fragment */
     uint8_t pool[FVM_POOL];
-    uint8_t lib, tgen;           /* (v1.1b12 funclib) lib: 0 none of the library's calls, else 1 + its state words a voice
-                                  * (fvm_lib.c; bits 0 .. 4; B2: FL_FULL, FL_YRUN); tgen: the part's text generation it was
-                                  * compiled from (sx sq read it) */
 } fvm_prog_t;
 static inline void fvm_prog_init(fvm_prog_t *p, fvm_ins_t *ins, uint32_t cap)
 {
@@ -71,31 +68,10 @@ static inline void fvm_prog_init(fvm_prog_t *p, fvm_ins_t *ins, uint32_t cap)
 typedef struct { fvm_prog_t p; fvm_ins_t ins[FVM_MAXINS]; } fvm_full_t;
 #define FVM_FULL(x) (fvm_prog_init(&(x)->p, (x)->ins, FVM_MAXINS), &(x)->p)
 
-/* (funcplay) FUNC's live groove on its music calls and eu() (eng_lofi.c func_run): DENSITY (-64 thins every hit and
- * note away .. +64 retriggers them each 1/16, by a hash of the step they started on), RANGE (-64 .. +64: that share of
- * the notes an octave down / up), NOTES (a mutation: an interval of 0 7 5 12 by the same hash), the parts muted (bit 0
- * the drums, bit 1 the notes). 0 (every host but FUNC's live path): the formula as written, bit for bit */
-/* (v1.2b2) DRUM-F's lanes, set once a block by funcplay.c func_run from the part's TUNE DECAY SWEEP, HUMAN ACCENT:
- * fvm_music.c fdrum plays them (0: FUNC's calls as ever). (v1.3b1) eight sounds, as DRUM's lanes (KICK SNARE CLAP HATCL
- * HATOP TOM RIM PERC), four the others' (CLAP the snare's, HATOP the hat's, TOM RIM the perc's); a formula's kick() snare()
- * hat() perc() are 0 1 3 7 */
-typedef struct {
-    uint32_t inc[8];             /* the sound's pitch (pitch_inc: kick, snare's tone, hat's first square, perc) */
-    uint32_t dur[8], rcp[8];     /* its length in samples (2^8 .. 2^18) and (32767 << 15) / (dur >> sh) */
-    uint32_t lim[8];             /* (v1.3b1) .. in beats (Q16), HUMAN's delay with it: funcplay.c df_run's early out */
-    uint8_t sh[8], sw[8];        /* .. that shift; SWEEP (kick, perc) SNAP (snare, clap) METAL (hats), 0 .. 127 */
-    uint8_t hum, acc, rsv[2];    /* HUMAN (0 .. 127), ACCENT + 64 (0 .. 127) */
-} dfl_t;
-typedef struct { int8_t dens, range; uint8_t mask, notes; uint32_t seed; const dfl_t *dl; } fu_cx_t;
 typedef struct {
     const uint32_t *arr[FA_N];   /* per sample (only those in prog.uses need to be there) */
     uint32_t u[FU_N];            /* per block */
     int32_t *state;              /* FVM_MAXSTATE, the voice's, zero at its start */
-    const fu_cx_t *fx;           /* (funcplay) 0: none */
-    int32_t *ls;                 /* (funclib) the library's state, the voice's 16 words (0: its stateful calls silent) */
-    int16_t *line;               /* .. the part's line for ks() dl() (FL_LINE samples; 0: silent) */
-    const char *txt;             /* .. the part's text, sx() sq()'s strings (0: a rest) */
-    uint32_t sh;                 /* .. the rate: FS >> sh (0 every host but a library program's voice at half the rate) */
 } fvm_env_t;
 
 typedef struct { uint32_t s[FVM_DEPTH][FVM_BLK]; } fvm_scratch_t;   /* 1.5 KB: one a core (the second renders tracks too) */
@@ -160,8 +136,7 @@ static uint32_t fvm_eu(uint32_t s, uint32_t seed)
 #define FVM_ENUM(n, e) FO_##n,
 enum { FVM_OPS2(FVM_ENUM) FO_NBIN,
        FVM_OPS1(FVM_ENUM) FO_NUN,
-       FO_PUSH, FO_SEL, FO_TAB, FO_PH, FO_LP, FO_HP, FO_SAVE, FO_MUSIC, FO_LIB };   /* (FO_LIB: fvm_lib.c; its md
-                                                     * FM_STATE, fvm_func_block hands it to fvm_func_sop) */
+       FO_PUSH, FO_SEL, FO_TAB, FO_PH, FO_LP, FO_HP, FO_SAVE };
 #undef FVM_ENUM
 #define FO_ISBIN(o) ((o) < FO_NBIN)
 #define FO_ISUN(o) ((o) > FO_NBIN && (o) < FO_NUN)
@@ -204,16 +179,20 @@ static __attribute__((noinline)) void fvm_blk_op(uint32_t op, uint32_t *L, const
 #undef FVM_UNLOOP
     }
 }
-#ifndef FVM_FUNC_ON
-#define FVM_FUNC_ON 0   /* (flash audit) FUNC retired in v1.4a1: its language off */
-#endif
-#include "fvm_music.c"
-#include "fvm_lib.c"
-#include "fvm_func_run.c"
+/* (v1.4.8 cleanup: FUNC's language and its library, fvm_lib.c fvm_music.c fvm_func_*.c, gone with FVM_FUNC_ON 0) what
+ * the library's file held that others read: DUCK's kick (eng_drum.c, voice.c; fx.c), DRUM-W's tables. SWARM as a formula
+ * input (fl_tap fl_bt, bt.c fl_bt_step) went with it: only FUNC's bt() bn() bh() read them (the emulator's simulated
+ * swarm keeps its own table, web/emu/bt_sim.h) */
+static volatile uint8_t duck_hit;
+static uint8_t duck_sk __attribute__((section(".lowbuf")));   /* the parts DUCK leaves (FUNC's dk() set them: 0 on the
+                                                     * device now; tests/alien_slice.c's references set it) */
+/* DRUM-W's tables (drumx_voice.c: the same declaration, drawn by its main loop's dw_poll; not drawn yet, a sine) */
+static int8_t dw_tab[24][4][33] __attribute__((section(".pool"), aligned(4)));   /* (v1.3b5: 16 .. 23 the user tables, wt_play.c) */
+static volatile uint32_t dw_have;
+
 static __attribute__((noinline)) void fvm_exec(const fvm_prog_t *p, const fvm_env_t *e, fvm_scratch_t *sc,
                                               uint32_t n, uint32_t *out, const fvm_patch_t *patch)
 {
-    if(FVM_FUNC_ON&&p->func){if(!fvm_func_block(p,e,sc,n,out))fvm_func_run(p,e,sc,n,out);return;}
     uint32_t pc, sp = 0u, i, nn, injected[FVM_BLK];
     /* (byte-cpu-light) a slot made of numbers and uniforms alone (A's "1+A*7"): its first lane computed, the rest the
      * same; spread when it meets a sample's value or a filter. The same results, lane for lane (not with a patch) */
@@ -358,7 +337,7 @@ static inline int32_t fvm_sample(uint32_t ty, uint32_t v)
 }
 
 /* ---- the compiler: the text to a tree (types and folding as it is built), the tree to the program */
-enum { NK_NUM, NK_ARR, NK_UNI, NK_OP1, NK_OP2, NK_SEL, NK_TAB, NK_ST, NK_LOCAL, NK_STATE, NK_ARG, NK_CALL, NK_MUSIC, NK_LIB };
+enum { NK_NUM, NK_ARR, NK_UNI, NK_OP1, NK_OP2, NK_SEL, NK_TAB, NK_ST, NK_LOCAL, NK_STATE, NK_ARG, NK_CALL };
 typedef struct {
     uint8_t kind, op, ty, a, b, c;   /* a b c: children (node indices) */
     uint32_t v;                  /* NK_NUM its value; NK_ARR / NK_UNI the index; NK_TAB the table (offset << 8 | length) */
@@ -375,7 +354,6 @@ typedef struct {
     struct {char name[8];uint8_t kind,slot,ty;} binding[8];
     struct {char name[8],arg[8];uint8_t root;} fn[2];
     uint8_t nb,nlocal,nfn,in_fn,gen_depth,call_depth,parse_depth;
-    uint8_t sxt;                 /* (v1.2) 1: sx() sq()'s strings read from the text as it plays (they did not fit the pool) */
     int8_t bat_k;                /* (engopt) fvm_binat's last answer, at bat_i (the text's index, blanks skipped) */
     uint16_t bat_i;
 } fvm_cc_t;                      /* ~2 KB: compiled outside the audio (the UI, the editor), one at a time */
@@ -565,11 +543,7 @@ static const struct { char nm[6]; uint8_t id, nargs; } FVM_CALLS[] = {
 static uint32_t fvm_call(fvm_cc_t *c, uint32_t id, uint32_t *ar)
 {
     uint32_t a = ar[0], b = ar[1], fx = ND(a).ty == FT_FIX;
-    if(id>=FC_NOTE){
-        if(!(FVM_FUNC_ON&&c->p->func)){fvm_fail(c,FE_NAME);return 0;}
-        c->p->uses|=1u<<FA_T;
-        return fvm_new(c,NK_MUSIC,FO_MUSIC,FT_FIX,id<FC_KICK?fvm_toint(c,a):fvm_tofix(c,a),id<FC_KICK?fvm_tofix(c,b):0,id<FC_KICK?fvm_tofix(c,ar[2]):0,id-FC_NOTE);
-    }
+    if(id>=FC_NOTE){fvm_fail(c,FE_NAME);return 0;}   /* (FUNC's music calls: its language retired, the names kept as errors) */
     switch (id) {
     case FC_SIN: return fx ? fvm_un(c, FO_SINF, a, FT_FIX) : fvm_un(c, FO_SINI, a, FT_INT);
     case FC_COS: return fx ? fvm_un(c, FO_SINF, fvm_bin(c, FO_ADD, a, fvm_num(c, FT_FIX, 16384u), FT_FIX), FT_FIX)
@@ -626,51 +600,6 @@ static uint32_t fvm_pool(fvm_cc_t *c, uint32_t q, uint32_t *n)
     *n = len;
     return k0;
 }
-/* (funclib) call id's arguments (its '(' taken): FIX and INT as the call's, a string where it asks one (its place in
- * the text and its length: read there as it plays, fvm_lib.c sx sq); its node (NK_LIB: op the call, v the string) */
-static uint32_t fvm_lib_call(fvm_cc_t *c, uint32_t id)
-{
-    uint32_t ar = FVM_LIB[id].ar, na = 0, k, x[3] = {0, 0, 0}, v = 0;
-    fvm_ws(c);
-    if (id == FL_BT && fvm_ch(c) == ')') x[0] = fvm_num(c, FT_INT, ~0u), na = 1, ar = 0;   /* (bt(): the nearest) */
-    for (k = 0; k < 4u && (ar >> 2u * k) & 3u; k++) {
-        uint32_t ty = (ar >> 2u * k) & 3u;
-        if (k && !fvm_eat(c, ",")) { fvm_fail(c, FE_ARGS); return 0; }
-        fvm_ws(c);
-        if (ty == 3u && k) {                             /* (lz's beta: a number of the text, Q8.8) */
-            uint32_t q = fvm_cond(c);
-            if (c->err.code || ND(q).kind != NK_NUM) { fvm_fail(c, FE_ARGS); return 0; }
-            v = (ND(q).ty == FT_FIX ? ND(q).v >> 8 : ND(q).v << 8) & 0xFFFFu;
-            continue;
-        }
-        if (ty == 3u) {                                  /* "..." or '...' */
-            uint32_t q = fvm_ch(c), s0, ln;
-            if (q != '"' && q != '\'') { fvm_fail(c, FE_ARGS); return 0; }
-            s0 = ++c->i;
-            if (!c->sxt) {                               /* (v1.2) into the pool: a recipe's own strings, whatever text
-                                                         * the part has (else the text's: too long for the pool) */
-                s0 = fvm_pool(c, q, &ln);
-                if (s0 == ~0u) { c->sxt = 2; return 0; }
-                c->p->func |= 2u;
-                v = s0 | ln << 8;
-                continue;
-            }
-            while (c->i < c->len && (uint8_t)c->s[c->i] != q) c->i++;
-            if (c->i >= c->len || c->i == s0 || s0 > 255u) { fvm_fail(c, FE_SYNTAX); return 0; }
-            v = s0 | (c->i - s0) << 8;
-            c->i++;
-            continue;
-        }
-        x[na] = fvm_cond(c);
-        if (c->err.code) return 0;
-        x[na] = ty == 1u ? fvm_tofix(c, x[na]) : fvm_toint(c, x[na]);
-        na++;
-    }
-    if (!fvm_eat(c, ")")) { fvm_fail(c, FE_ARGS); return 0; }
-    if (FVM_LIB[id].fl & 1u) c->p->uses |= 1u << FA_T;
-    if (FVM_LIB[id].fl & 2u) c->p->uses |= 1u << FA_BEAT;
-    return fvm_new(c, NK_LIB, id, FVM_LIB[id].fl & 4u ? FT_INT : FT_FIX, x[0], x[1], x[2], v | na << 16);
-}
 static uint32_t fvm_unary(fvm_cc_t *c);
 static uint32_t fvm_primary(fvm_cc_t *c)
 {
@@ -725,9 +654,7 @@ static uint32_t fvm_primary(fvm_cc_t *c)
                     break;
             if (k == NELEM(FVM_CALLS)) {
                 uint32_t fn;for(fn=0;fn<c->nfn;fn++)if(!fvm_cmp(c->fn[fn].name,nm))break;
-                if(fn==c->nfn){int L=(FVM_FUNC_ON&&c->p->func)?fvm_lib_find(nm):-1;   /* (funclib: FUNC's) */
-                    if(L>=0)return fvm_lib_call(c,(uint32_t)L);
-                    c->i=s0;fvm_fail(c,FE_NAME);return 0;}
+                if(fn==c->nfn){c->i=s0;fvm_fail(c,FE_NAME);return 0;}
                 uint32_t arg=fvm_tofix(c,fvm_cond(c));
                 if(!fvm_eat(c,")")){fvm_fail(c,FE_ARGS);return 0;}
                 return fvm_new(c,NK_CALL,0,ND(c->fn[fn].root).ty,arg,c->fn[fn].root,0,0);
@@ -753,7 +680,6 @@ static uint32_t fvm_primary(fvm_cc_t *c)
         for(k=0;k<c->nb;k++)if(!fvm_cmp(c->binding[k].name,nm))
             return fvm_new(c,c->binding[k].kind,0,c->binding[k].ty,0,0,0,c->binding[k].slot);
         if(!fvm_cmp(nm,"sr"))return fvm_num(c,FT_INT,FS);
-        if(FVM_FUNC_ON&&c->p->func&&!fvm_cmp(nm,"y"))return fvm_new(c,NK_LIB,FL_Y,FT_FIX,0,0,0,0);   /* (funclib B2: the last result) */
         if (!fvm_cmp(nm, "PI"))
             return fvm_num(c, FT_FIX, 205887u);      /* (3.14159 in Q16) */
         for (k = 0; k < NELEM(FVM_VARS); k++)
@@ -939,25 +865,6 @@ static void fvm_gen_inner(fvm_cc_t *c, uint32_t x)
     if (c->err.code)
         return;
     switch (n->kind) {
-    case NK_MUSIC:
-        fvm_gen(c,n->a);
-        if(n->v<2u){fvm_gen(c,n->b);fvm_gen(c,n->c);}
-        fvm_emit(c,FO_MUSIC,FM_IMM,n->v,0,FT_FIX,0);
-        if(n->v<2u)fvm_push_sp(c,-2);
-        return;
-    case NK_LIB: {                                   /* (funclib) its arguments pushed, the call over them */
-        uint32_t na = n->v >> 16, st = FVM_LIB[n->op].st;
-        if (na > 0u) fvm_gen(c, n->a);
-        if (na > 1u) fvm_gen(c, n->b);
-        if (na > 2u) fvm_gen(c, n->c);
-        uint32_t so = c->p->lib ? (c->p->lib & 31u) - 1u : 0u;   /* (lib: 1 + the state words given so far) */
-        if (so + st > FL_ST) { fvm_fail(c, FE_STATE); return; }
-        if (n->op == FL_Y) so = FL_ST - 1u, st = 0;    /* (y: the voice's last word, however often read; fvm_compile) */
-        fvm_emit(c, FO_LIB, FM_STATE, n->op | so << 8 | (n->v & 0xFFFFu) << 16, na, n->ty, 0);
-        c->p->lib = (uint8_t)((c->p->lib & ~31u) | (n->op == FL_Y ? FL_YRUN | (c->p->lib & 31u ? c->p->lib : 1u) : 1u + so + st));
-        fvm_push_sp(c, 1 - (int32_t)na);
-        return;
-    }
     case NK_ARG:
         if(!c->call_depth){fvm_fail(c,FE_NAME);return;}
         fvm_emit(c,FO_PUSH,FM_LOCAL,5u+c->call_depth,0,FT_FIX,FT_FIX);fvm_push_sp(c,1);return;
@@ -1032,24 +939,9 @@ static void fvm_gen(fvm_cc_t*c,uint32_t x)
     if(c->gen_depth>=24u){fvm_fail(c,FE_DEEP);return;}
     c->gen_depth++;fvm_gen_inner(c,x);c->gen_depth--;
 }
-#include "fvm_func_compile.c"
 
 /* compile src (len bytes) into p; FE_OK (0) or the error, its place in e */
-static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_t len, fvm_err_t *e);
-/* (v1.2) sx() sq()'s strings in the pool (p->func's bit 1: fvm_lib.c reads them there, a recipe's as any text's); when
- * they do not fit, compiled again with them read from the text as it plays (the part's own, as before) */
 static uint32_t fvm_compile(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_t len, fvm_err_t *e)
-{
-    uint32_t rc;
-    c->sxt = 0;
-    rc = fvm_compile1(c, p, src, len, e);
-    if (rc && c->sxt == 2u) {
-        c->sxt = 1;
-        rc = fvm_compile1(c, p, src, len, e);
-    }
-    return rc;
-}
-static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_t len, fvm_err_t *e)
 {
     uint32_t root, cap = p->cap;
     fvm_ins_t *ins = p->ins;
@@ -1073,18 +965,7 @@ static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32
     if (c->i >= len) {
         c->err.code = FE_EMPTY;
     } else {
-        if(FVM_FUNC_ON&&fvm_eat(c,"func")){
-            p->func=1;
-            uint32_t nesting=0,unary=0,ternary=0;
-            if(len>255u)fvm_fail(c,FE_LONG);
-            for(uint32_t j=c->i;j<len&&!c->err.code;j++){
-                char z=src[j];if(z=='('){if(++nesting>12u)fvm_fail(c,FE_DEEP);}else if(z==')'&&nesting)nesting--;
-                unary=(z=='!'||z=='~'||z=='-'||z=='+')?unary+1u:0u;
-                if(unary>12u||(z=='?'&&++ternary>8u))fvm_fail(c,FE_DEEP);
-            }
-            root=c->err.code?0:fvm_func_parse(c);
-        }
-        else root = fvm_expr(c);
+        root = fvm_expr(c);
         fvm_ws(c);
         if (!c->err.code && c->i < len)
             fvm_fail(c, FE_SYNTAX);
@@ -1104,28 +985,6 @@ static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32
         return c->err.code;
     }
     p->depth = (uint8_t)c->maxsp;
-    if(FVM_FUNC_ON&&p->func){
-        uint32_t voices=0;for(uint32_t k=0;k<p->n;k++)if(p->ins[k].op==FO_MUSIC)voices+=p->ins[k].k==1u?4u:1u;
-        if(voices>8u){p->n=0;if(e){e->code=FE_LONG;e->pos=(uint16_t)len;}return FE_LONG;}
-#ifndef FM1_OPAQUE
-#define FM1_OPAQUE(v) ((void)(v))                    /* (the host: no reach to mind) */
-#endif
-        int(*nl)(const fvm_prog_t*)=fvm_func_nloc;FM1_OPAQUE(nl);   /* (cpufix: fvm_func_nloc in the RAM code, past this one's reach) */
-        if(p->lib&&nl(p)<0){p->n=0;if(e){e->code=FE_STATE;e->pos=(uint16_t)len;}return FE_STATE;}   /* (funclib: a
-                                                         * block at a time always, fvm_func_sblk: no user state, not too deep) */
-        if((p->lib&FL_YRUN)&&(p->lib&31u)>FL_ST){p->n=0;if(e){e->code=FE_STATE;e->pos=(uint16_t)len;}return FE_STATE;}   /* (y's
-                                                         * word the 16th: the others 15 at most) */
-        {uint32_t rt=0,bo=0,lf=0;                       /* (funclib B2, the owner's rule) the full rate: t read and a bit
-                                                         * operator anywhere (its bits: at half the rate t steps by 2), or
-                                                         * y tw fb ca; else the voice's 22 kHz as before */
-            for(uint32_t k=0;k<p->n;k++){const fvm_ins_t*in=&p->ins[k];
-                rt|=in->md==FM_ARR&&in->k==FA_T;
-                bo|=(in->op>=FO_AND&&in->op<=FO_SHR)||in->op==FO_NOT;
-                lf|=in->op==FO_LIB&&(FVM_LIB[in->k&63u].fl&16u);}
-            if((rt&&bo)||lf)p->lib|=FL_FULL;
-            for(uint32_t k=0;k<p->n;k++)if(p->ins[k].op==FO_LIB&&(p->ins[k].k&63u)==FL_DK)p->lib|=FL_DUCK;}
-        p->life_fn=p->n;p->life_ft=FT_FIX;return FE_OK;
-    }
     { /* Compiler-derived, stack-complete prefixes only. No state, tables or cross-track reads. */
         uint32_t i, sp=0, safe=1, waveform=0;
         for(i=0;i<p->n;i++) {

@@ -68,10 +68,7 @@ static void fl_capture(const fvm_prog_t*p,const fvm_env_t*e,fvm_scratch_t*sc,fl_
     a->n=0;memset(a->wave,0,sizeof a->wave);
     if(!p->life_fn)return;
     fvm_prog_t piece=*p;piece.n=p->life_fn;piece.ty=p->life_ft;
-    int32_t state[FVM_MAXSTATE];
     fvm_env_t en=*e;
-    if(p->func){memcpy(state,e->state,p->nstate*sizeof *state);en.state=state;en.u[FU_HZ]=(FS/32u)*65536u;en.ls=0;en.line=0;}   /*
-                                                         * (funclib: the library's states not moved by a look) */
     for(uint32_t i=0;i<FVM_BLK;i++){T[i]=i*8u;W[i]=i*2048u;}
     en.arr[FA_T]=T;en.arr[FA_W]=W;en.arr[FA_TS]=T;
     fvm_run(&piece,&en,sc,FVM_BLK,v);

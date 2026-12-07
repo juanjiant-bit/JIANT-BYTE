@@ -26,14 +26,8 @@
 #define UG_ROLES UG_FUNC                                /* (SEED C D and the roles' owners: no knob for them on the device
                                                          * yet; the host's builds have them) */
 #endif
-#ifndef UG_RAREZA
-#define UG_RAREZA 0                                     /* (RAREZA's forms: y ca lz lg tw fb, not in the firmware's FVM
-                                                         * yet; the knobs kept, stored and mixed; 1 when they are) */
-#endif
-#ifndef UG_FLOAT
-#define UG_FLOAT 0                                      /* (FLOAT's grammar calls the FUNC library: a MATH text may not
-                                                         * yet; 1 when it may) */
-#endif
+/* (v1.4.8 cleanup) RAREZA's forms (y ca lz lg tw fb) and FLOAT USER's grammar (UG_RAREZA UG_FLOAT, never on in the
+ * firmware): FUNC's library calls, gone with its language; RAREZA's knobs stay, stored and mixed */
 enum { UG_R, UG_T, UG_M, UG_S };
 #define UG_NS 24u
 /* the knobs a part keeps (no RAM, no pool to spare): two of its parameters a MATH part never reads (core.h: DRUM's
@@ -58,7 +52,6 @@ static uint32_t ug_text(gq_work_t *w, char *b, uint32_t eng, const ug_kn_t *kn, 
 #define USERGEN_C
 
 #define ug_h32 fvm_hash
-static int ug_ne(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a != *b; }
 static uint32_t ug_xs(uint32_t s) { if (!s) s = 0x9E3779B9u; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 static uint32_t ug_st(uint32_t seed, uint32_t role, uint32_t eng, uint32_t k)
 {
@@ -76,15 +69,13 @@ static void ug_genome(uint8_t g[4][UG_NS], uint32_t seed, uint32_t eng, uint32_t
     }
 }
 /* the references (MUTA 64..127), sparse: (index, value) pairs of the bytes not 128, 255 a role's end; 4 x 4 roles */
-static const uint8_t UG_REF[1 + UG_FLOAT][80] = {
-    {0,52,1,90,255,0,0,255,0,192,1,0,3,100,255,0,0,255,0,208,1,60,2,200,255,0,74,1,90,255,3,140,255,0,64,255,0,52,1,40,255,0,37,255,0,64,3,160,255,0,0,255,0,104,1,140,2,77,255,0,185,255,0,64,255,1,200,255},
-#if UG_FLOAT
-    {0,64,1,200,3,192,4,160,255,0,74,6,60,255,0,0,255,0,52,4,120,255,0,0,3,192,4,100,5,64,255,0,0,255,3,192,7,32,255,0,104,3,120,255,255,0,37,3,90,255,0,0,255,0,208,4,60,255,0,0,3,64,4,40,255,0,111,4,50,5,160,255,0,64,3,64,255,0,52,255},
-#endif
+static const uint8_t UG_REF[80] = {
+    0,52,1,90,255,0,0,255,0,192,1,0,3,100,255,0,0,255,0,208,1,60,2,200,255,0,74,1,90,255,3,140,255,0,64,255,0,52,1,40,255,0,37,255,0,64,3,160,255,0,0,255,0,104,1,140,2,77,255,0,185,255,0,64,255,1,200,255
 };
 static void ug_ref(uint8_t *o, uint32_t eng, uint32_t ref, uint32_t role)
 {
-    const uint8_t *p = UG_REF[UG_FLOAT ? eng & 1u : 0u];
+    const uint8_t *p = UG_REF;
+    (void)eng;
     uint32_t n = (ref & 3u) * 4u + (role & 3u), i;
     while (n) n -= *p++ == 255u;                        /* (its role: past n ends) */
     for (i = 0; i < UG_NS; i++) o[i] = 128u;
@@ -149,28 +140,8 @@ typedef struct { char b[96]; uint32_t n; } ug_s_t;
 static void ug_c(ug_s_t *o, char c) { if (o->n < sizeof o->b - 1u) o->b[o->n++] = c; o->b[o->n] = 0; }
 static void ug_a(ug_s_t *o, const char *s) { while (*s) ug_c(o, *s++); }
 static void ug_d(ug_s_t *o, int32_t v) { char t[12]; fmt_int(t, v); ug_a(o, t); }   /* (libc.c's) */
-/* v in 10^-dec, printed with dec decimals at most, no trailing zeros, no leading 0 (".05", "2.1", "3") */
-static void ug_q(ug_s_t *o, int32_t v, uint32_t dec)
-{
-    uint32_t p = dec == 3u ? 1000u : dec == 2u ? 100u : dec ? 10u : 1u, u = v < 0 ? (uint32_t)-v : (uint32_t)v, f = u % p;
-    if (v < 0) ug_c(o, '-');
-    if (u / p || !f) ug_d(o, (int32_t)(u / p));
-    if (f) {
-        ug_c(o, '.');
-        while (p /= 10u) { ug_c(o, (char)('0' + f / p)); f %= p; if (!f) break; }
-    }
-}
 static void ug_cat(ug_s_t *o, const ug_s_t *s) { ug_a(o, s->b); }
-static int32_t ug_lin(uint32_t b, int32_t lo, int32_t hi) { return lo + (2 * (hi - lo) * (int32_t)b + 255) / 510; }   /* hundredths */
 #define UG_PICK(b, a) ((a)[((b) * (sizeof (a) / sizeof (a)[0])) >> 8])
-static const uint32_t UG_EX2[17] = {65536, 68438, 71468, 74632, 77936, 81386, 84990, 88752, 92682, 96785, 101070, 105545,
-                                    110218, 115098, 120194, 125515, 131072};
-static uint32_t ug_exp2q(uint32_t q)                   /* 2^(q / 4096), Q16 (q < 16 << 12) */
-{
-    uint32_t j = (q & 4095u) >> 8, r = q & 255u;
-    return (UG_EX2[j] + (((UG_EX2[j + 1] - UG_EX2[j]) * r) >> 8)) << (q >> 12);
-}
-static uint32_t ug_expo(uint32_t b, uint32_t lo, uint32_t l12) { return (uint32_t)(((uint64_t)lo * ug_exp2q(b * l12 / 255u) + 32768u) >> 16); }
 /* the scales as masks (bit k: k semitones): AEOLIAN DORIAN PHRYGIAN MIN-PENTA MAJ-PENTA IONIAN HARMONIC CHROMATIC */
 static const uint16_t UG_SCL[8] = {0x5AD, 0x6AD, 0x5AB, 0x4A9, 0x295, 0xAB5, 0x9AD, 0xFFF};
 static const uint8_t UG_SCN[8] = {7, 7, 7, 5, 5, 7, 7, 12};
@@ -197,7 +168,6 @@ static uint32_t ug_euclid(uint32_t k, uint32_t rot)
     for (i = 0; i < 16u; i++) if ((i * k) % 16u < k) m |= 1u << (15u - ((i + rot) & 15u));
     return m & 0xFFFFu;
 }
-static int ug_rare(const ug_gen_t *G, uint32_t q) { return UG_RAREZA && G->rz[q] && G->g[q][23] < G->rz[q] * 2u; }
 static void ug_wrap(ug_s_t *o, const ug_s_t *x, const ug_s_t *y)   /* (x)y, or x when y is empty */
 {
     o->n = 0; o->b[0] = 0;
@@ -205,12 +175,9 @@ static void ug_wrap(ug_s_t *o, const ug_s_t *x, const ug_s_t *y)   /* (x)y, or x
 }
 
 /* BYTE: (TIMBRE(PITCH))RHYTHM)SPACE, 63 characters at most */
-static void ug_btim(ug_s_t *o, uint32_t kind, const ug_s_t *p, const ug_gen_t *G, uint32_t K)   /* kind 7, 8: RAREZA's */
+static void ug_btim(ug_s_t *o, uint32_t kind, const ug_s_t *p, const ug_gen_t *G, uint32_t K)
 {
     static const uint8_t FO[4] = {97, 127, 151, 199};
-#if UG_RAREZA
-    static const uint8_t CA[3] = {30, 90, 150};
-#endif
     const uint8_t *t = G->g[UG_T];
     o->n = 0; o->b[0] = 0;
     if (kind == 4u) { ug_a(o, "sin("); ug_cat(o, p); ug_c(o, ')'); return; }
@@ -222,10 +189,6 @@ static void ug_btim(ug_s_t *o, uint32_t kind, const ug_s_t *p, const ug_gen_t *G
     case 3: ug_a(o, "|t>>"); ug_d(o, (int32_t)K); break;
     case 5: ug_a(o, "&128"); break;
     case 6: ug_c(o, '%'); ug_d(o, UG_PICK(t[2], FO)); break;
-#if UG_RAREZA
-    case 7: ug_a(o, "^int(lz("); ug_q(o, ug_lin(t[21], 5, 50), 2); ug_a(o, ",0)*64)"); break;
-    case 8: ug_a(o, "*(t>>"); ug_d(o, (int32_t)K); ug_a(o, "&ca("); ug_d(o, UG_PICK(t[21], CA)); ug_a(o, ",t>>12))"); break;
-#endif
     }
 }
 static void ug_byte(ug_s_t *out, const ug_gen_t *G)
@@ -233,11 +196,6 @@ static void ug_byte(ug_s_t *out, const ug_gen_t *G)
     static const uint8_t M7[7] = {1, 2, 3, 4, 5, 6, 8}, M3[3] = {3, 5, 7}, RK[12] = {1, 1, 2, 2, 3, 4, 4, 0, 1, 4, 2, 1},
                          CODE[17] = {48, 51, 54, 57, 60, 64, 68, 72, 76, 81, 86, 91, 96, 102, 108, 114, 121},
                          M4[4] = {1, 2, 3, 4};
-#if UG_RAREZA
-    static const uint8_t M3B[3] = {1, 2, 3}, Y4[4] = {16, 32, 64, 128}, CA5[5] = {30, 90, 110, 150, 45}, CA3[3] = {30, 90, 110},
-                         Y2[2] = {32, 64};
-    static const uint16_t Y3[3] = {64, 256, 1024};
-#endif
     const uint8_t *r = G->g[UG_R], *t = G->g[UG_T], *m = G->g[UG_M], *s = G->g[UG_S];
     uint32_t SH = 10u + ((m[3] * 4u) >> 8), L = UG_SCN[m[1] >> 5], mk = m[0] >> 6, kind = (t[0] * 7u) >> 8,
              K = 6u + ((t[1] * 7u) >> 8), S = 3u + ((r[1] * 4u) >> 8), rk = UG_PICK(r[0], RK), sk = s[0] >> 6,
@@ -266,37 +224,6 @@ static void ug_byte(ug_s_t *out, const ug_gen_t *G)
         ug_a(&spc, sk == 1u ? "|t>>" : sk == 2u ? "^t>>" : "+(t>>"); ug_d(&spc, (int32_t)SK);
         if (sk == 3u) { ug_a(&spc, "&t>>"); ug_d(&spc, (int32_t)(SK + 3u)); ug_c(&spc, ')'); }
     }
-#if UG_RAREZA
-    ug_s_t Pp = P, rh0 = rhy, sp0 = spc;
-    uint32_t tim0 = kind;                       /* RAREZA: a role's rare form (byte 23 < RAREZA x 2) */
-    if (ug_rare(G, UG_M)) {
-        Pp.n = 0; Pp.b[0] = 0;
-        if (!(m[22] & 1u)) { ug_a(&Pp, "t*"); ug_d(&Pp, UG_PICK(m[5], M3B)); ug_a(&Pp, "+int(y*"); ug_d(&Pp, UG_PICK(m[21], Y4)); ug_c(&Pp, ')'); }
-        else { ug_a(&Pp, "(t^int(y*"); ug_d(&Pp, UG_PICK(m[21], Y3)); ug_a(&Pp, "))*"); ug_d(&Pp, UG_PICK(m[5], M3B)); }
-    }
-    if (ug_rare(G, UG_R)) {
-        rh0.n = 0; rh0.b[0] = 0;
-        if (!(r[22] & 1u)) { ug_a(&rh0, "*(ca("); ug_d(&rh0, UG_PICK(r[21], CA5)); ug_a(&rh0, ",t>>"); ug_d(&rh0, (int32_t)(S + 8u));
-            ug_a(&rh0, ")>>(t>>"); ug_d(&rh0, (int32_t)(S + 4u)); ug_a(&rh0, "&15)&1)"); }
-        else { ug_a(&rh0, "&ca("); ug_d(&rh0, UG_PICK(r[21], CA3)); ug_a(&rh0, ",t>>"); ug_d(&rh0, (int32_t)(S + 7u)); ug_c(&rh0, ')'); }
-    }
-    if (ug_rare(G, UG_T)) tim0 = 7u + (t[22] & 1u);
-    if (ug_rare(G, UG_S)) {
-        sp0.n = 0; sp0.b[0] = 0;
-        if (!(s[22] & 1u)) { ug_a(&sp0, "^int(lg(3.9,"); ug_d(&sp0, (ug_lin(s[21], 200, 3000) + 50) / 100); ug_a(&sp0, ")*31)"); }
-        else { ug_a(&sp0, "+int(y*"); ug_d(&sp0, UG_PICK(s[21], Y2)); ug_c(&sp0, ')'); }
-    }
-    {
-        /* the rare combination, then each with one rare form undone; then the plain ones shortened */
-        const ug_s_t *CP[5][3] = {{&Pp, &rh0, &sp0}, {&Pp, &rh0, &sp0}, {&P, &rh0, &sp0}, {&Pp, &rhy, &sp0}, {&Pp, &rh0, &spc}};
-        uint32_t TK[5] = {tim0, kind, tim0, tim0, tim0}, q;
-        for (q = 0; q < 5u; q++) {
-            if (!(ug_ne(CP[q][0]->b, P.b) || ug_ne(CP[q][1]->b, rhy.b) || ug_ne(CP[q][2]->b, spc.b) || TK[q] != kind)) continue;
-            ug_btim(&a, TK[q], CP[q][0], G, K); ug_wrap(&b, &a, CP[q][1]); ug_wrap(&c, &b, CP[q][2]);
-            if (c.n <= 63u) { *out = c; return; }
-        }
-    }
-#endif
     {
         ug_s_t P2 = {{0}, 0}, none = {{0}, 0};
         const ug_s_t *TR[5][3] = {{&P, &rhy, &spc}, {&P, &rhy, &none}, {&P, &none, &spc}, {&P2, &rhy, &spc}, {&P2, &rhy, &none}};
@@ -311,116 +238,6 @@ static void ug_byte(ug_s_t *out, const ug_gen_t *G)
     }
 }
 
-#if UG_FLOAT
-/* FLOAT: SPACE(ENV(OSC(n + MELODY))), 63 characters at most (its functions: the FUNC library's) */
-static void ug_pm(ug_s_t *o, uint32_t k) { ug_c(o, 'P'); if (k != 1u) { ug_c(o, '*'); ug_d(o, (int32_t)k); } }
-static void ug_fosc(ug_s_t *o, uint32_t kind, const ug_s_t *y, const ug_gen_t *G)   /* 7 8: RAREZA's */
-{
-    static const char *const FR[5] = {"1", "2", "3", ".5", "4"};
-    static const uint8_t XC[4] = {153, 85, 170, 51};
-    static const char *const H[7] = {"sw(", "ss(", "pl(", "fm(", "hm(", "sqr(nw(", "fix(int(nw("};
-    const uint8_t *t = G->g[UG_T];
-    o->n = 0; o->b[0] = 0;
-    if (kind == 7u) { ug_a(o, "sin(nw("); ug_cat(o, y); ug_a(o, ")+y*"); ug_q(o, ug_lin(t[21], 30, 200), 2); ug_c(o, ')'); return; }
-    if (kind == 8u) { ug_s_t z; ug_fosc(&z, (t[0] * 7u) >> 8, y, G); ug_a(o, "fb("); ug_cat(o, &z); ug_c(o, '*');
-        ug_q(o, ug_lin(t[21], 100, 400), 2); ug_c(o, ')'); return; }
-    ug_a(o, H[kind]); ug_cat(o, y);
-    switch (kind) {
-    case 1: ug_c(o, ','); ug_q(o, ug_lin(t[3], 10, 40), 2); break;
-    case 2: ug_c(o, ','); ug_q(o, ug_lin(t[6], 10, 50), 2); break;
-    case 3: ug_c(o, ','); ug_a(o, UG_PICK(t[4], FR)); ug_c(o, ','); ug_q(o, ug_lin(t[5], 30, 200), 2); break;
-    case 4: ug_c(o, ','); ug_d(o, (ug_lin(t[7], 300, 1000) + 50) / 100); break;
-    case 5: ug_c(o, ')'); break;
-    case 6: ug_a(o, ")*256)^"); ug_d(o, UG_PICK(t[8], XC)); ug_a(o, ")/128-1"); return;
-    }
-    ug_c(o, ')');
-}
-static void ug_fenv(ug_s_t *o, uint32_t rk, const ug_s_t *x, const ug_gen_t *G, uint32_t RR)   /* 4 5 RAREZA's, 6 the plain */
-{
-    static const char *const EC[3] = {".5", "1", "2"};
-    static const uint8_t CA[4] = {30, 90, 110, 150};
-    const uint8_t *r = G->g[UG_R], *t = G->g[UG_T];
-    o->n = 0; o->b[0] = 0;
-    switch (rk) {
-    case 0: ug_cat(o, x); ug_a(o, "*ev("); ug_pm(o, RR); ug_a(o, "%1,"); ug_q(o, ug_lin(r[4], 100, 400), 2); ug_c(o, ',');
-        ug_a(o, UG_PICK(r[5], EC)); ug_c(o, ')'); break;
-    case 1: ug_a(o, "rf("); ug_cat(o, x); ug_c(o, ','); ug_d(o, (int32_t)ug_expo(t[1], 400, 14925)); ug_a(o, "*ev("); ug_pm(o, RR);
-        ug_a(o, "%1,"); ug_q(o, ug_lin(r[4], 150, 600), 2); ug_a(o, ",2)+"); ug_d(o, (ug_lin(t[10], 6000, 30000) + 50) / 100);
-        ug_c(o, ','); ug_q(o, ug_lin(t[2], 30, 80), 2); ug_c(o, ')'); break;
-    case 2: ug_cat(o, x); ug_a(o, "*du(P%1,"); ug_q(o, ug_lin(r[6], 200, 600), 2); ug_a(o, ",2)"); break;
-    case 3: ug_a(o, "rf("); ug_cat(o, x); ug_c(o, ','); ug_d(o, (int32_t)ug_expo(t[1], 300, 13607)); ug_c(o, ',');
-        ug_q(o, ug_lin(t[2], 30, 80), 2); ug_c(o, ')'); break;
-    case 4: ug_a(o, "rf("); ug_cat(o, x); ug_c(o, ','); ug_d(o, (int32_t)ug_expo(t[1], 400, 13607)); ug_a(o, "*(1.2+y),.6)"); break;
-    case 5: ug_cat(o, x); ug_a(o, "*hx(ca("); ug_d(o, UG_PICK(r[21], CA)); ug_a(o, ",P),int("); ug_pm(o, RR); ug_a(o, "))"); break;
-    default: ug_cat(o, x); ug_a(o, "*ev("); ug_pm(o, RR); ug_a(o, "%1,2,1)"); break;
-    }
-}
-static const uint16_t UG_G100[5] = {278, 167, 100, 60, 36};   /* .6 ^ gain, gain -2 .. 2 */
-static void ug_fspc(ug_s_t *o, uint32_t sk, const ug_s_t *x, const ug_gen_t *G, int32_t gain)   /* 0 2 none, 5 6 RAREZA's */
-{
-    const uint8_t *s = G->g[UG_S];
-    int32_t g = UG_G100[gain + 2];
-    o->n = 0; o->b[0] = 0;
-    switch (sk) {
-    case 1: case 4: ug_a(o, sk == 1u ? "at(" : "th("); ug_cat(o, x); ug_c(o, '*');
-        ug_q(o, (ug_lin(s[4], 120, 300) * g + 50) / 100, 2); ug_c(o, ')'); break;
-    case 3: ug_a(o, "ds("); ug_cat(o, x); ug_c(o, ','); ug_d(o, (int32_t)ug_expo(s[4], 2000, 8192)); ug_c(o, ')'); break;
-    case 5: ug_cat(o, x); ug_a(o, "*(1+lz("); ug_q(o, ug_lin(s[21], 5, 40), 2); ug_a(o, ",0)*.6)"); break;
-    case 6: ug_cat(o, x); ug_a(o, "*(lg(3.8,"); ug_d(o, (ug_lin(s[21], 200, 1600) + 50) / 100); ug_a(o, ")+1.2)/2"); break;
-    default: ug_cat(o, x); break;
-    }
-}
-static void ug_float(ug_s_t *out, const ug_gen_t *G, int32_t gain)
-{
-    static const uint8_t MR4[4] = {1, 2, 4, 4};
-    const uint8_t *r = G->g[UG_R], *t = G->g[UG_T], *m = G->g[UG_M], *s = G->g[UG_S];
-    uint32_t sk = (s[0] * 5u) >> 8, mk = m[0] >> 6, MR = UG_PICK(m[3], MR4), kind = (t[0] * 7u) >> 8, rk = r[0] >> 6,
-             RR = UG_PICK(r[3], MR4), i, q, osc2 = kind, env2 = rk, spc2 = sk, rm = 0;
-    uint8_t nt[4];
-    ug_s_t mel = {{0}, 0}, st = {{0}, 0}, mel2, y, a, b, c, *res = out;
-    ug_notes(m, 4u, 10u, 40u, nt);
-    if (mk == 1u) { ug_a(&mel, "+sx(\""); for (i = 0; i < 4u; i++) ug_c(&mel, "0123456789abcdefghijklmnopqrstuvwxyz"[nt[i] > 35u ? 35u : nt[i]]);
-        ug_a(&mel, "\","); ug_pm(&mel, MR); ug_c(&mel, ')'); }
-    else if (mk == 2u) { ug_a(&mel, "+cd("); ug_d(&mel, (int32_t)((m[7] * 8u) >> 8)); ug_c(&mel, ','); ug_pm(&mel, MR); ug_c(&mel, ')'); }
-    else if (mk == 3u) { ug_a(&mel, "+12*(int("); ug_pm(&mel, MR); ug_a(&mel, ")&1)"); }
-    if (sk == 2u) { ug_a(&st, "+o*"); ug_q(&st, ug_lin(s[3], 5, 15), 2); }
-    mel2 = mel;
-    if (ug_rare(G, UG_M)) {
-        mel2.n = 0; mel2.b[0] = 0; rm = 1;
-        if (!(m[22] & 1u)) { ug_a(&mel2, "+sx(\""); for (i = 0; i < 4u; i++) ug_c(&mel2, "0123456789abcdefghijklmnopqrstuvwxyz"[nt[i] > 35u ? 35u : nt[i]]);
-            ug_a(&mel2, "\",tw("); ug_pm(&mel2, MR); ug_c(&mel2, ','); ug_q(&mel2, ug_lin(m[21], 20, 90), 2); ug_a(&mel2, "))"); }
-        else { ug_a(&mel2, "+y*"); ug_q(&mel2, ug_lin(m[21], 200, 1200), 2); }
-    }
-    if (ug_rare(G, UG_T)) { osc2 = 7u + (t[22] & 1u); rm = 1; }
-    if (ug_rare(G, UG_R)) { env2 = 4u + (r[22] & 1u); rm = 1; }
-    if (ug_rare(G, UG_S)) { spc2 = 5u + (s[22] & 1u); rm = 1; }
-    if (rm) {                                           /* the rare combinations, each tried at 63 characters */
-        const ug_s_t *ML[7] = {&mel2, &mel, &mel2, &mel, 0, 0, &mel2};
-        const uint8_t OS[7] = {1, 1, 1, 1, 1, 0, 0}, EN[7] = {1, 1, 1, 1, 1, 1, 0}, SP[7] = {1, 1, 0, 0, 0, 0, 0};
-        for (q = 0; q < 7u; q++) {
-            uint32_t o2 = OS[q] ? osc2 : kind, e2 = EN[q] ? env2 : rk, s2 = SP[q] ? spc2 : 0u;
-            const ug_s_t *ml = ML[q];
-            if (!ug_ne(ml ? ml->b : "", mel.b) && o2 == kind && e2 == rk && (s2 == sk || s2 == 0u || s2 == 2u)) continue;
-            y.n = 0; y.b[0] = 0; ug_c(&y, 'n'); if (ml) ug_cat(&y, ml); ug_cat(&y, &st);
-            ug_fosc(&a, o2, &y, G); ug_fenv(&b, e2, &a, G, RR); ug_fspc(&c, s2, &b, G, gain);
-            if (c.n <= 63u) { *out = c; return; }
-        }
-    }
-    {
-        const uint8_t TM[5] = {2, 2, 1, 0, 0}, TS[5] = {1, 0, 1, 0, 0}, TE[5] = {0, 0, 0, 0, 1};
-        int lv = gain && sk != 1u && sk != 4u;
-        for (q = 0; q < 6u; q++) {
-            y.n = 0; y.b[0] = 0; ug_c(&y, 'n');
-            if (q < 5u) { if (TM[q] == 2u) ug_cat(&y, &mel); if (TM[q]) ug_cat(&y, &st); }
-            ug_fosc(&a, kind, &y, G);
-            if (q < 5u) { ug_fenv(&b, TE[q] ? 6u : rk, &a, G, RR); ug_fspc(&c, TS[q] ? sk : 0u, &b, G, gain); }
-            else c = a;
-            if (lv) { ug_c(&c, '*'); ug_q(&c, UG_G100[gain + 2], 2); }
-            if (c.n <= 63u || q == 5u) { *res = c; return; }
-        }
-    }
-}
-#endif
 
 /* ---------------------------------------------------------------- the judge, the generator (the main loop's) */
 /* the CPU a voice of p costs, in hundredths of % of a 360 MHz core at 22.05 kHz (fvm's instructions: ~20 cycles, a
@@ -430,7 +247,7 @@ static uint32_t ug_cpu(const fvm_prog_t *p)
     uint32_t c = 200u, i;
     for (i = 0; i < p->n; i++) {
         uint32_t o = p->ins[i].op;
-        c += o == FO_MUSIC ? 200u : (o >= FO_DIVU && o <= FO_MODU) || (o >= FO_DIVF && o <= FO_MODF) ? 70u : 20u;
+        c += (o >= FO_DIVU && o <= FO_MODU) || (o >= FO_DIVF && o <= FO_MODF) ? 70u : 20u;
     }
     return c * 22050u / 36000u;
 }
@@ -439,35 +256,28 @@ enum { UJ_OK, UJ_COMPILE, UJ_CPU, UJ_SILENT, UJ_STUCK, UJ_DC, UJ_HOT };
  * C4), what is heard (a 40 Hz high-pass) measured: UJ_OK or why not; *rms its level (Q15) */
 static uint32_t ug_run(gq_work_t *w, uint32_t eng, uint32_t *rms)   /* (w's program compiled) */
 {
-    eng = UG_FLOAT ? eng : 0u;                          /* (FLOAT USER not in the firmware: BYTE's measure) */
-    static const uint32_t J0[1 + UG_FLOAT][8] = {{0, 21575, 43151, 64726, 86302, 107877, 129452, 151028},   /* (BYTE: 8192 t at C4) */
-#if UG_FLOAT
-                                                 {0, 5513, 11025, 16538, 22050, 27563, 33075, 38588}        /* (FLOAT: half beats) */
-#endif
-    };
-    uint32_t n = 0, W[FVM_BLK], T[FVM_BLK], TS[FVM_BLK], B[FVM_BLK], o[FVM_BLK], seen[8] = {0}, lev = 0, ch = 0, quiet = 0, hot = 0, win, i, j;
+    static const uint32_t J0[8] = {0, 21575, 43151, 64726, 86302, 107877, 129452, 151028};   /* (BYTE: 8192 t at C4) */
+    (void)eng;                                          /* (FLOAT USER's measure retired: BYTE's) */
+    uint32_t n = 0, W[FVM_BLK], T[FVM_BLK], TS[FVM_BLK], B[FVM_BLK], o[FVM_BLK], seen[8] = {0}, lev = 0, ch = 0, quiet = 0, win, i, j;
     int32_t prev = 1 << 20, lp = 0;
     int32_t sum = 0;
     uint32_t hq = 0;                                    /* (squares of what is heard / 4096: 32 bits) */
     memset(w->st, 0, sizeof w->st);
     n = 0;
     for (win = 0; win < 8u; win++) {
-        int32_t j0 = (int32_t)J0[eng][win] - (eng ? 128 : 0);
+        int32_t j0 = (int32_t)J0[win];
         uint32_t ws = 0;
         for (i = (uint32_t)(j0 < 0 ? 0 : j0); i < (uint32_t)(j0 + 640); i += FVM_BLK) {
-            fvm_env_t en = {{T, W, TS, TS, TS, TS, TS, TS, TS, TS, TS, TS, B}, {0}, w->st, 0};   /* (x X O1.. I: TS's) */
-            en.u[FU_NOTE] = eng ? 48u : 60u; en.u[FU_AF] = en.u[FU_BF] = en.u[FU_CF] = en.u[FU_DF] = 32768u;
+            fvm_env_t en = {{T, W, TS, TS, TS, TS, TS, TS, TS, TS, TS, TS, B}, {0}, w->st};   /* (x X O1.. I: TS's) */
+            en.u[FU_NOTE] = 60u; en.u[FU_AF] = en.u[FU_BF] = en.u[FU_CF] = en.u[FU_DF] = 32768u;
             en.u[FU_A] = en.u[FU_B] = en.u[FU_C] = en.u[FU_D] = 127u;
             for (j = 0; j < FVM_BLK; j++) {
                 uint32_t q = i + j;
-                if (eng) { T[j] = 2u * q; W[j] = (uint32_t)((uint64_t)q * 25479959u >> 16) & 0xFFFFu;   /* (n 48: 130.8 Hz) */
-                    TS[j] = (uint32_t)((uint64_t)q * 194783u >> 16); B[j] = (uint32_t)((uint64_t)q * 389566u >> 16); }
-                else { uint32_t t = (uint32_t)((uint64_t)q * 24883u >> 16); T[j] = t; W[j] = (t & 31u) << 11; TS[j] = B[j] = 0; }   /* (32 x C4 / 22.05 kHz) */
+                uint32_t t = (uint32_t)((uint64_t)q * 24883u >> 16); T[j] = t; W[j] = (t & 31u) << 11; TS[j] = B[j] = 0;   /* (32 x C4 / 22.05 kHz) */
             }
             fvm_run(&w->pg.p, &en, &w->sc, FVM_BLK, o);
             for (j = 0; j < FVM_BLK; j++) {
-                int32_t y = !UG_FLOAT || w->pg.p.ty == FT_INT ? ((int32_t)(o[j] & 255u) - 128) * 256 : (int32_t)o[j] >> 1, hy, qy;
-                if (UG_FLOAT && w->pg.p.ty != FT_INT && (y > 32800 || y < -32800)) { hot++; y = y > 0 ? 32767 : -32768; }
+                int32_t y = ((int32_t)(o[j] & 255u) - 128) * 256, hy, qy;
                 lp += ((y * 256 - lp) >> 4) * 743 >> 12;          /* (40 Hz) */
                 if ((int32_t)(i + j) < j0 + 128) continue;
                 hy = (y - (lp >> 8)) >> 6; n++; sum += y; hq += (uint32_t)(hy * hy); ws += (uint32_t)(hy * hy);
@@ -487,7 +297,6 @@ static uint32_t ug_run(gq_work_t *w, uint32_t eng, uint32_t *rms)   /* (w's prog
         if (*rms < TH[eng] || quiet >= 7u) return UJ_SILENT;
         if (lev < 8u || ch < 64u) return UJ_STUCK;
         if ((mean < 0 ? -mean : mean) > (eng ? 14746 : 20316)) return UJ_DC;   /* (.45 | .62) */
-        if (hot * 100u > n * 3u) return UJ_HOT;
     }
     return UJ_OK;
 }
@@ -511,9 +320,6 @@ static uint32_t ug_text(gq_work_t *w, char *b, uint32_t eng, const ug_kn_t *kn, 
         ug_mix(&G, eng, kn, k, 0);
         for (gain = 0; gain < 3; gain++) {
             uint32_t j;
-#if UG_FLOAT
-            if (eng) ug_float(&t, &G, gain); else
-#endif
             ug_byte(&t, &G);
             memcpy(b, t.b, t.n + 1u > 64u ? 64u : t.n + 1u); b[63] = 0;
             j = ug_judge(w, b, eng, cap, &rms);
@@ -523,9 +329,6 @@ static uint32_t ug_text(gq_work_t *w, char *b, uint32_t eng, const ug_kn_t *kn, 
                     int32_t up;
                     for (up = -1; up >= -2; up--) {
                         uint32_t r2 = 0;
-#if UG_FLOAT
-                        ug_float(&t, &G, up);
-#endif
                         memcpy(c, t.b, t.n + 1u > 64u ? 64u : t.n + 1u); c[63] = 0;
                         if (ug_judge(w, c, eng, cap, &r2) != UJ_OK) break;
                         memcpy(b, c, 64);

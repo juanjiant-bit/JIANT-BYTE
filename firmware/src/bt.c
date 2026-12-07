@@ -284,29 +284,6 @@ BTAPP_FN static void bt_prox_tick(void)
     uint32_t n = bt_hw_rssi(w, &bp.rd);
     bt_prox_feed(w, n, bt_get() && (bt_hw_status() & 5u), fm1_ms);   /* (a central's link, or AIR's scan) */
 }
-/* (SWARM as a formula input, fvm_lib.c fl_bt) the devices AIR hears, every 10 ms: a slot unheard 3 s let go; each
- * slot's level (larger weaker) as PROX maps it (FAR / NEAR stored), else 100 .. 36 to 0 .. 1; smoothed (1/8 a step);
- * the nearest (or ON's link: PROX); the count */
-static void fl_bt_step(void)
-{
-    static uint32_t t;
-    uint32_t i, nr = (uint32_t)mod_prox, n = 0, m = fm1_ms;
-    int32_t p;
-    if (m - t < 10u)
-        return;
-    t = m;
-    for (i = 0; i < FL_BTN; i++) {
-        if (fl_tap.id[i] && (uint16_t)((uint16_t)m - fl_tap.ms[i]) > 3000u)
-            fl_tap.id[i] = 0;
-        fl_bt.id[i] = fl_tap.id[i];
-        p = !fl_tap.id[i] ? 0 : BT_CAL[0] != BT_CAL[1] ? bt_prox_map((int32_t)fl_tap.lv[i] << 8) : clamp((100 - (int32_t)fl_tap.lv[i]) * 512, 0, 32767);
-        fl_bt.px[i] = (uint16_t)(fl_bt.px[i] + (p - (int32_t)fl_bt.px[i]) / 8);
-        n += fl_tap.id[i] != 0;
-        nr = fl_bt.px[i] > nr ? fl_bt.px[i] : nr;
-    }
-    fl_bt.near = (uint16_t)nr;
-    fl_bt.n = (uint8_t)n;
-}
 static uint32_t bt_prox_ok(void) { return bt_up == BT_RUN && bt_get(); }   /* (the PROX page opens: ui_menu.c) */
 static void bt_tick(void)                               /* main loop: the saved ON, once the music is stopped */
 {
@@ -314,6 +291,5 @@ static void bt_tick(void)                               /* main loop: the saved 
         bt_start();
     if (bt_up == BT_RUN) {
         bt_prox_tick();                                 /* (V10.14) PROX */
-        fl_bt_step();                                   /* (SWARM: the formulas' devices) */
     }
 }

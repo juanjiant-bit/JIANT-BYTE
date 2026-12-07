@@ -113,12 +113,6 @@ static void s_a(uint32_t k) { part(0); trk[0].p[P_E0] = (int16_t)k; trk[0].p[P_E
 static void s_lfo(uint32_t k) { s_a(k); trk[0].p[P_LWAVE] = 0; trk[0].p[P_LRATE] = 110; trk[0].p[P_LD_SHP] = 50; }
 static void s_caos(uint32_t k) { s_a(k); trk[0].p[P_CAOS] = 90; }
 
-static int32_t wtcall(uint32_t k, uint32_t x, uint32_t m)   /* FUNC's wt(k, x, m) (fvm_lib.c) */
-{
-    fvm_env_t e;
-    memset(&e, 0, sizeof e);
-    return fl_one(FL_WT, k, x, m, &e, 0, 0, 0, 0, 0);
-}
 static int dump(const char *path, int pos, int lfo)
 {
     static uint8_t r[256 + 4096];
@@ -262,8 +256,6 @@ int main(int argc, char **argv)
         dw_frame(m, 17, 300);
         dw_frame(n, 1, 300);
         okw(!(dw_have >> 17 & 1u) && !memcmp(m, n, sizeof m), "DRUM-W: U2 missing: its rows let go, the pad plays FM2's (the formula of its number)");
-        int32_t w16 = wtcall(16, 0x2000u, 0), w0 = wtcall(0, 0x2000u, 0), w17 = wtcall(17, 0x2000u, 0), w1 = wtcall(1, 0x2000u, 0);
-        okw(w16 != w0 && w17 == w1, "wt(16 .. 23): U1's rows; U2 missing: wt(17) = wt(1)");
         put(1, rec[1], 2, 8);
     }
     {   /* the project keeps the ids of the tables it plays */

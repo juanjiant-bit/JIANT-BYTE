@@ -60,7 +60,7 @@ EXPORT int32_t *web_fvm_check(void)
     o[0] = (int32_t)fvm_compile(&w->cc, FVM_FULL(&w->pg), web_func_text, n, &e);
     o[1] = e.pos;
     o[2] = !o[0] && w->pg.p.ty == FT_FIX;
-    o[3] = !o[0] && w->pg.p.func;
+    o[3] = 0;                                           /* (v1.4a1: no FUNC program compiles) */
     o[4] = o[0] ? 0 : w->pg.p.nstate;
     o[5] = (int32_t)n;
     return o;

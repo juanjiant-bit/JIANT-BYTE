@@ -43,9 +43,9 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               # (V10.6z6) the velocity diagnostic and the keys' velocity: their main-loop side (the scan's, -Os)
               "vel_diag.c", "vel.c", "cpu_safe.c", "bt_hw.c", "seq_fit.c",
               # (funcplay, flash) the files added since without their main-loop side here: the formula panels and their
-              # text (ui_byte.c math_text.c), the editor's screen, the formula inventor and compiler (fvm_gen.c,
-              # fvm_func_compile.c: the audio's compiles stay -Os, isr_reach), DRONE CLAY's pages, WAVE's, HIVE's, FORM's
-              "ui_byte.c", "math_text.c", "editor_screen.c", "fvm_gen.c", "fvm_func_compile.c", "clay.c", "eng_wave.c",
+              # text (ui_byte.c math_text.c), the editor's screen, the formula inventor (fvm_gen.c; the audio's
+              # compiles stay -Os, isr_reach), DRONE CLAY's pages, WAVE's, HIVE's, FORM's
+              "ui_byte.c", "math_text.c", "editor_screen.c", "fvm_gen.c", "clay.c", "eng_wave.c",
               "eng_hive.c", "eng_form.c", "eng_alien.c", "alien_comp.c", "eng_alien_ui.c",   # (v1.4a2) ALIEN's main-loop side
               # (BYTE ott, flash: -736 B) the formulas' compiler and the bank's readers, the main loop's (fvm_serve; what
               # the audio runs, fvm_run and its ops, an interrupt reaches: -Os, isr_reach)
