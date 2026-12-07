@@ -1374,10 +1374,26 @@ static void layer_knobs(uint32_t l)                     /* the four as gauges in
             lz_arc(cx, 50, 23, 2, ly_card[c].r < 0 ? 0 : r0, T_BG, ly_card[c].r < 0 ? T_LINE : f ? T_ACCENT : T_THEME);
         }
         GFX_HOOK_ALIGN(cx - 26, 0, cx + 26, 0, AL_H, "layer KNOBS gauge's words centred");
-        cv_text_in(cx - 26, 44 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].l, T_MID, cv_bg);
+        cv_text_in(cx - 26, 44 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].l, T_TEXT, cv_bg);
         cv_text_in(cx - 26, 54 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].v, T_TEXT, cv_bg);
     }
-    (void)ft; (void)k; (void)b;                         /* (v1.4.3 minimal: the keys' words are HELP's and the footer's) */
+    b[0] = 0;
+    for (k = 0; k < 3u; k++)                            /* "PLAY RESTART . GLO DONE": the keycaps' words */
+        if (ft[k].act) {
+            uint32_t at = str_len(b);
+            if (b[0])
+                str_cat(b, " \xB7 ", sizeof b - str_len(b));
+            str_cat(b, KC[ft[k].key % KC_COUNT].label, sizeof b - str_len(b));
+            str_cat(b, " ", sizeof b - str_len(b));
+            str_cat(b, ft[k].act, sizeof b - str_len(b));
+            if (at && text_w(&AF_X, b) > 232) {         /* (V10.7.32: too wide, the last one a line under: FX's PRESETS) */
+                GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H, "layer KNOBS keys' words centred");
+                cv_text_in(4, 112 - AF_X_CAP_Y, 232, &AF_X, b + at + 3u, T_TEXT, cv_bg);
+                b[at] = 0;
+            }
+        }
+    GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H, "layer KNOBS keys' words centred");
+    cv_text_in(4, 100 - AF_X_CAP_Y, 232, &AF_X, b, T_TEXT, cv_bg);
 }
 /* STATE: "GLO . HELD", then what is on as chips, two a row (on: a THEME stripe, TEXT; off: DIM) */
 static uint32_t lst_n __attribute__((section(".pool"), aligned(4)));

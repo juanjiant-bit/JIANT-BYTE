@@ -344,7 +344,9 @@ static void ob_sat(uint32_t c, int32_t x, int32_t y, int32_t bot)
     tg[0] = (char)('1' + c); tg[1] = ' '; str_cpy(tg + 2, ENGINES[trk_eng(&trk[c])]->name, 10);
     tx = 166; ty = 12 + (int32_t)c * 12;               /* (the tags a column: a leader from each, bent) */
     (void)bot;
-    (void)tx; (void)ty; (void)tg;                       /* (v1.4.3 minimal: no tag column, the objects alone) */
+    cv_line(x, y, tx - 12, ty + 5, ux_mix(T_BG, tc, 55));
+    cv_line(tx - 12, ty + 5, tx, ty + 5, ux_mix(T_BG, tc, 55));
+    hud_tag(tx, ty, tg, !off ? TRK_INK(c) : 0x0000u, tc);
 }
 #endif
 /* (V10.7.34) and LIFE (lf 1; life.c): the beings where the sound has them (its swim: agitated loud, calm in silence; its
@@ -424,8 +426,8 @@ static void graph_eco(uint32_t lf)
             cv_text_in(px - 30, ny, 60, &AF_S, num, c == song.sel ? T_THEME : eco_off(c) ? T_DIM : T_TEXT, T_SURF);
     }
     if (lf) {                                           /* (LIFE) its state, the lines counted */
-        str_cpy(b, life.on ? "ON  " : "OFF  ", sizeof b);   /* (v1.4.3 minimal: its state and lines, small; the tab names it) */
-        fmt_cat(b, (int32_t)links);
+        page_big("LIFE", life.on ? "ON" : "OFF");       /* (bigtext, as JIANT FM V10.8.64) its name large, its state under */
+        fmt_int(b, (int32_t)links);
         str_cat(b, links == 1u ? " LINK" : " LINKS", 7);
     } else if (ui.hot_t && ui.hot_col < 4u) {           /* MACROS: a macro turned, where it goes ("M2 T1 CUT+40 T3 ..",
                                                          * the MACRO layer's list); else the routes counted; LATCH */
@@ -438,16 +440,21 @@ static void graph_eco(uint32_t lf)
         fmt_int(b, (int32_t)routes_count());
         str_cat(b, " ROUTES", 8);
     }
-    /* (v1.4.3 minimal) the tab names the page and the header has the tempo: no big title, no big BPM; only what is news:
-     * a macro turned, where it goes; LIFE's lines; LATCH */
-    if (lf || ui.hot_t)
-        cv_text(6, 2, &AF_X, b, lf && !links ? T_DIM : T_TEXT);
-    if (mac_latch && !lf)
-        cv_text_r(234, 2, &AF_X, "LATCH", T_ACCENT, T_SURF);
-    if (ui.bpm_t) {                                     /* (V10.7.33, the owner) the tempo large while it changes */
-        fmt_int(b, song.g[G_BPM]);
-        cv_text_r(234, bot - 14, &AF_L, b, T_ACCENT, T_SURF);
-    }
+    if (!lf)
+        page_big("MACROS", b);                          /* (bigtext) its name large, the routes (a macro turned: where it
+                                                         * goes) under */
+    if (lf)
+        cv_text_r(234, 2, &AF_X, b, links ? T_ACCENT : T_DIM, T_SURF);
+    else
+        cv_text_r(234, 2, &AF_X, mac_latch ? "LATCH" : "HOLD LFO", mac_latch ? T_ACCENT : T_TEXT, T_SURF);
+    fmt_int(b, song.g[G_BPM]);                          /* (V10.7.33, the owner) the tempo large: HOME held + PRESETS */
+#if FELUCCA_PIXEL
+    cv_text_r(210, bot - 14, &AF_L, b, ui.bpm_t ? T_ACCENT : T_TEXT, T_SURF);
+    cv_text_r(234, bot + 2, &AF_X, "BPM", T_TEXT, T_SURF);
+#else
+    cv_text_r(210, bot - 22, &AF_L, b, ui.bpm_t ? T_ACCENT : T_TEXT, T_SURF);
+    cv_text_r(234, bot - 2, &AF_X, "BPM", T_TEXT, T_SURF);
+#endif
 }
 /* (V10.7.34, the owner) TRACKS: each track playing (TRACKS 4: four) a lane, one under another, its pattern as a
  * timeline: its steps in their notes' heat (lz_note, as the roll's and the bars'; a kit's hits, or a step of hits
