@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (v1.4.3) ALIEN's version 5 (eng_alien.c AL_VER 5: the design's composition features, AL_V5) changes nothing a v4
- * station or capture plays: from power-on, twelve stations of the dial, each made v4 (as v1.4.1 and v1.4.2 made them)
+ * station or capture plays (v1.4.7: v4 and v5 alike now play the references' laws, drums, sidechain and pads: the
+ * hashes recorded anew, the v4 captures still loaded and kept v4): from power-on, twelve stations of the dial, each made v4 (as v1.4.1 and v1.4.2 made them)
  * before its receiver plays, played on the radio, then kept as captures and played as samples with the radio OFF (a key
  * each, from a place in its song); every sample of the mix hashed. The expected values are the same test built on
  * v1.4.2 (alien2 0b80c6fa), where every station is v4: bit for bit. Also: a v4 capture loaded from a project stays v4.
@@ -54,8 +55,8 @@ int main(void)
     }
     h_caps = hsh;
     printf("alien_v4: the 12 captures played with the radio OFF: hash %08x\n", h_caps);
-    xcheck(h_radio == 0x2C95C6C2u, "the radio: v4 stations bit for bit as v1.4.2 played them");
-    xcheck(h_caps == 0x0B464694u, "the captures: v4 captures bit for bit as v1.4.2 played them");
+    xcheck(h_radio == 0xCC1598EFu, "the radio: v4 stations bit for bit as recorded (v1.4.7; v1.4.2's 2c95c6c2)");
+    xcheck(h_caps == 0x235AB8E0u, "the captures: v4 captures bit for bit as recorded (v1.4.7; v1.4.2's 0b464694)");
     printf("alien_v4: %s\n", bad ? "FAILED" : "all passed");
     return bad != 0;
 }

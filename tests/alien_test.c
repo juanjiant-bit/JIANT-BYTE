@@ -453,7 +453,7 @@ int main(void)
             for (i = 0; i < 2u * CTL; i++) h = (h ^ (uint32_t)blk[i]) * 16777619u;
         }
         printf("alien: RADIO ON, dial 37, 3000 blocks: hash %08x\n", h);
-        xcheck(h == 0x63163F9Fu, "RADIO ON: the radio bit for bit as recorded (v1.4.3: its stations v5; v4's as v1.4.1: alien_v4_test)");
+        xcheck(h == 0xE51DB41Cu, "RADIO ON: the radio bit for bit as recorded (v1.4.7: the references' drums, sidechain, pads, FX)");
         key_down(w1); math_poll(); key_up(w1); math_poll();   /* (W1: the station now) */
         key_down(key_at(1, 10)); key_down(key_at(1, 5)); math_poll(); key_up(key_at(1, 5)); key_up(key_at(1, 10)); math_poll();
         xcheck(TSEL->p[P_ARATE] == 0 && !strcmp(ui.msg, "RADIO OFF") && al_cap_get(0, 0), "SHIFT + EVOLVE: RADIO OFF (its message), W1 kept");

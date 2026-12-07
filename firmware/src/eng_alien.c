@@ -49,6 +49,8 @@ enum { SE_INTRO, SE_VERSE, SE_PRE, SE_CHORUS, SE_BRIDGE, SE_BREAK, SE_BUILD, SE_
 #define SE_V(b) ((b) >> 6)
 /* the song's flags (al_gen_t fl) */
 #define AF_NODRUM 1u
+#define AL_EXT(g) ((g)->fl2 & (F2_CHOPS | F2_EUCLID | F2_DMOD))   /* (v1.4.7) the ports' stations: extended chords */
+#define AL_PAD(g) (AL_EXT(g) && (0x303u >> ((g)->comp & 15u) & 1u))   /* .. and with HOLD SWELL DRONE SPARSE: long far pads */
 #define AF_HALF 2u                                      /* the drums in half time (a step an eighth) */
 #define AF_SW8 4u                                       /* swung eighths (jazz) */
 #define AF_PUMP 8u                                      /* the kick ducks the rest */
@@ -119,7 +121,7 @@ typedef struct {                 /* the chords: four oscillators, one envelope *
 typedef struct {                 /* a drum */
     uint32_t ph, inc;
     int32_t env, env2, z1, z2;
-    uint16_t age;
+    uint16_t age, wt;            /* .. (v1.4.7) wt: a ghost's samples late (off the grid) */
     uint8_t on, vel;
 } al_dv_t;
 enum { ADV_KICK, ADV_SNARE, ADV_CLAP, ADV_HAT, ADV_PERC, ADV_CRASH, ADV_N };
@@ -166,7 +168,9 @@ typedef struct {
     al_pv_t bass, lead, arp;
     al_cv_t ch;
     al_sg_t sg;
-    int32_t duck, lvl, fade;     /* the pump, the song's level, the fade (Q15) */
+    int32_t lvl, fade;           /* the song's level, the fade (Q15) */
+    uint8_t chop, rsv3[3];       /* (v1.4.7, the owner: "cut like a sampler") this bar chopped: its notes cut short, a
+                                  * millisecond's fade, the formula voice gated on the eighths */
     uint32_t nz, steps;          /* noise, steps played since the start */
     int32_t sic1, sic2, tic1, tic2;   /* the station's tone filter; the TALK bed's */
     int32_t dc;                  /* the output's DC (a one-pole high-pass: a choke steps nothing) */
@@ -184,7 +188,10 @@ typedef struct {
     int8_t tpa;                  /* .. the semitones the voices sound at (TRANSP, BEND, CHROM) */
     uint8_t klift, vf;           /* (v1.4.3, AL_V5) the key lifted (semitones, in lroot), the bar's features (AV_*) */
     int32_t chp;                 /* .. the chords' high-pass */
-    struct { uint32_t ph, ph2, inc; int32_t benv, wenv, w1, w2; uint16_t dly, bv; } sn2;   /* the snare's body (two modes, a
+    struct { uint32_t ph, ph2, inc; int32_t benv, wenv, w1, w2; uint16_t dly, bv; int32_t sx, sy, sen, sei, sc; } sn2;   /* ..
+                                                         * (v1.4.7) the SNAP law's low-pass, its envelope, tone, tone level */
+    uint32_t mph[6];             /* (v1.4.7) the hats' six squares (METAL) */
+    int32_t mh[3];               /* .. their band's state, the high-pass's */   /* the snare's body (two modes, a
                                                          * pitch drop) and wires (a band of noise the body drives) */
 } al_rx_t;
 typedef struct {                 /* (v1.4b2) a receiver's CHOIR: four glottal pulses through three shared formants (the .bss's,
@@ -227,6 +234,7 @@ static al_ch_t al_chs[AL_NRX];
  * of the sound alone (a host test's, tests/hostsim.c) has none, its ALIEN parts silent */
 static void (*const al_gen_f)(al_gen_t *g, uint32_t kd, uint32_t songn);   /* (kd: al_dkn's) */
 static void (*const al_prep_f)(al_rx_t *x, const al_gen_t *g, uint32_t tr);
+static void (*const al_fx_f)(const al_gen_t *g, uint32_t tr, uint32_t wr);   /* (v1.4.7) the song's FX (alien_comp.c al_fx) */
 static const char *(*const al_sty_f)(uint32_t s);
 static const char *al_sty_name(uint32_t s) { return al_sty_f ? al_sty_f(s) : ""; }
 
@@ -279,8 +287,9 @@ static const uint8_t AL_MD[9][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 9, 1
                                     {0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 10}, {0, 1, 3, 5, 6, 8, 10}, {0, 2, 3, 5, 7, 8, 11},
                                     {0, 2, 3, 5, 7, 9, 11}};
 static const char *const AL_MD_N[9] = {"MAJ", "DOR", "PHRY", "LYD", "MIX", "MIN", "LOC", "HARM", "MEL"};
-static const int8_t AL_QS[8][4] = {{0, 2, 4, -1}, {0, 2, 4, 6}, {0, 2, 4, 8}, {0, 2, 4, 8}, {0, 1, 4, -1}, {0, 3, 4, -1},
-                                   {0, 2, 4, 5}, {0, 2, 4, 10}};   /* TRI 7 9 ADD9 SUS2 SUS4 6 11 */
+static const int8_t AL_QS[10][4] = {{0, 2, 4, -1}, {0, 2, 4, 6}, {0, 2, 4, 8}, {0, 2, 4, 8}, {0, 1, 4, -1}, {0, 3, 4, -1},
+                                   {0, 2, 4, 5}, {0, 2, 4, 10}, {0, 2, 6, 8}, {0, 3, 6, 8}};   /* TRI 7 9 ADD9 SUS2 SUS4 6 11;
+                                                         * (v1.4.7) the ports' far pads: 9 (no fifth), 9SUS4 */
 static const char *const NN12[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
 /* ---- the phonemes: formant targets after Klatt (1980), Stevens (1998), Quilis (Spanish), Hillenbrand et al. (1995),
@@ -405,6 +414,9 @@ static AL_SZ void al_chord(al_rx_t *x, const al_gen_t *g, uint32_t sec, uint32_t
     if (t == SE_OUTRO && bar + 1u >= bars) c = 0;       /* (the song ends home) */
     dr = c & 7u; q = (c >> 3) & 7u; al = c >> 6;
     if (!x->ln) return;
+    if (AL_EXT(g) && q < 2u && !al) q = 8u + ((al_hh(g->seed, sec * 64u + bar, 0x95u) & 3u) == 0u);   /* (v1.4.7, the owner:
+                                                         * "long far pads, 7ths, 9ths, sus") a triad or a 7th: the 9th
+                                                         * chord (its fifth out: four voices), a quarter of them suspended */
     for (k = 0; k < (uint32_t)x->ln; k++) s |= 1u << ((x->lad[k] + x->lroot) % 12u);
     for (k = 0; k < 4u; k++) if (AL_QS[q][k] >= 0) m |= 1u << al_pcd(x, (int32_t)dr + AL_QS[q][k]);
     x->croot = (uint8_t)al_pcd(x, (int32_t)dr);
@@ -672,9 +684,12 @@ static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_
     al_dv_t *d;
     if (x == al_wx) { al_wput(0, lane, vel, 0, 0); return; }
     switch (lane) {
-    case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0x40000000u; d->inc = al_tpk((uint32_t)K[0] * 97391u); d->env2 = (int32_t)al_tpk((uint32_t)K[1] * 97391u);
+    case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0; d->env2 = (int32_t)al_tpk((uint32_t)(45 + ((int32_t)K[1] - 45) / 3) * 97391u);   /* (v1.4.7:
+                                                         * the law's end ~45 Hz; its start 66.7 times it) */
         if (AL_SNB[g->kit % 10u][4] && x->sn2.wenv < (int32_t)AL_SNB[g->kit % 10u][4] << 15) {   /* (the wires rattle with it) */
-            x->sn2.wenv = (int32_t)AL_SNB[g->kit % 10u][4] << 15; x->dv[ADV_SNARE].on = 1;
+            x->sn2.wenv = (int32_t)AL_SNB[g->kit % 10u][4] << 15;
+            if (!x->dv[ADV_SNARE].on) x->dv[ADV_SNARE].age = 60000;   /* (v1.4.7: the wires alone, no head) */
+            x->dv[ADV_SNARE].on = 1;
         }
         break;
     case 1: {                                           /* the snare: its head (tone, noise) and its body and wires */
@@ -682,7 +697,7 @@ static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_
         d = &x->dv[ADV_SNARE]; d->ph = 0; d->inc = (uint32_t)K[3] * 97391u;
         x->sn2.inc = (uint32_t)S[0] * 2u * 97391u; x->sn2.ph = x->sn2.ph2 = 0x40000000u;
         x->sn2.benv = (int32_t)(vel * vel) << 9;          /* (a ghost: little body, its wires mostly) */
-        x->sn2.dly = 88; x->sn2.bv = (uint16_t)vel;
+        x->sn2.dly = 88; x->sn2.bv = (uint16_t)vel; x->sn2.sx = x->sn2.sy = 0;
         break;
     }
     case 2: d = &x->dv[ADV_CLAP]; break;
@@ -694,6 +709,8 @@ static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_
         break;
     }
     d->env = lane == 9u ? 900 << 8 : 32767 << 8; d->vel = (uint8_t)vel; d->on = 1; d->age = 0;
+    d->wt = (uint16_t)(vel < 64u && lane && lane < 5u ? (al_h(x->steps * 8u + lane + x->nz) & 7u) * 49u : 0u);   /* (v1.4.7, the
+                                                         * owner: "ghosts slightly off the grid") a ghost 0 .. 8 ms late */
 }
 /* a pitched voice: note on (a glide when slide) */
 static AL_SZ void al_pv_on(al_pv_t *v, int32_t note, uint32_t vel, uint32_t gate, int slide)
@@ -994,6 +1011,8 @@ static AL_SZ void al_drums(al_rx_t *x, const al_gen_t *g, uint32_t lay, uint32_t
             al_drum_hit(x, l, vel, g);
             AL_TRACE(x, l, 0u, vel);
             if (G && l < 3u && (h >> 20 & 15u) < G) x->rq |= (uint8_t)(1u << l);   /* (glitch: again at the half step) */
+            if (l == 3u && G && AL_EXT(g) && (h >> 13 & 7u) <= G / 2u) x->rq |= 8u;   /* (v1.4.7, the owner's IDM: hats in
+                                                         * 32nds, quiet) */
         }
         if ((lay & AR_SNARE) && G >= 3u && e >= 3u && (h >> 4 & 7u) < G - 2u) al_drum_hit(x, 1, 20u + (h >> 9 & 31u), g);   /* (a ghost cloud) */
     }
@@ -1023,6 +1042,10 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
                                                          * HOLD SWELL DRONE SPARSE; a figure's stabs stay stabs) */
                           (AL_V5(g) && (t == SE_BUILD || t == SE_PRE) && !(g->fl & AF_NODRUM) && al_hh(g->seed, 0xC07u, 2u) % 3u ? AV_CUT : 0u));
         x->gl = (uint8_t)(x->mom == MO_GLITCH ? 6u : x->mom == MO_AMB || x->mom == MO_CHOIR ? 0u : g->hat >> 1 & 7u);
+        x->chop = (uint8_t)((g->fl2 & F2_CHOPS) && !(g->fl & AF_NODRUM) && x->gl &&
+                            (al_hh(g->seed, sec * 64u + bar, 0xC4u) & 15u) < x->gl + (bar + 1u == bars ? 6u : 0u));   /* (v1.4.7,
+                                                         * the owner: "cut like a sampler") a bar chopped: the glitch's
+                                                         * share of the bars, more at a section's end */
         if (!(bar & 1u) || x->rsv) al_unit(x, g, sec, bar / 2u);
         x->rsv = 0;
         if (bar == 0u && sec && e >= 4u && (x->lay & AR_KICK)) al_drum_hit(x, 8, 100, g);   /* (a section starts: the crash) */
@@ -1039,12 +1062,20 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
     }
     al_chord(x, g, sec, bar, stp);
     AL_TRACE(x, 30u, x->croot, x->cmask | (uint32_t)x->smask << 16);
+    if (x->chop) {                                      /* (v1.4.7) a chopped bar: what is held cut at the step's end */
+        uint32_t c3 = spb * 3u / 4u;
+        if (x->bass.gate > c3) x->bass.gate = c3;
+        if (x->lead.gate > c3) x->lead.gate = c3;
+        if (x->ch.gate > c3) x->ch.gate = c3;
+    }
     /* the drums */
     if (lay & (AR_KICK | AR_SNARE | AR_HAT | AR_PERC) || x->mom == MO_HARD) al_drums(x, g, lay, e, M);
     /* the bass: the archetype's step (its note over the chord, approaches to the next one) */
     if ((lay & AR_BASS) && pos != 0xFFu && !(kind == AK_DRONE && (stp & 7u))) {
         uint32_t c = x->bp[M][pos] & 15u, f = x->bp[M][pos] >> 4 & 3u, ln = 1, k;
-        int32_t root = al_near(g->blo, 1u << x->croot, 1), n = root;
+        int32_t root = al_near((int32_t)g->blo - ((g->fl2 & F2_CHOPS) && !(g->fl & AF_NODRUM) ? 12 : 0), 1u << x->croot, 1), n = root;   /*
+                                                         * (v1.4.7: the chopped stations' bass an octave down, the
+                                                         * references' sub: ref06's 23 .. 45 Hz) */
         if (stp == 0u && c <= 1u && x->ci != 0xFFu) c = 2u;   /* (the bar's first: the root, at least) */
         if (c > 1u) {
             for (k = pos + 1u; k < 32u && (x->bp[M][k] & 15u) == 1u; k++) ln++;
@@ -1075,7 +1106,7 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
             default: break;
             }
             AL_TRACE(x, 16u, n, x->bp[M][pos]);
-            al_pv_on(&x->bass, n, f == 3u ? 50u : f == 1u ? 120u : 96u, ln * spb * (f == 3u ? 30u : g->bgate) / 100u, f == 2u);
+            al_pv_on(&x->bass, n, f == 3u ? 50u : f == 1u ? 120u : 96u, x->chop ? spb * 3u / 4u : ln * spb * (f == 3u ? 30u : g->bgate) / 100u, f == 2u);
         }
     }
     /* the chords: held, swelled, stabbed, skanked .. on the comp's figure; voiced at each change */
@@ -1094,10 +1125,11 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
                        g->fl2 & F2_MONK ? 3u : t == SE_CHORUS || t == SE_DROP ? 0u : t == SE_BRIDGE ? 2u : 1u, g->fl2 & F2_MONK);
         }
         if (!fig && chg) on = 1;
+        if (AL_PAD(g) && !(x->vf & AV_PAD)) { on = chg; fig = 0; }   /* (v1.4.7) a long far pad: each chord held to the next */
         if (kind == AK_DRONE && !(stp == 0u && !(bar & 1u))) on = 0;
         if (x->vf & AV_PAD) on = stp == 0u && !(bar & 1u);   /* (v1.4.3, 5.7: struck every two bars, held) */
         if (on) AL_TRACE(x, 17u, x->cv[0] | x->cv[1] << 8, x->cv[2] | x->cv[3] << 8);
-        if (on) al_cv_on(x, t == SE_BREAK ? 70u : 96u, (x->vf & AV_PAD ? 32u : fig ? x->cgate : (g->cbars ? g->cbars * 16u : 8u)) * spb);
+        if (on) al_cv_on(x, t == SE_BREAK ? 70u : 96u, x->chop ? spb * 3u / 4u : (x->vf & AV_PAD ? 32u : fig ? x->cgate : (g->cbars ? g->cbars * 16u : 8u)) * spb);
     } else x->ch.gate = 0;
     /* the arp: the voiced chord in its order */
     if ((lay & AR_ARP) && x->an && g->arate && !(stp % g->arate) && x->cv[0]) {
@@ -1156,24 +1188,40 @@ static AL_SZ void al_advance(al_rx_t *x, const al_gen_t *g)
 }
 
 /* ---- the render: the song's voices into o (n samples, Q15 around +-20000), the events at their sample; each voice a
- * run of samples between two events (one call a voice a run: the code small, the loop tight) */
-static __attribute__((noinline)) void al_dr_run(al_dv_t *d, uint32_t k, uint32_t *nz, const uint16_t *K, int32_t *o, uint32_t n, int32_t drv)
+ * run of samples between two events (one call a voice a run: the code small, the loop tight).
+ * (v1.4.7, the owner: "very far from the references; at their level") the drums are the references' own laws (DRUM-W's
+ * CURVE, drumx_voice.c dw_law, as ALIEN's voices): the KICK one sine, its pitch hyperbolic, the kit's end (~45 Hz) + 66.7
+ * times it / (1 + 1200 t), its level (1 - t / L)^0.5 (L: the kit's length), into atan (1.2 x) (gabber, hardcore: driven
+ * x6, tan (sin)'s square): no layer, no click; the HATS six squares (400 270 261.5 185 152 102.5 Hz) and noise / 5,
+ * the reference's band and high-pass, (1 - t / L)^6 (L the kit's, the open hat's twice) */
+static __attribute__((noinline)) void al_dr_run(al_rx_t *x, uint32_t k, const uint16_t *K, int32_t *o, uint32_t n, int32_t drv)
 {
-    uint32_t i;
+    al_dv_t *d = &x->dv[k];
+    uint32_t i, j, a = d->age, s = x->nz;
     int32_t z1 = d->z1, z2 = d->z2, env = d->env, v = d->vel;
-    uint32_t ph = d->ph, inc = d->inc, s = *nz;
+    uint32_t ph = d->ph, inc = d->inc;
     if (!d->on) return;
     for (i = 0; i < n; i++) {
-        int32_t y, e = env >> 8, ns;
+        int32_t y, e, ns;
+        if (d->wt) { d->wt--; continue; }               /* (a ghost, late) */
+        e = env >> 8;
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
         ns = (int32_t)(s >> 17) - 16384;
         switch (k) {
-        case ADV_KICK:                                  /* a sine falling in pitch, a click */
-            ph += inc; inc -= (uint32_t)((int32_t)(inc - (uint32_t)d->env2) >> 8);
-            y = sine_i(ph) + (d->age + i < 40u ? ns >> 2 : 0);
-            if (drv & 255) y = softclip(y * (drv & 255)) * 3 / 4;   /* (gabber: the kick driven into a square) */
-            env -= env >> (K[2] + 1u + (uint32_t)(drv >> 8));   /* (v14i: a port's body, longer) */
-            break;
+        case ADV_KICK: {                                /* (the law: Q15 inside, its level in env) */
+            uint32_t L = (K[2] + (uint32_t)(drv >> 8)) * 700u;
+            if (a >= L) { env = 0; y = 0; break; }
+            if (!(a & 7u)) {
+                uint32_t b0 = (uint32_t)d->env2;
+                inc = b0 + b0 / (256u + 7u * a) * 17067u;
+                env = (int32_t)isqrt32((((L - a) << 15) / L) << 15) << 8;
+            }
+            ph += inc; a++;
+            y = atan_clp((((sine_i(ph) * (env >> 8)) >> 15) * (4915 * (1 + (drv & 255)))) >> 12);
+            if (drv & 255) y = y * 3 >> 2;
+            o[i] += y * v >> 7;
+            continue;
+        }
         case ADV_SNARE:                                 /* a tone and noise, the noise longer */
             ph += inc; z1 += (ns - z1) >> 1;
             y = (osc_tri(ph) * (e > 16000 ? e - 16000 : 0) >> 15) + ((ns - z1) * 3 >> 1);
@@ -1182,15 +1230,22 @@ static __attribute__((noinline)) void al_dr_run(al_dv_t *d, uint32_t k, uint32_t
         case ADV_CLAP: {                                /* noise in a band, three quick hits then the tail */
             int32_t lo = z1 + ((9000 * z2) >> 15), hp = ns - lo - ((12000 * z2) >> 15);
             z2 = clamp(z2 + ((9000 * hp) >> 15), -65535, 65535); z1 = clamp(lo, -65535, 65535);
-            y = (d->age + i < 1300u && ((d->age + i) % 440u) > 330u) ? 0 : z2 * 2;
+            y = (a < 1300u && (a % 440u) > 330u) ? 0 : z2 * 2;
             env -= env >> 10;
             break;
         }
-        case ADV_HAT:                                   /* noise high-passed, metal: three squares (the 808's) */
-            ph += 0x2D78A90u; z1 += (ns - z1) >> 1;
-            y = ((ns - z1) + ((int32_t)((ph >> 31) ^ ((ph * 3u) >> 31) ^ ((ph * 5u + 7u) >> 31)) * 6000 - 3000) / 2) * 3 / 2;
-            env -= env >> (d->env2 ? 12u : K[5] + 4u);
+        case ADV_HAT: {                                 /* METAL */
+            uint32_t L = (uint32_t)K[5] * 2205u << (d->env2 & 1);
+            int32_t nn = ((int32_t)(s >> 18) - 8192) / 5, q;
+            for (j = 0; j < 6u; j++) { x->mph[j] += DW_MHZ[j] * 48696u; nn += (x->mph[j] >> 31) ? 4096 : -4096; }
+            q = nn - x->mh[0] + ((8061 * (x->mh[0] - x->mh[1])) >> 12);
+            x->mh[0] += (7378 * q) >> 14; x->mh[1] += (7378 * (x->mh[0] - x->mh[1])) >> 14;
+            x->mh[2] += (22511 * (nn - x->mh[2])) >> 14;
+            if (a >= L) { env = 0; y = 0; break; }
+            if (!(a & 7u)) { int32_t u = 32768 - (int32_t)((a << 15) / L); u = (u * u) >> 15; env = ((((u * u) >> 15) * u) >> 15) << 8; }
+            y = clamp(nn - x->mh[2] + (x->mh[0] - x->mh[1]) / 5, -32767, 32767);
             break;
+        }
         case ADV_PERC:                                  /* a tom (a falling sine), the rim (a click), the cowbell */
             ph += inc;
             if (d->env2 == 5) { y = sine_i(ph); inc -= inc >> 11; env -= env >> 11; }
@@ -1203,14 +1258,18 @@ static __attribute__((noinline)) void al_dr_run(al_dv_t *d, uint32_t k, uint32_t
             else env -= env >> 13;
             break;
         }
+        a++;
         o[i] += (y * e >> 15) * v >> 7;
     }
-    d->age = (uint16_t)(d->age + n > 60000u ? 60000u : d->age + n);
-    d->z1 = z1; d->z2 = z2; d->env = env; d->ph = ph; d->inc = inc; *nz = s;
-    if (env < 40 << 8) d->on = 0;
+    d->age = (uint16_t)(a > 60000u ? 60000u : a);
+    d->z1 = z1; d->z2 = z2; d->env = env; d->ph = ph; d->inc = inc; x->nz = s;
+    if (env < 40 << 8 && !d->wt) d->on = 0;
 }
 /* the snare: its head (the old tone and noise, the kit's share), its BODY (two modes, 1 : 1.59, the pitch dropping
- * three semitones in ~15 ms) and its WIRES (noise in a 3 .. 8 kHz band, driven by the body ~2 ms late, longer) */
+ * three semitones in ~15 ms) and its WIRES (noise in a 3 .. 8 kHz band, driven by the body ~2 ms late, longer).
+ * (v1.4.7) the head is the references' SNAP (DRUM-W's CURVE, dw_law): white noise less its resonant two-pole low-pass
+ * (a high-pass by subtraction), its level (1-40t)^3/3 + (1-5t)^2 min(15t,1)^1.5, a tone 100 + 200 (1-25t)^2 + 2000
+ * (1-50t)^6 Hz, (1-10t)^2 x 1.7, into atan; 200 ms */
 static __attribute__((noinline)) void al_sn_run(al_rx_t *x, const uint16_t *K, uint32_t kit, int32_t *o, uint32_t n)
 {
     al_dv_t *d = &x->dv[ADV_SNARE];
@@ -1220,13 +1279,37 @@ static __attribute__((noinline)) void al_sn_run(al_rx_t *x, const uint16_t *K, u
     if (!d->on) return;
     for (i = 0; i < n; i++) {
         int32_t e = env >> 8, ns, y, body, wn;
+        if (d->wt) { d->wt--; continue; }               /* (v1.4.7: a ghost, late) */
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
         ns = (int32_t)(s >> 17) - 16384;
-        d->ph += d->inc; z1 += (ns - z1) >> 1;
-        y = ((osc_tri(d->ph) * (e > 16000 ? e - 16000 : 0) >> 15) + ((ns - z1) * 3 >> 1)) * (old ? 128 : S[6]) >> 7;
-        env -= env >> (K[4] + 2u);
-        y = (y * e >> 15) * v >> 7;
-        if (!old) {
+        if (old) {
+            d->ph += d->inc; z1 += (ns - z1) >> 1;
+            y = (osc_tri(d->ph) * (e > 16000 ? e - 16000 : 0) >> 15) + ((ns - z1) * 3 >> 1);
+            env -= env >> (K[4] + 2u);
+            y = (y * e >> 15) * v >> 7;
+        } else {
+            uint32_t sn = d->age;
+            int32_t r = 0, dd, n2 = (int32_t)(s >> 16) - 32768;
+            if (sn < 8820u) {
+                if (!(sn & 7u)) {                       /* the envelopes (Q15), the tone's step */
+                    int32_t q = (int32_t)sn, e1 = 32768 - (q << 15) / 1103, e2 = 32768 - (q << 15) / 8820, u = q >= 2940 ? 32768 : (q << 15) / 2940;
+                    int32_t e6 = 32768 - (q << 15) / 882, eb = 32768 - (q << 15) / 1764, et = 32768 - (q << 15) / 4410;
+                    e1 = e1 < 0 ? 0 : e1; e6 = e6 < 0 ? 0 : e6; eb = eb < 0 ? 0 : eb;
+                    e1 = (((e1 * e1) >> 15) * e1) >> 15; e2 = (e2 * e2) >> 15;
+                    u = (u * (int32_t)isqrt32((uint32_t)u << 15)) >> 15;
+                    x->sn2.sen = e1 / 3 + ((e2 * u) >> 15);
+                    e6 = (e6 * e6) >> 15; e6 = (((e6 * e6) >> 15) * e6) >> 15;
+                    x->sn2.sei = (int32_t)((uint32_t)(100 + ((200 * ((eb * eb) >> 15)) >> 15) + ((2000 * e6) >> 15)) * 97391u);
+                    x->sn2.sc = (((et * et) >> 15) * 55706) >> 15;
+                }
+                dd = n2 - x->sn2.sx + ((4665 * (x->sn2.sx - x->sn2.sy)) >> 12);
+                x->sn2.sx += (7134 * dd) >> 15;
+                x->sn2.sy += (7134 * (x->sn2.sx - x->sn2.sy)) >> 15;
+                d->ph += (uint32_t)x->sn2.sei;
+                r = atan_clp((((n2 - x->sn2.sx) >> 1) * x->sn2.sen >> 13) + ((sine_i(d->ph) * x->sn2.sc) >> 15));
+                d->age = (uint16_t)(sn + 1u);
+            } else env = 0;
+            y = ((r >> 1) * S[6] >> 7) * v >> 7;
             x->sn2.inc -= (x->sn2.inc - base) >> 9;     /* (the pitch drop) */
             x->sn2.ph += x->sn2.inc; x->sn2.ph2 += x->sn2.inc + (x->sn2.inc >> 1) + (x->sn2.inc >> 4) + (x->sn2.inc >> 6);   /* (x 1.59) */
             body = (sine_i(x->sn2.ph) + (sine_i(x->sn2.ph2) * (be >> 8) >> 16)) * (be >> 8) >> 15;
@@ -1248,7 +1331,7 @@ static __attribute__((noinline)) void al_sn_run(al_rx_t *x, const uint16_t *K, u
 }
 /* a pitched voice: its table, its envelope (attack: a full ramp in 2^atk samples; decay to sus), a low-pass */
 static __attribute__((noinline)) void al_pv_run(al_pv_t *v, const int8_t *w, const tsvf_t *f, uint32_t atk, uint32_t dec,
-                                                int32_t sus, int32_t sub, int32_t *o, uint32_t n)
+                                                int32_t sus, int32_t sub, int32_t *o, uint32_t n, uint32_t rel)
 {
     uint32_t i;
     if (!v->stage && v->env <= 0) return;
@@ -1260,7 +1343,7 @@ static __attribute__((noinline)) void al_pv_run(al_pv_t *v, const int8_t *w, con
         if (sub) s = (s * 3 >> 2) + (sine_i(v->ph >> 1) * sub >> 15);
         if (v->stage == 1u) { v->env += (int32_t)((32767u << 8) >> atk); if (v->env >= 32767 << 8) { v->env = 32767 << 8; v->stage = 2; } }
         else if (v->stage == 2u) v->env -= (v->env - (sus << 8)) >> dec;
-        else v->env -= v->env >> 9;
+        else v->env -= v->env >> rel;                   /* (v1.4.7: a chopped bar's ~1 ms) */
         if (v->gate) { if (!--v->gate) v->stage = 3; }
         else if (v->stage == 1u || v->stage == 2u) v->stage = 3;
         if (v->stage == 3u && v->env < 30 << 8) { v->env = 0; v->stage = 0; }
@@ -1273,7 +1356,7 @@ static __attribute__((noinline)) void al_cv_run(al_rx_t *x, const al_gen_t *g, c
                                                 const int32_t *dt, const tsvf_t *f, int32_t *o, uint32_t n)
 {
     al_cv_t *c = &x->ch;
-    uint32_t i, j, slow = g->comp == 0u || g->comp == 1u || g->comp == 8u || mix >= 0, at = slow ? 14u : 8u;
+    uint32_t i, j, slow = g->comp == 0u || g->comp == 1u || g->comp == 8u || mix >= 0 || AL_PAD(g), at = slow ? 14u : 8u;
     if (!c->stage && c->env <= 0) return;
     for (i = 0; i < n; i++) {
         int32_t s = 0;
@@ -1283,7 +1366,7 @@ static __attribute__((noinline)) void al_cv_run(al_rx_t *x, const al_gen_t *g, c
         }
         if (c->stage == 1u) { c->env += (int32_t)((32767u << 8) >> at); if (c->env >= 32767 << 8) { c->env = 32767 << 8; c->stage = 2; } }
         else if (c->stage == 2u) c->env -= (c->env - (20000 << 8)) >> 14;
-        else c->env -= c->env >> (slow ? 13 : 9);
+        else c->env -= c->env >> (x->chop ? 5 : slow ? 13 : 9);
         if (c->gate && !--c->gate) c->stage = 3;
         if (c->stage == 3u && c->env < 30 << 8) { c->env = 0; c->stage = 0; }
         o[i] += tsvf_lp(f, (s >> 2) * (c->env >> 8) >> 15, &c->ic1, &c->ic2) * c->vel >> 7;
@@ -1297,31 +1380,29 @@ static int32_t al_walk(uint32_t seed, uint32_t t, uint32_t sh)
     int32_t u = (int32_t)((f * f * (3072u - 2u * f)) >> 20);   /* (0 .. 1023) */
     return a + ((b - a) * u >> 10);
 }
-/* (v14h, the owner's mix rule: "a long note over the whole mix is sidechained to the kick") a bass still held a quarter
- * beat on: silence at the kick, back over half a beat (a square law: it pumps, the kick alone at its onset); chords
- * still held: a distant pad (a high-pass at ~250 Hz, -6 dB) taken down 12 dB at the kick, back over three quarters of
- * a beat. Each chunk's gains at its ends, ramped */
+/* (v14h, the owner's mix rule: "a long note over the whole mix is sidechained to the kick"; v1.4.7, the owner: "everything
+ * ducks with each kick, a fast curve") the references' sidechain (ref06: k = min(64 A^3, 1), CURVE's CUBE): the bass and
+ * the chords to silence at the kick, back as (t / R)^3 (R a third of a beat, 90 .. 250 ms: ref06's 250 at 87 BPM), the
+ * lead and the arp to half; chords still held a quarter beat on: a distant pad (a high-pass at ~220 Hz, -6 dB). Each
+ * chunk's gains at its ends, ramped */
 static __attribute__((noinline)) int32_t al_kg(uint32_t a, uint32_t R, int32_t floor_)
 {
-    int32_t u = a >= R ? 32768 : (int32_t)((a << 15) / R);   /* (R under 2^17: a beat at 40 BPM) */
-    u = (u * u) >> 15;
+    int32_t u = a >= R ? 32768 : (int32_t)((a << 15) / R);   /* (R under 2^17) */
+    u = (((u * u) >> 15) * u) >> 15;
     return floor_ + (((32768 - floor_) * u) >> 15);
 }
-static __attribute__((noinline)) void al_long(al_rx_t *x, int32_t *B, int32_t *C, uint32_t n)
+static __attribute__((noinline)) void al_long(al_rx_t *x, int32_t *B, int32_t *C, int32_t *L, uint32_t n)
 {
-    uint32_t sp = ((1u << 24) / (x->inc | 1u)) * 4u, i, a = x->kage;   /* (a beat, samples) */
-    if (x->bass.gate > sp / 4u) {
-        int32_t g0 = al_kg(a, sp / 2u, 0), d = (al_kg(a + n, sp / 2u, 0) - g0) / (int32_t)n;
-        for (i = 0; i < n; i++, g0 += d) B[i] = ((B[i] >> 3) * (g0 >> 3)) >> 9;   /* (32 bits: no far call from seg2) */
+    uint32_t sp = ((1u << 24) / (x->inc | 1u)) * 4u, i, a = x->kage, R = (uint32_t)clamp((int32_t)(sp / 3u), 3969, 11025);
+    int32_t g0 = al_kg(a, R, 0), d = (al_kg(a + n, R, 0) - g0) / (int32_t)n, h = x->chp, lc = x->ch.gate > sp / 4u;
+    for (i = 0; i < n; i++, g0 += d) {
+        int32_t c = C[i];
+        B[i] = ((B[i] >> 3) * (g0 >> 3)) >> 9;          /* (32 bits: no far call from seg2) */
+        if (lc) { h += (c - h) >> 5; c = (c - h) >> 1; }   /* (~220 Hz) */
+        C[i] = ((c >> 3) * (g0 >> 3)) >> 9;
+        L[i] = ((L[i] >> 3) * ((g0 >> 4) + 2048)) >> 9;
     }
-    if (x->ch.gate > sp / 4u) {
-        int32_t g0 = al_kg(a, sp * 3u / 4u, 8192), d = (al_kg(a + n, sp * 3u / 4u, 8192) - g0) / (int32_t)n, h = x->chp;
-        for (i = 0; i < n; i++, g0 += d) {
-            h += (C[i] - h) >> 5;                       /* (~220 Hz) */
-            C[i] = (((C[i] - h) >> 3) * (g0 >> 3)) >> 10;
-        }
-        x->chp = h;
-    }
+    x->chp = h;
     x->kage = a + n < 1u << 30 ? a + n : a;
 }
 static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uint32_t kind, int32_t *o, uint32_t n, const int8_t (*w)[64], uint32_t tr)
@@ -1366,7 +1447,7 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
         if (x->frac >= 1u << 24) { x->frac -= 1u << 24; x->fired = 0; x->rq = 0; al_advance(x, g); continue; }
         if (x->fired && x->rq && x->frac >= 1u << 23) {   /* (glitch: the lanes hit again at the half step) */
             uint32_t l;
-            for (l = 0; l < 3u; l++) if (x->rq >> l & 1u) al_drum_hit(x, l, 90, g);
+            for (l = 0; l < 4u; l++) if (x->rq >> l & 1u) al_drum_hit(x, l, l == 3u ? 28u + (x->nz & 31u) : 90u, g);
             x->rq = 0;
             continue;
         }
@@ -1376,17 +1457,14 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
         if (k > n - off) k = n - off;
         for (i = 0; i < ADV_N; i++)
             if (i == ADV_SNARE) al_sn_run(x, K, g->kit, D + off, k);
-            else al_dr_run(&x->dv[i], i, &x->nz, K, D + off, k, ((g->fl2 & F2_GABBER) || x->mom == MO_HARD ? 5 : 0) | (g->fl2 & F2_CHOPS ? (2u + (g->kit % 10u != 8u) + !(g->fl2 & F2_GABBER)) << 8 : 0));
-        al_pv_run(&x->bass, w[0], &fb, 6, 12, 22000, pt ? 30000 : 16000, B + off, k);   /* (v14i: the ports' sub up) */
+            else al_dr_run(x, i, K, D + off, k, ((g->fl2 & F2_GABBER) || x->mom == MO_HARD ? 5 : 0) | (g->fl2 & F2_CHOPS ? (2u + (g->kit % 10u != 8u) + !(g->fl2 & F2_GABBER)) << 8 : 0));
+        al_pv_run(&x->bass, w[0], &fb, 6, 12, 22000, g->fl & AF_NODRUM ? 16000 : 32767, B + off, k, x->chop ? 5u : 9u);   /* (v14i: the ports' sub up;
+                                                         * v1.4.7: every station with drums, the references' sub) */
         al_cv_run(x, g, w[1], w[3], dm, dt, &fc, C + off, k);
-        al_pv_run(&x->lead, w[2], &fl, 7, 13, 26000, 0, L + off, k);
-        al_pv_run(&x->arp, w[3], 0, 4, 10, 6000, 0, L + off, k);
-        if (!(g->fl & AF_NODRUM)) al_long(x, B + off, C + off, k);   /* (v14h) the long-note rule */
-        if (g->fl & AF_PUMP) {                          /* (the kick ducks the bass and the chords) */
-            int32_t kd = x->dv[ADV_KICK].on ? x->dv[ADV_KICK].env >> 9 : 0;
-            x->duck += (kd - x->duck) >> 2;
-            for (i = off; i < off + k; i++) { B[i] = B[i] * (32767 - x->duck) >> 15; C[i] = C[i] * (32767 - x->duck) >> 15; }
-        }
+        al_pv_run(&x->lead, w[2], &fl, 7, 13, 26000, 0, L + off, k, x->chop ? 5u : 9u);
+        al_pv_run(&x->arp, w[3], 0, 4, 10, 6000, 0, L + off, k, x->chop ? 5u : 9u);
+        if (!(g->fl & AF_NODRUM)) al_long(x, B + off, C + off, L + off, k);   /* (v14h) the long-note rule; (v1.4.7) the
+                                                         * references' sidechain, every station with drums */
         x->frac += k * x->inc;
         off += k;
     }
@@ -1401,8 +1479,8 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
         int32_t d = D[i], b = B[i], c = C[i], l = L[i];
         if (AL_MUTE) { if (AL_MUTE & 1u) d = 0; if (AL_MUTE & 2u) b = 0; if (AL_MUTE & 4u) c = 0; if (AL_MUTE & 8u) l = 0; if (AL_MUTE & 16u) S[i] = 0; }
         {
-            int32_t m = pt == 2 ? d + (b << 1) + (c >> 2) + (l >> 2) : pt ? (d * 3 >> 2) + (b << 1) + (c >> 1) + (l * 3 >> 2) :
-                        (d * 3 >> 2) + b + (c * 3 >> 2) + (l * 3 >> 2);   /* (v14i: the ports' balance: the kick and the sub
+            int32_t m = pt == 2 ? d + (b * 5 >> 1) + (c >> 2) + (l >> 2) : pt ? (d * 3 >> 2) + (b << 1) + (c >> 1) + (l * 3 >> 2) :
+                        (d * 3 >> 2) + (b * 3 >> 1) + (c * 3 >> 2) + (l * 3 >> 2);   /* (v1.4.7: the bass up, x 1.25 / 1.5) */   /* (v14i: the ports' balance: the kick and the sub
                                                          * up, the chords and leads down, as the approved stations) */
             if (kind == AK_VOICE) m >>= 2; else if (kind == AK_DRNVOX) m >>= 1;   /* (TALK: the song a bed under the voice) */
             m += pt == 2 ? S[i] >> 1 : S[i];
@@ -1887,6 +1965,8 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
             if (r->choke == 1u) continue;
             r->choke = 0;
             al_rx_start(tr, r, x);
+            if (r->start == 1u && !r->roff && (r->g.layer & AL_LFX) && al_fx_f && bt_hw_seg()) al_fx_f(&r->g, tr, 0);   /* (v1.4.7)
+                                                         * a radio song: the project's FX its */
             if (r->tun) {                               /* (a radio's song already going: its place from the clock) */
                 uint32_t k2, n2 = (mns_clk * 7u + (r->g.seed >> 7)) % 1500u;
                 for (k2 = 0; k2 < n2 && !x->ended; k2++) al_advance(x, &r->g);
@@ -2075,9 +2155,19 @@ static void al_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         for (i = 0; i < n; i++) { T[i] = tq >> 16; tq += tinc; }
         en.u[FU_NOTE] = (uint32_t)clamp(x->texn + al_tp, 0, 127); en.u[FU_VEL] = 100;
         lofi_run(lofi_slot(tr), &en, &lofi_work[MC_CPU() & 1u], n, Y);
-        for (i = 0; i < n; i++) {
-            y += ((int32_t)((Y[i] & 255u) * 256u) - 32640 - y) >> 2;
-            S[i] += (x->tex == 2u ? (y * (x->lead.env >> 9) >> 15) * 2 : y) * lv >> 7;
+        tq = (uint32_t)v->s[2];
+        for (i = 0; i < n; i++, tq += tinc) {           /* (v1.4.7, the owner: "better formula sampling") each new t's
+                                                         * byte a target, read between the last two (a first-order hold:
+                                                         * the held steps' images at the t rate's multiples 12 dB / octave
+                                                         * lower than the zero-order hold's), a lighter smoothing (~5 kHz,
+                                                         * was ~2 kHz: the formula's brightness kept) */
+            int32_t c;
+            if (T[i] != (uint32_t)v->s[0]) { v->s[0] = (int32_t)T[i]; v->s[1] = v->s[3]; v->s[3] = (int32_t)((Y[i] & 255u) * 256u) - 32640; }
+            c = v->s[1] + (((v->s[3] - v->s[1]) * (int32_t)((tq & 0xFFFFu) >> 2)) >> 14);
+            y += (c - y) >> 1;
+            v->s[5] += ((x->chop && (x->stp & 1u) ? 0 : 32767) - v->s[5]) >> 5;   /* (v1.4.7: a chopped bar's formula on the
+                                                         * eighths, gated as a sample's chop, ~1 ms) */
+            S[i] += (((x->tex == 2u ? (y * (x->lead.env >> 9) >> 15) * 2 : y) * lv >> 7) * (v->s[5] >> 3)) >> 12;
         }
         v->s[2] = (int32_t)tq; v->s[4] = y;
     }
