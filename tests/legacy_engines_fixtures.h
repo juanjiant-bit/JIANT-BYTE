@@ -124,7 +124,9 @@ static const uint8_t LEG_FUNC_FIXTURE[3840] = {
     44,34,6,68,0,54,46,28,0,0,4,0,0,0,0,0,79,76,68,32,69,78,71,73,78,69,83,0,17,200,24,47,
 };
 #define LEG_NCASES (3u * 20u + 3u)                 /* (NENGINES 20) x PROJECT USER ENGINE, then FUNC PROGRAM FIXTURE */
-/* v1.4.3 (1d3e2704)'s results of tests/legacy_engines_test.c (LEGACY_PRINT=1 there) */
+/* v1.4.3 (1d3e2704)'s results of tests/legacy_engines_test.c (LEGACY_PRINT=1 there); (v1.4.6) but for engine 17's ENGINE
+ * case: HIVE asked for is the new HIVE, the body (hive2), its own defaults (0x351D6B36 in v1.4.3); its PROJECT and USER
+ * cases unchanged (hv_convert runs on the device, after bt_hw_seg) */
 static const uint32_t LEG_GOLD[LEG_NCASES] = {
     0x8B2638F6u, 0xD20D50F3u, 0x80055EC6u, 0x05488638u, 0x80055EC6u, 0x80055EC6u,
     0x9D1EC43Eu, 0xD20D50F3u, 0x80055EC6u, 0xE1219DE7u, 0x837F710Eu, 0xFBB66DC4u,
@@ -134,7 +136,7 @@ static const uint32_t LEG_GOLD[LEG_NCASES] = {
     0xCD4A4250u, 0xE18D43B4u, 0xED26DFA1u, 0xCCF9BDE0u, 0xD20D50F3u, 0x80055EC6u,
     0x2167788Du, 0x837F710Eu, 0xFBB66DC4u, 0x9ADA7252u, 0xD20D50F3u, 0x80055EC6u,
     0x26DA8D3Du, 0x837F710Eu, 0xFBB66DC4u, 0x87736550u, 0x1224A385u, 0xBF876C5Eu,
-    0x288AD3E9u, 0x80055EC6u, 0x80055EC6u, 0xDFDAC96Au, 0x14EFB27Fu, 0x351D6B36u,
+    0x288AD3E9u, 0x80055EC6u, 0x80055EC6u, 0xDFDAC96Au, 0x14EFB27Fu, 0x7204990Bu,
     0x3D132CBDu, 0x149264BCu, 0x40AE4AC7u, 0x0F0FEDACu, 0x149264BCu, 0x40AE4AC7u,
     0x0F0FEDACu, 0x7045BA13u, 0xC50BE2D4u,
 };
