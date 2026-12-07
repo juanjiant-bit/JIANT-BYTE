@@ -94,12 +94,14 @@ static void draw_battery(int32_t bx)
 #define CARD_XY 2                                       /* (0.8.5) a lens card's label (AF_X): its line, capitals rows 3..11 */
 #define CARD_BG T_BG                                    /* (V10.7.23, the owner) a card: no fill, on the background, its shape a
                                                          * line in its value's colour (card_line) */
-/* (V10.7.23) a card's shape outlined lw px in c, its inside BG (r: its corners, 0 square). A knob's card: 1 px in its
- * value's colour, so the line changes with it (the card's cache key holds that colour); 2 px the knob just turned */
+/* (V10.7.23) a card's shape outlined lw px in c, its inside BG. (v1.4.3, look F) a census box: square, 1 px (lw 2: the
+ * knob just turned, a second inside it); r is the old corners' and unused */
 static void card_line(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, int32_t lw)
 {
-    cv_rrect(x, y, w, h, r, c, T_BG);
-    cv_rrect(x + lw, y + lw, w - 2 * lw, h - 2 * lw, r > lw ? r - lw : r > 0, T_BG, c);
+    (void)r;
+    frame_draw(FR_BOX, x, y, w, h, c, FRF_HOT | FRF_FILL);
+    if (lw > 1)
+        cv_frame(x + 1, y + 1, w - 2, h - 2, c);
 }
 static const uint8_t ROLL_EASE[17] = {0, 45, 84, 118, 147, 172, 193, 210, 223, 234, 242, 247, 251, 253, 254, 255, 255};
 
@@ -336,7 +338,8 @@ static void draw_head(void)
         if (ui.roll[ROLL_BPM].from[0]) {               /* rolling: the BPM's strip only (the rule under it again) */
             cv_begin((uint32_t)(g.sx1 - g.sx0), H_HEAD, T_BG);
             roll_text(ROLL_BPM, g.bx - g.sx0, HEAD_BMY, b, ui.bpm_t ? T_ACCENT : T_THEME, &AF_M);
-            cv_rect(0, HEAD_RULE_Y, g.sx1 - g.sx0, 1, T_LINE);
+            cv_rect(0, HEAD_RULE_Y, g.sx1 - g.sx0, 1, T_LINE);   /* (look F: its box's top and foot) */
+            cv_rect(0, 0, g.sx1 - g.sx0, 1, T_LINE);
             cv_blit((uint32_t)g.sx0, Y_HEAD);
         }
         return;
@@ -345,9 +348,9 @@ static void draw_head(void)
     cv_begin(240, H_HEAD, T_BG);
     if (!ui.menu) {                                     /* (0.8.9) the track's box, as the 0.6 had it */
         char n[2] = {(char)('1' + song.sel % NTRK), 0};
-        cv_rrect(HEAD_TK_X, HEAD_MID - 6, 13, 13, 3, TRK_COL[song.sel % NTRK], T_BG);   /* (BYTE: the track's colour) */
+        cv_rect(HEAD_TK_X, HEAD_MID - 6, 13, 13, TRK_COL[song.sel % NTRK]);   /* (BYTE: the track's colour; look F square) */
         GFX_HOOK_ALIGN(HEAD_TK_X, HEAD_MID - 6, HEAD_TK_X + 13, HEAD_MID + 7, AL_HV, "header track number in its box");
-        cv_text_in(HEAD_TK_X, HEAD_XY, 13, &AF_X, n, 0x0000, TRK_COL[song.sel % NTRK]);
+        cv_text_in(HEAD_TK_X, HEAD_XY, 13, &AF_X, n, TRK_INK(song.sel), TRK_COL[song.sel % NTRK]);
     }
     head_transport();
     if (!ui.roll[ROLL_BPM].from[0])
@@ -375,7 +378,7 @@ static void draw_head(void)
         GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
         if (head_trk) {                                /* (BYTE, the owner) the track's bar: its colour, the words black (5, 6: white) */
             uint16_t ink = TRK_INK(song.sel);
-            cv_rrect(l - 4, HEAD_MID - 8, r - l + 8, 17, 4, tc, T_BG);
+            cv_rect(l - 4, HEAD_MID - 8, r - l + 8, 17, tc);
             cv_free_text(x, HEAD_XY, &AF_X, ttl, ink, tc, r - x);
         } else
             cv_free_text(x, HEAD_XY, &AF_X, ttl, tc, T_BG, r - x);   /* (0.8.5: AF_X, the mock-up's small mono) */
@@ -389,7 +392,13 @@ static void draw_head(void)
         draw_battery(HEAD_BAT_X);
         draw_load(HEAD_LOAD_X);
     }
-    cv_rect(0, HEAD_RULE_Y, 240, 1, T_LINE);            /* the rule */
+    {   /* (v1.4.3, look F) the header a row of boxes: the track, the tempo, the title, the power; their feet the rule */
+        int32_t bx = lx + 3 < 70 ? lx + 3 : 70;
+        cv_frame(0, 0, 20, H_HEAD - 1, T_LINE);
+        cv_frame(20, 0, bx - 20, H_HEAD - 1, T_LINE);
+        cv_frame(bx, 0, 198 - bx, H_HEAD - 1, T_LINE);
+        cv_frame(198, 0, 42, H_HEAD - 1, T_LINE);
+    }
     GFX_HOOK_RULE(0, HEAD_RULE_Y, 240, 1);
     cv_blit(0, Y_HEAD);
 }
@@ -439,141 +448,98 @@ static void card_mot_of(const int16_t *vp)
  * high, the gauge in it and the value lifted a fifth toward the text (so the cold end reads); a bipolar parameter (its
  * range across 0) by its distance from the centre, cold in the middle */
 static uint8_t card_bip;                                /* the card being drawn: a bipolar parameter (ratio_of) */
-/* (JIANT BYTE) a gauge: w px across, the first fx lit; FELUCCA_PIXEL draws it as segments (2 px on, 1 off), the
- * unlit ones in track: the demoscene's VU; else the rounded bar as before */
-static void gauge_bar(int32_t x, int32_t y, int32_t w, int32_t h, int32_t fx, uint16_t lit, uint16_t track, uint16_t bg)
-{
-#if FELUCCA_PIXEL
-    int32_t i;
-    (void)bg;
-    for (i = 0; i + 2 <= w; i += 3)
-        cv_rect(x + i, y, 2, h, i < fx || (!i && fx > 0) ? lit : track);
-#else
-    cv_rrect(x, y, w, h, 1, track, bg);
-    cv_rrect(x, y, fx < 3 ? 3 : fx, h, 1, lit, track);
-#endif
-}
 static uint16_t gauge_col(int32_t ratio)
 {
     return heat_on(ratio) ? card_heat(ratio, card_bip) : T_THEME;
 }
-static uint16_t value_col(uint16_t vc, int32_t ratio)
-{
-    if (vc != T_THEME)
-        return vc;
-    return heat_on(ratio) ? ux_mix(gauge_col(ratio), T_TEXT, 20) : T_TEXT;
-}
 static uint8_t card_free_next;                          /* (0.8.5) the next draw_column's value is a name: free text */
 static uint8_t card_arm_next;                           /* (0.8.5) the next draw_column is an action armed (OCT+ does it):
                                                          * the card TINT, its label THEME, as the mock-up's */
-static void draw_column_tall(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc, int32_t ratio,
-                             uint32_t icon, int hot, int mot, int32_t kid)
+/* (v1.4.3, look F) MENU > LARGE: not four tall cards but one band 234 px wide, "equally beautiful but simpler and
+ * everything big": the knob in focus (the one last turned, else K1) a big box, its label in M, its value in the biggest
+ * face it fits (L, V, M, S), its unit, a big census gauge; the other three beside it, a treemap of rows each as tall as its
+ * value's share. The cards drawn store what they show (draw_column, lgc); the band is drawn once a frame after them
+ * (lg_flush), only when one changed. On the list pages (a 38 px band) the rows are a line each. */
+static struct { char l[12], v[16], u[8]; int16_t r; uint16_t vc; int8_t kid; } lgc[4] __attribute__((aligned(4)));
+static uint8_t lg_focus, lg_dirty;
+static uint32_t large_band(uint32_t kind)               /* 1: the cards drawn as the band */
 {
-    uint16_t lc = hot ? T_ACCENT : mot ? T_THEME : T_TEXT;
-    const aafont_t *lf = &AF_M, *vf = &AF_L;
-    int32_t ly = LG_LY, vy, lw = 0, mw;
-    char k[3] = {'K', (char)('1' + c), 0};
-    uint32_t ic = mot ? ICON_X_MOTION : icon, isz = 16u;
-    cv_begin(COL_W, LG_CARD_H, T_BG);
-    card_line(0, 0, COL_W, LG_CARD_H, 4, label[0] || val[0] ? vc : T_LINE, 1 + (hot && vc != T_DIM));   /* (V10.7.23:
-                                                         * no box, its line) */
-    {   /* the knob: "K1" .. "K4" on a pill */
-        uint16_t fill = hot ? T_ACCENT : label[0] || val[0] ? T_KEY : T_DIM;
-        mw = ink_w(&AF_M, k) + 10;
-        cv_rrect(5, LG_MY, mw, LG_MH, 5, fill, T_BG);
-        GFX_HOOK_ALIGN(5, LG_MY, 5 + mw, LG_MY + LG_MH, AL_HV, "large card knob pill");
-        cv_text_in(5, LG_MY + CAP_IN(M, LG_MH), mw, &AF_M, k, T_INK, fill);
-    }
-    if (!label[0] && !val[0]) {                         /* a knob that does nothing on this page */
-        cv_blit((uint32_t)CARD_X(c), card_y());
+    return kind == LK_TALL || (kind == LK_LABEL && lz_on() && !ui.layer && !ui.menu && !name_on());
+}
+static const aafont_t *lg_face(const char *v, int32_t room)   /* the biggest face that has v and fits it in room */
+{
+    if (large_face_has(v) && ink_w(&AF_L, v) <= room) return &AF_L;
+    if (face_has(&AF_V, v) && ink_w(&AF_V, v) <= room) return &AF_V;
+    return ink_w(&AF_M, v) <= room ? &AF_M : &AF_S;
+}
+static int32_t lg_cap_y(const aafont_t *f)              /* a face's capitals' first row in its line */
+{
+    return f == &AF_L ? AF_L_CAP_Y : f == &AF_V ? AF_V_CAP_Y : f == &AF_M ? AF_M_CAP_Y : AF_S_CAP_Y;
+}
+static void lg_flush(void)
+{
+    int32_t H = (int32_t)card_h(), W = 234, tall = H > 60, BW = tall ? 148 : 118, k, n = 0;
+    uint32_t f = lg_focus & 3u;
+    int16_t ry[4];
+    uint8_t wt[3];
+    if (!lg_dirty)
         return;
-    }
-    (void)ic; (void)isz;
-    if (mot && label[0]) {                              /* (0.8.5: no icons) MOTION: a dot on the pill's line */
-        GFX_HOOK_ALIGN(0, LG_MY, 0, LG_MY + LG_MH, AL_V, "large card icon on its pill's line");
-        cv_rrect(COL_W - 5 - 12, LG_MY + HALF_UP(LG_MH - 8), 8, 8, -4, hot ? T_ACCENT : T_THEME, T_BG);
-    }
-    if (label[0]) {
-        if ((lw = ink_w(lf, label)) > COL_W - 6) {      /* M too wide: S, on the same capitals' middle */
-            lf = &AF_S;
-            ly = LG_LY + AF_M_CAP_Y + HALF_UP(AF_M_CAP_H - AF_S_CAP_H) - AF_S_CAP_Y;
-            lw = ink_w(lf, label);
+    lg_dirty = 0;
+    for (k = 0; k < 4; k++)                             /* (F: a row as tall as its value's share) */
+        if ((uint32_t)k != f)
+            wt[n++] = (uint8_t)(2 + clamp(lgc[k].r, 0, 1000) / 125);
+    treemap_split(wt, 3, 0, H, tall ? 18 : 10, 2, ry);
+    CV_BANDS((uint32_t)W, (uint32_t)H, T_BG) {
+        const aafont_t *vf;
+        int32_t vy, vx, fh = (int32_t)(ui.hot_t && ui.hot_col == f), uw;
+        char kk[3] = {'K', (char)('1' + f), 0};
+        uint16_t vcol = lgc[f].vc == T_DIM ? T_DIM : fh ? T_ACCENT : lgc[f].vc;
+        /* the knob in focus */
+        frame_draw(FR_BOX, 0, 0, BW, H, T_TEXT, (uint32_t)fh);
+        cv_text(tall ? 8 : 5, tall ? 7 : 4, tall ? &AF_M : &AF_F, lgc[f].l, fh ? T_ACCENT : T_MID);
+        cv_text_r(BW - 6, tall ? 8 : 4, &AF_F, kk, T_DIM, T_BG);
+        vy = tall ? 34 : 15;
+        if (lgc[f].kid >= 0)
+            cv_keycap(tall ? 8 : 5, vy, (uint32_t)lgc[f].kid, vcol == T_ACCENT || vcol == T_DIM ? vcol : T_KEY, T_INK, T_BG);
+        else if (lgc[f].v[0]) {
+            uw = lgc[f].u[0] ? text_w(&AF_S, lgc[f].u) + 3 : 0;
+            vf = tall ? lg_face(lgc[f].v, BW - 16 - uw) : ink_w(&AF_M, lgc[f].v) <= BW - 10 - uw ? &AF_M : &AF_S;
+            LARGE_HOOK(lgc[f].v, vf == &AF_L ? 0 : !large_face_has(lgc[f].v) ? 1 : vf == &AF_S ? 3 : 2);
+            vx = cv_text(tall ? 8 : 5, vy - lg_cap_y(vf), vf, lgc[f].v, vcol);
+            if (uw)
+                cv_text(vx + 3, vy + (vf == &AF_L ? AF_L_CAP_H : vf == &AF_V ? AF_V_CAP_H : AF_M_CAP_H) - AF_S_CAP_H - AF_S_CAP_Y,
+                        &AF_S, lgc[f].u, T_TEXT);
         }
-        GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H, "large card label centred");
-        cv_text_in(0, ly, COL_W, lf, label, lc, T_BG);
-    }
-    if (kid >= 0) {                                     /* "[OCT+]": the keycap, centred */
-        GFX_HOOK_ALIGN(0, LG_VB, COL_W, LG_VB + AF_L_CAP_H, AL_HV, "large card keycap centred");
-        cv_keycap(HALF_UP(COL_W - kc_w((uint32_t)kid)), LG_VB + HALF_UP(AF_L_CAP_H - KC_H), (uint32_t)kid,
-                  vc == T_ACCENT || vc == T_DIM ? vc : T_KEY, T_INK, T_BG);
-    } else if (val[0]) {
-        int why = !large_face_has(val) ? 1 : ink_w(vf, val) > COL_W - 6 ? 2 : 0;
-        if (why)                                        /* (a number L cannot hold: V, the same 14 px capitals, narrower) */
-            vf = face_has(&AF_V, val) && ink_w(&AF_V, val) <= COL_W - 6 ? &AF_V : &AF_M;
-        if (vf == &AF_M && ink_w(vf, val) > COL_W - 6)
-            vf = &AF_S, why = 3;
-        LARGE_HOOK(val, why);
-        vy = vf == &AF_L ? LG_VB - AF_L_CAP_Y : vf == &AF_V ? LG_VB + HALF_UP(AF_L_CAP_H - AF_V_CAP_H) - AF_V_CAP_Y :
-             vf == &AF_M ? LG_VB + HALF_UP(AF_L_CAP_H - AF_M_CAP_H) - AF_M_CAP_Y
-                                                          : LG_VB + HALF_UP(AF_L_CAP_H - AF_S_CAP_H) - AF_S_CAP_Y;
-        if (vf == &AF_S && ink_w(vf, val) > COL_W - 2) {   /* (a value always fits: the lint reports one cut) */
-            cv_text_fit(2, vy, vf, val, vc, T_BG, COL_W - 4);
-        } else {
-            GFX_HOOK_ALIGN(0, LG_VB, COL_W, LG_VB + AF_L_CAP_H, AL_HV, "large card value centred");
-            cv_text_in(0, vy, COL_W, vf, val, vc, T_BG);
+        gauge_draw(tall ? 8 : 5, tall ? H - 22 : H - 7, BW - (tall ? 16 : 10), tall ? 12 : 5, lgc[f].r, fh ? GA_HOT : 0u,
+                   7u * f + 3u, fh && !ANIM_OFF() ? (int32_t)ui.frame : 0);
+        /* the other three, beside it */
+        n = 0;
+        for (k = 0; k < 4; k++) {
+            int32_t x0 = BW + 4, w = W - x0, y0, h;
+            char row[24];
+            uint16_t rc = lgc[k].vc == T_DIM ? T_DIM : T_TEXT;
+            if ((uint32_t)k == f)
+                continue;
+            y0 = ry[n]; h = ry[n + 1] - 2 - y0; n++;
+            row[0] = 'K'; row[1] = (char)('1' + k); row[2] = ' '; row[3] = 0;
+            str_cat(row, lgc[k].l, sizeof row - 3);
+            if (tall) {
+                frame_draw(FR_BOX, x0, y0, w, h, T_TEXT, 0);
+                cv_text(x0 + 4, y0 + 3, &AF_F, row, T_MID);
+                if (lgc[k].kid >= 0)
+                    cv_keycap(x0 + 4, y0 + 12, (uint32_t)lgc[k].kid, T_KEY, T_INK, T_BG);
+                else
+                    cv_text_fit(x0 + 4, y0 + 13 - AF_M_CAP_Y, ink_w(&AF_M, lgc[k].v) <= w - 8 ? &AF_M : &AF_S, lgc[k].v, rc,
+                                T_BG, w - 8);
+                if (h > 32)
+                    gauge_draw(x0 + 4, y0 + h - 8, w - 8, 5, lgc[k].r, 0u, 11u * (uint32_t)k, 0);
+            } else {
+                cv_text(x0 + 1, y0 + 2, &AF_F, row, T_MID);
+                cv_text_r(W - 1, y0 + 2, &AF_F, lgc[k].kid >= 0 ? KC[lgc[k].kid].label : lgc[k].v, rc, T_BG);
+            }
         }
+        cv_blit(3, card_y());
     }
-    if (unit[0]) {
-        GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H, "large card unit centred");
-        cv_text_in(0, LG_UY, COL_W, &AF_S, unit, T_TEXT, T_BG);
-    }
-    if (ratio >= 0) {
-        int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
-        gauge_bar(5, LG_GY, gw, 3, fx, hot ? T_ACCENT : vc == T_DIM ? T_DIM : gauge_col(ratio), T_LINE, T_BG);
-    }
-    cv_blit((uint32_t)CARD_X(c), card_y());
-}
-
-/* one card = one knob: [icon] LABEL / value unit / gauge, the card's shape a line in the value's colour (V10.7.23: no box;
- * 2 px the knob just turned), redrawn only when it changed (the value's colour is in its cache key).
- * The value is M, or S when M is too wide (engine names, long ENUMs); the unit S after it. The gauge is
- * a 3 px rounded bar: BG track, THEME fill. The knob just turned (hot): icon, label, value and gauge in
- * the accent. ratio: 0..1000 for the gauge, -1 = no gauge. icon: ICON_* (icons.c), ICON_AUTO = by label;
- * a label too long to share the card with its icon goes without it. A parameter MOTION drives (card_mot_next):
- * the motion icon in place of its own, in the theme colour; a long label moves it left, up to the card's edge;
- * a label with no room for it at all (or FELUCCA_ICONS=0): the label in the theme colour.
- * vc: the value's colour (T_THEME, T_DIM inactive, T_ACCENT the knob just turned) */
-/* (0.8.5) a held layer's cards as drawn (ui_layer.c: its KNOBS level draws them as gauges) */
-/* (0.8.9, the skins' mock-up: the 0.6 cards' marks) a 7 x 7 mark before a card's label, by the label (a row a byte, bit 6
- * the left column); none for the others (or a label too long to sit after one) */
-static const uint8_t CARD_ICO[14][7] = {
-    {0x70, 0x08, 0x04, 0x04, 0x02, 0x02, 0x01}, {0x08, 0x14, 0x14, 0x62, 0x02, 0x01, 0x01},   /* cut res */
-    {0x08, 0x14, 0x23, 0x20, 0x40, 0x40, 0x40}, {0x70, 0x08, 0x04, 0x04, 0x02, 0x01, 0x01},   /* atk rel */
-    {0x04, 0x0C, 0x14, 0x24, 0x44, 0x04, 0x04}, {0x41, 0x22, 0x14, 0x08, 0x14, 0x22, 0x41},   /* wave detune */
-    {0x22, 0x22, 0x72, 0x27, 0x22, 0x22, 0x22}, {0x20, 0x2A, 0x6B, 0x7F, 0x5D, 0x09, 0x08},   /* mix noise */
-    {0x7F, 0x41, 0x5D, 0x5D, 0x41, 0x7F, 0x00}, {0x0C, 0x0A, 0x09, 0x08, 0x38, 0x78, 0x30},   /* step note */
-    {0x7F, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08}, {0x08, 0x1C, 0x3E, 0x08, 0x08, 0x08, 0x08},   /* type accent */
-    {0x77, 0x41, 0x41, 0x00, 0x41, 0x41, 0x77}, {0x08, 0x08, 0x08, 0x49, 0x2A, 0x1C, 0x08}};  /* size depth */
-static const struct { char l[7]; uint8_t i; } CARD_ICO_OF[] = {
-    {"CUT", 0}, {"FREQ", 0}, {"RES", 1}, {"PEAK", 1}, {"Q", 1}, {"ATK", 2}, {"REL", 3}, {"DEC", 3}, {"DECAY", 3},
-    {"WAVE", 4}, {"WAVE2", 4}, {"SHAPE", 4}, {"DETUNE", 5}, {"MIX", 6}, {"LEVEL", 6}, {"NOISE", 7}, {"CRUSH", 7},
-    {"STEP", 8}, {"LEN", 8}, {"NOTE", 9}, {"PITCH", 9}, {"TUNE", 9}, {"ROOT", 9}, {"TYPE", 10}, {"MODE", 10},
-    {"TIME", 10}, {"ACCENT", 11}, {"FLAG", 11}, {"SIZE", 12}, {"DEPTH", 13}, {"AMT", 13}};
-static int32_t card_ico(const char *label)            /* its mark, -1 none */
-{
-    uint32_t k;
-    for (k = 0; k < NELEM(CARD_ICO_OF); k++)
-        if (str_eq(CARD_ICO_OF[k].l, label))
-            return CARD_ICO_OF[k].i;
-    return -1;
-}
-static void card_ico_draw(int32_t x, int32_t y, uint32_t i, uint16_t c)
-{
-    uint32_t r, b;
-    for (r = 0; r < 7u; r++)
-        for (b = 0; b < 7u; b++)
-            if ((CARD_ICO[i][r] >> (6u - b)) & 1u)
-                cv_pset(x + (int32_t)b, y + (int32_t)r, c);
 }
 static struct { int16_t r; uint8_t b; char l[12], v[16]; } ly_card[4];   /* (b: bipolar) */
 /* (0.9.1) GLO > MIXER KNOB 4, the DJ FILTER (fx.c djf_block): its value as "OFF", or the cutoff ("800", "1.2k", "12k")
@@ -632,36 +598,24 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     }
     char key[56];
     int hot = c == ui.hot_col && ui.hot_t, named = fmt_named, mot = card_mot_next && label[0], strip, snap;
-    int arm = card_arm_next, free = card_free_next;
+    int arm = card_arm_next, free = card_free_next, lz = (int)lz_on();
     int32_t curve = card_curve_next ? card_curve_next - 256 : DJF_NOCURVE;
     card_curve_next = 0;
-    uint32_t kind = large_kind();                       /* MENU > LARGE: tall (draw_column_tall), or the label in M */
+    uint32_t kind = large_kind(), band = large_band(kind);   /* MENU > LARGE: the band (lg_flush), or the label in M */
     uint8_t sig;
-    uint16_t lc = hot ? T_ACCENT : arm || mot ? T_THEME : T_TEXT, cb = T_BG, gk = 0, oc;
-    int32_t x, lx = 5, uw, room = COL_W - 8, ch = (int32_t)card_h(), ry = ROLL_Y, lw;
+    uint16_t lc = hot ? T_ACCENT : arm || mot ? T_THEME : T_MID, cb = T_BG, oc;
+    int32_t x, room = COL_W - 8, ch = (int32_t)card_h(), ry = ROLL_Y, lw, ph;
     const aafont_t *vf = &AF_M;
     uint32_t n, kn;
     int32_t kid = kc_tag(val, &kn);
-    /* (0.8.9, the 0.6 colours) a lens card's value and gauge in its knob's colour. (0.9.5) JIANT: the knob's colour its
-     * value's heat (knob_col), the value lifted a fifth toward the text, as the 0.6's. (V10.7.23) Its label MID: the value
-     * and the card's line stand out */
-    if (lz_on() && kind != LK_TALL) {
-        if (kid < 0 && (vc == T_THEME || vc == T_ACCENT)) {
-            gk = knob_col(c, ratio, card_bip);          /* (the gauge's) */
-            vc = heat_on(ratio) ? ux_mix(gk, T_TEXT, 20) : gk;
-        }
-        lc = arm || mot ? T_THEME : T_TEXT;
-    }
-    if (!gk)
-        vc = value_col(vc, ratio);
-    /* (BYTE, the owner's MATRIZ) a lens card: no box; its label a tag (blue; the knob just turned its track's colour),
-     * the value white, under it a matrix of 20 cells lit to the value in the thermal palette */
-    int mx = lz_on() && kind != LK_TALL && kid < 0;
-    if (mx && vc != T_DIM)
-        vc = T_TEXT;
-    oc = label[0] || val[0] ? vc : T_LINE;              /* (V10.7.23, the owner) no box: the card's line in its value's
-                                                         * colour (none: LINE), */
-    lw = 1 + (hot && vc != T_DIM);                      /* 2 px the knob just turned (it was framed) */
+    /* (v1.4.3, look F) a census box: its label small (the pixel mono on a lens page) at the top left, MID; its knob "K1" in
+     * the corner; the value TEXT (the knob just turned ACCENT, a state DIM); under it the census gauge: heat noise at the
+     * value's level, Silbermann's bands while the knob turns (they slide with the frames, still with MENU > ANIM OFF) */
+    if (vc == T_THEME || (vc == T_ACCENT && !hot && kid < 0))
+        vc = hot ? T_ACCENT : T_TEXT;
+    oc = hot && vc != T_DIM ? T_TEXT : T_LINE;          /* the box: the knob just turned TEXT, 2 px */
+    lw = 1 + (hot && vc != T_DIM);
+    ph = hot && !ANIM_OFF() ? (int32_t)(ui.frame & 63u) : 0;
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */
     card_mot_next = 0;                                  /* (the same: MOTION, this card only) */
     card_arm_next = card_free_next = 0;
@@ -681,38 +635,36 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     key[n + 2] = (char)('A' + ((vc >> 8) & 15u));
     key[n + 3] = (char)('A' + (vc >> 12));
     key[n + 4] = (char)(' ' + (ratio < 0 ? 0 : 1 + clamp(ratio, 0, 1000) * (COL_W - 10) / 1000));   /* (the gauge's px) */
-    key[n + 5] = (char)('!' + arm + 2 * (int)lz_on());
+    key[n + 5] = (char)('!' + arm + 2 * lz);
     key[n + 6] = (char)('0' + hot + 2 * mot + 4 * (int)kind);
-    {   /* (0.6.10) the gauge's colour too */
-        uint16_t gc = ratio < 0 ? 0u : gk ? gk : gauge_col(ratio);
-        key[n + 7] = (char)('A' + (gc & 15u));
-        key[n + 8] = (char)('A' + ((gc >> 4) & 15u));
-        key[n + 9] = (char)('A' + ((gc >> 8) & 15u));
-        key[n + 10] = (char)('A' + (gc >> 12));
-    }
+    key[n + 7] = (char)('A' + (ph & 15));               /* (the bands' slide while it turns) */
+    key[n + 8] = (char)('A' + (ph >> 4));
+    key[n + 9] = 'A';
+    key[n + 10] = 'A';
     key[n + 11] = 'A';
     key[n + 12] = (char)(curve == DJF_NOCURVE ? '#' : 0x80 | ((curve + 64) & 127));   /* (0.9.1) the DJ FILTER's curve */
     key[n + 13] = 0;
-    uw = unit[0] ? text_w(&AF_S, unit) + 3 : 0;
-    if (face_has(&AF_V, val) && val[0] && text_w(&AF_V, val) + uw <= room)   /* a number: in V (capitals 14 px) where it and
-                                                         * its unit fit the card; else M (11), else S (9) */
-        vf = &AF_V;
-    else if (text_w(vf, val) + uw > room)
-        vf = &AF_S;
-    sig = (uint8_t)str_hash(str_hash(song.sel + TSEL->eng_req * 4u + ux.gen * 64u + lz_on() * 16u, label), unit);
+    {
+        int32_t uw = unit[0] ? text_w(&AF_S, unit) + 3 : 0;
+        if (face_has(&AF_V, val) && val[0] && text_w(&AF_V, val) + uw <= room)   /* a number: in V (capitals 14 px) where it
+                                                         * and its unit fit the card; else M (11), else S (9) */
+            vf = &AF_V;
+        else if (text_w(vf, val) + uw > room)
+            vf = &AF_S;
+        room -= uw;
+    }
+    sig = (uint8_t)str_hash(str_hash(song.sel + TSEL->eng_req * 4u + ux.gen * 64u + (uint32_t)lz * 16u, label), unit);
     snap = ui.force || sig != ui.roll[c].sig;           /* what the value is of: label, unit, track, engine, palette */
-    if (kind == LK_TALL)
-        ui.roll[c].from[0] = 0;                         /* (a tall card: no rolling digits) */
+    if (band)
+        ui.roll[c].from[0] = 0;                         /* (the band: no rolling digits) */
     strip = !snap && str_eq(key, ui.col[c]);
     if (strip && !ui.roll[c].from[0])
         return;
-    if (strip) {                                        /* rolling: the value strip only */
+    if (strip) {                                        /* rolling: the value strip only, the box's sides with it */
         cv_begin(COL_W, ROLL_H, cb);
         cv_oy = -ry;
-        if (!mx) {
-            cv_rect(0, ry, lw, ROLL_H, oc);             /* (V10.7.23) the card's line, its sides */
-            cv_rect(COL_W - lw, ry, lw, ROLL_H, oc);
-        }
+        cv_rect(0, ry, lw, ROLL_H, oc);
+        cv_rect(COL_W - lw, ry, lw, ROLL_H, oc);
     } else {
         char ov[16];                                    /* the value drawn before (in the cache key) */
         const char *k = ui.col[c];
@@ -724,43 +676,37 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         ov[i] = 0;
         ui.roll[c].sig = sig;
         if (!str_eq(ov, val))
-            roll_note(c, ov, val, snap || named || vf == &AF_S || kid >= 0 || kind == LK_TALL);
+            roll_note(c, ov, val, snap || named || vf == &AF_S || kid >= 0 || band);
         else if (snap)
             ui.roll[c].from[0] = 0;
         str_cpy(ui.col[c], key, sizeof ui.col[c]);
-        if (kind == LK_TALL) {
-            draw_column_tall(c, label, val, unit, vc, ratio, icon, hot, mot, kid);
+        if (band && c < 4u) {                           /* MENU > LARGE: what it shows, for the band */
+            str_cpy(lgc[c].l, label, sizeof lgc[c].l);
+            str_cpy(lgc[c].v, val, sizeof lgc[c].v);
+            str_cpy(lgc[c].u, unit, sizeof lgc[c].u);
+            lgc[c].r = (int16_t)(curve != DJF_NOCURVE ? -1 : ratio);
+            lgc[c].vc = vc;
+            lgc[c].kid = (int8_t)kid;
+            if (hot)
+                lg_focus = (uint8_t)c;
+            lg_dirty = 1;
             return;
         }
         cv_begin(COL_W, (uint32_t)ch, T_BG);
-        if (!mx)
-            card_line(0, 0, COL_W, ch, lz_on() ? 5 : 0, oc, lw);   /* (the lens's rounded, the others' square) */
+        card_line(0, 0, COL_W, ch, 0, oc, lw);
     }
     if (label[0] || val[0]) {
         cv_scroll = (uint8_t)strip;                     /* (0.9.0) rolling: the label again where it reaches into the value's
-                                                         * strip (MONO's chip, LARGE's M labels), clipped to it */
+                                                         * strip, clipped to it */
         if (label[0]) {
-            /* the label (S, MID) at the top left, its capitals rows 4..12; MENU > LARGE on a list / graph page, a lens
-             * page or a layer (LK_LABEL): in M where it fits the card (capitals rows 4..14), else in S. A parameter
-             * MOTION drives, an armed action: THEME */
-            const aafont_t *lf = lz_on() ? &AF_X : &AF_S;   /* (MENU > LARGE on a list / graph page had it in M: the value
-                                                         * is the big one now, V) */
-            int32_t ly = lf == &AF_M ? 0 : lf == &AF_X ? CARD_XY : 1;   /* (0.8.5 a lens card: AF_X, capitals rows 5..11) */
-            int32_t cy = ly + (lf == &AF_M ? AF_M_CAP_Y : lf == &AF_X ? AF_X_CAP_Y : AF_S_CAP_Y);
-            {
-            int32_t ic = lf == &AF_X && lz_on() && kind != LK_TALL ? card_ico(label) : -1;
-            if (mx) {                                   /* (MATRIZ) the label a tag */
-                uint32_t tr = song.sel % 6u;
-                uint16_t tb = hot ? TRK_COL[tr] : arm || mot ? T_THEME : 0x29FFu, tf = hot ? TRK_INK(tr) : arm || mot ? T_INK : T_TEXT;
-                int32_t tw = text_w(lf, label) + 4;
-                if (tw > COL_W - 2) tw = COL_W - 2;
-                cv_rect(1, 1, tw, 11, tb);
-                cv_text_fit(3, ly, lf, label, tf, tb, tw - 3);
-            } else if (ic >= 0 && 10 + text_w(lf, label) <= COL_W - 2 - 5) {   /* (0.8.9) its mark, then the label */
-                card_ico_draw(lx, cy, (uint32_t)ic, lc);
-                cv_text_fit(lx + 10, ly, lf, label, lc, cb, COL_W - 2 - 15);
-            } else
-                cv_text_fit(lx, ly, lf, label, lc, cb, COL_W - 2 - 5);
+            /* the label: a lens page's the pixel mono (capitals rows 4..9), else S; MENU > LARGE on a list page or a
+             * layer: the same. A parameter MOTION drives, an armed action: THEME */
+            const aafont_t *lf = lz ? &AF_F : &AF_S;
+            int32_t ly = lf == &AF_F ? 3 : 1;
+            cv_text_fit(4, ly, lf, label, lc, cb, COL_W - 6 - (lf == &AF_F ? 12 : 0));
+            if (lf == &AF_F) {                          /* its knob in the box's corner */
+                char m[3] = {'K', (char)('1' + c), 0};
+                cv_text_r(COL_W - 3, ly, &AF_F, m, hot ? T_ACCENT : T_DIM, cb);
             }
         }
         cv_scroll = 0;
@@ -772,34 +718,18 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
                 GFX_HOOK_ALIGN(0, ry, COL_W, ry + ROLL_H, AL_V, "card value in its roll window");
             x = roll_text(c, 5, vf == &AF_V ? ry - AF_V_CAP_Y + 1 : ry - 1, val, vc, vf);
         } else if (free)                                /* (a name: ellipsised where it must be) */
-            x = cv_free_text(5, ry + 2, vf, val, vc, cb, room - uw);
+            x = cv_free_text(5, ry + 2, vf, val, vc, cb, room);
         else
-            x = cv_text_fit(5, ry + 2, vf, val, vc, cb, room - uw);
+            x = cv_text_fit(5, ry + 2, vf, val, vc, cb, room);
         if (unit[0]) {
             int32_t uy = vf == &AF_V ? ry - AF_V_CAP_Y + 1 + AF_V.asc - AF_S.asc : ry + 2;
             GFX_HOOK_ALIGN(0, 0, 0, uy + AF_S.asc, AL_B, "card unit on its value's baseline");
             cv_text_on(x + 3, uy, &AF_S, unit, T_TEXT, cb);   /* on the value's baseline (S) */
         }
-        if (!strip && curve != DJF_NOCURVE && kind != LK_TALL) {   /* (0.9.1) the DJ FILTER: its response */
-            uint16_t gc = hot && !lz_on() ? T_ACCENT : vc == T_DIM ? T_DIM : lz_on() ? (gk ? gk : vc) : gauge_col(ratio);
-            djf_curve(5, ch - 8, COL_W - 10, 6, curve, curve ? gc : T_MID, T_LINE);
-        } else if (!strip && ratio >= 0) {              /* the gauge: a 2 px LINE track, the value THEME on it */
-            int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
-            uint16_t gc = hot && !lz_on() ? T_ACCENT : vc == T_DIM ? T_DIM : lz_on() ? (gk ? gk : vc) : gauge_col(ratio);
-            if (mx) {                                   /* (MATRIZ) 10 x 2 cells, lit to the value (bipolar: from the middle) */
-                int32_t k, n = ratio * 20 / 1000, a = card_bip ? (n < 10 ? n : 10) : 0, b = card_bip ? (n < 10 ? 10 : n) : n;
-                for (k = 0; k < 20; k++) {
-                    int32_t col = k % 10, row = k / 10, q = col * 2 + row, on = q >= a && q < b;
-                    cv_rect(5 + col * gw / 10, ch - 7 + row * 4, gw / 10 - 1, 3,
-                            on ? (vc == T_DIM ? T_DIM : heat_col(40 + q * 210 / 19)) : T_SURF);
-                }
-            } else if (lz_on() && kind != LK_TALL) {   /* COLORS: 3 px, rounded, as the 0.6's */
-                gauge_bar(5, ch - 6, gw, 3, fx, gc, T_LINE, cb);
-            } else {
-                cv_rect(5, ch - 5, gw, 2, T_LINE);
-                cv_rect(5, ch - 5, fx < 2 ? 2 : fx, 2, gc);
-            }
-        }
+        if (!strip && curve != DJF_NOCURVE)             /* (0.9.1) the DJ FILTER: its response */
+            djf_curve(5, ch - 8, COL_W - 10, 6, curve, vc == T_DIM ? T_DIM : curve ? T_THEME : T_MID, T_LINE);
+        else if (!strip && ratio >= 0)                  /* the census gauge, 5 px */
+            gauge_draw(5, ch - 7, COL_W - 10, 5, vc == T_DIM ? 0 : ratio, hot ? GA_HOT : 0u, c * 977u + 13u, ph);
     }
     cv_oy = 0;
     cv_blit((uint32_t)CARD_X(c), card_y() + (strip ? (uint32_t)ry : 0u));
@@ -881,24 +811,38 @@ static void sound_name(const track_t *t, char *b)
 #define TAB_X(i, n) (4 + (int32_t)(i) * 234 / (int32_t)(n))   /* tab i of n (COLORS): from here, TAB_X(i + 1) - 2 wide */
 static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const char *const *tab, const uint8_t *cnt, uint32_t at)
 {
-    uint32_t l, d;
+    uint32_t l, d, tr = song.sel % 6u;
+    int16_t tx[13];
+    uint8_t wt[12];
+    /* (v1.4.3, look F) a treemap: each group a box as wide as its pages; the one shown filled in its track's colour (a
+     * track's page; else THEME), its name INK, a dot a page under it; the others their name MID */
+    uint16_t lit = head_trk ? TRK_COL[tr] : T_THEME, ink = head_trk ? TRK_INK(tr) : T_INK;
     cv_begin(240, LT_H, T_BG);
+    if ((ui_prefs & PREF_LARGE) && n) {                 /* MENU > LARGE: the group shown alone, big; where it is, n/N */
+        char pos[8];
+        fmt_frac(pos, (int32_t)lv + 1, (int32_t)n);
+        cv_frame(0, 0, 240, LT_H, T_LINE);
+        cv_rect(1, 1, 12, LT_H - 2, lit);
+        cv_text(16, CAP_IN(M, LT_H), &AF_M, nm[lv], T_TEXT);
+        cv_text_r(236, CAP_IN(F, LT_H), &AF_F, pos, T_MID, T_BG);
+        cv_blit(0, LT_Y);
+        return;
+    }
+    for (l = 0; l < n && l < 12u; l++)
+        wt[l] = (uint8_t)(cnt ? cnt[l] + 1u : 1u);
+    treemap_split(wt, n, 2, 236, 26, 1, tx);
     for (l = 0; l < n; l++) {
-        int32_t x = TAB_X(l, n), w = TAB_X(l + 1u, n) - 2 - x, nd = cnt ? cnt[l] : 0, dx = x + HALF_UP(w - (nd * 4 - 2));
+        int32_t x = tx[l], w = tx[l + 1u] - 1 - x, nd = cnt ? cnt[l] : 0, dx = x + HALF_UP(w - (nd * 3 - 1));
         const char *s = nm[l];
-        /* (BYTE, the HUD) the group lit a tag in its track's colour (a track's page; else THEME), the others their
-         * name dim over a thin rule */
-        uint32_t tr = song.sel % 6u;
-        uint16_t lit = head_trk ? TRK_COL[tr] : T_THEME, bg = l == lv ? lit : T_BG,
-                 ink = l == lv ? (head_trk ? TRK_INK(tr) : T_INK) : T_MID;
-        if (tab && tab[l] && text_w(&AF_X, s) > w - 8)     /* (3 px clear at either side) */
+        if (tab && tab[l] && text_w(&AF_F, s) > w - 6)  /* (2 px clear at either side) */
             s = tab[l];
-        cv_rect(x, 0, w, LT_H - 1, bg);
-        cv_rect(x, LT_H - 1, w, 1, l == lv ? lit : T_SURF);
+        cv_frame(x, 0, w, LT_H, T_LINE);
+        if (l == lv)
+            cv_rect(x + 1, 1, w - 2, LT_H - 2, lit);
         GFX_HOOK_ALIGN(x, 0, x + w, LT_H, AL_HV, "group tab name centred in its tab");
-        cv_text_in(x, CAP_IN(X, LT_H), w, &AF_X, s, ink, bg);
-        for (d = 0; d < (uint32_t)nd; d++)
-            cv_rect(dx + (int32_t)d * 4, LT_H - 3, 2, 1, l != lv ? T_DIM : d == at ? ink : ux_mix(lit, ink, 40));
+        cv_text_in(x, CAP_IN(F, LT_H) - (nd > 1 && l == lv), w, &AF_F, s, l == lv ? ink : T_MID, l == lv ? lit : T_BG);
+        for (d = 0; l == lv && nd > 1 && d < (uint32_t)nd && nd * 3 < w; d++)
+            cv_rect(dx + (int32_t)d * 3, LT_H - 3, 2, 1, d == at ? ink : ux_mix(lit, ink, 40));
     }
     cv_blit(0, LT_Y);
 }
@@ -954,9 +898,10 @@ static void draw_tabs(void)
     if (dw_full() || (!ui.force && sig == drawn))
         return;
     drawn = sig;
-    k = tab_first(n, lv);                               /* (more than TAB_SHOWN groups: those round the one lit) */
-    tabs_paint(n > TAB_SHOWN ? TAB_SHOWN : n, lv - k, nm + k, tab + k, cnt + k, at);
-    if (n > TAB_SHOWN) {                                /* .. and a mark at the side where more lie */
+    k = ui_prefs & PREF_LARGE ? 0u : tab_first(n, lv);   /* (more than TAB_SHOWN groups: those round the one lit; LARGE:
+                                                         * the one lit alone, of all) */
+    tabs_paint(n > TAB_SHOWN && !(ui_prefs & PREF_LARGE) ? TAB_SHOWN : n, lv - k, nm + k, tab + k, cnt + k, at);
+    if (n > TAB_SHOWN && !(ui_prefs & PREF_LARGE)) {                                /* .. and a mark at the side where more lie */
         if (k)
             lcd_fill(0, LT_Y + 4, 2, 6, T_DIM);
         if (k + TAB_SHOWN < n)
@@ -1013,8 +958,6 @@ static __attribute__((noinline)) void foot_crumbs(char *b, uint32_t n)   /* b ho
 }
 #define CRUMB_Y 3                                       /* (0.8.5) a lens footer's breadcrumb (AF_X): capitals rows 4..12 */
 /* the page's place in its chain at the footer's right, "6/16" (the menu: the row among all; a layer: its view) */
-#define CRUMB_DOTS 16u
-static uint8_t crumb_k, crumb_n;                        /* (the page and how many: the dots) */
 static int32_t crumb_count(char *b)
 {
     uint32_t k, n;
@@ -1035,8 +978,7 @@ static int32_t crumb_count(char *b)
     if (n < 2u)
         return 0;
     fmt_frac(b, (int32_t)k + 1, (int32_t)n);
-    crumb_k = (uint8_t)k; crumb_n = (uint8_t)n;
-    return n <= CRUMB_DOTS ? (int32_t)n * 6 + 2 : text_w(&AF_X, b);   /* (the owner's MIGAS: the pages as dots) */
+    return text_w(&AF_X, b);
 }
 /* (0.9.9-seq2g: the 0.6's footer back, as the owner asked) the 16 steps of the bar the cursor is in, on every page: a step
  * with a note (DRUM: any lane hitting there) a lit bar (THEME; accented ACCENT), an empty one a stub (a tie MID), under
@@ -1153,7 +1095,7 @@ static int help_line(char *b)                           /* 1: b (48) holds the p
 static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16_t last)
 {
     char cnt[8], ct[8];
-    int32_t cw = crumb_count(cnt), mx = cw ? 234 - cw - 8 : 234;
+    int32_t cw = crumb_count(cnt), mx = cw ? (lz_on() ? 166 : 234 - cw - 8) : 234;
     char b[48];
     uint32_t i, k = 0;
     int32_t x, x0;
@@ -1176,15 +1118,15 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
         GFX_HOOK_ALIGN(0, y + AF_S_CAP_Y, 0, y + AF_S_CAP_Y + AF_S_CAP_H, AL_V, "footer breadcrumb on its line");
     if (cw)
     {
-        uint16_t tc = head_trk ? TRK_COL[song.sel % 6u] : T_THEME;
-        if (f == &AF_X && crumb_n <= CRUMB_DOTS) {      /* (BYTE, MIGAS) the pages as dots, this one long, its colour */
-            uint32_t i;
-            int32_t dx = 234 - (int32_t)crumb_n * 6 + 2;
-            for (i = 0; i < crumb_n; i++)
-                cv_rect(dx + (int32_t)i * 6 - (i > crumb_k ? 0 : 0), y + AF_X_CAP_Y + 3, i == crumb_k ? 5 : 3, 3,
-                        i == crumb_k ? tc : T_LINE);
+        if (f == &AF_X) {                               /* (v1.4.3, look F) the heat legend: 0 .. 100 along the ramp (the page's
+                                                         * place: the lit tab's dots) */
+            int32_t i, yl = y + AF_X_CAP_Y + 2;
+            cv_text(172, yl - 2, &AF_F, "0", T_DIM);
+            for (i = 0; i < 36; i++)
+                cv_rect(179 + i, yl, 1, 4, heat_col(i * 256 / 35));
+            cv_text(217, yl - 2, &AF_F, "100", T_DIM);
         } else
-            cv_text_r(234, y, f, cnt, f == &AF_X ? HUD_YE : fg, T_BG);
+            cv_text_r(234, y, f, cnt, fg, T_BG);
     }
     if (clip_tag(ct))
         mx = cv_text_r(mx, y, f, ct, T_THEME, T_BG) - 6;   /* (seq2h) the clipboard's [n] */
@@ -2241,18 +2183,24 @@ static void dlg_crumb(const char *a, const char *b)     /* "SAVE . NOTICE . CONF
     cv_text(x, CRUMB_Y, &AF_X, b, T_TEXT);
     cv_blit(0, LZ_FOOT_Y);
 }
-/* a dialog's card: (V10.7.23) no box, its shape a THEME line, as the knobs' cards; what lies under its words */
+/* a dialog's card: (v1.4.3, look F) a census plate, a box in a box under its corner labels, a heat strip under the
+ * question (a strip: a box); what lies under its words */
 static uint16_t dlg_card(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    card_line(x, y, w, h, 5, T_THEME, 1);
-    return T_BG;
+    return frame_draw(FR_PLATE, x, y, w, h, T_THEME, FRF_FILL | (h > 40 ? FRF_TITLE : 0u));
 }
-static void dlg_button(int32_t x, int32_t y, int32_t w, const char *k, const char *a, int yes, uint16_t under)
+/* (look F) an answer's box h tall: its key small, its word in the face given; at its foot a heat strip, the answer that
+ * acts (YES) Silbermann's bands, the other cold noise */
+static void dlg_button(int32_t x, int32_t y, int32_t w, int32_t h, const char *k, const char *a, int yes, uint16_t under,
+                       const aafont_t *af)
 {
-    cv_rrect(x, y, w, 34, 4, T_SURF, under);
-    cv_text_on(x + 6, y + 5 - AF_X_CAP_Y, &AF_X, k, T_TEXT, T_SURF);
-    cv_text_on(x + 6, y + 16 - AF_M_CAP_Y, &AF_M, a, yes ? T_ACCENT : T_TEXT, T_SURF);
-    cv_rect(x + 6, y + 30, w - 12, yes ? 2 : 1, yes ? T_ACCENT : T_LINE);
+    cv_frame(x, y, w, h, yes ? T_ACCENT : T_LINE);
+    cv_text_on(x + 5, y + 4, &AF_F, k, T_DIM, under);
+    cv_text_on(x + 5, y + 14 - lg_cap_y(af), af, a, yes ? T_ACCENT : T_TEXT, under);
+    if (yes)
+        band_fill(x + 1, y + h - 6, w - 2, 5, 4, 0);
+    else
+        heat_fill(x + 1, y + h - 6, w - 2, 5, 30, 3u, under);
 }
 static void draw_confirm(void)
 {
@@ -2285,9 +2233,30 @@ static void draw_confirm(void)
         dlg_crumb("DICE", drum_track(TSEL) && pk == 0u ? "KIT" : PART[pk]);
         return;
     }
+    if (ui_prefs & PREF_LARGE) {                      /* (v1.4.3) MENU > LARGE: the question in two big lines, two big keys */
+        char l2[24];
+        int32_t i, sp = -1;
+        for (i = 0; a[i]; i++)
+            if (a[i] == ' ') sp = i;
+        if (a[i - 1] == '?') a[i - 1] = 0;
+        l2[0] = 0;
+        if (sp > 0 && ink_w(&AF_L, a) > 196) { str_cpy(l2, a + sp + 1, sizeof l2); a[sp] = 0; }
+        CV_BANDS(212, 140, T_BG) {
+            uint16_t cb = dlg_card(0, 0, 212, 140);
+            const aafont_t *q1 = lg_face(a, 196), *q2 = lg_face(l2, 196);
+            cv_text_in(0, 24 - lg_cap_y(q1), 212, q1, a, T_TEXT, cb);
+            if (l2[0])
+                cv_text_in(0, 46 - lg_cap_y(q2), 212, q2, l2, T_TEXT, cb);
+            const char *no = ui.confirm == CF_AL_WRITE ? "CANCEL" : "NO";
+            dlg_button(2, 88, 68, 46, "OCT-", no, 0, cb, lg_face(no, 58));
+            dlg_button(72, 88, 138, 46, "OCT+", "YES", 1, cb, &AF_L);
+            cv_blit(14, 66);
+        }
+        dlg_crumb("NOTICE", "CONFIRM");
+        return;
+    }
     CV_BANDS(212, 140, T_BG) {                        /* NOTICE: the card (devcpu3: in bands) */
         uint16_t cb = dlg_card(0, 0, 212, 140);
-        cv_text_on(12, 12 - AF_M_CAP_Y, &AF_M, "?", T_ACCENT, cb);
         if (text_w(tf, a) > 196)
             tf = &AF_S;
         GFX_HOOK_ALIGN(0, 0, 212, 0, AL_H, "dialog question centred");
@@ -2298,8 +2267,9 @@ static void draw_confirm(void)
             GFX_HOOK_ALIGN(0, 0, 212, 0, AL_H, "dialog detail centred");
             cv_text_flags(ink_in(&AF_S, f, 212), 60, &AF_S, f, T_TEXT, cb, 8u | (f[str_len(f) - 1u] == ELLIPSIS));
         }
-        dlg_button(12, 92, 90, "OCT -", ui.confirm == CF_AL_WRITE ? "CANCEL" : "NO", 0, cb);
-        dlg_button(110, 92, 90, "OCT +", "YES", 1, cb);
+        dlg_button(2, 88, 68, 34, "OCT -", ui.confirm == CF_AL_WRITE ? "CANCEL" : "NO", 0, cb, &AF_M);   /* (look F: the answer
+                                                         * that acts the bigger box) */
+        dlg_button(72, 88, 138, 34, "OCT +", "YES", 1, cb, &AF_M);
         cv_blit(14, 66);
     }
     dlg_crumb("NOTICE", "CONFIRM");
@@ -2455,6 +2425,7 @@ static void ui_draw_body(uint32_t counting)
                 seg_screen(0);
         } else {
             aw_cards();
+            lg_flush();
             draw_graph();
         }
         lz_frame_end();
@@ -2472,6 +2443,7 @@ static void ui_draw_body(uint32_t counting)
     draw_head();
     felucca_dbg.stage = 4;
     draw_columns();
+    lg_flush();                                         /* (v1.4.3) MENU > LARGE's band, once its cards are known */
     felucca_dbg.stage = 5;
     draw_graph();
     if (big_t) {                                        /* (V10.7.33) the step large (SEQ held + PRESETS) */

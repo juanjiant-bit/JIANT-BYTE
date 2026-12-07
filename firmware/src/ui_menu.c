@@ -350,16 +350,17 @@ static __attribute__((noinline)) void menu_panel(void)
         for (r = r0; r < n && r < r0 + 4u; r++) {
             uint32_t row = f + r;
             int32_t y = 2 + (int32_t)(r - r0) * 34, h = 32;
-            uint16_t bg = T_TINT;
+            uint16_t bg = T_BG;
             char kn[2] = {(char)('1' + r % 4u), 0};
-            cv_rect(8, y, 224, h, bg);
+            frame_draw(FR_BOX, 8, y, 224, h, T_ACCENT, FRF_FILL | (row == ui.menu_sel ? FRF_HOT : 0u));   /* (v1.4.3, look F:
+                                                         * a census box; the row picked ACCENT, its bar) */
             if (row == ui.menu_sel)
-                cv_rect(8, y, 3, h, T_ACCENT);
+                cv_rect(9, y + 1, 3, h - 2, T_ACCENT);
             GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
             cv_free_text(16, y + CAP_IN(M, h), &AF_M, str_nth(MI_NAME, row), T_TEXT, bg, 116);
             menu_val(row, v);
             cv_text_r(214, y + CAP_IN(M, h), &AF_M, v, T_TEXT, bg);
-            cv_text(220, y + 3 - AF_X_CAP_Y, &AF_X, kn, T_THEME);
+            cv_text(225, y + 3, &AF_F, kn, T_DIM);
         }
         return;
     }
@@ -376,12 +377,8 @@ static __attribute__((noinline)) void menu_panel(void)
         }
         for (k = 0; k < nv && k < 18u; k++) {
             int32_t x = 8 + (int32_t)(k % 3u) * 75, y = 16 + (int32_t)(k / 3u) * 20;
-            uint16_t bg = k == cur ? T_TINT : T_RAISE;
-            cv_rect(x, y, 72, 18, bg);
-            if (k == cur) {
-                cv_rect(x, y, 72, 1, T_ACCENT); cv_rect(x, y + 17, 72, 1, T_ACCENT);
-                cv_rect(x, y, 1, 18, T_ACCENT); cv_rect(x + 71, y, 1, 18, T_ACCENT);
-            }
+            uint16_t bg = T_BG;
+            frame_draw(FR_BOX, x, y, 72, 18, T_ACCENT, FRF_FILL | (k == cur ? FRF_HOT : 0u));   /* (look F: boxes) */
             cv_clip_text(x + 4, y + 6 - AF_X_CAP_Y, &AF_X, row == MI_HOLD ? str_nth(HOLD_N, k % 4u) : menu_vname(row, k),
                          T_TEXT, bg, row == MI_COLOR ? 64 : 63);   /* the readable system face needs the full chip width */
             if (row == MI_COLOR) {                     /* (the palette's THEME and ACCENT) */
