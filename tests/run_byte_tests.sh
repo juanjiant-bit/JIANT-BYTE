@@ -22,6 +22,7 @@ for test in fvm fvm_bank genv eyes mathtime math_morph harmony func_music alien 
         cat "$OUT/form-checks.log"; exit 1
     fi
 done
+python3 tests/alien_write_render.py "$OUT/awr" 60   # (v1.4.3) ALIEN WRITE's songs rendered, measured, against the slice
 mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM and CLOUD at half the rate, as their reference
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }
