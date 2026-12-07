@@ -357,6 +357,18 @@ static void vx_kit(const track_t *t, int32_t cx, int32_t cy, int32_t s, int32_t 
     vxs.kc = 0;
 }
 
+/* ms since track t's newest note (k: which creature saw it; 4000 at most); *note: that note */
+static uint32_t vx_age(const track_t *t, uint32_t k, int32_t *note)
+{
+    uint32_t i, a = 0, n = 60;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active && t->v[i].age > a) { a = t->v[i].age; n = t->v[i].note; }
+    if (a > vxs.nage[k])
+        vxs.nms[k] = fm1_ms;
+    vxs.nage[k] = a;
+    if (note) *note = (int32_t)n;
+    return fm1_ms - vxs.nms[k] < 4000u ? fm1_ms - vxs.nms[k] : 4000u;
+}
 /* text s centred on (x, its capitals' top y) Q4 px */
 static uint8_t vx_small SW_POOL;                                 /* (V10.8) LARGE's strip: the creatures small, no labels */
 

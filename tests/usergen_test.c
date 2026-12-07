@@ -95,7 +95,7 @@ int main(void)
         }
         ok(found, "judge: the CPU cap: TECHO ECO refuses a formula NORM passes (%s)", t.b);
     }
-    /* ---- RAREZA: the knobs mixed and stored; its forms off in this firmware (UG_RAREZA 0): none in 400 texts */
+    /* ---- RAREZA: the knobs mixed and stored; its forms retired with FUNC's library (v1.4.8): none in 400 texts */
     {
         uint32_t r1 = 0, rzm = 1;
         char who[4];

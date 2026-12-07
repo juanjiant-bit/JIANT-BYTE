@@ -14,7 +14,6 @@ hm_name 218
 gen_ott 208
 gl_cad 208
 gdna 202
-gchord_page 154
 gpcm 150
 dlevel 150
 gprog_ok 148
@@ -36,7 +35,6 @@ gnd 82
 dsounding 78
 gpickw 68
 vr_pick 68
-gtile 68
 gkick_of 66
 gci 66
 dsq_keep 64
@@ -47,22 +45,16 @@ gpc 56
 sw_sv_put 56
 al_radio 56
 gdrum_clear_region 54
-gfree 52
-dstarts 52
 gin_mode 52
-gform 52
 gbass_root 50
-gmot 50
 vis_gen_set 46
 dhold 44
 gchord_next 44
-gtr 44
 gl_pal 44
 semi_snap 42
 glatin 38
 gnear 38
 up_name_ok 38
-system_init_named 38
 gvo_mode 36
 gchord_starts 36
 ed_begin 36
@@ -75,7 +67,6 @@ grg 28
 ed_room 28
 ed_send 28
 gchord_root_pc 28
-gmute 26
 gtone 26
 al_r 26
 giv 26
@@ -90,7 +81,6 @@ gminor 20
 dstep_tie 20
 gclear 18
 dlen 18
-cp_isarp 14
 glane_rat 14
 desc_fmt 12
 gchord_pcs 12

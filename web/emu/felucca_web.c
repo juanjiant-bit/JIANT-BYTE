@@ -370,7 +370,7 @@ static int32_t web_bt_hand = -1;                        /* .. the first device's
 static void web_ms(void)
 {
     fm1_ms++;
-    if (web_bt_on && !(fm1_ms % 10u))                   /* (bt.c fl_bt_step's pace) */
+    if (web_bt_on && !(fm1_ms % 10u))                   /* (every 10 ms, the device's scan's pace) */
         bt_sim(web_bt_seed, fm1_ms, web_bt_hand);
     if (web_bt_on)                                      /* (v1.3b7) SWARM: their advertisements, as AIR's scan hears them */
         bt_sim_adv(web_bt_seed, fm1_ms, web_bt_hand);
