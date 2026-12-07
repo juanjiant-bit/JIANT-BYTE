@@ -327,8 +327,7 @@ def share_strings(ir, keep=()):
 # slow), never to a multiply: FORM alone filled the FM-1 (its oscillator 51 of them, called ~10 times a sample). In the
 # audio's hottest functions each i32 udiv / urem / sdiv / srem by a constant becomes the multiply (one 32x32->64
 # instruction) by floor((2^32-1)/d) and one correction: exact for every input (the estimate is at most one low)
-DIV_FNS = ("form_render",
-           "fl_post", "fl_fm", "fl_run", "fvm_exec",
+DIV_FNS = ("fl_post", "fl_fm", "fl_run", "fvm_exec",
            "lofi_float_render", "lofi_byte_render", "voice_block")   # (DRUM-W's pads and bus, voice_half,
                                                          # track_render: their few out, the flash for FORM 4's recipes)   # (not the RAM code's, mix_part_m0 ..: its room)
 
@@ -491,9 +490,9 @@ def late_fns():
     # REC arming is UI-only; keep its undo checkpoint out of the pinned DSP gaps.
     names = {"rec_tap", "ly_keyname", "ag", "text_w",
              # Only the overflowing UI gaps move: keep all audio addresses pinned without wasting large holes.
-             "fm1_irq_on", "large_kind", "draw_confirm", "vx_analog", "toast_clear", "draw_text_box", "as_mix",
+             "fm1_irq_on", "large_kind", "draw_confirm", "toast_clear", "draw_text_box", "as_mix",
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
-             "proj_steps", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks", "graph_form_lz",
+             "proj_steps", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks",
              "scr_rows",
              "dx_knob", "project_save", "al_cap", "al_word", "ed_menu_save", "al_lv", "al_radio", "al_kb", "al_card", "al_csync", "al_play", "al_let", "al_rec", "al_kind_at",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's two words: past the sound
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables
@@ -1192,7 +1191,7 @@ PUNNED = ("dc_hash", "comb_buf", "drum_kit", "proj_scratch", "fx_gt")
 # the build. .eu_keep (app.ld, RAMTEXT's room): clay_km (clay.c, int16_t[NTRK]: MOD's knob, read as its elements and
 # through the int16_t edit pointer), clay_nn (eng_form.c, uint8_t[NTRK]), eu_bk (ui_euclid.c, eu_bk_t: an int16_t and
 # step_t's bytes, memcpy only)
-NARROW_OK = {"apply_preset.m", "bpc", "dnz_v", "dx_pcur", "dx_snd", "form_scope", "gsr", "kx_amt", "kx_ph", "ly_card",
+NARROW_OK = {"apply_preset.m", "bpc", "dnz_v", "dx_pcur", "dx_snd", "form_scope", "kx_amt", "kx_ph", "ly_card",
              "mac_id", "math_fade", "math_seen", "pst_cur", "snd_at", "uh_cfg", "vd_cap", "wt_x.8",
              "clay_km", "clay_nn", "eu_bk"}
 

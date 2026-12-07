@@ -35,11 +35,11 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c",
               # (V10.29) the files added since, and the other engines' main-loop side (as 0.9.7's: what the
               # interrupts reach keeps -Os): EUCLID, SCENE, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
-              "ui_euclid.c", "ui_scene.c", "ui_live.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
+              "ui_euclid.c", "ui_scene.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
               "fugue.c", "slicer.c", "voice.c", "eng_lofi.c", "bt.c", "click.c",
               # Whole-song SAVE is main-loop storage work, added after this list.
               # As above, anything reached from an ISR remains at -Os.
-              "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c", "gen_loop.c", "funcplay.c",
+              "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c",
               # (V10.6z6) the velocity diagnostic and the keys' velocity: their main-loop side (the scan's, -Os)
               "vel_diag.c", "vel.c", "cpu_safe.c", "bt_hw.c", "seq_fit.c",
               # (funcplay, flash) the files added since without their main-loop side here: the formula panels and their

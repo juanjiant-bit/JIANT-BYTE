@@ -609,8 +609,9 @@ cual, sin que las perillas la muevan. Otro OCT+ la **LIBERA**: vuelve la fórmul
 Un proyecto anterior carga sin problemas, pero sus partes USER suenan con el generador nuevo a partir de la misma SEED:
 no es la fórmula de antes.
 
-Todavía no están en el instrumento (no hay lugar en la flash): FLOAT USER, SEED C y D, el dueño de cada rol y RAREZA.
-Están hechos y probados fuera del instrumento.
+Todavía no están en el instrumento (no hay lugar en la flash): SEED C y D y el dueño de cada rol. Están hechos y
+probados fuera del instrumento. FLOAT USER y las formas raras de RAREZA usaban la librería de FUNC y se retiraron con
+ella (v1.4.8); la perilla RAREZA se guarda y se mezcla como siempre.
 
 **TIME, RTRG y CAOS** (la página **TIME**, después de MOTION; v1.1b11)
 
