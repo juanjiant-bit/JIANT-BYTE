@@ -619,6 +619,26 @@ static void treemap_split(const uint8_t *wt, uint32_t n, int32_t x0, int32_t len
     }
     xs[n] = (int16_t)(x0 + len + gap);
 }
+/* (v1.4.3, from JIANT EAR's look) a ball: a disc of radius r, its rim blended half onto what lies under it; and a pill
+ * (EAR's tabs): a box with round ends */
+static void disc(int32_t cx, int32_t cy, int32_t r, uint16_t c, uint16_t under)
+{
+    int32_t i, j, r2 = r * r;
+    uint16_t rim = ux_mix(under, c, 50);
+    for (j = -r; j <= r; j++)
+        for (i = -r; i <= r; i++) {
+            int32_t d2 = i * i + j * j;
+            if (d2 <= r2 + r)
+                cv_pset0(cx + i, cy + j, d2 <= r2 - r ? c : rim);
+        }
+}
+static void pill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint16_t under)
+{
+    int32_t r = h / 2;
+    cv_rect(x + r, y, w - 2 * r, h, c);
+    disc(x + r, y + r, r, c, under);
+    disc(x + w - 1 - r, y + r, r, c, under);
+}
 /* the one frame call. FR_BOX: a census box, LINE (FRF_HOT: hot, its colour c), lw px; FR_PLATE: a dialog's plate, a box
  * in a box under its corner labels (FRF_TITLE) and a heat strip at the inner box's foot. FRF_FILL clears the inside.
  * Returns what lies under its inside (what text there is drawn on) */

@@ -58,9 +58,9 @@ FAMILY = {
     # (v1.4.3, look F "Census / treemap", refs 6 and 8) black, grey box lines, electric blue or phosphor green the theme;
     # its heat ramp the census' rainbow (LOOKS below). BLUE the default (DEFAULT)
     "BLUE":     dict(bg="000000", surf="080808", raise_="141414", line="4A4A4A", dim="7A7A7A", mid="B0B0B0", text="F0F0F0",
-                     theme="3D8BFF", sel="3A7CF0", tint="0A1426", accent="2BE0FF", rec="FF3030"),
+                     theme="3D8BFF", sel="3A7CF0", tint="0A1426", accent="2BE0FF", rec="FF3D2E"),
     "GREEN":    dict(bg="000000", surf="080808", raise_="141414", line="4A4A4A", dim="7A7A7A", mid="B0B0B0", text="F0F0F0",
-                     theme="3DFF6A", sel="2BC050", tint="0A2010", accent="B8FF3D", rec="FF3030"),
+                     theme="3DFF6A", sel="2BC050", tint="0A2010", accent="B8FF3D", rec="FF3D2E"),
 }
 DEFAULT = "BLUE"                   # (v1.4.3) the palette of new settings, and of every device once (ui.c prefs_update)
 NAMES = ["JIANT"] + list(FAMILY)   # MENU > DISPLAY > COLOR's order; the index is not what is saved (STORED)
@@ -79,20 +79,21 @@ KNOBS = {
     "GAMEBOY":  ["9BBC0F", "E8F8D0", "C4DC5A", "F8F8A0"],      # the four greens, lightest last
     "ATARI":    ["F06818", "FCFC54", "68A8FC", "5CD86C"],      # orange, yellow, blue, green
     "BYTE":     ["39FF6A", "FF2BD6", "2BE0FF", "FFE14A"],      # (JIANT BYTE) phosphor, magenta, cyan, yellow
-    "BLUE":     ["3D8BFF", "2BE0FF", "3DFF6A", "FFE14A"],      # (v1.4.3 F) blue, cyan, green, yellow
-    "GREEN":    ["3DFF6A", "B8FF3D", "2BE0FF", "FFE14A"],      # green, lime, cyan, yellow
+    "BLUE":     ["5CC8FF", "FF8FD8", "FFD21A", "B9A2FF"],      # (v1.4.3 F, JIANT EAR's flat colours) sky, pink, yellow, lilac
+    "GREEN":    ["3DFF6A", "5CC8FF", "FFD21A", "FF8FD8"],      # green, sky, yellow, pink
 }
 # (v1.4.3) a palette's look tokens past its twelve: the heat ramp (ui_graph.c heat_col: cold .. hot, 7 stops), the six
 # tracks' colours and which of them take white words (bit t; else black); the HUD's tag (a label's chip, its words
-# TEXT) and its highlight (ui_byte.c HUD_BL, HUD_YE: were literals in six files). THERMAL: BYTE's as they were (the 0.6's ramp,
+# TEXT) and its highlight (ui_byte.c HUD_BL, HUD_YE: were literals in six files). The census looks' tracks, tag and
+# highlight are JIANT EAR's flat colours (cobalt, sky, green, yellow, pink, red: EAR's ui_room.c), its accents on F. THERMAL: BYTE's as they were (the 0.6's ramp,
 # the owner's track colours); the census ramps: ref6's rainbow, blue .. red
 LOOKS = {
     "THERMAL": dict(heat=[0x3955, 0x82DF, 0xFA09, 0xFBA3, 0xFDEB, 0xFF99, 0xFFFF],
                     trk=[0xFE87, 0xFC45, 0xF9C7, 0xF9D6, 0xA2FF, 0x3C7F], ink=0x30, tag=0x29FF, hi=0xEF8B),
     "CENSUS B": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
-                     trk=["2E5BFF", "2BD8FF", "3DFF6A", "FFE14A", "FF8A2B", "FF3030"], ink=0x01, tag="2A50F0", hi="FFE14A"),
+                     trk=["1F3CFF", "5CC8FF", "17B26A", "FFD21A", "FF8FD8", "FF3D2E"], ink=0x01, tag="1F3CFF", hi="FFD21A"),
     "CENSUS G": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
-                     trk=["3DFF6A", "2BD8FF", "B8FF3D", "FFE14A", "FF8A2B", "FF3030"], ink=0x00, tag="1E7A3C", hi="FFE14A"),
+                     trk=["17B26A", "5CC8FF", "1F3CFF", "FFD21A", "FF8FD8", "FF3D2E"], ink=0x04, tag="1E7A3C", hi="FFD21A"),
 }
 PAL_LOOK = {"BLUE": "CENSUS B", "GREEN": "CENSUS G"}   # the others: THERMAL
 # the 20 palettes of the earliest firmware (index order), then the 11 of the firmware up to V10.7.18 (stored

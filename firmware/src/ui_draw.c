@@ -460,6 +460,22 @@ static uint8_t card_arm_next;                           /* (0.8.5) the next draw
  * face it fits (L, V, M, S), its unit, a big census gauge; the other three beside it, a treemap of rows each as tall as its
  * value's share. The cards drawn store what they show (draw_column, lgc); the band is drawn once a frame after them
  * (lg_flush), only when one changed. On the list pages (a 38 px band) the rows are a line each. */
+/* (v1.4.3, JIANT EAR's knobs fused with look F) a knob as a ball, its colour the knob's, with a satellite on a dotted
+ * orbit from 135 to 405 degrees at its value (ratio 0..1000; < 0: the ball alone) */
+static void knob_ball(int32_t cx, int32_t cy, int32_t r, int32_t ratio, uint16_t c, uint16_t sat)
+{
+    int32_t o = r + (r > 6 ? 5 : 3), k;
+    disc(cx, cy, r, c, T_BG);
+    if (ratio < 0)
+        return;
+    for (k = 0; k <= 12; k++) {                         /* the orbit, dotted */
+        uint32_t a = 0x6000u + (uint32_t)k * 4096u;
+        cv_pset0(cx + (o * og_cos(a) >> 15), cy + (o * og_sin(a) >> 15), T_LINE);
+    }
+    k = clamp(ratio, 0, 1000);
+    disc(cx + (o * og_cos(0x6000u + (uint32_t)k * 49152u / 1000u) >> 15),
+         cy + (o * og_sin(0x6000u + (uint32_t)k * 49152u / 1000u) >> 15), r > 6 ? 3 : 1, sat, T_BG);
+}
 static struct { char l[12], v[16], u[8]; int16_t r; uint16_t vc; int8_t kid; } lgc[4] __attribute__((aligned(4)));
 static uint8_t lg_focus, lg_dirty;
 static uint32_t large_band(uint32_t kind)               /* 1: the cards drawn as the band */
@@ -497,7 +513,11 @@ static void lg_flush(void)
         /* the knob in focus */
         frame_draw(FR_BOX, 0, 0, BW, H, T_TEXT, (uint32_t)fh);
         cv_text(tall ? 8 : 5, tall ? 7 : 4, tall ? &AF_M : &AF_F, lgc[f].l, fh ? T_ACCENT : T_MID);
-        cv_text_r(BW - 6, tall ? 8 : 4, &AF_F, kk, T_DIM, T_BG);
+        if (tall)                                       /* (EAR's ball, its satellite at the value) */
+            knob_ball(BW - 21, 19, 9, lgc[f].vc == T_DIM ? -1 : lgc[f].r, fh ? T_ACCENT : lgc[f].vc == T_DIM ? T_DIM : T_K(f),
+                      T_TEXT);
+        else
+            cv_text_r(BW - 6, 4, &AF_F, kk, T_DIM, T_BG);
         vy = tall ? 34 : 15;
         if (lgc[f].kid >= 0)
             cv_keycap(tall ? 8 : 5, vy, (uint32_t)lgc[f].kid, vcol == T_ACCENT || vcol == T_DIM ? vcol : T_KEY, T_INK, T_BG);
@@ -523,7 +543,7 @@ static void lg_flush(void)
             y0 = ry[n]; h = ry[n + 1] - 2 - y0; n++;
             row[0] = 'K'; row[1] = (char)('1' + k); row[2] = ' '; row[3] = 0;
             str_cat(row, lgc[k].l, sizeof row - 3);
-            if (tall) {
+            if (tall && h >= 30) {                      /* a box: its knob and label, the value in M under them, its gauge */
                 frame_draw(FR_BOX, x0, y0, w, h, T_TEXT, 0);
                 cv_text(x0 + 4, y0 + 3, &AF_F, row, T_MID);
                 if (lgc[k].kid >= 0)
@@ -531,8 +551,15 @@ static void lg_flush(void)
                 else
                     cv_text_fit(x0 + 4, y0 + 13 - AF_M_CAP_Y, ink_w(&AF_M, lgc[k].v) <= w - 8 ? &AF_M : &AF_S, lgc[k].v, rc,
                                 T_BG, w - 8);
-                if (h > 32)
+                if (h > 36)
                     gauge_draw(x0 + 4, y0 + h - 8, w - 8, 5, lgc[k].r, 0u, 11u * (uint32_t)k, 0);
+            } else if (tall) {                          /* a low box: its knob at the left, the value right, on one line */
+                const aafont_t *rf = ink_w(&AF_M, lgc[k].v) <= w - 40 ? &AF_M : &AF_S;
+                frame_draw(FR_BOX, x0, y0, w, h, T_TEXT, 0);
+                row[2] = 0;
+                cv_text(x0 + 4, y0 + HALF_UP(h - AF_F_CAP_H) - AF_F_CAP_Y, &AF_F, row, T_MID);
+                cv_text_r(W - 4, y0 + HALF_UP(h - (rf == &AF_M ? AF_M_CAP_H : AF_S_CAP_H)) - lg_cap_y(rf), rf,
+                          lgc[k].kid >= 0 ? KC[lgc[k].kid].label : lgc[k].v, rc, T_BG);
             } else {
                 cv_text(x0 + 1, y0 + 2, &AF_F, row, T_MID);
                 cv_text_r(W - 1, y0 + 2, &AF_F, lgc[k].kid >= 0 ? KC[lgc[k].kid].label : lgc[k].v, rc, T_BG);
@@ -703,11 +730,12 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
              * layer: the same. A parameter MOTION drives, an armed action: THEME */
             const aafont_t *lf = lz ? &AF_F : &AF_S;
             int32_t ly = lf == &AF_F ? 3 : 1;
-            cv_text_fit(4, ly, lf, label, lc, cb, COL_W - 6 - (lf == &AF_F ? 12 : 0));
-            if (lf == &AF_F) {                          /* its knob in the box's corner */
-                char m[3] = {'K', (char)('1' + c), 0};
-                cv_text_r(COL_W - 3, ly, &AF_F, m, hot ? T_ACCENT : T_DIM, cb);
-            }
+            int kt = lf == &AF_F && text_w(lf, label) <= COL_W - 24;   /* (its knob's ball where the label leaves room) */
+            cv_text_fit(4, ly, lf, label, lc, cb, COL_W - 6 - (kt ? 18 : 0));
+            if (kt && !strip)                           /* (v1.4.3, JIANT EAR's) its knob a ball in the box's corner, its
+                                                         * satellite at the value */
+                knob_ball(COL_W - 10, 7, 3, vc == T_DIM || curve != DJF_NOCURVE ? -1 : ratio,
+                          hot ? T_ACCENT : vc == T_DIM ? T_DIM : T_K(c), T_TEXT);
         }
         cv_scroll = 0;
         if (kid >= 0)                                   /* "[OCT+]": the keycap (accent: it would act; DIM: it would not) */
@@ -822,7 +850,7 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
         char pos[8];
         fmt_frac(pos, (int32_t)lv + 1, (int32_t)n);
         cv_frame(0, 0, 240, LT_H, T_LINE);
-        cv_rect(1, 1, 12, LT_H - 2, lit);
+        disc(7, LT_H / 2, 4, lit, T_BG);
         cv_text(16, CAP_IN(M, LT_H), &AF_M, nm[lv], T_TEXT);
         cv_text_r(236, CAP_IN(F, LT_H), &AF_F, pos, T_MID, T_BG);
         cv_blit(0, LT_Y);
@@ -837,12 +865,12 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
         if (tab && tab[l] && text_w(&AF_F, s) > w - 6)  /* (2 px clear at either side) */
             s = tab[l];
         cv_frame(x, 0, w, LT_H, T_LINE);
-        if (l == lv)
-            cv_rect(x + 1, 1, w - 2, LT_H - 2, lit);
+        if (l == lv)                                    /* (JIANT EAR's tabs: the one shown a pill) */
+            pill(x + 1, 1, w - 2, LT_H - 2, lit, T_BG);
         GFX_HOOK_ALIGN(x, 0, x + w, LT_H, AL_HV, "group tab name centred in its tab");
-        cv_text_in(x, CAP_IN(F, LT_H) - (nd > 1 && l == lv), w, &AF_F, s, l == lv ? ink : T_MID, l == lv ? lit : T_BG);
+        cv_text_in(x, CAP_IN(F, LT_H), w, &AF_F, s, l == lv ? ink : T_MID, l == lv ? lit : T_BG);
         for (d = 0; l == lv && nd > 1 && d < (uint32_t)nd && nd * 3 < w; d++)
-            cv_rect(dx + (int32_t)d * 3, LT_H - 3, 2, 1, d == at ? ink : ux_mix(lit, ink, 40));
+            cv_rect(dx + (int32_t)d * 3, LT_H - 2, 2, 1, d == at ? ink : ux_mix(lit, ink, 40));
     }
     cv_blit(0, LT_Y);
 }

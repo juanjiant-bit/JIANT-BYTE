@@ -3448,7 +3448,7 @@ static void setup_title(void)
     lcd_fill(0, 0, 240, 240, T_BG);
     {   /* the title with its icon (the menu row's), centred together; M from y 8 as before */
         const char *t = "HARDWARE CALIBRATION";
-        int32_t x = (240 - text_w(&AF_M, t)) / 2;       /* (0.8.5: no icons) */
+        int32_t x = ink_in(&AF_M, t, 240);              /* (0.8.5: no icons; v1.4.3: its ink centred, the fat face) */
         cv_begin(240, 24, T_BG);
         GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H, "calibration title centred");
         cv_text(x, HEAD_MY, &AF_M, t, T_TEXT);
