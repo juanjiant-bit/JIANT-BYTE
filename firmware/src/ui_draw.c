@@ -1126,7 +1126,7 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
             while (*q >= '0' && *q <= '9') b = b * 10 + (*q++ - '0');
             z[0] = (char)('0' + a / 10 % 10); z[1] = (char)('0' + a % 10); z[2] = '/';
             z[3] = (char)('0' + b / 10 % 10); z[4] = (char)('0' + b % 10); z[5] = 0;
-            cv_text_r(234, y + AF_X_CAP_Y - AF_F_CAP_Y, &AF_F, z, T_DIM, T_BG);
+            cv_text_r(234, y + AF_X_CAP_Y + HALF_UP(AF_X_CAP_H - AF_F_CAP_H) - AF_F_CAP_Y, &AF_F, z, T_DIM, T_BG);
         } else
             cv_text_r(234, y, f, cnt, fg, T_BG);
     }

@@ -94,6 +94,7 @@ static uint32_t cv_bh;
 static uint8_t cv_band;          /* .. which (the host's hooks: band 0 only, the strip's drawing seen once) */
 static uint16_t cv_bg;           /* what cv_begin cleared the canvas to */
 static uint8_t cv_scroll;        /* 1: drawing a scrolled view (its text may run past the canvas) */
+static uint8_t cv_ghost;         /* (v1.4.3) drawing a misregistered ghost (chroma_ghosts): no text for the host's checks */
 static int32_t cv_oy;            /* y offset for graph drawing */
 static int16_t cv_cy0, cv_cy1;   /* text clip: canvas rows cv_cy0 .. cv_cy1 - 1 (cv_begin: the whole canvas) */
 static uint8_t cv_flip;          /* cv_alpha_hc: the cell mirrored left <-> right (the header's metronome, ui_draw.c) */
@@ -647,8 +648,10 @@ static void chroma_frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 static int32_t cv_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg);
 static void chroma_ghosts(int32_t x, int32_t y, const aafont_t *f, const char *s)
 {
+    cv_ghost = 1;
     cv_text(x - 1, y, f, s, CH_RED);
     cv_text(x + 1, y + 1, f, s, CH_BLU);
+    cv_ghost = 0;
 }
 /* the one frame call (synthesis: few frames; where one is wanted): a box 1 px in LINE (FRF_HOT: c), FRF_FILL its inside
  * cleared. Returns what lies under its inside (what text there is drawn on) */
@@ -695,7 +698,8 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
     const uint8_t *cv = CURVE_DARK;
     uint32_t i, a, k;
     uint16_t *v;
-    GFX_HOOK_INK(fg, bg);
+    if (!cv_ghost)
+        GFX_HOOK_INK(fg, bg);
     if (rc.gen != ux.gen) {
         rc.gen = ux.gen;
         rc.n = rc.next = 0;
@@ -1031,7 +1035,7 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
     int32_t b[4], pen;
     pen = text_run(x, y, f, s, ramp(fg, bg), b);
     cv_txt_note(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy);
-    if (GFX_HOOKS && b[2] > b[0]) {
+    if (GFX_HOOKS && !cv_ghost && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
         if (b[0] < 0 || b[2] > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)
             flags |= 2u;                             /* cut by the canvas */
