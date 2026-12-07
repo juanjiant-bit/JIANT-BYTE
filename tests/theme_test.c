@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The palettes and the real canvas/text renderer (src/gfx.c): the family of eight in MENU's order (JIANT BYTE: BYTE
- * the eighth, the default), each token the
+/* The palettes and the real canvas/text renderer (src/gfx.c): the family of ten in MENU's order (JIANT BYTE: BYTE
+ * the eighth; v1.4.3: look F's BLUE and GREEN after it, BLUE the default), each token the
  * stored one (JIANT's as it has been since 0.8.9), INK black, REC red, the knobs' colours and
  * every palette's text contrast, the alpha blend, the ramp cache, the fonts' metrics and the ellipsis.
  * Optional: a palette sheet (PPM). */
@@ -46,12 +46,15 @@ int main(int argc, char **argv)
     static const uint8_t pd[] = {0x08, 0xf0};
     const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, 0, pd, 0, 0, 0};
     double worst = 100;
-    {   /* MENU > DISPLAY > COLOR: exactly these eight, in this order; JIANT the first, BYTE the last, the default */
-        static const char *const FAMILY[] = {"JIANT", "C64", "CONTRAST", "AMIGA", "CGA", "GAMEBOY", "ATARI", "BYTE"};
+    {   /* MENU > DISPLAY > COLOR: exactly these ten, in this order; JIANT the first, (v1.4.3) BLUE the default */
+        static const char *const FAMILY[] = {"JIANT", "C64", "CONTRAST", "AMIGA", "CGA", "GAMEBOY", "ATARI", "BYTE", "BLUE",
+                                             "GREEN"};
         /* JIANT's tokens as they have been since 0.8.9 (five colours and their blends): unchanged */
         static const uint16_t JIANT[12] = {0x0000, 0x0841, 0xf79d, 0xbb9f, 0xfbc0, 0xad54, 0x6b2c, 0x2965, 0x92d9, 0x1864, 0xfa49, 0x1082};
-        assert(NPALETTES == 8u && UI_JIANT_INDEX == 0u && UI_BYTE_INDEX == 7u &&
-               sizeof UI_PALETTES / sizeof UI_PALETTES[0] == 8u);
+        assert(NPALETTES == 10u && UI_JIANT_INDEX == 0u && UI_BYTE_INDEX == 7u && UI_DEFAULT_INDEX == 8u &&
+               sizeof UI_PALETTES / sizeof UI_PALETTES[0] == 10u && sizeof UI_PAL_LOOK == 10u);
+        for (unsigned p = 0; p < NPALETTES; p++)       /* (v1.4.3) each its look tokens: the census ramp F's two only */
+            assert(UI_PAL_LOOK[p] == (p == 8u ? 1u : p == 9u ? 2u : 0u));
         for (unsigned p = 0; p < NPALETTES; p++) assert(!strcmp(UI_PALETTES[p].name, FAMILY[p]));
         assert(!memcmp(UI_PALETTES[UI_JIANT_INDEX].c, JIANT, sizeof JIANT));
         assert(&ux.raise - &ux.bg == 11 && &ux.grid - &ux.bg == 14);   /* (palette_set copies the stored twelve) */
@@ -145,9 +148,9 @@ int main(int argc, char **argv)
     palette_set(3);
     cv_begin(3, 1, T_BG); cv_text(0, 0, &probe, "A", T_THEME);
     assert(swap16(cv_px[1]) != green);
-    /* fonts: Chakra Petch (JIANT 0.5) S 12 px; (0.8.9) M Inter Tight SemiBold 15 px (the values, as the 0.6), L Michroma
-     * 18 px; tabular digits; the ellipsis; L has capitals only */
-    assert(AF_S.h == 16 && AF_S.asc == 12 && AF_M.h == 19 && AF_M.asc == 15 && AF_L.h == 26 && AF_L.asc == 21);
+    /* fonts: (v1.4.3, JIANT EAR's round fat faces) S Chakra Petch 12 px (JIANT 0.5), M Inter Black 14 px, L 20 px;
+     * tabular digits; the ellipsis; L has capitals only */
+    assert(AF_S.h == 16 && AF_S.asc == 12 && AF_M.h == 18 && AF_M.asc == 14 && AF_L.h == 25 && AF_L.asc == 20);
     assert(text_w(&AF_M, "0000") == text_w(&AF_M, "1111") && text_w(&AF_S, "1.25") == text_w(&AF_S, "8.75"));
     assert(glyph(&AF_S, (uint8_t)ELLIPSIS) != glyph(&AF_S, '?') && glyph(&AF_M, (uint8_t)ELLIPSIS) != glyph(&AF_M, '?'));
     assert(text_w(&AF_L, "abc") == text_w(&AF_L, "ABC"));
@@ -168,6 +171,6 @@ int main(int argc, char **argv)
         }
         fclose(f);
     }
-    printf("Palettes: the family of eight, stored tokens, contrast (worst margin x%.2f), blending, ramp cache, font metrics and ellipsis passed.\n", worst);
+    printf("Palettes: the family of ten, stored tokens, contrast (worst margin x%.2f), blending, ramp cache, font metrics and ellipsis passed.\n", worst);
     return 0;
 }

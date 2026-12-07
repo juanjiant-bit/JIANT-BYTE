@@ -37,7 +37,11 @@ static void base(void)                          /* today's power-on (not the FM 
     for (k = 0; k < NTRK; k++) { power_sound_of(&trk[k], k); trk[k].engine = trk[k].eng_req; }
     load_depth--;
     settings.palette = UI_DEFAULT_INDEX;
-    palette_set(UI_DEFAULT_INDEX);
+    if (getenv("UI_GOLDEN_PALETTE"))            /* (v1.4.3, screenshots only: --png; the check never sets them) a palette, */
+        settings.palette = (uint8_t)(atoi(getenv("UI_GOLDEN_PALETTE")) % NPALETTES);
+    if (getenv("UI_GOLDEN_LARGE"))              /* .. MENU > LARGE on every screen */
+        ui_prefs |= PREF_LARGE;
+    palette_set(settings.palette);
     song.octave = 2; usb.config = 1; song.batt_raw = 600;
     song.sel = 1;
     frames(200);
