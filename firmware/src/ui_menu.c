@@ -350,7 +350,7 @@ static __attribute__((noinline)) void menu_panel(void)
         for (r = r0; r < n && r < r0 + 4u; r++) {
             uint32_t row = f + r;
             int32_t y = 2 + (int32_t)(r - r0) * 34, h = 32;
-            uint16_t bg = T_SURF;
+            uint16_t bg = cv_bg;
             char kn[2] = {(char)('1' + r % 4u), 0};
             int sel = row == ui.menu_sel;               /* (v1.4.3, synthesis: no boxes; the row picked its ball and ACCENT) */
             if (sel)
@@ -359,9 +359,7 @@ static __attribute__((noinline)) void menu_panel(void)
             cv_free_text(24, y + CAP_IN(M, h), &AF_M, str_nth(MI_NAME, row), sel ? T_ACCENT : T_TEXT, bg, 108);
             menu_val(row, v);
             cv_text_r(214, y + CAP_IN(M, h), &AF_M, v, sel ? T_ACCENT : T_MID, bg);
-            if (sel)                                    /* (v1.4.3, the HUD: the row picked in its brackets) */
-                bracket(6, y, 228, h, 5, T_ACCENT);
-            cv_text(225, y + 3, &AF_F, kn, T_DIM);
+            (void)kn;                                   /* (minimal: no knob number on the rows) */
         }
         return;
     }
@@ -373,14 +371,14 @@ static __attribute__((noinline)) void menu_panel(void)
         str_cat(b, str_nth(MI_NAME, row), 32 - str_len(b));
         cv_text(10, 6 - AF_X_CAP_Y, &AF_X, b, T_THEME);
         if (!nv) {
-            cv_text_in(4, 60 - AF_M_CAP_Y, 232, &AF_M, "OCT+ OPENS IT", T_TEXT, T_SURF);
+            cv_text_in(4, 60 - AF_M_CAP_Y, 232, &AF_M, "OCT+ OPENS IT", T_TEXT, cv_bg);
             return;
         }
         for (k = 0; k < nv && k < 18u; k++) {
             int32_t x = 8 + (int32_t)(k % 3u) * 75, y = 16 + (int32_t)(k / 3u) * 20;
-            uint16_t bg = k == cur ? T_THEME : T_SURF;   /* (v1.4.3: the value set a pill, the others its words) */
+            uint16_t bg = k == cur ? T_THEME : cv_bg;   /* (v1.4.3: the value set a pill, the others its words) */
             if (k == cur)
-                pill(x, y, 72, 17, bg, T_SURF);
+                pill(x, y, 72, 17, bg, cv_bg);
             cv_clip_text(x + 4, y + 6 - AF_X_CAP_Y, &AF_X, row == MI_HOLD ? str_nth(HOLD_N, k % 4u) : menu_vname(row, k),
                          k == cur ? T_INK : T_TEXT, bg, row == MI_COLOR ? 64 : 63);   /* the readable system face needs the full chip width */
             if (row == MI_COLOR) {                     /* (the palette's THEME and ACCENT) */
@@ -581,8 +579,7 @@ static __attribute__((noinline)) void draw_menu(void)
     draw_tabs();
     menu_cards();
     CV_BANDS(240, LZ_GRAPH_H, T_BG) {                  /* (devcpu3: in bands) */
-        cv_rect(4, 0, 232, LZ_GRAPH_H, T_SURF);
-        cv_bg = T_SURF;
+        cv_bg = T_BG;                                   /* (minimal: the panel on the black, no box) */
         if (ui.menu == 3)
             bt_prox_white();            /* (V10.14) */
         else

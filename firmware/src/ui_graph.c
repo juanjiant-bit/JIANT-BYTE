@@ -666,7 +666,7 @@ static void graph_roll(const track_t *t, uint16_t c)
             cv_rect(x + 3, ybot - 3, PR_CWI(i) - 6, 2, T_ACCENT);
         if (si == ui.cursor)                          /* the cursor: a frame round its column (0.8.9, the skins' mock-up:
                                                        * TEXT) */
-            chroma_frame(x, PR_Y0, PR_CWI(i) + 1, ybot - PR_Y0, T_TEXT);   /* (v1.4.3, the HUD: misregistered) */
+            cv_frame(x, PR_Y0, PR_CWI(i) + 1, ybot - PR_Y0, T_TEXT);
     }
     pr_heads(t, PR_Y0, ybot, 0);
     if (ui.entry_open && !ui.ent_arp && ui.ent_nn && ui.ent_len > 1u) {   /* (0.6.81) a chord held, KNOB 1 its length:
@@ -719,11 +719,10 @@ static void graph_grid(const track_t *t, uint16_t c)
                 pr_split(x, y + hy, 10, 10, lz_note(st, step_accents_of(TSEL,st) & b, -1), step_ratchet(st));
             else if (step_lanes_of(TSEL,st) & b)
                 cv_rect(x, y + hy, 10, 10, lz_note(st, step_accents_of(TSEL,st) & b, -1));
-            else if (i % 4u == 0u || sel)               /* (v1.4.3, synthesis: an empty step a dot on the beats and the
-                                                         * lane picked only) */
-                cv_rect(x + 4, y + hy + 4, 2, 2, sel ? T_MID : T_DIM);
+            else if (sel)                               /* (minimal: the lane picked alone shows its empty steps) */
+                cv_rect(x + 4, y + hy + 4, 2, 2, T_DIM);
             if (sel && base + i == ui.cursor)          /* the cursor: a 1 px frame */
-                chroma_frame(x - 1, y + hy - 1, 12, 12, T_TEXT);   /* (v1.4.3, the HUD: misregistered) */
+                cv_frame(x - 1, y + hy - 1, 12, 12, T_TEXT);
         }
     }
     if (song.playing && seq_src(t, t->seq_idx) < len && seq_src(t, t->seq_idx) / 16u == ui.bank)

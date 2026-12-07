@@ -673,9 +673,6 @@ static void gauge_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio
         return;
     fx = (ratio > 1000 ? 1000 : ratio) * w / 1000;
     cv_rect(x + fx, y + h - 1, w - fx, 1, T_LINE);
-    cv_rect(x + w / 4, y + h, 1, 2, T_LINE);            /* (the HUD's ruler: its quarters ticked) */
-    cv_rect(x + w / 2, y + h, 1, 3, T_DIM);
-    cv_rect(x + w * 3 / 4, y + h, 1, 2, T_LINE);
     if (f & GA_HOT)
         band_fill(x, y, fx, h, h > 6 ? 4 : 3, phase);
     else

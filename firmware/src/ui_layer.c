@@ -1253,7 +1253,7 @@ static __attribute__((noinline)) void ly_tiles(uint32_t l)
         int32_t x = 6 + (int32_t)(i % cols) * (tw + 4), y = top + (int32_t)(i / cols) * (th + 4);
         uint16_t ink, fill = pk_fill(ly_keyname(l, 0, ks[i], nm), 0, 1, &ink);
         char key[3] = {W_NOTE[ks[i]], (char)('3' + (ks[i] + 3u) / 7u), 0};
-        cv_rrect(x, y, tw, th, 3, fill, T_SURF);
+        cv_rrect(x, y, tw, th, 3, fill, cv_bg);
         cv_text(x + 4, y + 2 - AF_X_CAP_Y, &AF_X, key, ink == T_DIM ? T_DIM : ink == T_INK ? T_INK : T_THEME);
         GFX_HOOK_ALIGN(x, 0, x + tw, 0, AL_H, "layer tile action centred");
         cv_text_in(x, y + th - 3 - AF_M_CAP_H - AF_M_CAP_Y, tw, &AF_M, nm, ink, fill);
@@ -1369,20 +1369,13 @@ static void layer_knobs(uint32_t l)                     /* the four as gauges in
         {   /* (v1.4.3, the HUD's eye rings, ref4) a hairline ring, its ticks, the value an arc; the knob last turned
              * misregistered (red off it) in its brackets */
             int32_t r0 = ly_card[c].r < 0 ? 0 : ly_card[c].r, i, f = c == (ui.hot_col & 3u);
-            for (i = 0; i <= 9; i++) {
-                uint32_t a = 0x6000u + (uint32_t)i * 0xC000u / 9u;
-                cv_rect(cx + (og_cos(a) * 29 >> 15), 50 + (og_sin(a) * 29 >> 15), 1, 1, i % 3 ? T_LINE : T_DIM);
-            }
-            lz_arc(cx, 50, 25, 1, 0, T_LINE, T_LINE);
-            if (f && ly_card[c].r >= 0)
-                lz_arc(cx - 1, 49, 23, 1, r0, T_BG, CH_RED);
-            lz_arc(cx, 50, 23, 2, ly_card[c].r < 0 ? 0 : r0, T_BG, ly_card[c].r < 0 ? T_LINE : T_THEME);
-            if (f)
-                bracket(cx - 29, 50 - 29, 59, 59, 5, T_ACCENT);
+            (void)i;
+            lz_arc(cx, 50, 25, 1, 0, T_LINE, T_LINE);   /* (minimal: the ring and its arc; the one last turned ACCENT) */
+            lz_arc(cx, 50, 23, 2, ly_card[c].r < 0 ? 0 : r0, T_BG, ly_card[c].r < 0 ? T_LINE : f ? T_ACCENT : T_THEME);
         }
         GFX_HOOK_ALIGN(cx - 26, 0, cx + 26, 0, AL_H, "layer KNOBS gauge's words centred");
-        cv_text_in(cx - 26, 44 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].l, T_TEXT, T_SURF);
-        cv_text_in(cx - 26, 54 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].v, T_TEXT, T_SURF);
+        cv_text_in(cx - 26, 44 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].l, T_TEXT, cv_bg);
+        cv_text_in(cx - 26, 54 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].v, T_TEXT, cv_bg);
     }
     b[0] = 0;
     for (k = 0; k < 3u; k++)                            /* "PLAY RESTART . GLO DONE": the keycaps' words */
@@ -1395,12 +1388,12 @@ static void layer_knobs(uint32_t l)                     /* the four as gauges in
             str_cat(b, ft[k].act, sizeof b - str_len(b));
             if (at && text_w(&AF_X, b) > 232) {         /* (V10.7.32: too wide, the last one a line under: FX's PRESETS) */
                 GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H, "layer KNOBS keys' words centred");
-                cv_text_in(4, 112 - AF_X_CAP_Y, 232, &AF_X, b + at + 3u, T_TEXT, T_SURF);
+                cv_text_in(4, 112 - AF_X_CAP_Y, 232, &AF_X, b + at + 3u, T_TEXT, cv_bg);
                 b[at] = 0;
             }
         }
     GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H, "layer KNOBS keys' words centred");
-    cv_text_in(4, 100 - AF_X_CAP_Y, 232, &AF_X, b, T_TEXT, T_SURF);
+    cv_text_in(4, 100 - AF_X_CAP_Y, 232, &AF_X, b, T_TEXT, cv_bg);
 }
 /* STATE: "GLO . HELD", then what is on as chips, two a row (on: a THEME stripe, TEXT; off: DIM) */
 static uint32_t lst_n __attribute__((section(".pool"), aligned(4)));
@@ -1417,7 +1410,7 @@ static void lst_chip(const char *a, const char *v, int on)
         str_cat(b, " ", sizeof b - str_len(b));
         str_cat(b, v, sizeof b - str_len(b));
     }
-    cv_rrect(x, y, 114, 13, 3, bg, T_SURF);
+    cv_rrect(x, y, 114, 13, 3, bg, cv_bg);
     if (on)
         cv_rect(x, y + 2, 2, 9, T_THEME);
     cv_clip_text(x + 6, y + 3 - AF_X_CAP_Y, &AF_X, b, T_TEXT, bg, 104);
@@ -1430,7 +1423,7 @@ static __attribute__((noinline)) void layer_state(uint32_t l)
     str_cat(b, l == LAYER_MACRO && !layer_open() ? " \xB7 LATCHED" : " \xB7 HELD", sizeof b - str_len(b));
     cv_text(6, 5 - AF_X_CAP_Y, &AF_X, b, T_THEME);
     if (l == LAYER_FX && fx_lock)
-        cv_text_r(234, 5 - AF_X_CAP_Y, &AF_X, "[FX] LOCKED", T_ACCENT, T_SURF);
+        cv_text_r(234, 5 - AF_X_CAP_Y, &AF_X, "[FX] LOCKED", T_ACCENT, cv_bg);
     lst_n = 0;
     if (l == LAYER_FX) {                                /* the lock, the latch, the effects held (V10.7.36: 26, only those on) */
         uint32_t held = perf_kill ? 0u : perf_held | perf_latched;
@@ -1551,8 +1544,7 @@ static __attribute__((noinline)) void draw_layer(void)
     if (ui.force || sig != ui.layer_sig) {
         ui.layer_sig = sig;
         CV_BANDS(240, graph_h(), T_BG) {                /* (devcpu3: in bands) */
-            cv_rrect(4, 0, 232, (int32_t)graph_h(), 6, T_SURF, T_BG);
-            cv_bg = T_SURF;
+            cv_bg = T_BG;                               /* (minimal: the layer's panel on the black, no box) */
             if (ui.lylv % 3u == 1u)                     /* KNOBS: the four as gauges */
                 layer_knobs(l);
             else if (ui.lylv % 3u == 2u)                /* STATE: what is on */
