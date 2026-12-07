@@ -6,6 +6,8 @@
  * MATH's RTRG ON, DRUM-W's KEY MAP EXTENDED; FRAMES=0: MATH's TIME 0, DRUM-W's GAIN 0; T:A a MATH part's E1, CHIP).
  * Played as he plays it: the transport running, three parts (T1 T2 T4) and each of T3 T5 T6 with them, chords every
  * ~1/8 with the drum's pads, the macros, AT and MODW moving every block (M4 -> T:A, M2 -> V:POS, AT -> V:CUT ...).
+ * (v1.4.4) And HIVE's scene (mask bit 7): T2 and T3 HIVE bodies heard through TRACK (LISTEN ALL, BLOW: the song plays them),
+ * three notes each (six HIVE voices), with T1 DRUM-W and T4 MATH as they are.
  *   cpu3_test              the scenes run: the parts sound, nothing compiled in the audio, the hash of each
  *   cpu3_test vg <core>    under callgrind (tests/cpu3_test.py): a dump each block (mix_block alone) of core 0's
  *                          instructions (core1_run's work left out) or core 1's (core1_run's only) */
@@ -119,6 +121,7 @@ static void part(uint32_t k, uint32_t e, uint32_t pr, uint32_t lvl, const char *
     setp(t, spec);
     for (i = 0; i < 512u && (i < 64u || t->xf_on || t->eng_req != t->engine); i++) { mix_block(vo, CTL); main_loop_poll(); }
 }
+static uint32_t c3_hive;                                 /* (v1.4.4) the HIVE scene: T2 T3 HIVE, TRACK */
 static void project(void)
 {
     uint32_t k;
@@ -134,6 +137,10 @@ static void project(void)
         for (k = 0; k < 8u; k++) { step_t *s = &t->step[ST[k][0] - 1u]; s->time = ST_NOTE; s->n = 1; s->note[0] = ST[k][1]; s->vel = 100; }
     }
     part(3, ENGI_LOFI, 4, 0, "ATK=0 DEC=75 SUS=40 REL=45 FILTER=20 SRC1=VEL DEST1=V:CUT AMT1=20 SRC2=M4 DEST2=T:A AMT2=44 SRC3=M2 DEST3=V:POS AMT3=38 SRC4=AT DEST4=V:CUT AMT4=20 BLEND=1 FRAMES=0 CUT=84 WAVE=FLOAT ALGO=108");
+    if (c3_hive) {                                       /* (v1.4.4) T2 GAMELAN and T3 CAMPANA heard through TRACK (BLOW) */
+        part(1, ENGI_HIVE, 1, 104, "SOURCE=TRACK LENGTH=127 LEVEL=64 MATERIAL=BAR");
+        part(2, ENGI_HIVE, 3, 104, "SOURCE=TRACK LENGTH=127 LEVEL=64 MATERIAL=BELL");
+    }
     part(4, ENGI_WAVE, 3, 0, "ATK=80 DEC=90 SUS=100 REL=95 RATE=12 SRC1=LFO DEST1=V:POS AMT1=20 SRC2=M1 DEST2=T:WARP AMT2=-24 SRC3=M3 DEST3=T:AMT AMT3=-38 SRC4=AT DEST4=V:CUT AMT4=20 FRAMES=0 A=SAWSQ POS=20 B=TRISY MIX=50 DETUNE=40");
     part(5, ENGI_LOFI, 1, 0, "ATK=0 DEC=80 SUS=110 REL=40 POLY=LEG SRC1=MODW DEST1=T:AMT AMT1=40 SRC2=AT DEST2=T:DETUNE AMT2=40 SRC3=M2 DEST3=T:A AMT3=-61 SRC4=AT DEST4=V:CUT AMT4=20 BLEND=1 FRAMES=0 ALGO=4");
     for (k = 0; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
@@ -152,6 +159,7 @@ static uint32_t scene(uint32_t mask, int vg)             /* the hash of what it 
     static const uint8_t CH[4][3] = {{48, 55, 60}, {50, 57, 62}, {45, 52, 57}, {43, 50, 55}};
     uint32_t b, i, q, h = 2166136261u, cnt0 = fvm_audio_compiles;
     char nm[24];
+    c3_hive = mask >> 7;
     project(); unmute(mask);
     transport_req = 1; ui_input();
     for (b = 0; b < 64u + NBLK; b++) {
@@ -159,6 +167,7 @@ static uint32_t scene(uint32_t mask, int vg)             /* the hash of what it 
             const uint8_t *c = CH[(b / 43u) % 4u], *o = CH[(b / 43u + 3u) % 4u];
             for (i = 0; i < 3u; i++) { trk_note_off(&trk[1], o[i]); trk_note_off(&trk[3], o[i] + 12u); }
             for (i = 0; i < 3u; i++) { trk_note_on(&trk[1], c[i], 100); trk_note_on(&trk[3], c[i] + 12u, 90); }
+            if (mask >> 7) for (i = 0; i < 3u; i++) { trk_note_off(&trk[2], o[i] + 7u); trk_note_on(&trk[2], c[i] + 7u, 100); }
             trk_note_on(&trk[0], 36u + (b / 43u) % 4u, 110);
             if ((mask >> 4) & 1u) for (i = 0; i < 3u; i++) { trk_note_off(&trk[4], o[i]); trk_note_on(&trk[4], c[i], 90); }
             if ((mask >> 5) & 1u) { trk_note_off(&trk[5], o[0]); trk_note_on(&trk[5], c[0], 90); }
@@ -175,7 +184,7 @@ static uint32_t scene(uint32_t mask, int vg)             /* the hash of what it 
     if (fvm_audio_compiles != cnt0) { fprintf(stderr, "cpu3: %02x a formula compiled in the audio\n", mask); bad++; }
     return h;
 }
-static const uint8_t MASKS[4] = {0x0B, 0x0F, 0x1B, 0x2B};   /* T1 T2 T4; and T3, T5, T6 with them */
+static const uint8_t MASKS[5] = {0x0B, 0x0F, 0x1B, 0x2B, 0x8F};   /* T1 T2 T4; and T3, T5, T6 with them; (v1.4.4) HIVE's */
 int main(int argc, char **argv)
 {
     uint32_t s;

@@ -539,79 +539,54 @@ static VX_SEG void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
     vxs.kc = 0;
 }
 
-/* (v14j, H2 FILAMENTS: gfx_design's) HIVE (eng_hive.c): the four strings themselves between their bridges, each the
- * first 8 modes summed (TONE keeps the high ones, PLACE notches the ones struck at their node, BITE lifts the floor and
- * clips the swing, STIFF stretches the modes' rates), its swing its level as heard, glowing; the echo a late shadow;
- * PLACE where the strike lands, a spark on the touch; BOW a bar; the modes as lamps under them. Every page and HOME's
- * small one (no labels). No RAM: hv_st_t's levels, the touch's age, the knobs and the clock */
-static __attribute__((noinline)) void hv2_amps(const int16_t *p, const hv_st_t *s, uint32_t k, int32_t *a)   /* string k's
-                                                          * 8 modes, Q8 of its swing */
+/* (v1.4.4, hive_research's mock) HIVE (eng_hive.c): the body's modes, each a bar at its place over the note (the
+ * material's span across the panel), its height its level now (the first body sounding; quiet: the material's shape,
+ * dim), a line from its top as long as DECAY; the strings (STRNG) four bars at TUNE's intervals, their levels. Over them
+ * the source (its formula, the parts heard, the pad) and the material, its modes. Every page and HOME's small one. In
+ * the second segment (vx_draw: behind bt_hw_seg) */
+C2_FN static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
 {
-    int32_t v = 256, n, pl = 61 + clamp(p[P_E6], 0, 127) * 447 / 127, lv = s->magic == HV_MAGIC ? (int32_t)isqrt32((uint32_t)clamp(s->lv[k], 0, 32767)) * 7 : 0;
-    for (n = 1; n <= 8; n++, v = v * (141 + clamp(p[P_E5], 0, 127) * 102 / 127) >> 8) {
-        int32_t q = og_sin((uint32_t)(n * pl * 33)), m = v * (64 + ((q < 0 ? -q : q) * 192 >> 15)) >> 8, f = clamp(p[P_E7], 0, 127) * 90 / 127;
-        a[n - 1] = (m > f ? m : f) * (lv > 256 ? 256 : lv) >> 8;
-    }
-}
-static void hv2_line(const int16_t *p, const int32_t *a, uint32_t k, int32_t x0, int32_t x1, int32_t y, int32_t amp, uint32_t fr, uint16_t c, int32_t glow)
-{
-    int32_t cf[8], n, q, px = 0, py = 0, cl = 512 - clamp(p[P_E7], 0, 127) * 3;
-    for (n = 1; n <= 8; n++)                             /* (each mode's swing now: its rate stretched by STIFF) */
-        cf[n - 1] = a[n - 1] * og_cos(fr * (uint32_t)((939 + 203 * (int32_t)k) * (n * 256 + clamp(p[P_E3], 0, 127) * n * n * n / 124) >> 8) + (uint32_t)n * 7208u) >> 15;
-    for (q = 0; q <= 40; q++) {
-        int32_t v = 0, xx = (x0 + (x1 - x0) * q / 40) << 4, yy, c2 = og_cos((uint32_t)q * 819u), s0 = 0, s1 = og_sin((uint32_t)q * 819u), s2;
-        for (n = 1; n <= 8; n++, s2 = (c2 * s1 >> 14) - s0, s0 = s1, s1 = s2) v += cf[n - 1] * s1;   /* (sin n x by
-                                                          * the recurrence) */
-        v = clamp(v >> 15, -cl, cl);                     /* (Q8; BITE clips the swing) */
-        yy = (y << 4) + v * amp / 16;
-        if (q) {
-            if (glow) cv_line_t(px >> 4, py >> 4, xx >> 4, yy >> 4, ux_mix(T_BG, c, 30), 3);
-            og_line_a(px, py, xx, yy, glow ? ux_mix(c, 0xFFFFu, 45) : c, 256);
-        }
-        px = xx; py = yy;
-    }
-}
-static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
-{
-    const hv_st_t *s = hv_of((uint32_t)(t - trk));
-    uint32_t k, n, big = A[2] >= 160;
-    int32_t x0 = A[0] + (big ? 26 : 4), x1 = A[0] + A[2] - (big ? 14 : 4), y0 = A[1] + (big ? 28 : 8), dy = (A[3] - (big ? 50 : 16)) / 3,
-            px = x0 + (x1 - x0) * (61 + clamp(t->p[P_E6], 0, 127) * 447 / 127) / 1024, hit = 0, am[8];
-    const int16_t *C = HV_PAIR[(uint32_t)clamp(t->p[P_HVPAIR], 0, 7)];
-    char b[16];
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, mat = (uint32_t)clamp(t->p[P_HVMAT], 0, HM_N - 1), src = (uint32_t)clamp(t->p[P_HVSRC], 0, HX_N - 1);
+    uint32_t k, n = mat == HM_STRING ? HV_N : HV_NM, big = A[2] >= 160;
+    const hv_st_t *s = hv_of(tr);
+    const hv_bd_t *d = 0;
+    int32_t x0 = A[0] + 8, w = A[2] - 16, yb = A[1] + A[3] - (big ? 12 : 4), hh = A[3] - (big ? 40 : 10), rr[HV_NM], lo = 9999, hi = -9999;
+    int32_t dl = 4 + clamp(t->p[P_E0], 0, 127) * (big ? 40 : 14) / 127;
+    char b[20];
     (void)en_home;
-    if (s->magic == HV_MAGIC && s->tt << s->sh < 120000u) hit = (256 - (int32_t)((s->tt << s->sh) >> 9) * 256 / 234) * (s->tv > 127u ? 127 : (int32_t)s->tv) / 127;
-    cv_rect(x0 - 2, y0 - 12, 2, dy * 3 + 24, T_MID);    /* the bridges */
-    cv_rect(x1, y0 - 12, 2, dy * 3 + 24, T_MID);
-    og_line_a(px << 4, (y0 - 14) << 4, px << 4, (y0 + dy * 3 + 12) << 4, T_TEXT, 50 + (hit > 0 ? hit : 0) * 3 / 4);   /* PLACE */
-    for (k = 0; k < HV_N; k++) {
-        int32_t y = y0 + (int32_t)k * dy, lv = s->magic == HV_MAGIC ? (int32_t)isqrt32((uint32_t)clamp(s->lv[k], 0, 32767)) * 7 : 0, e;
-        uint16_t c = heat_col(90 + (lv > 256 ? 256 : lv) * 160 / 256);
-        lv = lv > 256 ? 256 : lv;
-        hv2_amps(t->p, s, k, am);
-        e = s->magic == HV_MAGIC ? (int32_t)isqrt32((uint32_t)clamp(s->lv[HV_N], 0, 32767)) * 8 : 0;
-        if (e > 12) hv2_line(t->p, am, k, x0, x1, y + 3, (e > 256 ? 256 : e) * 5 / 16, anim_fr - 8u, ux_mix(T_BG, c, 35), 0);   /* (the echo) */
-        hv2_line(t->p, am, k, x0, x1, y, big ? 12 : 6, anim_fr, c, 1);
-        if (hit > 0)                                     /* (the touch: a spark at PLACE) */
-            og_node(px << 4, y << 4, 1 + hit / 64, heat_col(200 + hit * 56 / 256));
-        if (!big) continue;
-        cv_rect(x1 + 4, y - 10 * lv / 256, 3, 20 * lv / 256 + 1, c);   /* (its level) */
-        n = (uint32_t)((s->n1 ? s->n1 : 60) * 100 + C[k] + 50) / 100u;
-        str_cpy(b, N_NOTE[n % 12u], sizeof b); fmt_cat(b, (int32_t)n / 12 - 1);
-        cv_text(A[0] + 2, y - 6 - AF_X_CAP_Y, &AF_X, b, ux_mix(T_BG, c, 90));
-        for (n = 0; n < 8u; n++)                         /* (its modes as lamps) */
-            cv_rect(A[0] + 30 + (int32_t)n * 6 + (int32_t)k * 52, A[1] + A[3] - 8, 4, 4, am[n] > 8 ? heat_col(40 + am[n] * 216 / 256) : T_LINE);
+    if (mat != HM_STRING && s->magic == HV_MAGIC && s->kind == 2u)
+        for (k = 0; k < HV_NB && !d; k++)
+            if (t->v[k].active) d = hv_bd(tr, k);
+    for (k = 0; k < n; k++) {
+        rr[k] = mat == HM_STRING ? HV_PAIR[(uint32_t)clamp(t->p[P_HVTUN], 0, 7)][k] * 4 / 25 : mat == HM_BYTES ? (d ? d->rq[k] : (int32_t)k * 48) : HV_RR[mat][k];
+        lo = rr[k] < lo ? rr[k] : lo;
+        hi = rr[k] > hi ? rr[k] : hi;
     }
-    if (clamp(t->p[P_E4], 0, 127) > 4) {                 /* BOW: a bar */
-        int32_t bx = x0 + (x1 - x0) * 82 / 100 + (og_sin(anim_fr * 140u) * 6 >> 15);
-        cv_rect(bx - 2, y0 - 12, 4, dy * 3 + 24, 0x41E5u);
+    if (hi <= lo) hi = lo + 1;
+    cv_rect(x0, yb + 1, w, 1, T_MID);
+    for (k = 0; k < n; k++) {
+        int32_t x = x0 + 2 + (rr[k] - lo) * (w - 6) / (hi - lo), lv = 0, gh = 30 + (int32_t)(n - k) * 50 / (int32_t)n, h;
+        if (mat == HM_STRING && s->magic == HV_MAGIC)
+            lv = clamp(s->lv[k], 0, 32767) >> 4;        /* (no sqrt: the segment does not reach the RAM code's) */
+        else if (d)
+            lv = d->lev[k] * 2;
+        lv = lv > 256 ? 256 : lv;
+        h = (lv > gh ? lv : gh) * hh / 256;
+        cv_rect(x - 1, yb - h, 3, h + 1, lv > 8 ? heat_col(60 + lv * 190 / 256) : T_LINE);
+        if (lv > 8)                                      /* (its ring: a line down as long as DECAY) */
+            og_line_a((x + 2) << 4, (yb - h) << 4, (x + 2 + dl * lv / 256) << 4, yb << 4, ux_mix(T_BG, heat_col(160), 60), 256);
     }
     if (!big) return;
-    str_cpy(b, "PLACE ", sizeof b); fmt_cat(b, (61 + clamp(t->p[P_E6], 0, 127) * 447 / 127) * 100 / 1024);
-    str_cat(b, "%", sizeof b - str_len(b));
+    if (src == HX_MATH) {
+        str_cpy(b, "B", sizeof b); fmt_cat(b, clamp(t->p[P_HVSEL], 0, 47) + 1);
+    } else {
+        str_cpy(b, src == HX_PAD ? "PAD " : "TRACK ", sizeof b);
+        str_cat(b, PN_AT(src == HX_PAD ? N_HVPAD : N_HVLIS, clamp(t->p[P_HVSEL], 0, 7)), sizeof b - str_len(b));
+    }
     cv_text(x0, A[1] + 2 - AF_X_CAP_Y, &AF_X, b, T_TEXT);
-    str_cpy(b, PN_AT(N_HVPAIR, clamp(t->p[P_HVPAIR], 0, 7)), sizeof b); str_cat(b, " \xB7 MODES 1-8", sizeof b - str_len(b));
-    cv_text_r(x1, A[1] + 2 - AF_X_CAP_Y, &AF_X, b, T_MID, T_BG);
+    str_cpy(b, PN_AT(N_HVMAT, mat), sizeof b); str_cat(b, " \xB7 ", sizeof b - str_len(b));
+    fmt_cat(b, (int32_t)(d ? d->nm : n)); str_cat(b, mat == HM_STRING ? " STR" : " MODES", sizeof b - str_len(b));
+    cv_text_r(x0 + w, A[1] + 2 - AF_X_CAP_Y, &AF_X, b, T_THEME, T_BG);
 }
 
 /* (V10.54) INPUT (v1.3b7: back, in the second code segment: vx_draw calls it behind bt_hw_seg()): the audio interface's two inputs as meters (lit: the ones SOURCE takes), GATE's level across them,
@@ -704,11 +679,7 @@ C2_FN static void vx_input(const track_t *t, const int32_t *A, int32_t en_home)
 
 
 #include "eng_alien_ui.c"                       /* (v1.4a1) ALIEN's panel */
-typedef struct { const engine_t *e; void (*f)(const track_t *, const int32_t *, int32_t); } vxe_t;
-static const vxe_t VX_F[] = {{&ENG_HIVE, vx_hive}};   /* (BYTE, flash: MATH WAVE FUNC drawn by ub_draw before it: vx_lofi
-                                                         * never reached, out of the segment) */   /* (JIANT BYTE:
-                                                         * WEST PHASE STRING retired; WAVE drawn as MATH's) */   /* (0.9.9-snd5; V10.7.13+: ADD's gone, room for
-                                                         * FORM MY LOOP: it draws the being) */
+/* (v1.4.4: the creatures' table gone with HIVE's, now in the second segment as INPUT's and ALIEN's) */
 static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t en_home)
 {
     const engine_t *e = trk_engp(t);
@@ -724,19 +695,19 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
             return 0;
         al_draw(t, A);
     }
+    else if (e == &ENG_HIVE) {                          /* (v1.4.4) the body's modes (the second segment) */
+        if (!bt_hw_seg())
+            return 0;
+        vx_hive(t, A, en_home);
+    }
     else if (e == &ENG_INPUT) {                         /* (V10.54) the inputs' meters, SWARM's devices (v1.3b7) */
         if (!bt_hw_seg())
             return 0;
         vx_input(t, A, en_home);
     }
     /* (JIANT BYTE: FM6 retired: its colony vx_fm6 gone) */
-    else {                                               /* (0.9.9-snd5: the creatures drawn the same way, a table) */
-        uint32_t i;
-        for (i = 0; i < NELEM(VX_F) && VX_F[i].e != e; i++) {}
-        if (i == NELEM(VX_F))
-            return 0;
-        VX_F[i].f(t, A, en_home);
-    }
+    else
+        return 0;
     return 1;
 }
 /* EDIT > KIT (lane -1) and SOUND 1..4 (a DRUM track): the kit large on the panel, KIT over it on the left; on the right

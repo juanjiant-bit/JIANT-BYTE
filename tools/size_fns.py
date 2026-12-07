@@ -226,6 +226,9 @@ def main(src, dst):
                   # formula, PERFORM's REPEAT / GLITCH / FREEZE / buffer, a voice's load halving, the kit's held hits,
                   # a step's RAMP
                   "hv_prep", "life_formula_block", "perf_rtp", "perf_glt", "perf_frz", "perf_buf", "load_half",
+                  # (v1.4.4) HIVE's body: its coefficients (kept while nothing changes), the block's source, the knobs as
+                  # heard, the parts heard, the touch
+                  "hv_coef", "hv_sprep", "hv_knobs", "hv_hears", "hv_touch",
                   "dxo_tick", "ramp_run",
                   # .. the kit's MOTION, CLAY's matrix slots, PERFORM's delay offsets, a RAMP's curve, the song's kept
                   # sounds, the quiet tails' test, RESO's chord (once a block each)

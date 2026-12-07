@@ -25,17 +25,7 @@
 7 LINT LARGE DRUM-W/VOICES 3  overlaps
 7 LINT LARGE DRUM-W/WAVE      overlaps
 1 LINT LARGE EXT/ENV          overlaps
-3 LINT LARGE HIVE/AUTO KNOBS  overlaps
-3 LINT LARGE HIVE/COLONY      overlaps
-3 LINT LARGE HIVE/EDIT 1      overlaps
-3 LINT LARGE HIVE/EDIT 2      overlaps
 2 LINT LARGE HIVE/ENV         overlaps
-3 LINT LARGE HIVE/FILTER      overlaps
-3 LINT LARGE HIVE/FILTER 2    overlaps
-3 LINT LARGE HIVE/MORE        overlaps
-3 LINT LARGE HIVE/MOTION      overlaps
-3 LINT LARGE HIVE/TONE        overlaps
-3 LINT LARGE HIVE/VOICES      overlaps
 3 LINT LARGE MATH/AUTO KNOBS  cut by its canvas
 3 LINT LARGE MATH/AUTO KNOBS  off the screen
 3 LINT LARGE MATH/EDIT 1      cut by its canvas
@@ -217,7 +207,7 @@
 618 TOTAL ellipsised free texts
 15 TOTAL inks on their own colour
 577 TOTAL inks under contrast
-5156 TOTAL lint findings
+5030 TOTAL lint findings
 1 free CHORD
 1 free key_chord
 1 free message

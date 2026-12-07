@@ -188,8 +188,8 @@ _Static_assert(P_E0 <= 127, "preset_t.mod names a parameter in an int8_t");
 static const param_desc_t *track_desc(const track_t*,uint32_t);
 static const param_desc_t UG_DESC[2] __attribute__((section(".rodata.tape"))) = {   /* (v1.1b12) USER: SEED B, MUTA */
     PD("SEED B", F_INT, 0, 191, 0), PD("MUTA", F_INT, 0, 127, 0)};
-static const param_desc_t HV_PG3[4];                    /* (eng_hive.c: HIVE's lists, by HV_ID) */
-static const uint8_t HV_ID[4];
+static const param_desc_t *hv_desc(const track_t *t, uint32_t id);   /* (v1.4.4, eng_hive.c: HIVE's MATERIAL SOURCE, its
+                                                         * pick, TUNE / VAR) */
 static __attribute__((noinline)) void preset_mods(track_t *t, const preset_t *pr)
 {
     const int8_t *m = pr->mod;
@@ -435,11 +435,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
     if (en == &ENG_ALIEN && id - P_ARATE < 7u) return &AL_CD[id - P_ARATE];
-    if (en == &ENG_HIVE) {                            /* (v1.1b9) its STRIKE TUNE TIME HOLD */
-        uint32_t k;
-        for (k = 0; k < 4u; k++)
-            if (id == HV_ID[k]) return &HV_PG3[k];
-    }
+    if (en == &ENG_HIVE && hv_desc(t, id))            /* (v1.4.4) its MATERIAL SOURCE FORMULA / LISTEN / PAD, TUNE / VAR */
+        return hv_desc(t, id);
     if (id == P_SIMG && en != &ENG_DRUM)              /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
                                                          * PLAY 2's KNOB 4; EXT: none, its voice is one) */
         return en == &ENG_INPUT ? &NONE_DESC : &SIMG_DESC;
@@ -1240,8 +1237,8 @@ static const page_t PAGES[] = {
     {"UNISON", FAM_EDIT, SC_TRACK, GR_NONE, {P_MORPH, P_DXIMG, P_LRTRG, P_E6}},
     {"FRAMES", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_MSDIV, P_CAOS, 0xFF}},
     {"WSEQ", FAM_EDIT, SC_TRACK, GR_MSEQ, {0xFF, P_MS0, P_MSLEN, P_MSSLW}},
-    {"COLONY", FAM_EDIT, SC_TRACK, GR_NONE, {P_HVPAIR, P_E1, P_E2, P_HVTIME}},   /* (v1.1b9) HIVE's third: TUNE SWARM BLOOM
-                                                         * TIME (ui.c page_visible: its alone; hive2's TOUCH row) */
+    {"TOUCH", FAM_EDIT, SC_TRACK, GR_NONE, {P_E6, P_E1, P_E7, P_HVTUN}},   /* (v1.4.4) HIVE's third: PLACE SPREAD BITE, TUNE
+                                                         * or VAR (ui.c page_visible: its alone) */
     /* (funcplay) FUNC's GROOVE (every recipe's DENSITY SWING COMPLEX RANGE) and LAYERS (a second recipe: FORM B, BLEND,
      * the keys'), its alone (ui.c page_visible) */
     {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},   /* (v1.4a1: FUNC retired, untitled) */
@@ -1256,8 +1253,8 @@ static const page_t PAGES[] = {
     /* (v1.1b9) HIVE's STRING (DECAY TONE STIFF BITE) and TOUCH (STRIKE BOW PLACE HOLD), its EDIT 1 and EDIT 2 (its
      * page_title; ui.c page_visible: its alone), and MOTION: the track's LFO RATE, DEST SHAPE and FILTER, ENV DEST
      * FILTER by HIVE's names (track_desc), after the rows before (their indices kept) */
-    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E5, P_E3, P_E7}},
-    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVTCH, P_E4, P_E6, P_HVHOLD}},
+    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVMAT, P_E0, P_E5, P_E3}},   /* (v1.4.4) BODY: MATERIAL DECAY BRIGHT STIFF */
+    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVSRC, P_HVSEL, P_E2, P_E4}},   /* .. STRIKE: SOURCE, its pick, GRAIN LENGTH */
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
     /* (v14h, the owner) ALIEN's capture pages (ui.c page_visible: its alone; the ARP's slots, track_desc AL_CD) */
     {"CAPTURA", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, P_ARATE, 0xFF, P_APROB}},   /* (v14h) ALIEN's: KEYS, (v1.4.2) RADIO, the capture's SEND */
@@ -1269,7 +1266,7 @@ static const page_t PAGES[] = {
 #define BAR_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == P_SLEN)
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 /* an EDIT page's name in its engine's page_title: 0 its first (from P_E0; BYTE 0.17: FUNC's RECIPE, from FORM), else 1 */
-#define PG_TI(pg) ((pg)->id[0] != P_E0 && (pg)->id[0] != P_E7)
+#define PG_TI(pg) ((pg)->id[0] != P_E0 && (pg)->id[0] != P_E7 && (pg)->id[0] != P_HVMAT)   /* (v1.4.4: HIVE's BODY from MATERIAL) */
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
 static uint8_t ms_ui_step;       /* (JIANT) the MSEQ page: the step (0..15) KNOB 2 edits */
 /* (bigtext) N_RFOLW: packed, PNB */
