@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (v14d, the owner's "nothing sounds like its name") ALIEN's vertical slice on the host: three stations played by the
- * system's own engines (DRUM-W's kit with the SNARE layer, WAVE's factory tables, HIVE's strings) and ALIEN's choir,
+ * system's own engines (DRUM-W's kit with the SNARE layer, WAVE's factory tables, HIVE's bodies) and ALIEN's choir,
  * through the parts' sends, the FX and the master as a project plays them. A listening prototype: the stations'
  * patterns are written here; inside the ALIEN part they would drive the same voices.
  *   cc -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests tests/alien_slice.c -lm -o build/alien_slice
@@ -143,9 +143,9 @@ static void ambient(double sec)
     uint32_t c, k, prev = 99;
     double at;
     clean();
-    part(0, ENGI_HIVE, 4, 104, 70, 0, 90);               /* CHELO, bowed */
+    part(0, ENGI_HIVE, 5, 104, 70, 0, 90);               /* ARCO, bowed (v1.4.4: CHELO's place) */
     part(1, ENGI_WAVE, 13, 100, 90, 0, 80);              /* SWEEP PAD */
-    part(2, ENGI_HIVE, 8, 84, 90, 0, 70);                /* ABISMO */
+    part(2, ENGI_HIVE, 3, 84, 90, 0, 70);                /* VIDRIO (v1.4.4: ABISMO's place) */
     part(3, ENGI_WAVE, 7, 70, 110, 50, 72);              /* FORMANT, far */
     for (k = 0; k < NTRK; k++) trk[k].p[P_SUS] = 127;
     for (c = 0, at = 0; at < sec - 4.0; c++, at += 10.0) {
@@ -175,7 +175,7 @@ static void choir(double sec, uint32_t dial)
     for (k = 0; k < al_rt[0].g.nsec; k++) al_rt[0].g.form[k] = (uint8_t)((al_rt[0].g.form[k] & ~15u) | SE_CHORUS);
     al_rt[0].g.fl2 |= F2_CHOIR;
     als_mute = 1u | 2u | 4u | 8u;                         /* (the choir and the voice: S) */
-    part(1, ENGI_HIVE, 7, 60, 60, 0, 50);                /* TANPURA, a drone under it */
+    part(1, ENGI_HIVE, 5, 60, 60, 0, 50);                /* ARCO, a drone under it (v1.4.4: TANPURA's place) */
     trk[1].p[P_SUS] = 127;
     on(1, 36 + (int)al_rt[0].g.root % 12, 80);
     if (getenv("SL_DBG")) { trk[1].p[P_MUTE] = 1; for (k = 0; k < 40u; k++) { until(slclk + FS); al_ch_t *c = &AL_CH(&al_rx(al_rt[0].rx ? al_rt[0].rx - 1u : 0u)); printf("t %u rx %u n %u env %d tenv %d inc %u sec %u lay %x\n", k, al_rt[0].rx, c->n, c->env, c->tenv, c->inc[0], al_rx(0).sec, al_rx(0).lay); } }
@@ -356,8 +356,8 @@ static void drone2(double sec)
     double at;
     clean();
     mgain = 2300;
-    part(0, ENGI_HIVE, 4, 100, 40, 0, 96); pan(0, -64); trk[0].p[P_CHOR] = 80;   /* CHELO */
-    part(1, ENGI_HIVE, 0, 96, 40, 0, 100); pan(1, 63); trk[1].p[P_CHOR] = 80;    /* DRONE QUINTA */
+    part(0, ENGI_HIVE, 5, 100, 40, 0, 96); pan(0, -64); trk[0].p[P_CHOR] = 80;   /* ARCO (v1.4.4: CHELO's place) */
+    part(1, ENGI_HIVE, 3, 96, 40, 0, 100); pan(1, 63); trk[1].p[P_CHOR] = 80;    /* VIDRIO (v1.4.4: DRONE QUINTA's) */
     part(2, ENGI_WAVE, 15, 70, 110, 0, 84); trk[2].p[P_CHOR] = 70;   /* GLASS PAD */
     part(3, ENGI_WAVE, 4, 110, 10, 0, -1);                /* SUB BASS */
     part(4, ENGI_WAVE, 7, 56, 120, 60, 72); pan(4, -30);   /* FORMANT, far */

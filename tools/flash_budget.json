@@ -20,7 +20,7 @@
     ["SYSTEM", "ota|main\\.c|seg2|boot_bz|cpu_safe|console|audio\\.c|felucca\\.c|core\\.h|/hal/|libc"]
   ],
   "budgets": {
-    "UI": {"flash": 214528, "ramcode": 512, "ram": 8704},
+    "UI": {"flash": 213632, "ramcode": 512, "ram": 8704},
     "GEN": {"flash": 33792, "ram": 512},
     "SEQ+SONG": {"flash": 52736, "ramcode": 4608, "ram": 8704},
     "VOICE+MOD+PARAMS": {"flash": 38912, "ramcode": 10752, "ram": 2560},
@@ -34,7 +34,7 @@
     "USB+MIDI+BT": {"flash": 17920, "ramcode": 512, "ram": 4608},
     "WAVE": {"flash": 10240, "ramcode": 5632, "ram": 2048},
     "EXT": {"flash": 7168, "ram": 512},
-    "HIVE": {"flash": 6656},
+    "HIVE": {"flash": 10240},
     "DRUM": {"flash": 6144, "ramcode": 9216, "ram": 8704},
     "HELP TEXT": {"flash": 4096}
   },

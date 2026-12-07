@@ -991,6 +991,8 @@ C2_GATES = {
     "se_knob": "ui_layer.c: SEQ EDIT's knobs (seq_sel, se_live) after bt_hw_seg(), else seg_missing()",
     "layer_cards": "ui_layer.c: SEQ EDIT's cards (seq_sel, se_live, se_amt) only once bt_hw_seg(), else the page's",
     "draw_layer": "ui_layer.c: SEQ EDIT's roll marks (seq_sel) only once bt_hw_seg(), else none",
+    "proj_hive_in": "project.c: (v1.4.4) an old project's HIVE parts (eng_hive.c hv_convert) after bt_hw_seg(), else as they are",
+    "up_load": "upreset.c: (v1.4.4) an old HIVE sound (eng_hive.c hv_convert) after bt_hw_seg(), else as it is",
 }
 
 

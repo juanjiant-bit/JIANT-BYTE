@@ -748,8 +748,8 @@ static int page_visible(uint32_t i)
                                                          * alone), MATH BYTE / FLOAT its own (RESTART) */
         return te != ENGI_DRUM && te != ENGI_INPUT && !(ENG_IS_MATH(trk_engp(TSEL)) && TSEL->p[P_E1] >= RW_BYTE);
     if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].scope == SC_TRACK && PAGES[i].id[1] == P_E1) || PAGES[i].id[0] == P_LRATE ||
-                                     PAGES[i].id[0] == P_HVTCH || (PAGES[i].id[1] == P_E5 && PAGES[i].id[2] == P_E3)))
-        return te == ENGI_HIVE;                         /* (v1.1b9) HIVE's STRING TOUCH COLONY MOTION, its alone */
+                                     (PAGES[i].scope == SC_ENGINE && (PAGES[i].id[0] == P_HVMAT || PAGES[i].id[0] == P_HVSRC))))
+        return te == ENGI_HIVE;                         /* (v1.1b9; v1.4.4) HIVE's BODY STRIKE TOUCH MOTION, its alone */
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].graph == GR_MSEQ || PAGES[i].id[0] == P_MORPH || PAGES[i].id[1] == P_MSDIV))
         return trk_engp(TSEL) == &ENG_WAVE;          /* (waveframes) UNISON FRAMES WSEQ: WAVE's */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_KEY)   /* (JIANT BYTE) GAIN: DRUM-X's; (v1.1b11) TIME (RTRG its

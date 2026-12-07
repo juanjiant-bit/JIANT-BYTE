@@ -41,8 +41,9 @@ if not per:
 bad = 0
 NAMES = {"0b": "T1 DRUM-W + T2 ALIEN + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH",
          "40": "ALIEN WRITE BREAKCORE + RADIO", "41": "ALIEN WRITE DEEP AMBIENT + RADIO", "42": "ALIEN WRITE D&B + RADIO",
-         "43": "ALIEN WRITE SYNTH POP + RADIO", "44": "ALIEN WRITE BREAKCORE + W1"}   # (v1.4.3: a written song, its
+         "43": "ALIEN WRITE SYNTH POP + RADIO", "44": "ALIEN WRITE BREAKCORE + W1",   # (v1.4.3: a written song, its
                                                                                  # ALIEN part's radio over it, or a capture)
+         "8f": "HIVE: T2 T3 6 voices, TRACK"}   # (v1.4.4)
 for mask in sorted({k[0] for k in per}):
     row = []
     for core in (0, 1):

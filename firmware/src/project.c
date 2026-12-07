@@ -471,6 +471,25 @@ static __attribute__((noinline)) void proj_func_in(project_t *q)
     if (hit)
         q->sum = proj_sum(q);
 }
+/* (v1.4.4) a project of before the body (no 'H' 'C'): its HIVE parts the strings they were, their knobs as today's
+ * (eng_hive.c hv_convert), their factory sound the nearest one's (its name). Idempotent with the mark */
+static uint8_t proj_hc;                                 /* proj_unpack_c read 'H' 'C' (or the project is today's own) */
+static __attribute__((noinline)) void proj_hive_in(project_t *q)
+{
+    uint32_t k, hit = 0;
+    if (!bt_hw_seg())                                   /* (hv_convert: the second segment's; without it, as it is) */
+        return;
+    for (k = 0; k < NTRK; k++) {
+        proj_trk_t *d = &q->t[k];
+        if (d->engine != ENGI_HIVE)
+            continue;
+        d->preset = (uint8_t)hv_convert(d->p, d->preset);
+        hit = 1;
+    }
+    proj_hc = 1;
+    if (hit)
+        q->sum = proj_sum(q);
+}
 /* (v1.4a1) ALIEN's captures, 'A' 'L' after 'L' 'F' (an older firmware stops before it): a block an ALIEN part with
  * captures, its number, the slots' mask (2 bytes), then each capture whole (eng_alien.c al_gen_t, 128 B). They live in
  * the parts' COMB lines, not in project_t: packed from them when the project was captured from the parts
@@ -568,6 +587,7 @@ static void proj_al_restore(const project_t *q)        /* the restore: the store
 static int proj_import(project_t *q, const void *b, int n)
 {
     proj_sl_found = 0;
+    proj_hc = 0;
     proj_al_live = 0; proj_al_at = 0; proj_al_n = 0; proj_al_v2 = 0;
     if (!proj_import_any(q, b, n) || !proj_engines_ok(q))
         return 0;
@@ -578,6 +598,8 @@ static int proj_import(project_t *q, const void *b, int n)
     proj_phys_gone(q);
     proj_al_params(q);                                  /* (v1.4b2) an older ALIEN's knobs: the new set */
     proj_func_in(q);
+    if (!proj_hc)                                       /* (v1.4.4) HIVE's knobs of before: the strings' */
+        proj_hive_in(q);
     return 1;
 }
 static int proj_import_any(project_t *q, const void *b, int n)
@@ -589,6 +611,7 @@ static int proj_import_any(project_t *q, const void *b, int n)
     if (n == (int)sizeof *q && proj_ok((const project_t *)b)) {
         memcpy(q, b, sizeof *q);
         proj_sl_found = 1;                              /* (today's own: its SLICER globals) */
+        proj_hc = 1;                                    /* (.. its HIVE parts the body's) */
         return 1;
     }
     return 0;                                           /* (FUN1 .. FUN6, Felucca betas to 1.0.2: retired) */
@@ -786,7 +809,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) the KICK's */
     n = proj_blk(0, n, 0, q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
     n = proj_blk(0, n, 0, q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
-    return proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY);   /* (FM V10.8.89) GLOBAL ENVELOPE's */
+    return proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY) + 2u;   /* (FM V10.8.89) GLOBAL ENVELOPE's; (v1.4.4) 'H' 'C' */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -1023,7 +1046,9 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_blk(b, pos, PB('D', 'P'), q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
     pos = proj_blk(b, pos, PB('D', 'C'), q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
     pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge, PB_ANY);   /* (FM V10.8.89) GLOBAL ENVELOPE, when a knob is off
-                                                         * its middle: the last (an older firmware stops before it: OFF) */
+                                                         * its middle (an older firmware stops before it: OFF) */
+    b[pos++] = 'H'; b[pos++] = 'C';                     /* (v1.4.4) HIVE's knobs the body's, always, the last (none: a
+                                                         * project of before, its HIVE parts the strings: proj_hive_in) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1406,6 +1431,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->ddp, b, pos, room, PB('D', 'P'), sizeof q->ddp);   /* (v14g) the DUCK depths (else MASTER's) */
             pos = proj_get(q->dwc, b, pos, room, PB('D', 'C'), sizeof q->dwc);   /* (v14h) CURVE (else 0: none) */
             pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);   /* (FM V10.8.89) GLOBAL ENVELOPE (else OFF) */
+            proj_hc = (uint8_t)proj_at(b, pos, room, 2u, PB('H', 'C'));   /* (v1.4.4) HIVE's knobs the body's */
         }
     }
     (void)hvm;

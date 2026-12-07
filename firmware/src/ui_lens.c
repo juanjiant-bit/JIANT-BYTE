@@ -90,7 +90,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("CAPTURA", 0, 0, 0), NV("CAP EDIT", 0, 0, 0),   /* (v14h) ALIEN's captures */
                               NV("UNISON", 0, 0, 1), NV("FRAMES", 0, 0, 1),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
-                              NV("COLONY", 0, 0, 0),   /* (v1.1b9: HIVE's third; its fourth MOTION, FUNC's name) */
+                              NV("TOUCH", 0, 0, 0),   /* (v1.4.4: HIVE's third, was COLONY; its fourth MOTION) */
                               NV("MOTION", 0, 0, 0),   /* (UI phase 1: FUNC's GROOVE EXTRA LAYER, DRUM-F's SOUND BREAK
                                                          * gone with their pages) */
                               NV("SWARM", 0, 0, 1), NV("SWARM 2", 0, 0, 1),   /* (v1.3b7) EXT SWARM's FAR / NEAR, back */

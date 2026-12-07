@@ -65,7 +65,7 @@ const read = async (s, id) => (id >= 128 ? E.parse[E.CMD.TRACK_PARAM](await rq(E
   : E.parse[E.CMD.GET](await rq(E.req.get(s, id))).value);
 
 /* each engine: its factory sounds (NAMES), loaded (PRESET), its pages' parameters as the device shows them */
-const LABELS = { 17: { STRING: "DECAY,TONE,STIFF,BITE", TOUCH: "STRIKE,BOW,PLACE,HOLD", COLONY: "TUNE,SWARM,BLOOM,TIME" },
+const LABELS = { 17: { BODY: "MATERIAL,DECAY,BRIGHT,STIFF", STRIKE: "SOURCE,FORMULA,GRAIN,LENGTH", TOUCH: "PLACE,SPREAD,BITE,VAR" },
   13: { UNISON: "VOICES,WIDTH,BLEND,DETUNE" }, 18: { GROOVE: "DENSITY,SWING,COMPLEX,RANGE" } };
 for (const e of E.BYTE_ENG_ORDER) {
   const name = info.engines[e];
