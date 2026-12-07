@@ -83,12 +83,6 @@
 22 LINT chance cut by its canvas
 11 LINT chance hidden in part by a later draw
 11 LINT chance overlaps
-22 LINT confirm_erase overlaps
-22 LINT confirm_motion overlaps
-22 LINT confirm_pattern overlaps
-22 LINT confirm_project overlaps
-22 LINT confirm_seq overlaps
-22 LINT confirm_user overlaps
 77 LINT dx_image overlaps
 22 LINT ed_filter cut by its canvas
 11 LINT ed_filter hidden in part by a later draw
@@ -122,7 +116,6 @@
 18 LINT fm6_alg_32 off the screen
 22 LINT layer_rec_set spills out of its cell
 4 LINT menu_row ellipsised (not free text)
-22 LINT mock_dialog overlaps
 77 LINT pg_comps2 overlaps
 77 LINT pg_kit2 overlaps
 63 LINT pg_kit3 overlaps
@@ -215,9 +208,9 @@
 35 LINT vx_wing off the screen
 0 TOTAL alignment off
 618 TOTAL ellipsised free texts
-15 TOTAL inks on their own colour
-577 TOTAL inks under contrast
-5156 TOTAL lint findings
+7 TOTAL inks on their own colour
+469 TOTAL inks under contrast
+5002 TOTAL lint findings
 1 free CHORD
 1 free key_chord
 1 free message
@@ -227,7 +220,6 @@
 1 free song_named
 1 free toast_env
 1 free toast_mutate_hint
-9 ink key_chord
-5 ink layer_rec_set
-17 ink layer_song
-4 ink mixer_tracks4
+11 ink key_chord
+8 ink mixer_tracks4
+8 ink roll
