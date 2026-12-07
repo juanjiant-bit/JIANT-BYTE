@@ -129,16 +129,16 @@ static void graph_scene(void)
         track_t *t = &trk[i];
         int32_t x = x0 + (int32_t)i * cw;
         uint32_t r = drum_track(t) && scn_role[i] != SC_DRUM ? SC_KEEP : scn_role[i];
-        uint16_t tk = TRK_COL[i % 6u], c = r == SC_KEEP ? T_DIM : r == SC_CHORD ? tk : r == SC_BASS ? 0xEF8Bu : T_TEXT;
+        uint16_t tk = TRK_COL[i % 6u], c = r == SC_KEEP ? T_DIM : r == SC_CHORD ? tk : r == SC_BASS ? HUD_YE : T_TEXT;
         char b[3] = {'T', (char)('1' + i), 0};
         cv_rect(x, 2, 15, 11, i < trk_live ? tk : T_SURF);   /* (BYTE, the HUD) its number a tag in its colour */
         cv_text_on(x + 2, 3 - AF_X_CAP_Y, &AF_X, b, TRK_INK(i), i < trk_live ? tk : T_SURF);
         cv_text_in(x - 2, 14, cw, &AF_X, drum_track(t) && r == SC_KEEP ? "KIT" : SC_ROLE[r], c, T_SURF);
         if (i == sc_trk) {                              /* (the one edited: yellow corners) */
-            cv_rect(x - 3, 0, 4, 1, 0xEF8Bu); cv_rect(x - 3, 0, 1, 4, 0xEF8Bu);
-            cv_rect(x + cw - 8, 0, 4, 1, 0xEF8Bu); cv_rect(x + cw - 5, 0, 1, 4, 0xEF8Bu);
-            cv_rect(x - 3, 24, 4, 1, 0xEF8Bu); cv_rect(x - 3, 21, 1, 4, 0xEF8Bu);
-            cv_rect(x + cw - 8, 24, 4, 1, 0xEF8Bu); cv_rect(x + cw - 5, 21, 1, 4, 0xEF8Bu);
+            cv_rect(x - 3, 0, 4, 1, HUD_YE); cv_rect(x - 3, 0, 1, 4, HUD_YE);
+            cv_rect(x + cw - 8, 0, 4, 1, HUD_YE); cv_rect(x + cw - 5, 0, 1, 4, HUD_YE);
+            cv_rect(x - 3, 24, 4, 1, HUD_YE); cv_rect(x - 3, 21, 1, 4, HUD_YE);
+            cv_rect(x + cw - 8, 24, 4, 1, HUD_YE); cv_rect(x + cw - 5, 21, 1, 4, HUD_YE);
         }
         if (i >= trk_live) continue;
         if (r == SC_KEEP || r == SC_DRUM) {              /* its own sequence: the steps, dim; DRUM: the beat's lanes lit */

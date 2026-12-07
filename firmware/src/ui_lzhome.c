@@ -272,7 +272,7 @@ static void eco_water(int32_t bot, uint32_t still)       /* the cytoplasm: granu
  * meridians; the far side faint), each track a satellite on its own orbit (inclined its own way), running with its
  * sound (eco.tm), its size its level; the orbit dotted, its last stretch a trail in the track's colour; a leader to its
  * tag (its number, its engine, in its colour); the selected one bracketed; muted, dim */
-#define OB_BL 0x29FFu
+#define OB_BL HUD_BL
 static int32_t ob_cx, ob_cy, ob_r;
 static uint32_t ob_rot;
 static int ob_pt(uint32_t la, uint32_t lo, int32_t *x, int32_t *y)   /* a point of the sphere (turns): 1 on the near side */

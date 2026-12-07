@@ -83,15 +83,16 @@ KNOBS = {
     "GREEN":    ["3DFF6A", "B8FF3D", "2BE0FF", "FFE14A"],      # green, lime, cyan, yellow
 }
 # (v1.4.3) a palette's look tokens past its twelve: the heat ramp (ui_graph.c heat_col: cold .. hot, 7 stops), the six
-# tracks' colours and which of them take white words (bit t; else black). THERMAL: BYTE's as they were (the 0.6's ramp,
+# tracks' colours and which of them take white words (bit t; else black); the HUD's tag (a label's chip, its words
+# TEXT) and its highlight (ui_byte.c HUD_BL, HUD_YE: were literals in six files). THERMAL: BYTE's as they were (the 0.6's ramp,
 # the owner's track colours); the census ramps: ref6's rainbow, blue .. red
 LOOKS = {
     "THERMAL": dict(heat=[0x3955, 0x82DF, 0xFA09, 0xFBA3, 0xFDEB, 0xFF99, 0xFFFF],
-                    trk=[0xFE87, 0xFC45, 0xF9C7, 0xF9D6, 0xA2FF, 0x3C7F], ink=0x30),
+                    trk=[0xFE87, 0xFC45, 0xF9C7, 0xF9D6, 0xA2FF, 0x3C7F], ink=0x30, tag=0x29FF, hi=0xEF8B),
     "CENSUS B": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
-                     trk=["2E5BFF", "2BD8FF", "3DFF6A", "FFE14A", "FF8A2B", "FF3030"], ink=0x01),
+                     trk=["2E5BFF", "2BD8FF", "3DFF6A", "FFE14A", "FF8A2B", "FF3030"], ink=0x01, tag="2A50F0", hi="FFE14A"),
     "CENSUS G": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
-                     trk=["3DFF6A", "2BD8FF", "B8FF3D", "FFE14A", "FF8A2B", "FF3030"], ink=0x00),
+                     trk=["3DFF6A", "2BD8FF", "B8FF3D", "FFE14A", "FF8A2B", "FF3030"], ink=0x00, tag="1E7A3C", hi="FFE14A"),
 }
 PAL_LOOK = {"BLUE": "CENSUS B", "GREEN": "CENSUS G"}   # the others: THERMAL
 # the 20 palettes of the earliest firmware (index order), then the 11 of the firmware up to V10.7.18 (stored
@@ -206,6 +207,9 @@ def main():
             ink = 0xFFFF if (lk["ink"] >> t) & 1 else 0
             if contrast(ink, v) < 4.5 and ln != "THERMAL":
                 fails.append(f"{ln}: track {t + 1}'s words {contrast(ink, v):.2f} < 4.5")
+        tg = lk["tag"] if isinstance(lk["tag"], int) else near565(lk["tag"])
+        if contrast(near565("F0F0F0"), tg) < 4.5 and ln != "THERMAL":
+            fails.append(f"{ln}: the tag's words {contrast(near565('F0F0F0'), tg):.2f} < 4.5")
     rows = [derive(n) for n in NAMES]
     for name, d in rows:
         for f, b, lim, why in CHECKS:
@@ -262,7 +266,8 @@ def main():
         for ln, lk in LOOKS.items():
             c = lambda v: v if isinstance(v, int) else near565(v)
             out.append("    {{" + ", ".join(f"0x{c(v):04x}" for v in lk["heat"]) + "}, {" +
-                       ", ".join(f"0x{c(v):04x}" for v in lk["trk"]) + f"}}, 0x{lk['ink']:02x}}},   /* {ln} */")
+                       ", ".join(f"0x{c(v):04x}" for v in lk["trk"]) + f"}}, 0x{c(lk['tag']):04x}, 0x{c(lk['hi']):04x}, "
+                       f"0x{lk['ink']:02x}}},   /* {ln} */")
         out += ["};", "static const uint8_t UI_PAL_LOOK[] = {" +
                 ", ".join(str(list(LOOKS).index(PAL_LOOK.get(n, "THERMAL"))) for n in NAMES) + "};", ""]
         Path(a.out).write_text("\n".join(out))

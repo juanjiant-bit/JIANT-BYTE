@@ -480,7 +480,7 @@ static void dw_def(uint32_t k, int32_t *d, int32_t g)
 /* its colour: blue at rest, else the ramp from lo by its glow, times m / 64 */
 static uint16_t dw_hot(uint32_t k, int32_t lo, int32_t m)
 {
-    return dw_e[k] > 10u ? heat_col((lo + (int32_t)dw_e[k] * (256 - lo) / 255) * m >> 6) : 0x29FFu;
+    return dw_e[k] > 10u ? heat_col((lo + (int32_t)dw_e[k] * (256 - lo) / 255) * m >> 6) : HUD_BL;
 }
 /* its point at angle a (65536 a turn), stretched as vertex j */
 static void dw_pt(const dw_el_t *e, int32_t *p, uint32_t a, uint32_t j)
@@ -595,7 +595,7 @@ static void dw_play_panel(void)
     cv_rect(0, 176, 240, 25, T_BG);                      /* (the pieces swollen: under the knobs, cut) */
     for (k = 0; k < 4; k++) {                            /* the knobs: FEEDBK MORPH DECAY STRIKE */
         int32_t x = 4 + k * 59, hot = ui.hot_t && ui.hot_col == (uint32_t)k;
-        hud_tag(x, 176, DW_LP(k), hot ? 0x0000u : T_TEXT, hot ? TRK_COL[song.sel % 6u] : 0x29FFu);
+        hud_tag(x, 176, DW_LP(k), hot ? 0x0000u : T_TEXT, hot ? TRK_COL[song.sel % 6u] : HUD_BL);
         fmt_int(v, TSEL->p[DW_PL[k]]);
         cv_text_on(x + 2, 190 - AF_S_CAP_Y, &AF_S, v, T_TEXT, T_BG);
     }

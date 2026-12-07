@@ -26,8 +26,9 @@ typedef struct {
 } aafont_t;
 typedef struct { const char *name; uint16_t c[12]; } ui_pal_t;   /* (ux's first twelve, tools/gen_ui_palettes.py) */
 /* (v1.4.3) a palette's look tokens past its twelve (tools/gen_ui_palettes.py LOOKS): the heat ramp, the six tracks'
- * colours, the tracks whose words are white (bit t) */
-typedef struct { uint16_t heat[7], trk[6]; uint8_t trk_ink; } ui_look_t;
+ * colours, the HUD's tag and highlight, the tracks whose words are white (bit t) */
+typedef struct { uint16_t heat[7], trk[6], tag, hi; uint8_t trk_ink; } ui_look_t;   /* (tag, hi: the HUD's chip and
+                                                         * highlight, ui_byte.c HUD_BL HUD_YE) */
 typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #include "ui_fonts.h"                   /* AF_S 12 px / 400, AF_M 15 px / 500, AF_L 28 px / 600 */
 #define FONT_COMPACT (AF_S_COMPACT && AF_M_COMPACT && AF_L_COMPACT)
@@ -137,6 +138,8 @@ static struct {
 #define T_GRID ux.grid           /* the piano roll: a step line (SURF -> TEXT 6 %; beats and C rows: RAISE) */
 #define NPALETTES UI_NPALETTES
 #define TRK_COL (ux.look->trk)   /* (v1.4.3) the six tracks' colours: the palette's look tokens (were ui.c's literals) */
+#define HUD_BL (ux.look->tag)    /* (v1.4.3) the HUD's tag, a label's chip (its words TEXT): the look tokens' (were literals) */
+#define HUD_YE (ux.look->hi)     /* .. its highlight */
 #define TRK_INK(t) ((ux.look->trk_ink >> ((t) % 6u)) & 1u ? 0xFFFFu : 0x0000u)   /* the words on track t's colour */
 /* (V10.7.24 white) the pictures in the Bluetooth segment (ui_tech.c tech_eq tech_levels, ui_menu.c bt_prox_panel: their
  * code kept as it is) draw their words in MID / DIM: for the call those two are TEXT, as every other word */

@@ -157,8 +157,7 @@ static void ub_portrait(gq_work_t *w, int32_t cx, int32_t cy, int32_t r, uint32_
     cv_rect(cx + r * 3 / 10 - 1, cy - 2, 2, 2, e);
 }
 /* ---- (BYTE, the owner's references: the census, the flight recorder) the engines' panels as instruments ---- */
-#define HUD_BL 0x29FFu
-#define HUD_YE 0xEF8Bu
+/* (v1.4.3) HUD_BL, HUD_YE: the palette's look tokens (gfx.c) */
 #define HUD_N 68u
 static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c);   /* (ui_graph.c) */
 static uint16_t vk_heat(int32_t v);                     /* (ui_engvis.c) */

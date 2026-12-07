@@ -204,8 +204,8 @@ static void graph_focus_lz(const track_t *t)
  * under it the four modulators, each a trace of what it adds now, swept left to right; a yellow cursor reads it; each
  * its tag (lit when it strikes), its shape > DEST; the MOD page's one white */
 #define FT_N 68
-#define FT_BL 0x29FFu
-#define FT_YE 0xEF8Bu
+#define FT_BL HUD_BL
+#define FT_YE HUD_YE
 /* (the history: ui_byte.c's hud_q, lanes 0..3 what each adds, 8 its zero; 4..7 its strikes) */
 #define ft_x hud_x
 static int32_t ft_v(uint32_t m,uint32_t i){return (int32_t)hud_get(m,i)-8;}
