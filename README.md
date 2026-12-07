@@ -76,7 +76,7 @@ The engines, in the PRESETS list in this order (EXT last) (EDIT held + PRESETS j
 | **MATH** | Formulas as voices: **BYTE** (48 bytebeats), **FLOAT** (48 floatbeats) and **USER** (a formula of your own, or one the generator invents). With TIME on **SYNC**, **LOOP** is a musical division of the song's time (4 BAR to 1/32), on the bar |
 | **ALIEN** | A radio of generated songs you tune: every dial position a station (28 styles, sung or talked in earthly-like or invented languages), captured on the white keys and played as samples (see below) |
 | **EXT** | (back in v1.3b7) An outside signal as a part. **AUDIO IN**: SOURCE IN 1, IN 2, 1+2 or STEREO takes the FM-1's USB audio input (MENU > SYSTEM > USB **IN+OUT** or **STEMS+IN** from a computer, or a class-compliant audio interface on the port with **HOST**) through the part's whole chain (FILTER, DIST, sends, the matrix); MODE **THRU** plays it all the time, **KEYS** only under a note, at its envelope (RING at the note's pitch: a trance gate, a ring modulator); GAIN, GATE, WIDTH, BITS, RATE; the matrix's **FOLLOW** source is its envelope. **SWARM** (SOURCE): the Bluetooth devices around (MENU > SYSTEM > BLUETOOTH **AIR**), each one a voice of a drone with its own timbre, plus a lead whose melody follows how near they are (PROX with a phone connected); with none around the FM-1's own clocks still play it. PLUCK FM MODE IMAGE DRIFT OCTAVE CHAOS, and EDIT > SWARM / SWARM 2: FAR and NEAR (RATE MOVE TONE NOISE MOD), morphed by the closeness. Twelve presets (IN 1 .. CRUSH IN, SWARM, SWARM PLUCK, SWARM CHOIR). The emulator plays your microphone or line input, or a test signal, and simulates a swarm (EXT: AUDIO IN and SWARM, under the panel) |
-| **HIVE** | A swarm of four strings you strike or bow (redesigned in v1.1b9): STRING (DECAY, the same at every pitch, past 100 SELF: they sustain themselves; TONE, STIFF, BITE inside the loop), TOUCH (STRIKE: PLUCK, GRIT, KNOCK, NOISE, FELT, PULSE, RAIN or NONE; a BOW; PLACE; HOLD), COLONY (TUNE, SWARM: detuned beats up to cross-modulated howls, BLOOM: an echo over them, TIME). Twelve presets, from DRONE QUINTA and KOTO to CHELO and LLUVIA |
+| **HIVE** | (v1.4.4) A body that something BYTE makes strikes or blows: a MATH formula, **the other parts' sound** (TRACK: the song plays it) or a pad of the DRUM-W kit, into twelve resonant modes (DRUM-W's two-mode snare head made twelve) of a MATERIAL (BAR, BELL, SKIN, PLATE, GLASS, WOOD, BYTES: the modes the formula's own bytes) or into the strings of HIVE before (STRNG: sympathetic strings the keys held tune). BODY (MATERIAL DECAY BRIGHT STIFF), STRIKE (SOURCE, its FORMULA / LISTEN / PAD, GRAIN, LENGTH: past 96 BLOW), TOUCH (PLACE SPREAD BITE, VAR / TUNE). Up to four voices, twelve presets, from GAMELAN and SIMPATIA to PIEL 808 and CHAPA |
 
 **CAOS** takes any MATH or WAVE formula from as written (0) to broken (127): stretches of time folded, jumped, fed
 back. **TIME** (MATH's EDIT > TIME page, with RTRG and CAOS) decides who owns the formula's slow time, its rhythm:
@@ -235,7 +235,7 @@ block sits in RAM rather than in the slower flash. WAVE draws each formula once 
 at half the rate where nothing is lost, and a formula is compiled before its first note, never inside the audio.
 
 When the load still gets too high, the **overload relief** lightens the sound a stage at a time, least heard first
-(the reverb's grains and tails, the delay's filters, WAVE's unison past three voices, HIVE's strings' rate, WAVE's
+(the reverb's grains and tails, the delay's filters, WAVE's unison past three voices, HIVE's bodies at six modes, WAVE's
 unison to one voice, MATH and FUNC at a quarter rate), and gives each stage back after a moment of calm. **The sound is
 never cut**: a voice is only capped after every stage. MENU > SYSTEM > ABOUT shows each engine's time per block, its
 peak, and the guard's stage.
@@ -267,6 +267,16 @@ JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMI
 
 ## Release notes
 
+### v1.4.4: HIVE, the body
+
+- **HIVE** is new (the owner's pick of the HIVE research, CUERPO): a MATH formula, the other parts' sound (TRACK, as the
+  formulas read O1..O6: hold a chord and the kick and the hats come out tuned in it) or a pad of the DRUM-W kit strikes
+  or blows a body of twelve modes (BAR BELL SKIN PLATE GLASS WOOD, BYTES: the formula's bytes its ratios) or the strings
+  of HIVE before (STRNG). Up to four voices; the panel draws the modes. Twelve presets for tuned percussion, bells, a
+  blown glass, a sympathetic pad, a bowed drone, a tuned kick, a body bass, metal hits.
+- Projects and user sounds with the HIVE of before load as STRNG with the nearest sound (STRIKE a formula, BOW the
+  BLOW, HOLD the part's DRONE, BLOOM its delay send); saved again they carry the new mark ('H' 'C', UP_HC_MARK).
+
 ### v1.4 (2026-12-06)
 
 Everything since v1.3 (the betas v1.4a1 .. v1.4b3) as one release.
@@ -285,7 +295,7 @@ Everything since v1.3 (the betas v1.4a1 .. v1.4b3) as one release.
 - **HOME > EYES** in VIS's place: the globe, MATH's squares and WAVE's phase orbit in turn, a new one every 2 bars, in
   the heat of the tracks' levels. **VIS and MENU > SAVER are retired** (FELUCCA_VIS 0): their flash holds the new ALIEN
   and HIVE panels and EYES; settings and projects that stored them load the same.
-- **HIVE**'s panel: the four strings with their 8 modes summed, the echo's shadow, PLACE and BOW drawn.
+- **HIVE**'s panel: the four strings with their 8 modes summed, the echo's shadow, PLACE and BOW drawn (v1.4.4: the body's modes).
 - **HOME's globe** a lighter blue, more contrast on black.
 - **User wavetables**: six slots, U1 .. U6 (v1.4b3, as JIANT FM).
 - **Emulator**: the song's MIDI from the offline render (a file per track, or the song with a track per part) and a

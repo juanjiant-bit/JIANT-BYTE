@@ -341,11 +341,11 @@ def sound():
          'Formulas as voices. <b>BYTE</b> (48 bytebeats), <b>FLOAT</b> (48 floatbeats: GRIT is FBK), <b>USER</b> (your own text, '
          'or one SEED invents), <b>FUNC</b> (SONG / BEAT: the formula is the arrangement). <b>CAOS</b> folds, jumps and feeds '
          'the time back; <b>TIME</b> (EDIT › TIME, with RTRG and CAOS) <b>LOCK</b> (the rhythm C4\'s on every key) · KEY · SYNC · FIJO; MOTION a note value of the tempo.'),
-        ('HIVE', HEAT[5], 'DECAY · TONE · STIFF · BITE', 'STRIKE · BOW · PLACE · HOLD',
-         'A swarm of four strings you strike or bow (v1.1b9). <b>DECAY</b> the same at every pitch, past 100 <b>SELF</b>: '
-         'they sustain themselves; <b>BITE</b> a saturation in the loop. <b>COLONY</b>: TUNE (5+9 UNI 4+8 OCT MIN7 MAJ7 TRI '
-         'SUB) · <b>SWARM</b> (detune, then cross modulation: beats to a howl) · <b>BLOOM</b> (an echo over them) · TIME. '
-         'HOME: DECAY TONE SWARM BLOOM.'),
+        ('HIVE', HEAT[5], 'MATERIAL · DECAY · BRIGHT · STIFF', 'SOURCE · FORMULA · GRAIN · LENGTH',
+         'A body something BYTE strikes or blows (v1.4.4). <b>MATERIAL</b>: BAR BELL SKIN PLATE GLASS WOOD, <b>BYTES</b> (the '
+         'formula\'s bytes its modes), <b>STRNG</b> (the strings of before). <b>SOURCE</b>: MATH (a formula), <b>TRACK</b> (the '
+         'other parts: the song plays it; LISTEN, LEVEL), PAD (the kit\'s). <b>LENGTH</b> past 96 <b>BLOW</b>. <b>TOUCH</b>: '
+         'PLACE · SPREAD · BITE · VAR (STRNG: TUNE). HOME: MATERIAL DECAY BRIGHT PLACE.'),
     ]
     ORDER = ['FORM', 'DRUM-X', 'WAVE', 'MATH', 'HIVE']   # (src/engines.c ENGINE_ORDER: PRESETS, KNOB 2 ENG)
     eng.sort(key=lambda r: ORDER.index(r[0]))

@@ -49,6 +49,13 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
 
 ---
 
+## Qué hay de nuevo en la v1.4.4
+
+- **HIVE nuevo**: un cuerpo de doce modos (BAR, BELL, SKIN, PLATE, GLASS, WOOD, BYTES) o las cuerdas de antes (STRNG),
+  golpeado o soplado por una fórmula de MATH, por **el sonido de las otras pistas** (TRACK: el tema lo toca) o por un
+  pad del kit de DRUM-W. Hasta cuatro voces, doce presets nuevos. Los proyectos y sonidos con el HIVE de antes abren
+  como STRNG, con el sonido más cercano. Ver [HIVE](#46-hive).
+
 ## Qué hay de nuevo en la v1.4
 
 La v1.4 junta todo lo que vino después de la v1.2.1 (las betas v1.3 y v1.4) en una sola versión.
@@ -69,7 +76,7 @@ La v1.4 junta todo lo que vino después de la v1.2.1 (las betas v1.3 y v1.4) en 
 - El **generador visual** (HOME › VIS) y el **salvapantallas** (MENÚ › PANTALLA › SAVER) no están en esta versión: su
   lugar en la memoria lo usan los paneles nuevos de ALIEN y HIVE, y EYES. Los proyectos y ajustes guardados con ellos
   cargan igual (sus valores se ignoran).
-- **HIVE** tiene un panel nuevo: las cuatro cuerdas con sus modos (ver [HIVE](#46-hive)).
+- **HIVE** tiene un panel nuevo: los modos del cuerpo (ver [HIVE](#46-hive)).
 - **Las colas del sonido** se oyen limpias hasta el silencio: el master y la salida al DAC guardan los bits bajos que
   antes se perdían.
 - **Wavetables de usuario** (v1.3), **LIFE** de JIANT FM, **EXT** de vuelta, **REVERB › ROOM** nuevo: ver más abajo
@@ -511,7 +518,7 @@ MATH → ALIEN → HIVE → EXT**, y de vuelta a DRUM-W. **EDIT mantenido + PRES
 | **WAVE** | Un wavetable donde cada tabla es una fórmula: dos osciladores A y B, POS los recorre, WARP dobla la fase, tres voces desafinadas y un sub. |
 | **MATH** | Fórmulas como voces: BYTE (48 bytebeats), FLOAT (48 floatbeats) y USER (una fórmula propia o inventada por el generador). |
 | **ALIEN** | Una radio de canciones generadas: un dial, cada posición una estación; las teclas blancas sus capturas, tocadas como samples. |
-| **HIVE** | Un enjambre de cuatro cuerdas que se pulsan o se frotan: plucks, campanas, arcos y drones que se sostienen solos. |
+| **HIVE** | Un cuerpo que golpea o sopla una fórmula, el resto del tema o un pad: barras, campanas, pieles, vidrio, madera, bytes o las cuerdas de antes. |
 | **EXT** | (v1.3b7, de vuelta) Una señal de afuera como pista: la entrada de audio USB (AUDIO IN) o los dispositivos Bluetooth de alrededor (SWARM). Va último en la lista. |
 
 Todos los motores de síntesis tienen **GAIN** (EDIT › MORE, KNOB 4): de 0 a +12 dB, limpio, antes del nivel y los
@@ -834,64 +841,79 @@ rodilla suave; no distorsiona.
 
 ### 4.6 HIVE
 
-HIVE es **un enjambre de cuatro cuerdas que se pulsan o se frotan** (v1.1b9: rediseñado). Cada cuerda es una línea que
-se realimenta, afinada en dos pares: la primera tecla es la raíz del primer par y la más nueva la del segundo; con una
-sola tecla, los dos pares salen de ella. Un golpe (**STRIKE**) o un arco (**BOW**) las excita; **DECAY** dice cuánto
-duran, igual en todo el teclado, y pasado 100 se sostienen solas (**SELF**).
+HIVE es **un cuerpo que algo de BYTE golpea o sopla** (v1.4.4: el motor nuevo, el CUERPO de la investigación; las
+cuerdas de antes son uno de sus materiales). La **fuente** es una fórmula de MATH (B01..B48), **el sonido de las otras
+pistas** (el tema la toca) o un **pad del kit de DRUM-W**; el **cuerpo** son doce modos resonantes (el cuerpo de la caja
+de DRUM-W, de dos modos, llevado a doce), cada uno a su razón de la nota, o **las cuerdas** de HIVE. Cada voz tiene su
+cuerpo (hasta 4 voces); las cuerdas son de la parte: las teclas que mantenés las afinan.
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| STRING | DECAY | TONE | STIFF | BITE |
-| TOUCH | STRIKE | BOW | PLACE | HOLD |
-| COLONY | TUNE | SWARM | BLOOM | TIME |
+| BODY | MATERIAL | DECAY | BRIGHT | STIFF |
+| STRIKE | SOURCE | FORMULA / LISTEN / PAD | GRAIN / LEVEL / PITCH | LENGTH |
+| TOUCH | PLACE | SPREAD | BITE | VAR / TUNE |
 | MOTION | RATE (del LFO) | SHAPE (LFO DEST) | FILTER (LFO DEST) | FILTER (ENV DEST) |
 
-En HOME las cuatro perillas de HIVE son **DECAY, TONE, SWARM, BLOOM**.
+En HOME las cuatro perillas de HIVE son **MATERIAL, DECAY, BRIGHT, PLACE**.
 
-- **DECAY**: cuánto tarda en apagarse una cuerda pulsada (60 dB), de 0,08 s a 20 s, el mismo tiempo en un C2 que en un
-  C6. Pasado **100**, **SELF**: las cuerdas se sostienen solas mientras la tecla está apretada (o con HOLD), un drone; la
-  saturación de BITE las sujeta.
-- **TONE**: la pérdida de agudos en cada vuelta: abajo terciopelo (pocos parciales, se oscurece al apagarse), arriba
-  alambre. El nivel queda parejo.
-- **STIFF**: parciales estirados, de cuerda a campana.
-- **BITE**: una saturación dentro del lazo: la cuerda cruje y se ensancha; con SELF sube el nivel del drone.
-- **STRIKE**: cómo se golpean: **PLUCK, GRIT, KNOCK, NOISE, FELT** (un golpe por nota), **PULSE** (un golpe en cada
-  tiempo del tempo), **RAIN** (gotas mientras la tecla está apretada), **NONE** (solo el arco).
-- **BOW**: un arco de ruido que sigue tocando mientras la tecla está apretada; 0 apagado. Con STRIKE NONE y DECAY alto,
-  un chelo o una armónica de vidrio.
-- **PLACE**: dónde golpea STRIKE la cuerda: cerca del puente fina y brillante, al medio hueca.
-- **HOLD ON** deja sonar el drone después de soltar las teclas (STOP, MUTE, HOLD OFF, la misma nota otra vez o PANIC lo
-  sueltan).
-- **TUNE**: la afinación de los pares: **5+9** (raíz, quinta, octava, novena), **UNI** (dos unísonos a una octava),
-  **4+8**, **OCT**, **MIN7**, **MAJ7**, **TRI**, **SUB** (el segundo par una octava abajo).
-- **SWARM**: hasta la mitad desafina las cuatro cuerdas (hasta ±12 cents: batidos lentos); pasada la mitad cada cuerda
-  mueve el largo de su pareja (modulación cruzada, siempre igual de profunda a cualquier volumen): de un batido a un
-  aullido.
-- **BLOOM**: un eco saturado de la mezcla, que florece encima de las cuerdas (y un poco entra en ellas). **TIME**: su
-  tiempo, de 30 ms a 650 ms o en el tempo (1/16 a 1/2).
-- **MOTION**: el LFO de la pista (RATE, y la profundidad de LFO DEST en SHAPE y en FILTER) y la de ENV DEST en FILTER,
-  a mano. SHAPE mueve SWARM y FILTER (CUT) mueve TONE.
+- **MATERIAL**: de qué está hecho el cuerpo. **BAR** (una barra libre: 1, 2,76, 5,40...: gamelan, glockenspiel),
+  **BELL** (una campana: el zumbido una octava abajo, la tercera menor), **SKIN** (una membrana: tom, timbal, bombo
+  afinado), **PLATE** (una placa), **GLASS** (un cuenco de vidrio: largo, parejo), **WOOD** (madera: marimba, los agudos
+  mueren rápido), **BYTES** (las razones de los modos son **los bytes de la fórmula**: cada fórmula y cada VAR es otro
+  instrumento) y **STRNG** (las cuatro cuerdas de HIVE: ver abajo).
+- **DECAY**: cuánto suena el cuerpo (60 dB), de 30 ms a unos 30 s, por el material (la campana y el vidrio el doble,
+  la piel y la madera la mitad). En STRNG es el de antes: igual en todo el teclado y pasado 100 **SELF**, se sostienen
+  solas.
+- **BRIGHT**: la dureza del golpe (de fieltro a acero) y cuánto más rápido mueren los modos de arriba. En STRNG, TONE.
+- **STIFF**: estira los modos de arriba (de afinado a metálico, inarmónico). En STRNG, el de antes.
+- **SOURCE**: **MATH** (una fórmula), **TRACK** (las otras pistas, el bloque anterior: lo que lee una fórmula como
+  O1..O6) o **PAD** (un pad del kit, como lo toca DRUM-W).
+- **FORMULA** (MATH): B01..B48, las de MATH BYTE, compiladas como las compila MATH (al cambiarla, el golpe espera
+  un bloque, 1,5 ms, a que esté lista). **LISTEN** (TRACK): **ALL**, **DRUMS** (las partes DRUM-W) o **T1..T6**.
+  Nunca se escucha a sí misma, ni a otra HIVE que escucha (sin realimentación). **PAD** (PAD): KICK, SNARE, CLAP, HAT C,
+  HAT O, TOM, RIM, BELL.
+- **GRAIN** (MATH): la velocidad de la fórmula, de 500 Hz a 122 kHz (8 kHz al medio). **LEVEL** (TRACK): cuánto entra.
+  **PITCH** (PAD): la altura del pad.
+- **LENGTH**: el golpe, de medio milisegundo a 120 ms (la misma energía a cualquier largo). Pasado **96, BLOW**: la
+  fuente sopla (o frota) mientras la tecla está apretada, más fuerte hacia arriba, y el golpe se apaga: en 127, solo
+  el soplo. Con TRACK, en 127 el cuerpo resuena con el tema mientras mantenés.
+- **PLACE**: dónde se golpea: los modos con un nodo ahí suenan menos (en el borde brillante, al medio hueco). En STRNG,
+  el de antes.
+- **SPREAD**: desafina los modos (batidos, de una campana a un coro de metales). En STRNG, SWARM: hasta la mitad
+  desafina las cuerdas, pasada la mitad cada una mueve el largo de su pareja (de un batido a un aullido).
+- **BITE**: el cuerpo saturado (x1 a x8): más denso y fuerte, de un tom a un golpe de gabber. En STRNG, dentro del lazo.
+- **VAR**: la variable de la fórmula (B17..B31, B43..B48 la usan) y, en BYTES, otro instrumento. **TUNE** (STRNG): la
+  afinación de los pares: **5+9**, **UNI**, **4+8**, **OCT**, **MIN7**, **MAJ7**, **TRI**, **SUB**.
+- **MOTION**: el LFO de la pista (RATE, y la profundidad de LFO DEST en SHAPE y en FILTER) y ENV DEST en FILTER. SHAPE
+  mueve SPREAD; FILTER (CUT) mueve BRIGHT (en los cuerpos, la dureza del golpe).
 
-Las ocho perillas son destinos de la matriz (DECAY, SWARM, BLOOM, STIFF, BOW, TONE, PLACE, BITE), sin saltos al
-moverlas. El panel muestra las cuatro cuerdas entre sus puentes, cada una con sus primeros 8 modos sumados y su nota
-al costado. Cada cuerda vibra tan fuerte como suena y brilla:
-- TONE sostiene los modos altos, PLACE apaga los que golpea en su nodo, BITE les da piso y recorta la onda, STIFF
-  estira sus velocidades.
-- El eco es una sombra que llega tarde.
-- PLACE es una línea que chispea en cada toque, y BOW es una barra con resina.
-- Abajo, los modos como lámparas.
+La velocidad es la fuerza del golpe. Las ocho perillas son destinos de la matriz, sin saltos al moverlas. El panel
+muestra los modos como barras, cada una en su lugar sobre la nota (todo el material de un borde al otro), tan altas como
+suenan, con una línea tan larga como DECAY; arriba la fuente (la fórmula, las pistas que escucha o el pad) y el
+material con sus modos. Con STRNG son las cuatro cuerdas en los intervalos de TUNE.
 
-Es el mismo dibujo en todas las páginas, y en HOME aparece chico y sin textos.
+Presets: **GAMELAN, MARIMBA, CAMPANA, VIDRIO** (un cuenco soplado), **SIMPATIA** (las cuerdas que toca el tema: mantené
+un acorde y el bombo y los hats salen afinados en él), **ARCO** (cuerdas frotadas, un drone en DRONE), **KOTO**,
+**PIEL 808** (una piel que golpea el KICK del kit: un bombo afinado), **BAJO CUERPO** (una piel soplada que ondula con
+el LFO), **METAL ROTO**, **CHAPA** (una barra que golpea la SNARE del kit, toda BITE) y **BYTES**. GEN usa HIVE en más
+o menos una de cada cuatro canciones, para un pad o una textura (VIDRIO, ARCO o SIMPATIA según el género), con SPREAD
+según COMPLEX y el envío al delay según el espacio del género.
 
-Presets: **DRONE QUINTA, VIDRIO, KOTO, CAMPANA, CHELO, COLMENA, AULLIDO, TANPURA, ABISMO, PLACA, SITAR, LLUVIA**. GEN
-usa HIVE en más o menos una de cada cuatro canciones, para un pad o una textura (VIDRIO, TANPURA o COLMENA según el
-género), con SWARM según COMPLEX y BLOOM según el espacio del género.
+**Proyectos y sonidos de antes de la v1.4.4** (las cuerdas, v1.1b9 a v1.4.3) abren como **STRNG** con el sonido más
+cercano: DECAY, SWARM (SPREAD), STIFF, TONE (BRIGHT), PLACE y BITE quedan igual; TUNE igual; **STRIKE** pasa a una
+fórmula, un GRAIN y un LENGTH (PLUCK: B02, GRIT: B10, KNOCK y NOISE: B06 cortos, FELT: B08 lento, PULSE: B02 y un poco
+soplado, RAIN: B07 soplado, NONE: B06 soplado); **BOW** pasa a BLOW (LENGTH 96 en adelante); **HOLD ON** pasa a la
+voz **DRONE** de la pista (STOP, MUTE o PANIC la sueltan, como antes); **BLOOM** pasa al envío al delay de la pista
+(TIME queda en el delay). Un proyecto o un sonido guardado con la v1.4.4 lleva una marca y abre tal cual.
 
-**Proyectos y sonidos de antes de la v1.1b9.** Abren convertidos, perilla por perilla: FEEDBK pasa a DECAY (el mismo
-valor), CROSS a SWARM (a la mitad), ECHO a BLOOM, BRIGHT a TONE (un poco más oscuro si BODY estaba alto: BODY ya no
-existe), POS a PLACE, DRIVE a BITE (al 70 %, ahora dentro del lazo). TOUCH **BOW** y **SWELL** pasan a STRIKE NONE con
-BOW en 64 y 48; PAIR **BEAT** pasa a TUNE UNI con SWARM en 30 por lo menos. Una ruta de la matriz a BODY pasa a TONE.
-Un proyecto o un sonido guardado con la v1.1b9 lleva una marca y abre tal cual.
+El nombre que muestra (el sonido suena con sus propios valores convertidos):
+
+| Antes | Ahora | Antes | Ahora | Antes | Ahora |
+|---|---|---|---|---|---|
+| DRONE QUINTA | ARCO | CHELO | ARCO | ABISMO | ARCO |
+| VIDRIO | VIDRIO | COLMENA | SIMPATIA | PLACA | METAL ROTO |
+| KOTO | KOTO | AULLIDO | ARCO | SITAR | KOTO |
+| CAMPANA | CAMPANA | TANPURA | KOTO | LLUVIA | SIMPATIA |
 
 ### 4.7 EXT: AUDIO IN y SWARM
 
@@ -1989,7 +2011,7 @@ que menos se oye:
 | 1 TIGHT | CLOUD y SHIMMER con la mitad de sus granos, las colas más cortas | reverbs de granos más finas |
 | 2 DLY | los filtros del delay largo más cortos | casi nada |
 | 3 WAVE3 | el unísono de WAVE hasta tres voces (con un fundido) | un unísono menos ancho |
-| 4 HIVE | las cuerdas de HIVE a la mitad de frecuencia | un poco menos de brillo arriba |
+| 4 HIVE | los cuerpos de HIVE con seis modos (de doce) | un poco menos de brillo arriba |
 | 5 WAVE1 | el unísono de WAVE a la voz del centro | sin unísono |
 | 6 QUART | MATH a un cuarto de frecuencia | menos brillo arriba |
 
