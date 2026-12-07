@@ -626,6 +626,30 @@ static void pill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint16_
     disc(x + w - 1 - r, y + r, r, c, under);
     cv_rect(x + r, y, w - 2 * r, h, c);
 }
+/* (v1.4.3, the cyber-mecha HUD refs 3 4 5 9: the focused element's devices) corner brackets, len px a side, 1 px */
+static void bracket(int32_t x, int32_t y, int32_t w, int32_t h, int32_t len, uint16_t c)
+{
+    cv_rect(x, y, len, 1, c); cv_rect(x, y, 1, len, c);
+    cv_rect(x + w - len, y, len, 1, c); cv_rect(x + w - 1, y, 1, len, c);
+    cv_rect(x, y + h - 1, len, 1, c); cv_rect(x, y + h - len, 1, len, c);
+    cv_rect(x + w - len, y + h - 1, len, 1, c); cv_rect(x + w - 1, y + h - len, 1, len, c);
+}
+/* the print misregistered (ref3's red outline off the blue wireframe): the red ink 1 px left, the blue 1 px right, the
+ * frame c on the line; and the text's ghosts the same (the text itself drawn after them, by the caller) */
+#define CH_RED (ux.rec)
+#define CH_BLU (ux.look->tag)
+static void chroma_frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    cv_frame(x - 1, y - 1, w, h, CH_RED);
+    cv_frame(x + 1, y + 1, w, h, CH_BLU);
+    cv_frame(x, y, w, h, c);
+}
+static int32_t cv_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg);
+static void chroma_ghosts(int32_t x, int32_t y, const aafont_t *f, const char *s)
+{
+    cv_text(x - 1, y, f, s, CH_RED);
+    cv_text(x + 1, y + 1, f, s, CH_BLU);
+}
 /* the one frame call (synthesis: few frames; where one is wanted): a box 1 px in LINE (FRF_HOT: c), FRF_FILL its inside
  * cleared. Returns what lies under its inside (what text there is drawn on) */
 enum { FRF_HOT = 1, FRF_FILL = 4 };
@@ -646,6 +670,9 @@ static void gauge_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio
         return;
     fx = (ratio > 1000 ? 1000 : ratio) * w / 1000;
     cv_rect(x + fx, y + h - 1, w - fx, 1, T_LINE);
+    cv_rect(x + w / 4, y + h, 1, 2, T_LINE);            /* (the HUD's ruler: its quarters ticked) */
+    cv_rect(x + w / 2, y + h, 1, 3, T_DIM);
+    cv_rect(x + w * 3 / 4, y + h, 1, 2, T_LINE);
     if (f & GA_HOT)
         band_fill(x, y, fx, h, h > 6 ? 4 : 3, phase);
     else

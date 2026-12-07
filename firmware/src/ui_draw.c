@@ -508,6 +508,8 @@ static void lg_flush(void)
             uw = lgc[f].u[0] ? text_w(&AF_S, lgc[f].u) + 3 : 0;
             vf = tall ? lg_face(lgc[f].v, BW - 8 - uw) : ink_w(&AF_M, lgc[f].v) <= BW - 6 - uw ? &AF_M : &AF_S;
             LARGE_HOOK(lgc[f].v, vf == &AF_L ? 0 : !large_face_has(lgc[f].v) ? 1 : vf == &AF_S ? 3 : 2);
+            if (fh)                                     /* (the HUD: misregistered while it turns) */
+                chroma_ghosts(tall ? 4 : 2, vy - lg_cap_y(vf), vf, lgc[f].v);
             vx = cv_text(tall ? 4 : 2, vy - lg_cap_y(vf), vf, lgc[f].v, vcol);
             if (uw)
                 cv_text(vx + 3, vy + (vf == &AF_L ? AF_L_CAP_H : vf == &AF_V ? AF_V_CAP_H : AF_M_CAP_H) - AF_S_CAP_H - AF_S_CAP_Y,
@@ -515,6 +517,8 @@ static void lg_flush(void)
         }
         gauge_draw(tall ? 4 : 2, tall ? H - 16 : H - 5, BW - (tall ? 12 : 8), tall ? 8 : 4, lgc[f].r, fh ? GA_HOT : 0u,
                    fh && !ANIM_OFF() ? (int32_t)ui.frame : 0);
+        if (tall)                                       /* (the HUD: the focus in its brackets) */
+            bracket(0, 0, BW, H, 8, fh ? T_ACCENT : T_LINE);
         /* the other three, beside it: rows, their label and value, nothing round them */
         n = 0;
         for (k = 0; k < 4; k++) {
@@ -708,6 +712,8 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
                                                          * inside the strip that rolls; its unit a row lower, on its line) */
             if (!ui.roll[c].from[0] && val[0] && vf == &AF_M)
                 GFX_HOOK_ALIGN(0, ry, COL_W, ry + ROLL_H, AL_V, "card value in its roll window");
+            if (hot && !strip && vc != T_DIM)           /* (v1.4.3, the HUD: the knob turning, its value misregistered) */
+                chroma_ghosts(5, vf == &AF_V ? ry - AF_V_CAP_Y + 1 : ry - 1, vf, val);
             x = roll_text(c, 5, vf == &AF_V ? ry - AF_V_CAP_Y + 1 : ry - 1, val, vc, vf);
         } else if (free)                                /* (a name: ellipsised where it must be) */
             x = cv_free_text(5, ry + 2, vf, val, vc, cb, room);
@@ -720,8 +726,11 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         }
         if (!strip && curve != DJF_NOCURVE)             /* (0.9.1) the DJ FILTER: its response */
             djf_curve(5, ch - 8, COL_W - 10, 6, curve, vc == T_DIM ? T_DIM : curve ? T_THEME : T_MID, T_LINE);
-        else if (!strip && ratio >= 0)                  /* the gauge: a hairline at the value; the knob turning, the bands */
-            gauge_draw(4, ch - (hot ? 6 : 3), COL_W - 8, hot ? 4 : 2, vc == T_DIM ? 0 : ratio, hot ? GA_HOT : 0u, ph);
+        else if (!strip && ratio >= 0)                  /* the gauge: a hairline at the value, its ruler; the knob turning,
+                                                         * the bands */
+            gauge_draw(4, ch - (hot ? 7 : 5), COL_W - 8, hot ? 4 : 2, vc == T_DIM ? 0 : ratio, hot ? GA_HOT : 0u, ph);
+        if (!strip && hot && vc != T_DIM)               /* (the HUD: the focused card's corner brackets) */
+            bracket(0, 0, COL_W, ch, 5, T_ACCENT);
     }
     cv_oy = 0;
     cv_blit((uint32_t)CARD_X(c), card_y() + (strip ? (uint32_t)ry : 0u));
@@ -1108,7 +1117,18 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
         GFX_HOOK_ALIGN(0, y + AF_S_CAP_Y, 0, y + AF_S_CAP_Y + AF_S_CAP_H, AL_V, "footer breadcrumb on its line");
     if (cw)
     {
-        cv_text_r(234, y, f, cnt, f == &AF_X ? T_DIM : fg, T_BG);   /* (v1.4.3: the page's place, quiet) */
+        if (f == &AF_X) {                               /* (v1.4.3, the HUD: the page's place a serial, "03/16", the mono) */
+            char z[12];
+            int32_t a = 0, b = 0;
+            const char *q = cnt;
+            while (*q >= '0' && *q <= '9') a = a * 10 + (*q++ - '0');
+            if (*q == '/') q++;
+            while (*q >= '0' && *q <= '9') b = b * 10 + (*q++ - '0');
+            z[0] = (char)('0' + a / 10 % 10); z[1] = (char)('0' + a % 10); z[2] = '/';
+            z[3] = (char)('0' + b / 10 % 10); z[4] = (char)('0' + b % 10); z[5] = 0;
+            cv_text_r(234, y + AF_X_CAP_Y - AF_F_CAP_Y, &AF_F, z, T_DIM, T_BG);
+        } else
+            cv_text_r(234, y, f, cnt, fg, T_BG);
     }
     if (clip_tag(ct))
         mx = cv_text_r(mx, y, f, ct, T_THEME, T_BG) - 6;   /* (seq2h) the clipboard's [n] */
@@ -2244,6 +2264,9 @@ static void draw_confirm(void)
             }
             dlg_button(16, lg ? 112 : 124, 80, lg ? 47 : 35, "OCT-", no, 0, T_BG, lg ? lg_face(no, 76) : &AF_M);
             dlg_button(100, lg ? 112 : 124, 124, lg ? 47 : 35, "OCT+", "YES", 1, T_BG, lg ? &AF_L : &AF_M);
+            bracket(96, (lg ? 112 : 124) - 4, 132, (lg ? 47 : 35) + 8, 6, T_TEXT);   /* (the HUD: the answer that acts) */
+            chroma_ghosts(ink_in(tf, a, 240), (lg ? 24 : 34) - lg_cap_y(tf), tf, a);
+            cv_text_in(0, (lg ? 24 : 34) - lg_cap_y(tf), 240, tf, a, T_TEXT, T_BG);   /* (the question misregistered) */
             cv_blit(0, DLG_PY);
         }
     }

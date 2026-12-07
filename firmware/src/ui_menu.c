@@ -359,6 +359,8 @@ static __attribute__((noinline)) void menu_panel(void)
             cv_free_text(24, y + CAP_IN(M, h), &AF_M, str_nth(MI_NAME, row), sel ? T_ACCENT : T_TEXT, bg, 108);
             menu_val(row, v);
             cv_text_r(214, y + CAP_IN(M, h), &AF_M, v, sel ? T_ACCENT : T_MID, bg);
+            if (sel)                                    /* (v1.4.3, the HUD: the row picked in its brackets) */
+                bracket(6, y, 228, h, 5, T_ACCENT);
             cv_text(225, y + 3, &AF_F, kn, T_DIM);
         }
         return;

@@ -88,7 +88,7 @@ static __attribute__((noinline)) void graph_lz_tools(void)
         n++;
         cv_rect(88, y, 148, 24, bg);
         GFX_HOOK_ALIGN(0, y, 0, y + 12, AL_V, "tools row text centred up/down");
-        cv_text_on(94, y + CAP_IN(M, 14), &AF_M, str_nth(WHAT, c), T_TEXT, bg);
+        cv_text_on(94, y + CAP_IN(M, 12), &AF_M, str_nth(WHAT, c), T_TEXT, bg);   /* (v1.4.3: M 14 px, its capitals in the 12) */
         if (c == 3u) { str_cpy(b, "ROW ", sizeof b); fmt_int(b + 4, (int32_t)ui.song_row + 1); }
         cv_text(94, y + 15, &AF_X, c == 3u ? b : ON[c], T_TEXT);
     }

@@ -1366,8 +1366,20 @@ static void layer_knobs(uint32_t l)                     /* the four as gauges in
             lz_arc(cx, 50, 25, 1, 0, T_LINE, T_LINE);
             continue;
         }
-        lz_arc(cx, 50, 25, 4, ly_card[c].r < 0 ? 0 : ly_card[c].r, T_LINE,
-               ly_card[c].r < 0 ? T_LINE : knob_col(c, ly_card[c].r, ly_card[c].b));   /* (0.9.5 JIANT: its heat) */
+        {   /* (v1.4.3, the HUD's eye rings, ref4) a hairline ring, its ticks, the value an arc; the knob last turned
+             * misregistered (red off it) in its brackets */
+            int32_t r0 = ly_card[c].r < 0 ? 0 : ly_card[c].r, i, f = c == (ui.hot_col & 3u);
+            for (i = 0; i <= 9; i++) {
+                uint32_t a = 0x6000u + (uint32_t)i * 0xC000u / 9u;
+                cv_rect(cx + (og_cos(a) * 29 >> 15), 50 + (og_sin(a) * 29 >> 15), 1, 1, i % 3 ? T_LINE : T_DIM);
+            }
+            lz_arc(cx, 50, 25, 1, 0, T_LINE, T_LINE);
+            if (f && ly_card[c].r >= 0)
+                lz_arc(cx - 1, 49, 23, 1, r0, T_BG, CH_RED);
+            lz_arc(cx, 50, 23, 2, ly_card[c].r < 0 ? 0 : r0, T_BG, ly_card[c].r < 0 ? T_LINE : T_THEME);
+            if (f)
+                bracket(cx - 29, 50 - 29, 59, 59, 5, T_ACCENT);
+        }
         GFX_HOOK_ALIGN(cx - 26, 0, cx + 26, 0, AL_H, "layer KNOBS gauge's words centred");
         cv_text_in(cx - 26, 44 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].l, T_TEXT, T_SURF);
         cv_text_in(cx - 26, 54 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].v, T_TEXT, T_SURF);

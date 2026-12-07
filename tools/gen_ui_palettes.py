@@ -61,6 +61,9 @@ FAMILY = {
                      theme="3D8BFF", sel="3A7CF0", tint="0A1426", accent="2BE0FF", rec="FF3D2E"),
     "GREEN":    dict(bg="000000", surf="080808", raise_="141414", line="4A4A4A", dim="7A7A7A", mid="B0B0B0", text="F0F0F0",
                      theme="3DFF6A", sel="2BC050", tint="0A2010", accent="B8FF3D", rec="FF3D2E"),
+    # (v1.4.3, the cyber-mecha HUD refs 3 and 4) NAVY: BLUE on a deep navy
+    "NAVY":     dict(bg="030A26", surf="061032", raise_="0C1A44", line="22346E", dim="5E74B0", mid="A8B8E0", text="F0F4FF",
+                     theme="3D8BFF", sel="3A7CF0", tint="0A1A4A", accent="2BE0FF", rec="FF3D2E"),
 }
 DEFAULT = "BLUE"                   # (v1.4.3) the palette of new settings, and of every device once (ui.c prefs_update)
 NAMES = ["JIANT"] + list(FAMILY)   # MENU > DISPLAY > COLOR's order; the index is not what is saved (STORED)
@@ -81,6 +84,7 @@ KNOBS = {
     "BYTE":     ["39FF6A", "FF2BD6", "2BE0FF", "FFE14A"],      # (JIANT BYTE) phosphor, magenta, cyan, yellow
     "BLUE":     ["5CC8FF", "FF8FD8", "FFD21A", "B9A2FF"],      # (v1.4.3 F, JIANT EAR's flat colours) sky, pink, yellow, lilac
     "GREEN":    ["3DFF6A", "5CC8FF", "FFD21A", "FF8FD8"],      # green, sky, yellow, pink
+    "NAVY":     ["5CC8FF", "FF8FD8", "FFD21A", "B9A2FF"],      # (BLUE's)
 }
 # (v1.4.3) a palette's look tokens past its twelve: the heat ramp (ui_graph.c heat_col: cold .. hot, 7 stops), the six
 # tracks' colours and which of them take white words (bit t; else black); the HUD's tag (a label's chip, its words
@@ -94,8 +98,10 @@ LOOKS = {
                      trk=["1F3CFF", "5CC8FF", "17B26A", "FFD21A", "FF8FD8", "FF3D2E"], ink=0x01, tag="1F3CFF", hi="FFD21A"),
     "CENSUS G": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
                      trk=["17B26A", "5CC8FF", "1F3CFF", "FFD21A", "FF8FD8", "FF3D2E"], ink=0x04, tag="1E7A3C", hi="FFD21A"),
+    "CENSUS N": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
+                     trk=["5C7CFF", "5CC8FF", "17B26A", "FFD21A", "FF8FD8", "FF3D2E"], ink=0x00, tag="1F3CFF", hi="FFD21A"),
 }
-PAL_LOOK = {"BLUE": "CENSUS B", "GREEN": "CENSUS G"}   # the others: THERMAL
+PAL_LOOK = {"BLUE": "CENSUS B", "GREEN": "CENSUS G", "NAVY": "CENSUS N"}   # the others: THERMAL
 # the 20 palettes of the earliest firmware (index order), then the 11 of the firmware up to V10.7.18 (stored
 # PAL_TAG + index: GREY .. JIANT) -> the family
 OLD = ["GREEN", "AMBER", "CYAN", "RED", "MONO", "VIOLET", "PINK", "ICE", "WARM", "OCEAN", "DUSK", "HI-CON",
@@ -110,7 +116,7 @@ V10_TO_NEW = {"GREY": "GAMEBOY", "GREEN": "C64", "AMBER": "AMIGA", "ICE": "CGA",
 # what a palette is saved as: the id of the V10 palette nearest to it, so the firmware up to V10.7.18 reading these
 # settings shows that one (JIANT: JIANT); NEON a new id (that firmware: GREY, its fallback for an id it does not know)
 STORED_AS = {"JIANT": "JIANT", "C64": "GREEN", "CONTRAST": "HI-CON", "AMIGA": "AMBER", "CGA": "ICE", "GAMEBOY": "GREY",
-             "ATARI": None, "BYTE": None, "BLUE": None, "GREEN": None}
+             "ATARI": None, "BYTE": None, "BLUE": None, "GREEN": None, "NAVY": None}
 PAL_TAG = 64                       # stored id = PAL_TAG + n; below 20: an id of the earliest firmware
 QR_LIGHT, QR_DARK, CRASH_BG, CRASH_INK = (255, 255, 255), (0, 0, 0), (160, 0, 0), (255, 255, 255)
 PCT = {"MID": 70, "DIM": 42, "LINE": 18, "SEL": 80, "TINT": 12, "KEY": 78}
