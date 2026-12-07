@@ -85,7 +85,7 @@ static const al_sty_t AL_STY[] = {
      ML_HOOK, FO_DNB, {AT_SAWSQ, AT_ODD, AT_PULSE, AT_BITS}, 50, 30, 30, AF_HEAVY, 0, F2_CHOPS | F2_CRUSH | F2_GABBER, 7, MB_AMB | MB_HARD | MB_GL | MB_CH},
     {"DRILL N BASS", 168, 16, 0, {1, 5, 0}, {DM_FUNKY, DM_AMEN}, 9, FL_LINEAR, 100, {BA_DNB, BA_JUNGLE}, 29, {PR_JAZZ2, PR_NSOUL, PR_DEEP4}, 2, CS_COMP, AP_CYCLE5,
      ML_JAZZ, FO_DNB, {AT_SINE, AT_EP, AT_FMR, AT_BITS}, 40, 40, 10, 0, 0, F2_CRUSH | F2_EUCLID, 5, MB_GL | MB_AMB},
-    {"IDM", 140, 30, 0, {5, 2, 1}, {DM_AMEN, DM_THINK}, 3, FL_ROLL, 90, {BA_ACID, BA_ANGULAR}, 33, {PR_MINOR4, PR_IDM2, PR_DEEPVI}, 2, CS_SPARSE, AP_CYCLE5,
+    {"IDM", 168, 8, 0, {5, 2, 1}, {DM_AMEN, DM_THINK}, 3, FL_ROLL, 90, {BA_ACID, BA_ANGULAR}, 33, {PR_MINOR4, PR_IDM2, PR_DEEPVI}, 2, CS_SPARSE, AP_CYCLE5,
      ML_CHIP, FO_LOOP, {AT_FM2, AT_EP, AT_BITS, AT_STEP}, 45, 50, 10, AF_FORM, 0, F2_CHOPS | F2_CRUSH | F2_EUCLID, 4, MB_GL | MB_AMB},
     {"GLITCH", 124, 50, 0, {5, 2, 6}, {DM_AMEN, DM_THINK}, 3, FL_ROLL, 95, {BA_ACID, BA_ANGULAR}, 33, {PR_MINOR4, PR_IDM1, PR_IDM2}, 2, CS_SPARSE, AP_CYCLE5,
      ML_CHIP, FO_LOOP, {AT_FM2, AT_BITS, AT_STEP, AT_BITS}, 40, 50, 30, AF_FORM, 0, F2_CHOPS | F2_CRUSH | F2_EUCLID | F2_DRIFT, 6, MB_GL | MB_AMB | MB_HARD},
@@ -443,7 +443,53 @@ C2_IN static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_
         wt_key[tr][0] = 0; wt_bkey[tr][0] = 0;
     }
 }
+/* (v1.4.7, the owner: "each radio song the system's FX, chosen by its song") the project's FX set from the station: the
+ * reverb's model and size (a room, a plate's RESO, SPRING for dub, a hall, CLOUD or SHIMMER huge for the ambients), its
+ * damping, pre-delay and width; the delay's time, feedback, type, ping-pong, drive; the master's CLIP; FX GATE (the
+ * chopped styles' reverb and delay cut on the beat, a sampler's); with ALIEN WRITE (wr) OTT on the written drums and
+ * bass, the heavy styles' bass driven. Each the style's, a little of it the song's own (its seed). Main loop */
+C2_FN static void al_fx(const al_gen_t *g, uint32_t tr, uint32_t wr)
+{
+    const al_sty_t *S = &AL_STY[g->sty % AL_NSTY];
+    uint32_t h = al_h(g->seed ^ 0x5EEDF00Du), amb = (g->fl & AF_NODRUM) != 0u, hv = (g->fl & AF_HEAVY) != 0u;
+    uint32_t dub = !amb && (g->fl2 & F2_DMOD) && S->dly >= 80u, cut = !amb && !hv && (g->fl2 & (F2_CHOPS | F2_EUCLID)), f, k;
+    int8_t v[OT_N];
+    int32_t vr = (int32_t)(h & 15u) - 8;
+    f = amb ? 0u : dub ? 1u : hv ? 2u : cut ? 3u : 4u;  /* AMBIENT DUB HEAVY CHOPPED CLUB/SONG */
+    {   /* type, size, damp, pre, width; delay time (two of the style's), feedback, mix, type, ping, drive; clip, gates */
+        static const uint8_t FX[5][14] = {
+            {4, 104, 40, 30, 40, 0, 6, 70, 80, 0, 1, 0, 0, 0},
+            {1, 96, 70, 10, 60, 4, 1, 88, 100, 0, 1, 30, 10, 0},
+            {0, 40, 70, 0, 30, 2, 5, 30, 70, 1, 0, 60, 55, 0},
+            {3, 76, 55, 0, 70, 2, 5, 52, 90, 1, 1, 10, 20, 24},
+            {0, 64, 60, 8, 50, 1, 4, 40, 85, 0, 0, 0, 0, 0}};
+        const uint8_t *X = FX[f];
+        song.g[G_RTYPE] = (int16_t)(f == 0u && (h & 16u) ? 2 : f == 3u && (h & 32u) ? 0 : X[0]);   /* (CLOUD or SHIMMER; RESO or
+                                                         * ROOM) */
+        song.g[G_RSIZE] = (int16_t)clamp((int32_t)X[1] + vr + (int32_t)S->rev / 8 - 5, 0, 127);
+        song.g[G_RDAMP] = (int16_t)clamp((int32_t)X[2] - vr, 0, 127);
+        song.g[G_RPRE] = (int16_t)X[3]; song.g[G_RWIDE] = (int16_t)X[4];
+        song.g[G_DTIME] = (int16_t)X[5 + (h >> 6 & 1u)];
+        song.g[G_DFDBK] = (int16_t)clamp((int32_t)X[7] + vr, 0, 110);
+        song.g[G_DMIX] = (int16_t)X[8]; song.g[G_DTYPE] = (int16_t)X[9]; song.g[G_DPING] = (int16_t)X[10];
+        song.g[G_DDRV] = (int16_t)X[11]; song.g[G_CLIP] = (int16_t)X[12];
+        fx_gt[0] = (int16_t)X[13]; fx_gt[1] = (int16_t)(X[13] / 2u);
+        song.g[G_WIDTH] = (int16_t)(40 + (h >> 8 & 31u));
+    }
+    v[OT_DEPTH] = (int8_t)(f == 0u ? 0 : f == 2u ? 70 : f == 3u ? 55 : 35); v[OT_TIME] = 48; v[OT_UPDN] = -32; v[OT_XO] = 37;
+    (void)tr;
+    if (!wr) return;                                    /* (the radio: the buses' FX; a part's OTT is the project's, ALIEN
+                                                         * WRITE's) */
+    for (k = 0; k < NTRK; k++) {
+        uint32_t r = gs.role[k];
+        if (r != RL_DRUM && r != RL_BASS) continue;
+        v[OT_XO] = (int8_t)(r == RL_BASS ? 28 : 37);
+        if (f) ott_put(k, v);
+        if (r == RL_BASS && hv) trk[k].p[P_DIST] = (int16_t)(30 + (h >> 12 & 31u));
+    }
+}
 /* (eng_alien.c reaches them through these) */
+static void (*const al_fx_f)(const al_gen_t *g, uint32_t tr, uint32_t wr) = al_fx;
 static void (*const al_gen_f)(al_gen_t *g, uint32_t kd, uint32_t songn) = al_gen;
 static void (*const al_prep_f)(al_rx_t *x, const al_gen_t *g, uint32_t tr) = al_rx_prep;
 static const char *(*const al_sty_f)(uint32_t s) = al_sty_nm;
