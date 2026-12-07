@@ -63,13 +63,6 @@ static const char ABOUT_CREDITS[] BTAPP_RO =
     "\010TESTING, CPU\0"                             /* (JIANT 0.6.79) on a real FM-1: the load, the dual core, the RAM code */
     "\001praztalfractal\0"
     "\003github.com/gospodindilly-ops\0"
-    "\010KLATTSCH\0"
-    "\001Tony Gies / MIT\0"
-    "\003github.com/tgies/klattsch\0"
-    "\010DEXED + MSFA\0"
-    "\001Pascal Gauthier, Google Inc.\0"
-    "\001msfa: Apache-2.0, Dexed: GPL-3.0\0"
-    "\003github.com/asb2m10/dexed\0"
     "\010INTER TIGHT\0"
     "\001The Inter Project Authors\0"
     "\001SIL Open Font License 1.1\0"
@@ -78,7 +71,7 @@ static const char ABOUT_CREDITS[] BTAPP_RO =
     "\001Versilian Studios / CC0 1.0\0"
     "\003github.com/sgossner/VSCO-2-CE\0"
     "\003github.com/sgossner/VCSL\0"
-    "\010VOICE\0"
+    "\010ALIEN VOICES\0"                             /* (v1.4.4) eng_alien.c's phonemes: formant data */
     "\001Dennis H. Klatt (1980)\0"
     "\003doi.org/10.1121/1.383940\0"
     "\001Hillenbrand, Getty, Clark and Wheeler (1995)\0"

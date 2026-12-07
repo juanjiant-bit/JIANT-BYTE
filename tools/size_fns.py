@@ -23,22 +23,20 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "editor.c", "editor_preferences.c", "editor_backup.c", "editor_menu.c", "console.c",
               "usb.c", "midi_uart.c", "midi_control.c", "midi_clock.c", "seq.c", "song_chain.c", "motion.c",
               "panel.c", "lcd.c", "gfx.c", "ota.c", "ota_hw.c", "up_fm6.c", "params.c",
-              "ui_layer.c", "ui_name.c", "ui_events.c", "song_main.c", "main.c", "libc.c", "storage_hw.c", "engines.c", "fm4_convert.c",
+              "ui_layer.c", "ui_name.c", "ui_events.c", "song_main.c", "main.c", "libc.c", "storage_hw.c", "engines.c",
               # (0.9.0) the files the ones above include, missed until now (-16.7 KB): GEN, DICE, the lenses, the line
-              # art, the beings, the tech graphs, the tools, the FM6 bank and VOICE's words (its sound side, reached
+              # art, the beings, the tech graphs, the tools, the FM6 bank and VOICE's words, both gone (their sound side, reached
               # from the audio ISR through ENG[]'s hooks, keeps -Os: isr_reach follows globals)
               "gen.c", "gen_tables.c", "song_dice.c", "ui_lens.c", "ui_organic.c", "ui_being.c",
               "ui_engvis.c", "ui_tech.c", "ui_lzsave.c", "ui_lzfx.c", "ui_lzhome.c", "ui_lzedit.c", "ui_lzpage.c", "ui_dx.c",
               "ui_tools.c", "ui_vis.c", "vis_recipe.c",   # (visgen) HOME > VIS, MENU > SAVER
               # (0.9.7) the main-loop functions of the sound files (what the interrupts reach stays -Os, as above): the
               # MASTER pot's boot and poll, FM6's patch store, the kit's names and grids, MOD's names, the PUNCH lane
-              "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c", "eng_fm6.c",
+              "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c",
               # (V10.29) the files added since, and the other engines' main-loop side (as 0.9.7's: what the
               # interrupts reach keeps -Os): EUCLID, SCENE, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
               "ui_euclid.c", "ui_scene.c", "ui_live.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
-              "fugue.c", "slicer.c", "voice.c", "eng_add.c", "eng_analog.c", "eng_animal.c",
-              "eng_digital.c", "eng_formant.c", "eng_lofi.c", "eng_west.c", "eng_phase.c", "eng_string.c",
-              "eng_wheel.c", "bt.c", "click.c",
+              "fugue.c", "slicer.c", "voice.c", "eng_lofi.c", "bt.c", "click.c",
               # Whole-song SAVE is main-loop storage work, added after this list.
               # As above, anything reached from an ISR remains at -Os.
               "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c", "gen_loop.c", "funcplay.c",
@@ -137,7 +135,6 @@ def main(src, dst):
     cold_ui = {"mod_dst_ok", "mod_dst_offer_bt", "mod_dst_name_bt", "gen_value", "gen_cards_bt", "gen_panel_bt",
                "song_remove_parts", "song_copy_section",
                "proj_unpack_bt", "about_load", "bt_prox_panel", "bt_prox_input",
-               "fm4_abs", "fm4_lg", "fm4_ms", "fm4_samples", "fm4_rate", "fm4_fall", "fm4_level", "fm4_outlevel", "fm4_convert_bt",
                "crash_log_put", "cpu_status", "cpu_put"}   # (V10.6z4: a crash's record, the CPU menu)
     # (V10.6z5) more code an interrupt reaches but runs once an event, never once a sample: a note's start and end
     # (the engines' note_on hooks, the voice's allocation, the words VOICE sings: once a word), MIDI's and USB's

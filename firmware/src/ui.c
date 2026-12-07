@@ -668,7 +668,7 @@ static uint32_t large_kind(void)
         return LK_LABEL;
     g = cur_page()->graph;
     return g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_PATS || g == GR_SONG || g == GR_ROLL ||
-           g == GR_CHANCE || g == GR_COMP || g == GR_EVENTS || g == GR_LYRIC || g == GR_LIVE ? LK_LABEL : LK_TALL;
+           g == GR_CHANCE || g == GR_COMP || g == GR_EVENTS || g == GR_LIVE ? LK_LABEL : LK_TALL;
 }
 /* the geometry of the page shown: the cards' height, the panel's top and height. (0.8.5) A lens page (lz_on): the
  * mock-up's (LZ_*), under its level tabs; a layer's map over it: the usual layout */
@@ -709,8 +709,8 @@ static const char *layer_head(void);
 static uint32_t layer_leds(uint32_t *br);
 static uint32_t layer_btn(void);
 
-/* FM operator pages belong to DIGITAL; they never appear on other instruments (without FELUCCA_FM4: never). LANES /
- * LANES 2 a DRUM track's (its lane levels); SOUND / SOUND 2 a DRUM track's (DRUM-X: ui_dx.c) */
+/* LANES / LANES 2 a DRUM track's (its lane levels); SOUND / SOUND 2 a DRUM track's (DRUM-X: ui_dx.c). (DIGITAL's and
+ * FM6's operator pages: retired, their rows untitled in PAGES) */
 static uint32_t dx_pagen(const page_t *pg);
 static int page_visible(uint32_t i)
 {
@@ -731,8 +731,6 @@ static int page_visible(uint32_t i)
                                                          * its captures'), the ARP's the others' */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
-    if (PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP)
-        return 0 /* (BYTE: never) */;
     if (PAGES[i].graph == GR_DXSND)                     /* (DRUM-W) its own pages and KIT LFO; DRUM-X's SOUND 2..4, FORMULA gone */
         return te == ENGI_DRUM && (PAGES[i].title[0] == 'K' || dx_pagen(&PAGES[i]) >= 20u);
     if (PAGES[i].graph == GR_DXIMG)                     /* (0.6.48: IMAGE; V10.49: STEREO a synth's too) */
@@ -740,7 +738,8 @@ static int page_visible(uint32_t i)
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)   /* (filters2: FILTER 2, a
                                                          * synth's; filter2-mod: FILTER 3 KEY, VOICE's FILTER 2 no DEST) */
         return PAGES[i].id[0] == P_LN0 || PAGES[i].id[0] == P_LN4 ? te == ENGI_DRUM : te != ENGI_DRUM &&
-               te != ENGI_INPUT && (PAGES[i].id[0] == P_FKEY || (te == ENGI_VOICE) == (PAGES[i].id[3] == 0xFFu));
+               te != ENGI_INPUT && (PAGES[i].id[0] == P_FKEY || PAGES[i].id[3] != 0xFFu);   /* (v1.4.4 cleanup: VOICE's own FILTER 2
+                                                         * row, no DEST, never: te is a live engine) */
     if (PAGES[i].graph == GR_FOCUS)                     /* (0.8.5) FOCUS: a synth's (FM6: OPERATOR, DRUM: SOUND; V10.54 not INPUT's) */
         return te != ENGI_DRUM && te != ENGI_INPUT;
     if (PAGES[i].id[0] == ID_CRU)                       /* (V10.7.35) VOICES 3: a kit's and EXT's MORE (a synth's CRUSH on TONE) */
@@ -748,9 +747,6 @@ static int page_visible(uint32_t i)
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_VMAX)   /* (JIANT FM V10.7.60) MORE: a synth's (BYTE 0.16: VOICES
                                                          * alone), MATH BYTE / FLOAT its own (RESTART) */
         return te != ENGI_DRUM && te != ENGI_INPUT && !(ENG_IS_MATH(trk_engp(TSEL)) && TSEL->p[P_E1] >= RW_BYTE);
-    if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's
-                                                         * (JIANT BYTE: retired) */
-        return 0;
     if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].scope == SC_TRACK && PAGES[i].id[1] == P_E1) || PAGES[i].id[0] == P_LRATE ||
                                      PAGES[i].id[0] == P_HVTCH || (PAGES[i].id[1] == P_E5 && PAGES[i].id[2] == P_E3)))
         return te == ENGI_HIVE;                         /* (v1.1b9) HIVE's STRING TOUCH COLONY MOTION, its alone */
@@ -2013,8 +2009,8 @@ static void midi_pc_poll(void)
             midi_pc_req[i] = 0;
             song.sel = (uint8_t)i;
             preset_all_pos(&all);
-            all = all - preset_shown(ENGI_LOFI) - preset_shown(ENGI_ANIMAL) - preset_shown(ENGI_WEST) + pc_shown(ENGI_LOFI, 1) +
-                  pc_shown(ENGI_ANIMAL, 1) + pc_shown(ENGI_WEST, 1);   /* (V10.7.36 WEST: NOISE's eight) */
+            all = all - preset_shown(ENGI_LOFI) + pc_shown(ENGI_LOFI, 1);   /* (v1.4.4 cleanup: ANIMAL's and WEST's terms,
+                                                         * retired, each its own count less itself, gone) */
             if (n < all) {                              /* (V10.6h: as PROGRAM CHANGE counts them) */
                 e = preset_all_at_in(n, &k, ENGINE_PC_ORDER);   /* (0.9.9: 0.9.8's numbers) */
                 if (e == NENGINES) {

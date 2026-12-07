@@ -549,7 +549,8 @@ static __attribute__((noinline)) void graph_lz_presets(void)
         }
         if (e != TSEL->eng_req) {                       /* (another engine's: LIST crosses engines) */
             GFX_HOOK_ALIGN(0, y, 0, y + 19, AL_V, "sound preset row centred up/down");
-            cv_text_r(220, y + CAP_IN(X, 19), &AF_X, eng_abbr(en), T_TEXT, bg);
+            cv_text_r(220, y + CAP_IN(X, 19), &AF_X, en, T_TEXT, bg);   /* (v1.4.4 cleanup: the
+                                                         * retired engines' 4-letter tags gone, eng_abbr: the live ones' names as they are) */
         }
     }
 }

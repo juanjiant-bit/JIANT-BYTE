@@ -256,7 +256,7 @@ static const param_desc_t TP[P_COUNT] = {
     MSLOT(1), MSLOT(2), MSLOT(3), MSLOT(4),
 #undef MSLOT
 /* the OP ENV / OP LEVEL values of DIGITAL (ids 61..80): with FELUCCA_FM4 its operator envelopes; without it
- * inert, on no page and in no editor layout, read only when a DIGITAL sound converts (fm4_convert.c). Their labels
+ * inert, on no page and in no editor layout, (DIGITAL retired: read by nothing, its conversion gone). Their labels
  * stay: the editor's library files key parameters by label ("ATK#2" ..), so an old file's values still find them */
 #define FMOP(k) [P_FM##k##_ATK] = PD("ATK", F_TIME, 0, 127, 0), \
                 [P_FM##k##_DEC] = PD("DEC", F_TIME, 0, 127, 0), \
@@ -961,8 +961,9 @@ static int16_t dnz_v[NTRK] __attribute__((section(".bss.tape")));
 #define ID_FP0 0xE5u                                    /* (funcplay) FUNC's LAYERS: BLEND, KEYS (eng_lofi.c func_view) */
 #define ID_DS0 0xA0u                                    /* (v1.3b1) DRUM-F's SOUND: the sound a key picked, its four
                                                          * (eng_lofi.c drumf_sound) */
-#define ID_FM0 0xB0u                                    /* (funcmotion) FUNC's MOTION: STEREO MOVE TIMBRE COLOR (fp_kp[2..5]);
-                                                         * (func-rate) + 4 .. 8: RATE, B LEVEL TONE OCT RATE (fp_kp[6..10]) */
+#define ID_FM0 0xB0u                                    /* (funcmotion) FUNC's MOTION: STEREO MOVE TIMBRE COLOR (retired);
+                                                         * (func-rate) + 4 .. 8: RATE, B LEVEL TONE OCT RATE (retired);
+                                                         * + 9: MATH's SPEED (fp_kp[FK_SPEED]) */
 static const param_desc_t CMIX_DESC __attribute__((section(".rodata.tape"))) = PD("MIX", F_PCT, 0, 100, 0);
 static int16_t cho_mix __attribute__((section(".bss.tape")));
 static int16_t cru_v[NTRK] __attribute__((section(".pool"), aligned(4)));   /* (V10.7.33) CRUSH (0..127: DIST's DRIVE, shown 0..100 %) */

@@ -139,7 +139,7 @@ EXPORT int32_t web_trk_param(uint32_t track, uint32_t id, int32_t v, uint32_t se
 {
     track_t *t = &trk[track % NTRK];
     if (id - ID_FM0 < 10u) {                            /* (v1.1b12 speed) a part's MOTION RATE LAYER B (FUNC's) and SPEED (FUNC's, MATH's: fp_kp) */
-        int16_t *vp = &fp_kp[track % NTRK][id - ID_FM0 + 2u];
+        int16_t *vp = &fp_kp[track % NTRK][FK_SPEED];
         const param_desc_t *d = &MATH_SPEED;           /* (v1.4a1: SPEED alone, FUNC's views retired) */
         if (id != ID_FM0 + 9u) return 0;
         if (set) { *vp = (int16_t)clamp(v, d->min, d->max); ui.force = 1; }

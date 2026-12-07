@@ -177,7 +177,7 @@ menu_audio 9fea909496096387
 menu_system 4cefe8a8f122f1e3
 menu_row_color 9c162baddfe559e8
 menu_row_large 5661864af27eebc0
-menu_about 9c41098f16e09c04
+menu_about e71d6bc9e3e7b87c
 confirm_01 f639aa4f11ee8bef
 confirm_02 17fbb5a3a5b78885
 confirm_03 4fa56969ee5ede9d

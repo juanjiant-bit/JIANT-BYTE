@@ -17,10 +17,9 @@
  * project (it plays as ANALOG's first, as SAMPLE does: proj_phys_gone). (V10.7.36) `phys` is read again: under 3,
  * engine 11 is NOISE (projects until V10.7.35), read as they are (BYTE: WEST retired, core.h).
  *
- * Format 8 ("FUN8", written since 1.0) = FUN7 with each track's FM6 patch (eng_fm6.c, the 128-byte packed
- * record, 4 x 128 bytes just before the name): a project is self-contained. On load an FM6 track's SLOT shows F n
- * when its patch is that factory one, else OWN (eng_fm6.c fm6_adopt; a stored 8..34, the B slots of the patch bank
- * before 1.0.3, is OWN too: the project has the patch).
+ * Format 8 ("FUN8", written since 1.0) = FUN7 with each track's FM6 patch (the 128-byte packed record, 4 x 128 bytes
+ * just before the name): a project was self-contained. (BYTE: FM6 retired; v1.4.4 cleanup: the patches are no longer
+ * held at all, read past and written as zeros, the layout kept.)
  * It is 3584 bytes (FUN7: 3388); FUN7 is read (its tracks get the init patch). The retained cache (proj_slot,
  * .noinit) grew with it: after an update its slot 1 still starts with a FUN7 record, which is read; the other
  * slots fail their hash and come back from flash (persist_boot).
@@ -78,6 +77,10 @@
 #define PROJ_PHYS 3u                           /* project_t.phys: PHYS without DUST and DRUM (2, see the top); (V10.7.36)
                                                 * 3: engine 11 is WEST (below: NOISE, proj_phys_gone) */
 #define PROJ_NAME_LEN 12u                      /* the name: FUN7 bytes PROJ_NAME_OFF.. (the reserved tail's end) */
+#define FM6_PACKED 128u                        /* a track's FM6 patch on disk (FUN8 .. FUNB, the FUNC format's flag 1): read
+                                                * past (FM6 retired in BYTE; v1.4.4 cleanup: here, eng_fm6.c gone) */
+#define PROJ_FMO_N (NTRK * 4u)                 /* FUNC's 'F' 'M' block (the parts' MOTION): read past */
+#define PROJ_FXR_N (NTRK * 5u)                 /* FUNC's 'F' 'X' block (RATE, LAYER B's): read past */
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
     uint8_t engine, preset;
@@ -95,7 +98,6 @@ typedef struct {
     proj_trk_t t[NTRK];
     chain_config_t chain;
     motion_store_t motion;
-    uint8_t fm6[NTRK][FM6_PACKED];             /* each track's FM6 patch, packed (eng_fm6.c) */
     dx_lane_t dx[8];                           /* the DRUM-X kit (drumx_voice.c) */
     uint16_t dx_mute;                          /* its mutes (eng_drum.c: the groups DXG_* in the first reserved byte, the
                                                 * sounds' DXM_LANE in the second) */
@@ -154,12 +156,9 @@ typedef struct {
                                                 * FUNC's 'G' 'T' after 'O' 'T', when either is on (absent: 0, off) */
     uint8_t cmix;                              /* (FM V10.8.36) FX > CHORUS's MIX (params.c cho_mix, 0..100): FUNC's 'C' 'M'
                                                 * after 'P' 'Q', when not 0 (absent: 0); in sum's padding */
-    uint8_t fpx[NTRK], fbl[NTRK];              /* (funcplay) a FUNC part's: bit 7 its 'F' 'P' block (none: its GROOVE and
-                                                * LAYERS as written, eng_lofi.c func_neutral), bit 2 KEYS OFF; its BLEND */
-    uint8_t fmo[NTRK][4];                      /* (funcmotion) the FUNC parts' MOTION (eng_lofi.c fp_kp[2..5]): one 'F' 'M'
-                                                * block after the 'F' 'P's, when not all 0 (absent: 0, still) */
-    int8_t fxr[NTRK][5];                       /* (func-rate) their RATE, B LEVEL TONE OCT RATE (fp_kp[6..10]): one 'F' 'X'
-                                                * block after 'F' 'M', when not all 0 (absent: 0, as before) */
+    /* (v1.4.4 cleanup) FUNC's KEYS BLEND MOTION RATE ('F' 'P', 'F' 'M', 'F' 'X': FUNC retired in v1.4a1, its parts ALIEN's)
+     * and each track's FM6 patch (FUN8 .. FUNB's block, the FUNC format's per-track one: FM6 retired in BYTE) are no
+     * longer held: read past, never written (PROJ_FMO_N, PROJ_FXR_N, FM6_PACKED their sizes on disk) */
     uint8_t vis[5];                            /* (visgen) HOME > VIS's song (ui_vis.c vis_id): GEN's seed (2), its genre + 1
                                                 * (0: not GEN's), energy, the recipe byte (OCT+): 'V' 'S' after 'F' 'X',
                                                 * when set (absent: 0) */
@@ -672,11 +671,6 @@ static uint32_t proj_step_size(const step_t *s)
     return 2u + nn + (x ? 1u + (x & 1u ? 2u : 0u) + (x & 2u ? 1u : 0u) + (x & 16u ? 2u : 0u) + (x & 32u ? 4u : 0u) +
                           (x & 64u ? 3u : 0u) + (x & 128u ? 4u : 0u) : 0u);
 }
-static int proj_fm_kept(const project_t *q, uint32_t t)
-{
-    (void)q; (void)t;
-    return 0;                                           /* (BYTE: FM6 removed, no track keeps a patch) */
-}
 static int16_t proj_pdef(uint32_t engine, uint32_t i) { return param_store_def(engine, i); }
 /* the bytes q takes as FUNC up to the tail (PROJC_PFX_OFF: the room); more than the room: PART FULL */
 static int proj_sc_used(const project_t *q) { return q->scene[0] || q->scene[1] || q->scene[2] || q->scene[3]; }   /* (V10.31) */
@@ -738,11 +732,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->psq, PSQ_BYTES, (uint32_t)proj_psq_used(q));   /* (BYTE) PUNCH SEQ's */
     if (q->cmix)                                        /* (FM V10.8.36) CHORUS MIX */
         n += 3u;
-    for (t = 0; t < NTRK; t++)                          /* (funcplay) FUNC's */
-        if (q->fpx[t] & 128u) n += 5u;
-    n = proj_blk(0, n, 0, q->fmo, sizeof q->fmo, PB_ANY);   /* (funcmotion) */
     if (q->g[G_HPROG]) n += 6u;                         /* (BYTE) SCL > HARMONY */
-    n = proj_blk(0, n, 0, q->fxr, sizeof q->fxr, PB_ANY);   /* (func-rate) */
     n = proj_blk(0, n, 0, q->vis, sizeof q->vis, (uint32_t)(q->vis[2] | q->vis[4]) != 0u);   /* (visgen) */
     n += 3u;                                            /* (FEEDBK) the kit's TONE: 'D' 'B' */
     if (q->dx_hands >> 4)                               /* (snd1) the kit's GLUE, when on */
@@ -772,7 +762,7 @@ static uint32_t proj_packed_size(const project_t *q)
             n += 4u + proj_lyr_len(q->lyr[t]);
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u;
-        n += 3u + PROJC_PMAP + 8u + (proj_fm_kept(q, t) ? FM6_PACKED : 0u);
+        n += 3u + PROJC_PMAP + 8u;
         for (i = 0; i < P_COUNT; i++)
             n += q->t[t].p[i] != proj_pdef(e, i);
         for (i = 0; i < NSTEP; i++)
@@ -816,10 +806,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
         proj_why_t = (uint8_t)('1' + t);
         proj_why = '2';
         if ((q->fit[t] & 127u) > 64u || q->t[t].engine >= NENGINES) return 0;
-        proj_why = '3';
-        for (i = 0; i < FM6_PACKED; i++)
-            if (q->fm6[t][i] > 127u) return 0;
-        proj_why = '4';
+        proj_why = '4';                                 /* ('3', an FM6 patch: none held since v1.4.4) */
         for (i = 0; i < P_COUNT; i++)
             if (q->t[t].p[i] < -128 || q->t[t].p[i] > 127) return 0;   /* (v1.1b2: -128, a matrix AMT's -200 %) */
         for (i = 0; i < NSTEP; i++) {
@@ -863,9 +850,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
     b[67] = NTRK; b[65] = PROJ_DT_MARK;
     for (t = 0; t < NTRK; t++) {
-        uint32_t e = q->t[t].engine, map, fm = (uint32_t)proj_fm_kept(q, t);
-        b[pos++] = (uint8_t)e; b[pos++] = q->t[t].preset; b[pos++] = (uint8_t)fm;
-        if (fm) { memcpy(b + pos, q->fm6[t], FM6_PACKED); pos += FM6_PACKED; }
+        uint32_t e = q->t[t].engine, map;
+        b[pos++] = (uint8_t)e; b[pos++] = q->t[t].preset; b[pos++] = 0u;   /* (no FM6 patch: FM6 retired) */
         map = pos;
         pos += PROJC_PMAP;
         for (i = 0; i < P_COUNT; i++)
@@ -1002,19 +988,13 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * before it) */
         b[pos++] = 'C'; b[pos++] = 'M'; b[pos++] = q->cmix;
     }
-    for (t = 0; t < NTRK; t++)                          /* (funcplay) a FUNC part's KEYS and BLEND, after CM (an
-                                                         * older firmware stops before them) */
-        if (q->fpx[t] & 128u) {
-            b[pos++] = 'F'; b[pos++] = 'P'; b[pos++] = (uint8_t)t; b[pos++] = q->fpx[t] & 7u; b[pos++] = q->fbl[t];
-        }
-    pos = proj_blk(b, pos, PB('F', 'M'), q->fmo, sizeof q->fmo, PB_ANY);   /* (funcmotion) MOTION, after them (an older
-                                                         * firmware stops) */
+    /* (v1.4.4 cleanup: FUNC's 'F' 'P' and 'F' 'M' blocks were here, after CM: retired, never written) */
     if (q->g[G_HPROG]) {                                /* (BYTE, FM V10.7.66) SCL > HARMONY, on: after MOTION (an older
                                                          * firmware stops before it; without it, OFF) */
         b[pos++] = 'H'; b[pos++] = 'M';
         for (i = 0; i < 4u; i++) b[pos++] = (uint8_t)clamp(q->g[G_HPROG + i], 0, 127);
     }
-    pos = proj_blk(b, pos, PB('F', 'X'), q->fxr, sizeof q->fxr, PB_ANY);   /* (func-rate) RATE, LAYER B's, after it */
+    /* (v1.4.4 cleanup: FUNC's 'F' 'X' was here: never written) */
     pos = proj_blk(b, pos, PB('V', 'S'), q->vis, sizeof q->vis, (uint32_t)(q->vis[2] | q->vis[4]) != 0u);   /* (visgen) HOME >
                                                          * VIS's song, after it */
     b[pos++] = 'D'; b[pos++] = 'B'; b[pos++] = (uint8_t)(clamp(q->dwt, -64, 63) + 64);   /* (FEEDBK) the kit's TONE, after
@@ -1070,9 +1050,6 @@ static int proj_pack(project_store_t *out, const project_t *q)
 static int proj_pack_vb(project_store_t *out, const project_t *q)
 {
     uint8_t *b = out->raw; uint32_t pos = 68u, t, i; uint32_t magic = PROJ_MAGIC_VB, size = PROJ_STORE_SIZE, sum;
-    for (t = 0; t < PROJ_LT; t++)
-        for (i = 0; i < FM6_PACKED; i++)
-            if (q->fm6[t][i] > 127u) return 0;
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
@@ -1113,7 +1090,7 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
                                                                  * 3 (0.4) LOFI's and ANALOG's new E values (core.h sound_v04) */
     memcpy(b + PROJ_DX_OFF + sizeof q->dx + 3u, q->dx_mot, sizeof q->dx_mot);   /* (0.5.1) X-MOD: 0 before it (off) */
     b[PROJ_DX_OFF + sizeof q->dx + 7u] = q->dx_tone;
-    memcpy(b + PROJ_FM6_OFF, q->fm6, PROJ_LT * FM6_PACKED);
+                                                        /* (PROJ_FM6_OFF: the FM6 patches, zeros: FM6 retired) */
     {   /* the name (0-padded; stops at the first 0) */
         char n[PROJ_NAME_LEN + 1u];
         memcpy(b + PROJ_NAME_OFF, n, proj_name_get(n, (const uint8_t *)q->name));
@@ -1143,11 +1120,9 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         if (pos + 3u > room) return 0;
         q->t[t].engine = (uint8_t)(e = b[pos++]); q->t[t].preset = b[pos++];
         if (e >= NENGINES || b[pos] > 1u) return 0;
-        if (b[pos++]) {
+        if (b[pos++]) {                                 /* an FM6 patch (FM6 retired): read past */
             if (pos + FM6_PACKED > room) return 0;
-            for (i = 0; i < FM6_PACKED; i++) q->fm6[t][i] = b[pos++] & 0x7Fu;
-        } else {
-            memset(q->fm6[t], 0, FM6_PACKED);           /* (BYTE: FM6 removed; a patch read is skipped on load) */
+            pos += FM6_PACKED;
         }
         for (i = 0; i < P_COUNT; i++) def[i] = proj_pdef(e, i);
         map = pos;
@@ -1363,10 +1338,6 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     memset(q->voice_limit, NVOICE, sizeof q->voice_limit);
     memset(q->clay, 0, sizeof q->clay);
     memset(q->clay_ln, 0, sizeof q->clay_ln);
-    memset(q->fpx, 0, sizeof q->fpx);                   /* (funcplay) none: a FUNC part as written */
-    memset(q->fbl, 64, sizeof q->fbl);
-    memset(q->fmo, 0, sizeof q->fmo);
-    memset(q->fxr, 0, sizeof q->fxr);
     memset(q->fsp, 0, sizeof q->fsp);
     memset(q->vis, 0, sizeof q->vis);
     memcpy(q->psq, PROJ_PSQ_DEF, PSQ_BYTES);            /* (BYTE) PUNCH SEQ: empty, unless its block follows */
@@ -1401,17 +1372,17 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             q->cmix = b[pos + 2u] > 100u ? 100u : b[pos + 2u];
             pos += 3u;
         }
-        while (pos + 5u <= room && b[pos] == 'F' && b[pos + 1u] == 'P' && b[pos + 2u] < NTRK) {   /* (funcplay) FUNC's */
-            q->fpx[b[pos + 2u]] = (uint8_t)(128u | (b[pos + 3u] & 7u));
-            q->fbl[b[pos + 2u]] = b[pos + 4u] & 127u;
+        while (pos + 5u <= room && b[pos] == 'F' && b[pos + 1u] == 'P' && b[pos + 2u] < NTRK)   /* (funcplay) FUNC's KEYS
+                                                         * and BLEND: read past (v1.4.4 cleanup: FUNC retired) */
             pos += 5u;
-        }
-        pos = proj_get(q->fmo, b, pos, room, PB('F', 'M'), sizeof q->fmo);   /* (funcmotion) */
+        if (proj_at(b, pos, room, 2u + PROJ_FMO_N, PB('F', 'M')))   /* (funcmotion) FUNC's MOTION: read past */
+            pos += 2u + PROJ_FMO_N;
         if (pos + 6u <= room && b[pos] == 'H' && b[pos + 1u] == 'M') {   /* (BYTE) SCL > HARMONY (else OFF: the defaults) */
             for (i = 0; i < 4u; i++) q->g[G_HPROG + i] = (int16_t)clamp(b[pos + 2u + i], GP[G_HPROG + i].min, GP[G_HPROG + i].max);
             pos += 6u;
         }
-        pos = proj_get(q->fxr, b, pos, room, PB('F', 'X'), sizeof q->fxr);   /* (func-rate) */
+        if (proj_at(b, pos, room, 2u + PROJ_FXR_N, PB('F', 'X')))   /* (func-rate) FUNC's RATE, LAYER B's: read past */
+            pos += 2u + PROJ_FXR_N;
         pos = proj_get(q->vis, b, pos, room, PB('V', 'S'), sizeof q->vis);   /* (visgen) */
         if (pos + 3u <= room && b[pos] == 'D' && b[pos + 1u] == 'B') {   /* (FEEDBK) the kit's TONE */
             q->dwt = (int8_t)((b[pos + 2u] & 127u) - 64u);
@@ -1440,8 +1411,6 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     (void)hvm;
     if (!dbf) q->dwt = DW_KTONE_DEF;                    /* (no 'D' 'B': the kit's TONE its default) */
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
-    for (t = nt; t < NTRK; t++)
-        memset(q->fm6[t], 0, FM6_PACKED);
     memcpy(q->pfx_lane, b + PROJC_PFX_OFF, sizeof q->pfx_lane);
     q->pfx_ltgt = b[PROJC_PFX_OFF + sizeof q->pfx_lane] > 2u ? 0u : b[PROJC_PFX_OFF + sizeof q->pfx_lane];
     for (i = 0; i < 4u; i++)
@@ -1663,12 +1632,7 @@ static void project_capture(project_t *p)
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
         clay_pack(clay[i], p->clay[i]);
         memcpy(p->clay_ln[i], clay_ln[i], sizeof clay_ln[i]);
-        p->fpx[i] = 0;                                  /* (v1.4a1: FUNC's KEYS BLEND MOTION RATE retired: not written) */
-        p->fbl[i] = 64;
-        memset(p->fmo[i], 0, sizeof p->fmo[i]);
-        memset(p->fxr[i], 0, sizeof p->fxr[i]);
         p->fsp[i] = (int8_t)fp_kp[i][FK_SPEED];        /* (v1.1b12 speed: FUNC's and MATH's; 0 else) */
-        memset(p->fm6[i], 0, sizeof p->fm6[i]);         /* (BYTE: FM6 removed, the format's block empty) */
     }
     p->motion = motion;
     memcpy(p->vis, vis_id, sizeof p->vis);              /* (visgen) */

@@ -1196,8 +1196,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
         h ^= anim_fr * 2654435761u;
     if (DX_KIT3(pg))                                 /* (0.8.8) KIT 3's colony lives every frame, as KIT's (was still) */
         h ^= anim_fr * 2654435761u;
-    if (pg->graph >= GR_FMOP && pg->graph <= GR_FMENV)   /* (0.9.6) FM6's operators: the colony lives, as the beings */
-        h ^= anim_fr / 2u * 2246822519u;
     if (pg->graph == GR_SCENE) {                     /* (V10.25) the roles, the track picked, the last key */
         for (i = 0; i < NTRK; i++) h = (h ^ scn_role[i] ^ (uint32_t)drum_track(&trk[i]) << 4 ^ (uint32_t)trk[i].p[P_CHRD] << 8) * 16777619u;
         h = (h ^ scn_on ^ (uint32_t)sc_trk << 2 ^ (uint32_t)last_note << 8) * 16777619u;
@@ -1221,8 +1219,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
         h = (h ^ ((uint32_t)cs->carg2 | (uint32_t)cs->cnm[0] << 8 | (uint32_t)cs->cnm[1] << 16 | comp_slot() << 24)) *
             16777619u;                                  /* (0.6.82) COMP 2; (seq2d) the N:Ms */
     }
-    if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_FM6)
-        h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
     if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM)
         h ^= anim_fr * 2654435761u;                  /* DRUM-X: the specimen moves every frame (codex/anim: tick) */
     if (pg->graph == GR_DXSND) h ^= anim_fr * 2654435761u ^ dx_sig();
@@ -1309,22 +1305,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     }
     return h;
 }
-/* 4-letter engine tags of the preset list */
-static const char *eng_abbr(const char *name)
-{
-    static const char *const A[][2] = {{"ANALOG", "ANLG"},
-                                       {"PHASE", "PHAS"}, {"MATH", "MATH"},
-                                       {"SAMPLE", "SMPL"}, {"VOICE", "VOCL"}, {"TRIO", "TRIO"}, {"WHEEL", "WHEL"},
-                                       {"GRAIN", "GRAN"}, {"PHYS", "PHYS"}, {"DRUM", "DRUM"},
-                                       {"FM6", "FM6"}, {"SLICE", "SLCE"},
-                                       {"ANIMAL", "ANML"}, {"STRING", "STRG"}, {"ADD", "ADD"}, {"EXT", "EXT"}};
-    uint32_t i;
-    for (i = 0; i < sizeof A / sizeof A[0]; i++)
-        if (str_eq(name, A[i][0]))
-            return A[i][1];
-    return name;
-}
-
 /* a list row (17 px): the selected one a THEME bar with INK text; tag at x 14, free text from x 54 to x1 */
 #define LIST_Y(k) (3 + 17 * (int32_t)(k))
 static void list_row(int32_t y, int sel, const char *tag, uint16_t tc, const char *name, uint16_t nc, int32_t x1)
@@ -1950,13 +1930,6 @@ static void draw_graph(void)
             case GR_PATS:
                 cv_oy = 0;
                 graph_pats();
-                break;
-            case GR_FMOP:                                /* (0.6.10) FM6's operators: (0.9.6) the colony (ui_engvis.c), the operator */
-            case GR_FMOP2:                               /* picked lit */
-                /* (JIANT BYTE: FM6 retired, its pages never open) */
-                break;
-            case GR_FMENV:                               /* .. its envelope, its bicho riding it */
-                /* (JIANT BYTE: FM6 retired) */
                 break;
             case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
                 cv_oy = 0;
