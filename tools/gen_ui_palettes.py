@@ -55,7 +55,14 @@ FAMILY = {
     # (JIANT BYTE) BYTE, the default: a phosphor screen's green on black, the demoscene's magenta for the one active thing
     "BYTE":     dict(bg="000000", surf="050A05", raise_="0C160C", line="1A2E1A", dim="4F8F5F", mid="8FD89F", text="D2FFD8",
                      theme="39FF6A", sel="2BBF50", tint="06200C", accent="FF2BD6", rec="FF4848"),
+    # (v1.4.3, look F "Census / treemap", refs 6 and 8) black, grey box lines, electric blue or phosphor green the theme;
+    # its heat ramp the census' rainbow (LOOKS below). BLUE the default (DEFAULT)
+    "BLUE":     dict(bg="000000", surf="080808", raise_="141414", line="4A4A4A", dim="7A7A7A", mid="B0B0B0", text="F0F0F0",
+                     theme="3D8BFF", sel="3A7CF0", tint="0A1426", accent="2BE0FF", rec="FF3030"),
+    "GREEN":    dict(bg="000000", surf="080808", raise_="141414", line="4A4A4A", dim="7A7A7A", mid="B0B0B0", text="F0F0F0",
+                     theme="3DFF6A", sel="2BC050", tint="0A2010", accent="B8FF3D", rec="FF3030"),
 }
+DEFAULT = "BLUE"                   # (v1.4.3) the palette of new settings, and of every device once (ui.c prefs_update)
 NAMES = ["JIANT"] + list(FAMILY)   # MENU > DISPLAY > COLOR's order; the index is not what is saved (STORED)
 # the stored tokens, in the order of src/gfx.c ux's first fields (palette_set copies them)
 TOKENS = ["bg", "surf", "text", "theme", "accent", "mid", "dim", "line", "sel", "tint", "rec", "raise_"]
@@ -72,7 +79,21 @@ KNOBS = {
     "GAMEBOY":  ["9BBC0F", "E8F8D0", "C4DC5A", "F8F8A0"],      # the four greens, lightest last
     "ATARI":    ["F06818", "FCFC54", "68A8FC", "5CD86C"],      # orange, yellow, blue, green
     "BYTE":     ["39FF6A", "FF2BD6", "2BE0FF", "FFE14A"],      # (JIANT BYTE) phosphor, magenta, cyan, yellow
+    "BLUE":     ["3D8BFF", "2BE0FF", "3DFF6A", "FFE14A"],      # (v1.4.3 F) blue, cyan, green, yellow
+    "GREEN":    ["3DFF6A", "B8FF3D", "2BE0FF", "FFE14A"],      # green, lime, cyan, yellow
 }
+# (v1.4.3) a palette's look tokens past its twelve: the heat ramp (ui_graph.c heat_col: cold .. hot, 7 stops), the six
+# tracks' colours and which of them take white words (bit t; else black). THERMAL: BYTE's as they were (the 0.6's ramp,
+# the owner's track colours); the census ramps: ref6's rainbow, blue .. red
+LOOKS = {
+    "THERMAL": dict(heat=[0x3955, 0x82DF, 0xFA09, 0xFBA3, 0xFDEB, 0xFF99, 0xFFFF],
+                    trk=[0xFE87, 0xFC45, 0xF9C7, 0xF9D6, 0xA2FF, 0x3C7F], ink=0x30),
+    "CENSUS B": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
+                     trk=["2E5BFF", "2BD8FF", "3DFF6A", "FFE14A", "FF8A2B", "FF3030"], ink=0x01),
+    "CENSUS G": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
+                     trk=["3DFF6A", "2BD8FF", "B8FF3D", "FFE14A", "FF8A2B", "FF3030"], ink=0x00),
+}
+PAL_LOOK = {"BLUE": "CENSUS B", "GREEN": "CENSUS G"}   # the others: THERMAL
 # the 20 palettes of the earliest firmware (index order), then the 11 of the firmware up to V10.7.18 (stored
 # PAL_TAG + index: GREY .. JIANT) -> the family
 OLD = ["GREEN", "AMBER", "CYAN", "RED", "MONO", "VIOLET", "PINK", "ICE", "WARM", "OCEAN", "DUSK", "HI-CON",
@@ -87,7 +108,7 @@ V10_TO_NEW = {"GREY": "GAMEBOY", "GREEN": "C64", "AMBER": "AMIGA", "ICE": "CGA",
 # what a palette is saved as: the id of the V10 palette nearest to it, so the firmware up to V10.7.18 reading these
 # settings shows that one (JIANT: JIANT); NEON a new id (that firmware: GREY, its fallback for an id it does not know)
 STORED_AS = {"JIANT": "JIANT", "C64": "GREEN", "CONTRAST": "HI-CON", "AMIGA": "AMBER", "CGA": "ICE", "GAMEBOY": "GREY",
-             "ATARI": None, "BYTE": None}
+             "ATARI": None, "BYTE": None, "BLUE": None, "GREEN": None}
 PAL_TAG = 64                       # stored id = PAL_TAG + n; below 20: an id of the earliest firmware
 QR_LIGHT, QR_DARK, CRASH_BG, CRASH_INK = (255, 255, 255), (0, 0, 0), (160, 0, 0), (255, 255, 255)
 PCT = {"MID": 70, "DIM": 42, "LINE": 18, "SEL": 80, "TINT": 12, "KEY": 78}
@@ -179,6 +200,12 @@ def main():
     a = ap.parse_args()
     fails = []
     assert NAMES[0] == "JIANT" and len(OLD) == 20 and set(STORED_AS) == set(NAMES) == set(KNOBS)
+    for ln, lk in LOOKS.items():                 # the track's words readable on its colour (4.5)
+        for t, v in enumerate(lk["trk"]):
+            v = v if isinstance(v, int) else near565(v)
+            ink = 0xFFFF if (lk["ink"] >> t) & 1 else 0
+            if contrast(ink, v) < 4.5 and ln != "THERMAL":
+                fails.append(f"{ln}: track {t + 1}'s words {contrast(ink, v):.2f} < 4.5")
     rows = [derive(n) for n in NAMES]
     for name, d in rows:
         for f, b, lim, why in CHECKS:
@@ -217,7 +244,8 @@ def main():
         out += ["};",
                 f"#define UI_NPALETTES {len(NAMES)}u",
                 "#define UI_JIANT_INDEX 0u          /* JIANT FM's */",
-                f"#define UI_BYTE_INDEX {NAMES.index('BYTE')}u          /* (JIANT BYTE) BYTE: the default (src/panel.c) */",
+                f"#define UI_BYTE_INDEX {NAMES.index('BYTE')}u          /* (JIANT BYTE) BYTE */",
+                f"#define UI_DEFAULT_INDEX {NAMES.index(DEFAULT)}u       /* (v1.4.3) {DEFAULT}: new settings' (src/panel.c) */",
                 f"#define UI_PAL_TAG {PAL_TAG}u          /* stored id = UI_PAL_TAG + UI_PAL_STORED[index]; below 20: an old id */",
                 "/* what each palette is saved as: the index its nearest one had up to V10.7.18 (" + " ".join(V10) + ") */",
                 "static const uint8_t UI_PAL_STORED[] = {" + ", ".join(str(v) for v in stored) + "};",
@@ -228,7 +256,15 @@ def main():
                 f"#define UI_CRASH_BG 0x{to565(CRASH_BG):04x}u", f"#define UI_CRASH_INK 0x{to565(CRASH_INK):04x}u", "",
                 "/* the 20 palettes of the earliest firmware: " + " ".join(OLD) + " */",
                 "static const uint8_t UI_PALETTE_MIGRATE[20] = {" +
-                ", ".join(str(NAMES.index(OLD_TO_NEW[n])) for n in OLD) + "};", ""]
+                ", ".join(str(NAMES.index(OLD_TO_NEW[n])) for n in OLD) + "};", "",
+                "/* (v1.4.3) the look tokens (src/gfx.c ui_look_t): " + " ".join(LOOKS) + "; each palette's */",
+                "static const ui_look_t UI_LOOKS[] = {"]
+        for ln, lk in LOOKS.items():
+            c = lambda v: v if isinstance(v, int) else near565(v)
+            out.append("    {{" + ", ".join(f"0x{c(v):04x}" for v in lk["heat"]) + "}, {" +
+                       ", ".join(f"0x{c(v):04x}" for v in lk["trk"]) + f"}}, 0x{lk['ink']:02x}}},   /* {ln} */")
+        out += ["};", "static const uint8_t UI_PAL_LOOK[] = {" +
+                ", ".join(str(list(LOOKS).index(PAL_LOOK.get(n, "THERMAL"))) for n in NAMES) + "};", ""]
         Path(a.out).write_text("\n".join(out))
     for f in fails:
         print("FAIL", f)

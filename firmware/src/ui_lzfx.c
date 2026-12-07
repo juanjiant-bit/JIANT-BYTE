@@ -286,7 +286,7 @@ static void fxg_dist(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t 
     if(type>DT_AMP)type=DT_SOFT;
     fxg_curve(type, x, y, s, d, fxg_en() && s > 20 ? s / 2 + clamp(bg_energy(), 0, 256) * (s / 2) / 256 : -1, 1);   /* (the
                                                          * level now, a dot on the curve) */
-    hud_tag(x + s + 8, y + 1, PN_AT(N_DTYPE, type), song.sel % 6u >= 4u ? 0xFFFFu : 0x0000u, FXG_TC);
+    hud_tag(x + s + 8, y + 1, PN_AT(N_DTYPE, type), TRK_INK(song.sel), FXG_TC);
     str_cpy(b, "TONE ", sizeof b);
     fmt_int(b + 5, t->p[P_DTONE]);
     fxg_label(x + s + 8, y + 15, b, T_TEXT, 0);

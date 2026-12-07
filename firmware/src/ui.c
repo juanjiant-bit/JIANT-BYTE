@@ -225,6 +225,13 @@ static void prefs_update(void)
         prefs_rev = 9u;
         settings_save();
     }
+    if (prefs_rev < 10u) {                             /* (v1.4.3) look F: its palette (gen_ui_palettes.py DEFAULT), once; the
+                                                        * one picked in MENU > COLOR after this holds */
+        settings.palette = UI_DEFAULT_INDEX;
+        palette_set(UI_DEFAULT_INDEX);
+        prefs_rev = 10u;
+        settings_save();
+    }
 }
 /* MENU > AUDIO CLICK, CLICK LEVEL, COUNT-IN (1.1, Discussion #131; click.c, seq.c): two bits each in another byte no
  * engine uses, saved with the settings: bits 0-1 CLICK (OFF REC ON), 2-3 CLICK LEVEL (stored 0 MID, 1 LOW, 2 HIGH),
@@ -616,8 +623,7 @@ static void scr_shown(void)                            /* after the frame: the r
 }
 
 static const page_t *page_over;   /* a quick layer's own four knobs (ui_layer.c), while it edits or draws them */
-/* (BYTE, the owner) each track its colour, the thermal palette's: 1 yellow 2 orange 3 red 4 magenta 5 violet 6 blue */
-static const uint16_t TRK_COL[6] = {0xFE87, 0xFC45, 0xF9C7, 0xF9D6, 0xA2FF, 0x3C7F};
+/* (BYTE, the owner) each track its colour: (v1.4.3) the palette's look tokens, gfx.c TRK_COL / TRK_INK */
 static const page_t *cur_page(void) { return page_over ? page_over : &PAGES[ui.page]; }
 
 /* MENU > LARGE (#15, Discussion #80: what KNOB 1..4 do, in bigger type). Per page type:

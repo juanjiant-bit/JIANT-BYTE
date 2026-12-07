@@ -841,9 +841,8 @@ static void page_title(char *ti)
  * .. orange .. yellow .. white, in every palette of the family */
 static uint16_t heat_col(int32_t v)
 {
-    static const uint16_t H[7] = {0x3955u, 0x82DFu, 0xFA09u, 0xFBA3u, 0xFDEBu, 0xFF99u, 0xFFFFu};   /* (0.8.9, the skins' mock-up: the 0.6's
-                                                         * ramp, indigo violet red orange amber cream white; was cyan blue violet
-                                                         * red orange yellow white) */
+    const uint16_t *H = ux.look->heat;                  /* (v1.4.3: the palette's look tokens; THERMAL the 0.6's ramp,
+                                                         * indigo violet red orange amber cream white; F's the census rainbow) */
     int32_t k;
     v = clamp(v, 0, 256);
     k = v * 6 / 257;
@@ -1502,7 +1501,7 @@ static __attribute__((noinline)) void track_col6(uint32_t c, uint32_t sel, uint3
         uint16_t nb = mute == 2u ? T_LINE : trk_num_col(c, sel);
         char nn[2] = {(char)('1' + c), 0};
         cv_rect(3, 4, 13, 14, nb);
-        cv_text_on(6, 5 + (14 - AF_S_CAP_H) / 2 - AF_S_CAP_Y, &AF_S, nn, c % 6u >= 4u && mute != 2u ? 0xFFFFu : 0x0000u, nb);
+        cv_text_on(6, 5 + (14 - AF_S_CAP_H) / 2 - AF_S_CAP_Y, &AF_S, nn, mute != 2u ? TRK_INK(c) : 0x0000u, nb);
     }
     if (sel) {                                       /* (the one chosen: yellow corners) */
         cv_rect(0, 0, 3, 1, HUD_YE); cv_rect(0, 0, 1, 3, HUD_YE); cv_rect(T6_W - 3, 0, 3, 1, HUD_YE); cv_rect(T6_W - 1, 0, 1, 3, HUD_YE);

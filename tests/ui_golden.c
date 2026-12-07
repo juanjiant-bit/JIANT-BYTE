@@ -29,15 +29,15 @@ static char g_seen[1024][48];                   /* (the names so far: each one o
 static uint32_t g_nseen;
 
 /* ------------------------------------------------------------------------------------------- the state --- */
-static void base(void)                          /* today's power-on (not the FM tests' TRK_OLD), BYTE's palette */
+static void base(void)                          /* today's power-on (not the FM tests' TRK_OLD), its palette (v1.4.3: BLUE) */
 {
     uint32_t k;
     ui_power_on();
     load_depth++;
     for (k = 0; k < NTRK; k++) { power_sound_of(&trk[k], k); trk[k].engine = trk[k].eng_req; }
     load_depth--;
-    settings.palette = UI_BYTE_INDEX;
-    palette_set(UI_BYTE_INDEX);
+    settings.palette = UI_DEFAULT_INDEX;
+    palette_set(UI_DEFAULT_INDEX);
     song.octave = 2; usb.config = 1; song.batt_raw = 600;
     song.sel = 1;
     frames(200);

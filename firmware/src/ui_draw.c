@@ -374,7 +374,7 @@ static void draw_head(void)
         if (x < l) x = l;
         GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
         if (head_trk) {                                /* (BYTE, the owner) the track's bar: its colour, the words black (5, 6: white) */
-            uint16_t ink = song.sel % NTRK >= 4u ? 0xFFFF : 0x0000;
+            uint16_t ink = TRK_INK(song.sel);
             cv_rrect(l - 4, HEAD_MID - 8, r - l + 8, 17, 4, tc, T_BG);
             cv_free_text(x, HEAD_XY, &AF_X, ttl, ink, tc, r - x);
         } else
@@ -751,7 +751,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             int32_t ic = lf == &AF_X && lz_on() && kind != LK_TALL ? card_ico(label) : -1;
             if (mx) {                                   /* (MATRIZ) the label a tag */
                 uint32_t tr = song.sel % 6u;
-                uint16_t tb = hot ? TRK_COL[tr] : arm || mot ? T_THEME : 0x29FFu, tf = hot ? (tr >= 4u ? 0xFFFFu : 0x0000u) : arm || mot ? T_INK : T_TEXT;
+                uint16_t tb = hot ? TRK_COL[tr] : arm || mot ? T_THEME : 0x29FFu, tf = hot ? TRK_INK(tr) : arm || mot ? T_INK : T_TEXT;
                 int32_t tw = text_w(lf, label) + 4;
                 if (tw > COL_W - 2) tw = COL_W - 2;
                 cv_rect(1, 1, tw, 11, tb);
@@ -890,7 +890,7 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
          * name dim over a thin rule */
         uint32_t tr = song.sel % 6u;
         uint16_t lit = head_trk ? TRK_COL[tr] : T_THEME, bg = l == lv ? lit : T_BG,
-                 ink = l == lv ? (head_trk && tr >= 4u ? 0xFFFFu : T_INK) : T_MID;
+                 ink = l == lv ? (head_trk ? TRK_INK(tr) : T_INK) : T_MID;
         if (tab && tab[l] && text_w(&AF_X, s) > w - 8)     /* (3 px clear at either side) */
             s = tab[l];
         cv_rect(x, 0, w, LT_H - 1, bg);

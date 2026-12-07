@@ -88,7 +88,7 @@ static void graph_filter_lz(const track_t *t, const page_t *pg)
         str_cat(b, u, 32 - str_len(b));
         cv_text_on(xc + 4 < 180 ? xc + 4 : xc - 4 - text_w(&AF_X, b), 20 - AF_X_CAP_Y, &AF_X, b, HUD_YE, T_BG);
     }
-    hud_tag(10, 2, PN_AT(N_FTYPE, ty), (uint32_t)(t - trk) % 6u >= 4u ? 0xFFFFu : 0x0000u, tc);
+    hud_tag(10, 2, PN_AT(N_FTYPE, ty), TRK_INK((uint32_t)(t - trk)), tc);
     cv_text_on(14 + text_w(&AF_X, PN_AT(N_FTYPE, ty)) + 4, 3 - AF_X_CAP_Y, &AF_X, trk_eng(t) == 0u ? "PER VOICE" : "ON THE PART", T_MID, T_BG);
     d = page_desc(pg, 3, &vp);
     if (d) {
@@ -156,7 +156,7 @@ static void graph_focus_lz(const track_t *t)
     int32_t j = focus_slot(k), r, fill, px;
     const param_desc_t *d = track_desc(t, P_E0 + k);
     const char *u = "", *pt = e->page_title[k >> 2];
-    uint16_t tc = TRK_COL[tr], ink = tr >= 4u ? 0xFFFFu : 0x0000u;
+    uint16_t tc = TRK_COL[tr], ink = TRK_INK(tr);
     char b[24];
     param_format(d, t->p[P_E0 + k], b, &u);
     str_cat(b, u, 24 - str_len(b));

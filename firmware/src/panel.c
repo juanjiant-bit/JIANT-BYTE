@@ -111,7 +111,7 @@ static void settings_init(void)
     }
     if (settings.magic != SETTINGS_MAGIC || settings.palette >= NPALETTES) {
         settings.magic = SETTINGS_MAGIC;
-        settings.palette = UI_JIANT_INDEX;     /* (JIANT BYTE: the owner keeps JIANT FM's palette, its mark; BYTE and the old machines in COLOR) */
+        settings.palette = UI_DEFAULT_INDEX;   /* (v1.4.3: look F's BLUE, gen_ui_palettes.py DEFAULT; was JIANT FM's) */
         settings.lowcut = 0;
         settings.zoom = 0;                     /* (retired: the LEDS setting, settings_persist.c) */
     }

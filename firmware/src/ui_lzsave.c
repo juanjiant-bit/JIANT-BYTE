@@ -316,7 +316,7 @@ static void gen_board(void)
         cv_rect(8 + (int32_t)k * 56 / 10, 62, 4, 8, (int32_t)k < fr ? heat_col(40 + (int32_t)k * 210 / 39) : T_LINE);
     for (j = 0; j < NTRK; j++) {                         /* each track's take on it */
         uint32_t src = row_src(cur, j, s), v = row_var(cur, j), own = src == s;
-        uint16_t bg = v == RV_MUTE ? T_BG : own ? T_SURF : TRK_COL[j % 6u], fg = v == RV_MUTE ? T_DIM : own ? T_TEXT : (j % 6u >= 4u ? 0xFFFFu : 0x0000u);
+        uint16_t bg = v == RV_MUTE ? T_BG : own ? T_SURF : TRK_COL[j % 6u], fg = v == RV_MUTE ? T_DIM : own ? T_TEXT : TRK_INK(j);
         x = 8 + (int32_t)j * 38;
         b[0] = 'T'; b[1] = (char)('1' + j); b[2] = ' '; b[3] = (char)('A' + src); b[4] = 0;
         if (v && v < RV_N && str_nth(RV_SH, v)[0]) { b[4] = ' '; str_cpy(b + 5, str_nth(RV_SH, v), 4); }

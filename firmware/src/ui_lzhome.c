@@ -346,7 +346,7 @@ static void ob_sat(uint32_t c, int32_t x, int32_t y, int32_t bot)
     (void)bot;
     cv_line(x, y, tx - 12, ty + 5, ux_mix(T_BG, tc, 55));
     cv_line(tx - 12, ty + 5, tx, ty + 5, ux_mix(T_BG, tc, 55));
-    hud_tag(tx, ty, tg, (c % 6u) >= 4u && !off ? 0xFFFFu : 0x0000u, tc);
+    hud_tag(tx, ty, tg, !off ? TRK_INK(c) : 0x0000u, tc);
 }
 #endif
 /* (V10.7.34) and LIFE (lf 1; life.c): the beings where the sound has them (its swim: agitated loud, calm in silence; its

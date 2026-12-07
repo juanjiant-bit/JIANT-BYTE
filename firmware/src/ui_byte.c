@@ -345,7 +345,7 @@ static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
         uint16_t tc = TRK_COL[tr % 6u];
         const char *en = trk_engp(t)->name;              /* (the owner: its engine, clear; was a made-up name) */
         int32_t tw = text_w(&AF_X, en) + 4;
-        hud_tag(x + wd - tw, y + 1, en, tr % 6u >= 4u ? 0xFFFFu : 0x0000u, tc);
+        hud_tag(x + wd - tw, y + 1, en, TRK_INK(tr), tc);
         (void)ec; (void)bob; (void)bc;
         if (trk_engp(t) == &ENG_WAVE)
             hud_wave(t, w, x, y + 22, wd, ht - 22, tc);

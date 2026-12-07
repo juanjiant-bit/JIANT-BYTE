@@ -25,6 +25,9 @@ typedef struct {
     uint8_t rise;                       /* the ink drawn this many rows higher (AF_X: S, where the 5 x 7 face was) */
 } aafont_t;
 typedef struct { const char *name; uint16_t c[12]; } ui_pal_t;   /* (ux's first twelve, tools/gen_ui_palettes.py) */
+/* (v1.4.3) a palette's look tokens past its twelve (tools/gen_ui_palettes.py LOOKS): the heat ramp, the six tracks'
+ * colours, the tracks whose words are white (bit t) */
+typedef struct { uint16_t heat[7], trk[6]; uint8_t trk_ink; } ui_look_t;
 typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #include "ui_fonts.h"                   /* AF_S 12 px / 400, AF_M 15 px / 500, AF_L 28 px / 600 */
 #define FONT_COMPACT (AF_S_COMPACT && AF_M_COMPACT && AF_L_COMPACT)
@@ -110,6 +113,7 @@ static struct {
     uint16_t bg, surf, text, theme, accent, mid, dim, line, sel, tint, rec, raise;
     uint16_t key, lane, grid;
     const uint16_t *k;           /* KNOB 1..4's colours, the palette's (tools/gen_ui_palettes.py KNOBS) */
+    const ui_look_t *look;       /* (v1.4.3) its look tokens: heat ramp, track colours */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
 /* (STYLE, 1.0: FLAT the filled SURF cards and panels, LINE 1 px dividers instead; LINE is retired, FLAT the one style) */
@@ -132,6 +136,8 @@ static struct {
 #define T_LANE ux.lane           /* the piano roll: an in-scale row (SURF -> THEME 10 %) */
 #define T_GRID ux.grid           /* the piano roll: a step line (SURF -> TEXT 6 %; beats and C rows: RAISE) */
 #define NPALETTES UI_NPALETTES
+#define TRK_COL (ux.look->trk)   /* (v1.4.3) the six tracks' colours: the palette's look tokens (were ui.c's literals) */
+#define TRK_INK(t) ((ux.look->trk_ink >> ((t) % 6u)) & 1u ? 0xFFFFu : 0x0000u)   /* the words on track t's colour */
 /* (V10.7.24 white) the pictures in the Bluetooth segment (ui_tech.c tech_eq tech_levels, ui_menu.c bt_prox_panel: their
  * code kept as it is) draw their words in MID / DIM: for the call those two are TEXT, as every other word */
 #define UX_WHITE(call) do { uint16_t m_ = ux.mid, d_ = ux.dim; ux.mid = ux.dim = ux.text; call; ux.mid = m_; ux.dim = d_; } while (0)
@@ -153,6 +159,7 @@ static void palette_set(uint32_t i)
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
     memcpy(&ux.bg, p->c, sizeof p->c);           /* the stored twelve */
     ux.k = UI_KNOBS[i % NPALETTES];
+    ux.look = &UI_LOOKS[UI_PAL_LOOK[i % NPALETTES]];
     ux.key = ux_mix(ux.bg, ux.text, UI_KEY_PCT);
     ux.lane = ux_mix(ux.surf, ux.theme, 10);
     ux.grid = ux_mix(ux.surf, ux.text, 6);
