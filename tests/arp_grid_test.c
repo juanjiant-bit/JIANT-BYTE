@@ -76,6 +76,35 @@ int main(void)
         bad += check("ARP recorded (REC Q as played, keys off the grid): every step its note, on its place, one a step", !offs && !miss && !dbl);
         if (offs || miss || dbl) printf("  off %u missing %u doubled %u\n", offs, miss, dbl);
     }
+    {   /* (v1.4.9, the owner: "ARP doesn't do anything") a part that was ALIEN: its captures' knobs sat in the ARP's slots
+         * (SEND in PROB, START in HOLD, SPEED in OCT) and a load keeps the ARP: the next engine's arp silent (PROB 0),
+         * latched, or over OCT 0 (an empty note list: arp_pick's modulo by 0). Played as
+         * on the device: ARP's button, KNOB 1 to UP, three keys */
+        track_t *t = &trk[0];
+        uint32_t i, idx, steps = 0, on = 0, ok;
+        ui_power_on(); events_block(CTL); events_block(CTL);
+        set_engine_of(t, ENGI_ALIEN); t->engine = t->eng_req; frames(50);
+        press(B_ARP); frames(50);
+        ok = ui.home && msg_is("ALIEN: NO ARP");
+        bad += check("ARP on an ALIEN part: its button says so (no ARP there), not nothing", ok);
+        t->p[P_AOCT] = -2; t->p[P_APROB] = 0; t->p[P_AHOLD] = 3; t->p[P_AGATE] = 88; t->p[P_ASWING] = 12;
+        set_engine_of(t, ENGI_WAVE);
+        for (i = 0; i < 300u; i++) events_block(CTL);
+        ok = t->p[P_AOCT] == 1 && t->p[P_APROB] == 127 && !t->p[P_AHOLD] && t->p[P_AGATE] == 64 && !t->p[P_ASWING];
+        bad += check("ALIEN -> WAVE: the ARP's slots its defaults again, not the captures' knobs", ok);
+        press(B_ARP); frames(100); turn(EN_K1, 1); frames(50);
+        key_down(white(0)); key_down(white(2)); key_down(white(4));
+        idx = t->arp_idx;
+        for (i = 0; i < 1500u; i++) {
+            events_block(seq_time(CTL));
+            if (t->arp_idx != idx) { steps++; idx = t->arp_idx; }
+            on += t->arp_note != 0;
+        }
+        key_up(white(0)); key_up(white(2)); key_up(white(4));
+        for (i = 0; i < 200u; i++) events_block(seq_time(CTL));
+        bad += check("  ARP UP then plays the keys held (GATE 50 %: half the time a note), and stops when they are let go",
+                     t->p[P_AMODE] == 1 && steps > 10u && on > 600u && !t->arp_note && !t->nheld);
+    }
     printf(bad ? "arp-grid: %u FAILED (off %u, late %u of %u)\n" : "arp-grid: all ok\n", bad, off, late, n_on);
     return bad ? 1 : 0;
 }

@@ -1689,12 +1689,23 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     load_end(t);
 }
 
+/* (v1.4.9, the owner: "ARP doesn't do anything") a part that leaves ALIEN: the ARP's slots its ARP's defaults again.
+ * ALIEN keeps RADIO and its captures' knobs there (params.c AL_CD: SEND in PROB, START in HOLD, SPEED in OCT ..), and a
+ * load keeps the ARP (param_kept): the next engine's arp played at PROB 0 (silent), latched, over no octave */
+static void arp_from_alien(track_t *t, uint32_t was)
+{
+    uint32_t i;
+    if (ENGINES[eng_idx(was)] != &ENG_ALIEN || ENGINES[eng_idx(t->eng_req)] == &ENG_ALIEN)
+        return;
+    for (i = P_ARATE; i < P_ARATE + 7u; i++)
+        t->p[i] = TP[i].def;
+}
 /* the engine's defaults and its first preset. With the audio IRQ off: the ISR sees the old engine with
  * its values or the new one with its own (voice.c engine_block), never one with the other's */
 static void set_engine_of(track_t *t, uint32_t ei)
 {
     const engine_t *e;
-    uint32_t i;
+    uint32_t i, was;
     if (eng_gone(ei % NENGINES) || ei == ENGI_DIGITAL)   /* PHYS SAMPLE GRAIN SLICE, DIGITAL (retired, core.h): ANALOG */
         ei = ENGI_PHYS_TO;
     ei = eng_idx(ei % NENGINES);                     /* (JIANT BYTE) a retired engine asked for (GEN's picks, the dice, an
@@ -1703,6 +1714,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
     e = ENGINES[ei % NENGINES];
     load_begin(t, LOAD_SOUND);
     fm1_irq_off();
+    was = t->eng_req;
     if (e == &ENG_DRUM)                               /* (V10.6r) DRUM-X: the EXTENDED key map (a kit's load keeps it) */
         t->p[P_DKEYMODE] = 1;
     t->eng_req = (uint8_t)(ei % NENGINES);
@@ -1710,6 +1722,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
         t->p[P_E0 + i] = e->edit[i].def;
     apply_preset_to(t, 0u);
     if (e == &ENG_ALIEN) t->p[P_ARATE] = 1;             /* (v1.4.2) a new ALIEN part: RADIO ON */
+    arp_from_alien(t, was);
     fm1_irq_on();
     load_end(t);
 }

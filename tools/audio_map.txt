@@ -102,6 +102,7 @@ apply_preset 72 text apply_preset_to drum_elsewhere trk_eng tsel_p ui_message
 apply_preset_to 454 text eng_gone load_begin param_kept preset_mods trk_eng trk_engp tsel_p
 arp_chord 188 text rec_note rec_on seq_note_on tvel
 arp_chord_off 50 text rec_release seq_note_off
+arp_from_alien 58 text eng_idx
 arp_grid_start 142 text div_samples ev_at
 arp_off 68 text arp_chord_off rec_on rec_release seq_note_off
 arp_owner 92 text trk_kit
@@ -1334,7 +1335,7 @@ name_close 28 text
 name_of 58 text
 name_on 16 text
 name_open 264 text project_cur_name project_name song_name str_cpy str_len tsel_p up_auto_name up_engine up_name user_of
-nav_button 170 text nav_ch nav_cur nav_key nav_mem nav_sec nv_ok
+nav_button 198 text nav_ch nav_cur nav_key nav_mem nav_sec nv_ok trk_eng tsel_p
 nav_ch 20 text nav_key
 nav_cur 450 text nav_key nav_mem nav_mem_put nav_sec nv_page str_eq tsel_p
 nav_go 266 text aw_on go_home nav_ch nav_key nav_mem_put nv_ok nv_page page_entered page_flash
@@ -1371,7 +1372,7 @@ ob_orbit 184 text bg_sin
 ob_pt 148 text bg_sin
 ob_sat 658 text cv_line cv_rect eco_off hud_tag ob_ang ob_orbit str_cpy trk_eng ux_mix
 ob_sphere 402 text bg_sin cv_line cv_rect ob_pt ux_mix
-oct_key 278 text drum_chrom drum_lane_name str_cat str_cpy tsel_p ui_message
+oct_key 278 text * drum_chrom drum_lane_name str_cat str_cpy tsel_p ui_message
 og_cos 10 text
 og_line 22 text og_line_a
 og_line_a 248 text og_plot
@@ -1696,7 +1697,7 @@ seq_tick_body 1298 hot_text ! comp_run div_samples dxo_rec_hold fugue_tick live_
 seq_time 72 hot_text * beat_samples
 seq_unit 68 text
 set_engine 62 text cur_page edit_first page_entered set_engine_of tsel_p
-set_engine_of 142 text apply_preset_to eng_gone eng_idx load_begin
+set_engine_of 152 text apply_preset_to arp_from_alien eng_gone eng_idx load_begin
 settings_export 142 text memcpy palette_to_stored
 settings_fix15 78 text
 settings_import 558 text memcpy memset palette_from_stored palette_to_stored settings_fix15
@@ -1957,7 +1958,7 @@ up_count 22 text up_used
 up_engine 14 text up_rec
 up_grid 22 text
 up_has_pat 42 text up_rec up_used
-up_load 356 text bt_hw_seg eng_gone eng_idx hv_convert load_begin load_end ott_put param_kept set_engine_of tsel_p up_rec up_used up_values
+up_load 374 text arp_from_alien bt_hw_seg eng_gone eng_idx hv_convert load_begin load_end ott_put param_kept set_engine_of tsel_p up_rec up_used up_values
 up_name 52 text up_rec
 up_name_ok 38 text
 up_parse 402 c2 memcpy memset up_name_ok up_pat_norm up_set_value

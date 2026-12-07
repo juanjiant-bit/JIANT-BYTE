@@ -422,6 +422,7 @@ static int up_load(uint32_t k)
     load_begin(t, LOAD_SOUND);
     panic_req |= (uint8_t)(1u << song.sel);
     {
+        uint32_t was = t->eng_req;
         fm1_irq_off();                                  /* the audio ISR must not see half a sound */
         t->eng_req = (uint8_t)eng_idx(r->engine % NENGINES);   /* (v1.4.2, as ui.c's: a retired number the engine that
                                                          * plays it; v1.3's DRUM-F, 19, ALIEN: was a silent part) */
@@ -429,6 +430,7 @@ static int up_load(uint32_t k)
             if (!param_kept(i))
                 t->p[i] = v[i];
         t->preset = 0;
+        arp_from_alien(t, was);                         /* (v1.4.9: ALIEN's capture knobs not the ARP's) */
         fm1_irq_on();
         if (eng_gone(r->engine) || r->engine == ENGI_DIGITAL)   /* a retired engine (core.h; eumel: DIGITAL too): ANALOG's
                                                          * first preset */
