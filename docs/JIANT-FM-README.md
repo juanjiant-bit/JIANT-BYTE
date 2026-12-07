@@ -474,7 +474,7 @@ These design notes are in Spanish.
 - VOICE: after [klattsch](https://github.com/tgies/klattsch) by Tony Gies (MIT); formant data from Klatt (1980) and
   Hillenbrand et al. (1995).
 - FM6: msfa from [Dexed](https://github.com/asb2m10/dexed), Google Inc. and Pascal Gauthier
-  ([Apache-2.0](LICENSES/Apache-2.0-msfa.txt)).
+  (Apache-2.0; JIANT FM's, retired in BYTE with its code).
 - Both cores (0.6.71): the way to start the AC79's second core and the guard against its misreads after
   [Melodee](https://github.com/keremimo/melodee) by keremimo and [fm1-x0x](https://github.com/charlesvestal/fm1-x0x)
   by Charles Vestal (both GPL-3.0).

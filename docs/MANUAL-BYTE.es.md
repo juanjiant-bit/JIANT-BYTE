@@ -49,6 +49,12 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
 
 ---
 
+## Qué hay de nuevo en la v1.4.8
+
+- **IDEAS en HOME**: en HOME, **OCT+ mantenido** (medio segundo) tira una idea nueva en todas las pistas, con sonidos
+  al azar; **OCT− mantenido** vuelve a la anterior. Tocados, OCT+ y OCT− siguen cambiando la octava. Ver
+  [IDEAS: el generador mínimo de HOME](#ideas-el-generador-mínimo-de-home).
+
 ## Qué hay de nuevo en la v1.4.4
 
 - **HIVE nuevo**: un cuerpo de doce modos (BAR, BELL, SKIN, PLATE, GLASS, WOOD, BYTES) o las cuerdas de antes (STRNG),
@@ -262,6 +268,7 @@ recientes. La curva se elige en MENU › CONTROL › VELOCITY; cada tecla aprend
 | **REC** + **FX / EDIT / ENV / LFO / SCL / ARP / GLO** | Borra la automatización de esa parte en la pista elegida. |
 | **SAVE** + **OCT+** / **OCT−** | Guarda la música en la parte que está sonando / la recupera como quedó guardada. |
 | **HOME** + **SELECT** | **ALIEN WRITE**: lo que toca ALIEN, escrito en las pistas. |
+| En HOME, **OCT+** / **OCT−** mantenido | **IDEAS**: una idea nueva en todas las pistas / la idea anterior (tocados: la octava). |
 | **EDIT / SEQ / LFO / FX** + **SELECT** | Los dados: sonido, secuencia, LFO, efectos. |
 | **EDIT** + **PRESETS** | El primer sonido del motor siguiente o anterior. |
 | **SEQ** + **G5** | **CLR STEP**: borra el paso del cursor y sus locks. |
@@ -392,6 +399,8 @@ WAVE.
   ocho segundos. Las perillas son las de LIVE MIX.
 - **TIMELINE, ARRANGE, PARTS**: las páginas del tema. Ver [ARRANGE](#8-arrange-temas-partes-y-escenas).
 - **HOME + SELECT**: **ALIEN WRITE**, la radio a las pistas. Ver [El generador](#6-el-generador).
+- **OCT+ mantenido**: una idea nueva en todas las pistas; **OCT− mantenido**, la anterior. Ver
+  [IDEAS](#ideas-el-generador-mínimo-de-home).
 
 ### Cada página y sus cuatro perillas
 
@@ -1040,9 +1049,33 @@ sumado); DRONE CLAY también lo tiene como destino.
 
 ## 6. El generador
 
-Hay dos generadores: **ALIEN WRITE**, que escribe en las pistas el tema que toca una parte **ALIEN**, y **TRACK GEN**,
-que escribe solo la pista elegida. (v1.4.2: la pantalla GEN, sus piezas, FORM, MY LOOP y RESOUND salieron: ALIEN es el
+Hay tres generadores: **ALIEN WRITE**, que escribe en las pistas el tema que toca una parte **ALIEN**, **TRACK GEN**,
+que escribe solo la pista elegida, y (v1.4.8) las **IDEAS** de HOME, un loop al azar en todas las pistas. (v1.4.2: la pantalla GEN, sus piezas, FORM, MY LOOP y RESOUND salieron: ALIEN es el
 único generador de temas. Las partes de GEN siguen en SEQ + SELECT, TRACK GEN y las escenas.)
+
+### IDEAS: el generador mínimo de HOME
+
+(v1.4.8) En HOME, **mantené OCT+** medio segundo: BYTE tira una idea en todas las pistas que no estén muteadas. Una
+tarjeta la nombra, por ejemplo **IDEA 03** y debajo **124 BPM  D DORIAN**. Otra vez OCT+ mantenido: otra idea. **OCT−
+mantenido** vuelve a la anterior tal cual era (las últimas ocho); antes de la primera, a la música que tenías antes de
+empezar (es el punto de **UNDO**: GLO + G4 también la trae). OCT+ y OCT− **tocados** siguen moviendo la octava (al
+soltarlos).
+
+- **T1** el bajo, **T2** la batería, **T3–T5** los acordes, la melodía y el arpegio (en un orden que cambia con cada
+  idea), **T6** la percusión (con MENU › TRACKS 6).
+- **La batería**: un kit de fábrica de **DRUM-W**; cada carril es un ritmo de **SEQ › EUCLID** (HITS, STEPS y ROTATE
+  propios: el bombo, el backbeat, los hats, y a veces clap, tom, rim y campana sobre 6, 8, 12 o 16 pasos), con ACCENT,
+  GHOST, RATCHET y VARY al azar.
+- **Las pistas melódicas**: el **ROLE** de EUCLID (BASS, CHORDS, MELODY, ARP) en una tonalidad y una armonía
+  compartidas: la progresión de **SCL › HARMONY** (la del género, si el modo la acepta) mueve a todas juntas.
+- **Los sonidos**: para cada rol, un motor y un preset que le quedan (**WAVE**, **MATH** o **HIVE**; nunca EXT ni ALIEN),
+  con la mezcla y el OTT de GEN para que no sature. El tempo, dentro del rango del género.
+- **Las pistas muteadas no se tocan**: su parte, su sonido, su OTT y, si es una batería, el kit. Si una pista melódica
+  muteada tiene escala (SCL), la idea nueva va en su tonalidad: muteá lo que te gusta y volvé a tirar el resto.
+- Todo sale de una semilla: la misma idea, con las mismas pistas muteadas, sale igual byte por byte. Los ajustes quedan
+  en **SEQ › EUCLID** de cada pista, para seguir girando desde ahí.
+- Si está sonando, el transporte para, se escribe la idea y vuelve a sonar desde el principio. Con una canción en
+  marcha (filas de SONG) no tira: pará primero.
 
 ### ALIEN WRITE: la radio a las pistas (SHIFT + KEEP)
 

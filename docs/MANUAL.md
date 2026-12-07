@@ -566,6 +566,15 @@ the bars with KNOB 1 the bar and KNOB 2 LEN.
   that parameter; back to OFF frees it), KNOB 4 that slot's **AMT**; E1–E8 as tabs under it.
 - **ALIEN WRITE** (v1.4.2, HOME held + SELECT or SHIFT + KEEP on an ALIEN part) is a card, not a page: KNOB 1 SCOPE,
   KNOB 2 ROLES, KNOB 3 INTO, KNOB 4 SOUND (v1.4.3), **OCT+** writes, **OCT−** cancels.
+- **IDEAS** (v1.4.8, HOME's mini generator): on HOME, **OCT+ held** half a second throws a new idea on every track that
+  is not muted; **OCT− held** goes back to the one before, exactly (the last eight; before the first, the music you had:
+  UNDO's point, GLO + G4 brings it back too). Tapped, OCT+ / OCT− still move the octave (when let go). T1 the bass, T2
+  the drums (a DRUM-W factory kit, each lane a SEQ › EUCLID rhythm with ACCENT / GHOST / RATCHET / VARY), T3–T5 the
+  chords, the melody and the arp (EUCLID's ROLE, one key, SCL › HARMONY's progression moving them together), T6 the
+  percussion; each track a sound of WAVE, MATH or HIVE fitting its role, GEN's mix and OTT, the tempo in the genre's
+  range. A card names it: **IDEA 03**, **124 BPM  D DORIAN**. A muted track is kept as it is (its part, sound, OTT,
+  the kit); a muted melodic part with a SCALE gives the idea its key. One seed, one idea, byte for byte; playing, the
+  transport stops and plays the idea from its top.
 
 ### Every page and its four knobs
 
