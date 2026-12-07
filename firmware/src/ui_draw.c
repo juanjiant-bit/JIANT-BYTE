@@ -2418,9 +2418,11 @@ static void ui_draw_body(uint32_t counting)
     felucca_dbg.stage = 5;
     draw_graph();
     if (big_t) {                                        /* (V10.7.33) the step large (SEQ held + PRESETS) */
-        if (--big_t)
+        if (--big_t) {
             draw_text_box(40, graph_y() + graph_h() / 2u - 20u, 160, &AF_L, big_s, T_THEME, 1);
-        else
+            if (big_s2[0])                              /* (v1.4.8) HOME's idea: its tempo and key under it */
+                draw_text_box(0, graph_y() + graph_h() / 2u + 14u, 240, &AF_S, big_s2, T_TEXT, 1);
+        } else
             ui.graph_sig = ~0u;
     }
     ui_timers();                                        /* (the second message: ui_notices) */

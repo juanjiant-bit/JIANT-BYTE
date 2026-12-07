@@ -39,7 +39,7 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "fugue.c", "slicer.c", "voice.c", "eng_lofi.c", "bt.c", "click.c",
               # Whole-song SAVE is main-loop storage work, added after this list.
               # As above, anything reached from an ISR remains at -Os.
-              "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c",
+              "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c", "gen_mini.c",
               # (V10.6z6) the velocity diagnostic and the keys' velocity: their main-loop side (the scan's, -Os)
               "vel_diag.c", "vel.c", "cpu_safe.c", "bt_hw.c", "seq_fit.c",
               # (funcplay, flash) the files added since without their main-loop side here: the formula panels and their

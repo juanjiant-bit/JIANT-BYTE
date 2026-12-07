@@ -483,7 +483,7 @@ def layout_record(mapt, syms, reach):
 # (0.9.9-gen1) main-loop code placed after the sound (never in the holes before its pinned runs): the song generator's
 # functions (firmware/src/gen.c), so it can change size without moving the sound and without the UI's room before it.
 # Only UI code ('-' rows): they leave the recorded order and land with the code not in the layout, past the tables
-LATE_SRC = ("gen.c", "favorites.c", "gen_track.c")   # movable main-loop generators
+LATE_SRC = ("gen.c", "favorites.c", "gen_track.c", "gen_mini.c")   # movable main-loop generators
 
 
 def late_fns():
@@ -985,6 +985,7 @@ C2_GATES = {
     "draw_layer": "ui_layer.c: SEQ EDIT's roll marks (seq_sel) only once bt_hw_seg(), else none",
     "proj_hive_in": "project.c: (v1.4.4) an old project's HIVE parts (eng_hive.c hv_convert) after bt_hw_seg(), else as they are",
     "up_load": "upreset.c: (v1.4.4) an old HIVE sound (eng_hive.c hv_convert) after bt_hw_seg(), else as it is",
+    "mg_go": "gen_mini.c: (v1.4.8) HOME's idea (mg_make) after bt_hw_seg(), else seg_missing()",
 }
 
 

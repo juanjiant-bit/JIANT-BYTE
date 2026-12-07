@@ -2546,6 +2546,7 @@ static int16_t sl_root = -1, sl_scale, sl_quant;      /* (scale_link: the song's
 #include "gen.c"                                   /* (0.6.91) GEN's parts (SEQ + SELECT, TRACK GEN, the scenes; v1.4.2: its screen gone) */
 #include "alien_comp.c"                            /* (v1.4a2) ALIEN's composer: GEN's song knowledge, ALIEN's styles */
 #include "alien_write.c"                           /* (v1.4.2) ALIEN WRITE: the radio into the tracks (SHIFT + KEEP) */
+#include "gen_mini.c"                              /* (v1.4.8) HOME's mini generator: OCT+ held an idea, OCT- held the one before */
 
 /* HOME / REC / SAVE: tap on release, hold 0.7 s fires once. t0 = press time | 1,
  * bit 1 = fired (or swallowed: then the release is no tap either) */
@@ -2920,7 +2921,7 @@ static void ui_input_frame(void)
                 cursor_set((int32_t)ui.cursor + s);
                 str_cpy(b, "STEP ", sizeof b);
                 fmt_int(b + 5, (int32_t)ui.cursor + 1);
-                big_say(b);
+                big_say(b, "");
             }
         } else if (pj_sel_ms && fm1_ms - pj_sel_ms < 400u) {
             if (panel_enc(EN_SELECT))
@@ -3274,6 +3275,9 @@ static void ui_input_frame(void)
                                                          * held + a white REC / ERASE (eng_alien.c al_kb); alone, the
                                                          * octave when let go */
                 break;
+            if (mg_arm(b))                              /* (v1.4.8) HOME: held, an idea (gen_mini.c); tapped, the
+                                                         * octave when let go */
+                break;
             oct_key(b, both);                           /* (V10.6z4: a note held, the expression keys) */
             break;
         }
@@ -3301,6 +3305,8 @@ static void ui_input_frame(void)
         eu_hold = 0;
         ui.force = 1;
     }
+    if (mg.hold)                                        /* (v1.4.8) HOME's OCT: an idea once held, the octave if tapped */
+        mg_tick();
     al_ob[0] = panel.btn[B_OCTDN]; al_ob[1] = panel.btn[B_OCTUP];   /* (v141: al_kb reads them live) */
     if (al_octh)
         al_oct_up();

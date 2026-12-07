@@ -10,7 +10,7 @@
     ["VOICE+MOD+PARAMS", "/dsp\\.c|filt\\.c|voice\\.c|/mod\\.c|engines\\.c|params\\.c|clay\\.c|click\\.c|fugue|felucca_tables"],
     ["FX", "/fx\\.c|pfx\\.c|slicer\\.c|master\\.c"],
     ["SEQ+SONG", "seq|song_|midi_clock|perform|motion|favorites"],
-    ["GEN", "/gen\\.c|gen_loop|gen_track|gen_tables|gen_bass|dice_bars"],
+    ["GEN", "/gen\\.c|gen_loop|gen_track|gen_tables|gen_bass|dice_bars|gen_mini"],
     ["FONTS+GFX", "ui_fonts|ui_keycaps|/lcd\\.c|/gfx\\.c"],
     ["HELP TEXT", "text_z|clay_how|about_notices"],
     ["UI", "/ui|panel\\.c|menu_items|icons\\.c|vis_recipe|/vel"],
@@ -21,7 +21,7 @@
   ],
   "budgets": {
     "UI": {"flash": 213632, "ramcode": 512, "ram": 8704},
-    "GEN": {"flash": 33792, "ram": 512},
+    "GEN": {"flash": 35840, "ram": 512},
     "SEQ+SONG": {"flash": 52736, "ramcode": 4608, "ram": 8704},
     "VOICE+MOD+PARAMS": {"flash": 38912, "ramcode": 10752, "ram": 2560},
     "ALIEN": {"flash": 50688, "ram": 1280},

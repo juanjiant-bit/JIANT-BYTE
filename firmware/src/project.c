@@ -2132,6 +2132,7 @@ static int project_clear(void)                          /* 0 done (the caller: G
 }
 static void undo_mark(void)
 {
+    undo_gen++;                                         /* (v1.4.8) HOME's ideas: a new UNDO point ends their run */
     project_capture(&proj_scratch);
     undo_ok = (uint8_t)(proj_pack(&undo_st[0], &proj_scratch) ? 1u : 0u);
 }
@@ -2144,6 +2145,7 @@ static int undo_do(void)                                /* 0: done */
     uint8_t cur = proj_cur, play = song.playing;
     if (!undo_ok)
         return 1;
+    undo_gen++;                                         /* (v1.4.8: and UNDO) */
     project_capture(&proj_scratch);
     if (!proj_pack(&undo_st[1], &proj_scratch) || !proj_import(&proj_scratch, &undo_st[0], sizeof undo_st[0]))
         return 1;

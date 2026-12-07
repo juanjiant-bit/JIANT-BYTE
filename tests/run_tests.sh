@@ -496,6 +496,7 @@ else
         run "stems from the browser build (web/emu/stems.js): a backup in, each part alone, the song once round, WAV + ZIP" node web/emu/stems_test.mjs build/emu/felucca.wasm
         run "the song's MIDI from the offline render (notes-api.h): paired notes on the steps, the sound unchanged, T<k>.mid + SONG.mid" node web/emu/midi_test.mjs build/emu/felucca.wasm
         run "(v141) ALIEN's OCT+ REC / OCT- ERASE through the buttons, inside a long UI frame too, the octave kept" node web/emu/alien_keys_test.mjs build/emu/felucca.wasm
+        run "(v1.4.8) HOME's ideas through the buttons: OCT+ held an idea, OCT- held the one before, tapped the octave" node web/emu/minigen_test.mjs build/emu/felucca.wasm
 fi
 
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }

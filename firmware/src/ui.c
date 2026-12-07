@@ -33,6 +33,7 @@ static void system_init(void);                  /* (0.6.40) project.c: INIT SYST
 static int project_clear(void);                 /* (V10.7.22) project.c: CLEAR PROJECT */
 static int undo_do(void);                       /* .. back (and again: forward) */
 static uint8_t undo_ok;
+static uint8_t undo_gen;                      /* (v1.4.8) project.c: a count of UNDO's marks and undos (HOME's ideas: gen_mini.c) */
 static int project_used(uint32_t slot);
 static int project_erase(uint32_t slot);       /* (V10.17) SAVE > PART SLOTS > ERASE */
 static uint32_t lib_scan(uint32_t n, char *b);           /* (0.8.5) project.c: SAVE > LIBRARY's tiles */
@@ -1373,11 +1374,12 @@ static void page_flash(void)
     pf_on = 1;
 }
 /* (V10.7.33) a number said large over the panel for a moment (SEQ held + PRESETS: the step; ui_draw.c ui_draw_body) */
-static char big_s[10];
+static char big_s[10], big_s2[24];                     /* (v1.4.8) and a line under it (HOME's idea: gen_mini.c) */
 static uint8_t big_t;
-static void big_say(const char *s)
+static void big_say(const char *s, const char *s2)
 {
     str_cpy(big_s, s, sizeof big_s);
+    str_cpy(big_s2, s2, sizeof big_s2);
     big_t = 50;
 }
 /* a section's button (rule 2, ui_lens.c nav_button): its page last shown; on it, the next group's first */
