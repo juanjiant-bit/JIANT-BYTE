@@ -1254,7 +1254,7 @@ static __attribute__((noinline)) void ly_tiles(uint32_t l)
         uint16_t ink, fill = pk_fill(ly_keyname(l, 0, ks[i], nm), 0, 1, &ink);
         char key[3] = {W_NOTE[ks[i]], (char)('3' + (ks[i] + 3u) / 7u), 0};
         cv_rrect(x, y, tw, th, 3, fill, cv_bg);
-        cv_text(x + 4, y + 2 - AF_X_CAP_Y, &AF_X, key, ink == T_DIM ? T_DIM : ink == T_INK ? T_INK : T_THEME);
+        cv_text_on(x + 4, y + 2 - AF_X_CAP_Y, &AF_X, key, ink == T_DIM ? T_DIM : ink == T_INK ? T_INK : T_THEME, fill);
         GFX_HOOK_ALIGN(x, 0, x + tw, 0, AL_H, "layer tile action centred");
         cv_text_in(x, y + th - 3 - AF_M_CAP_H - AF_M_CAP_Y, tw, &AF_M, nm, ink, fill);
     }
