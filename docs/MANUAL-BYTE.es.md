@@ -1029,6 +1029,9 @@ la tarjeta ofrece **ADD ALIEN RADIO ON T<k>?**: OCT+ la crea en la pista elegida
 - Línea 1: **WRITE <ESTILO> TO TRACKS?** (RADIO ON: la estación que suena) o **WRITE CAPTURE W<n>?** (RADIO OFF: la
   última captura que sonó; sin ninguna, **NO CAPTURE TO WRITE**).
 - Línea 2: qué rol va a qué pista, por ejemplo **T2 DRM T3 BAS T4 CHO T5 LEAD**.
+- (v1.4.3) Línea 3: por qué un rol pedido no se escribe: **NO LEAD/ARP ON THIS STATION** (la estación no lo toca: su
+  pista queda para el rol siguiente) o **NO TRACK FOR LEAD/ARP (TRACKS 6)** (con MENU › TRACKS 4, el de fábrica, hay tres
+  pistas libres al lado de la parte ALIEN; TRACKS 6 da lugar a la melodía y al arpegio).
 - **KNOB 1 SCOPE**: **SONG** (las secciones A–D y una fila por sección, como borrador: el proyecto guardado no se toca
   hasta que guardes) o **LOOP** (solo la sección que suena, en las pistas; sin filas).
 - **KNOB 2 ROLES**: 3 (batería, bajo, acordes), 4 (+ la melodía y lo cantado), 5 (+ el arpegio).

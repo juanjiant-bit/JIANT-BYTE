@@ -402,6 +402,46 @@ int main(void)
         xcheck(trk[2].eng_req == ENGI_ALIEN && trk[2].p[P_ARATE] == 1, "HOME + SELECT, no ALIEN part: OCT+ makes T3 one (ADD ALIEN RADIO ON T3), RADIO ON");
         aw_close(); frame();
     }
+    /* (v1.4.3) the card's plan: a role the station never plays gets no track (the next role takes it) and the card says
+     * why a role asked for is not written: NO LEAD/ARP ON THIS STATION, or NO TRACK FOR .. (TRACKS 6) */
+    {
+        uint32_t d2, dnb = 0xFFFFu, noarp = 0xFFFFu, has, n;
+        uint8_t to2[sizeof aw.to];
+        char c[40], w2[120];
+        al_gen_t g;
+        part(0);
+        for (d2 = 0; d2 < 256u; d2++) {
+            al_gen(&g, (al_dkn(TSEL) & ~255u) | d2, 0);
+            if (g.kind == AK_VOICE || g.kind == AK_NOISE) continue;
+            if (g.sty == 18u && dnb == 0xFFFFu) dnb = d2;   /* (DRUM & BASS) */
+            if (noarp == 0xFFFFu && !(g.fl & AF_NODRUM) && g.mel != ML_NONE) {
+                aw.tr = 0; has = aw_plays(&g);
+                if (!(has & AR_ARP) && (has & AR_LEAD)) noarp = d2;
+            }
+        }
+        part((int32_t)dnb - 128);
+        memcpy(&g, &al_rt[0].g, sizeof g);
+        aw.tr = 0; aw.scope = AW_SONG; aw.roles = 5; aw.into = 1;
+        has = aw_plays(&g);
+        trk_live = 4;                                   /* (MENU > TRACKS 4, the default: T2 .. T4 for the roles) */
+        n = aw_plan(&g, to2); aw_why(c);
+        snprintf(w2, sizeof w2, "D&B dial %d, TRACKS 4, ROLES 5: %u tracks (DRM BAS CHO), \"%s\"", (int)dnb - 128, n, c);
+        xcheck(n == 3u && to2[RL_DRUM] < NTRK && to2[RL_BASS] < NTRK && to2[RL_PAD] < NTRK &&
+               (!(has & (AR_LEAD | AR_ARP)) || !strncmp(c, "NO TRACK FOR ", 13) || strstr(c, "ON THIS STATION")) && c[0], w2);
+        trk_live = NTRK;
+        n = aw_plan(&g, to2); aw_why(c);
+        snprintf(w2, sizeof w2, "  TRACKS 6: %u tracks, lead %s, arp %s, \"%s\"", n, has & AR_LEAD ? "played" : "none", has & AR_ARP ? "played" : "none", c);
+        xcheck(n == 3u + !!(has & AR_LEAD) + !!(has & AR_ARP) && (to2[RL_LEAD] < NTRK) == !!(has & AR_LEAD) &&
+               (to2[RL_TEX] < NTRK) == !!(has & AR_ARP) && (n == 5u ? !c[0] : !!strstr(c, "ON THIS STATION")), w2);
+        if (noarp != 0xFFFFu) {
+            part((int32_t)noarp - 128);
+            memcpy(&g, &al_rt[0].g, sizeof g);
+            aw.tr = 0; aw.roles = 5;
+            n = aw_plan(&g, to2); aw_why(c);
+            snprintf(w2, sizeof w2, "a station without an arp (dial %d): %u tracks, \"%s\"", (int)noarp - 128, n, c);
+            xcheck(n == 4u && to2[RL_TEX] >= NTRK && !strcmp(c, "NO ARP ON THIS STATION"), w2);
+        } else xcheck(0, "a station without an arp found");
+    }
     printf("alien_write: %s\n", bad ? "FAILED" : "all passed");
     return bad != 0;
 }

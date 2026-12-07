@@ -16,6 +16,7 @@ ain_swarm 548 text * sw_prep
 ain_thru 58 text * ain_fill
 al_advance 184 text memset
 al_again 56 text al_nth
+al_answers 66 text
 al_block 610 text * al_h al_pitch osc_tri sine_i trk_note_off trk_note_on
 al_bpm 82 text
 al_cap 32 text
@@ -83,7 +84,7 @@ al_sg_syl 370 text al_wput
 al_sig 204 text al_h og_cos og_line_a og_sin
 al_sn_run 686 text
 al_song 2900 text al_advance al_cho_render al_cv_run al_dr_run al_drum_hit al_hh al_long al_pv_run al_sg_block al_sn_run al_step_ev al_talk_next al_walk
-al_step_ev 2614 text al_again al_cho_set al_chord al_cv_on al_drum_hit al_drums al_hh al_layers al_lift al_moment al_near al_pv_on al_sec_prog al_sg_syl al_step_in al_syl al_unit al_voice_chord fx_choke_go fx_choke_open
+al_step_ev 2574 text al_again al_answers al_cho_set al_chord al_cv_on al_drum_hit al_drums al_hh al_layers al_lift al_moment al_near al_pv_on al_sec_prog al_sg_syl al_step_in al_syl al_unit al_voice_chord fx_choke_go fx_choke_open
 al_step_in 114 text
 al_sty_name 26 text
 al_sum 34 text
@@ -123,8 +124,9 @@ aw_free 26 text motion_count seq_is_empty
 aw_note 94 bt dhold gclear gnote
 aw_on 20 text
 aw_open 72 text bt_hw_seg seg_missing
-aw_panel_bt 566 bt al_sty_name aw_plan aw_src cv_rect cv_text cv_text_in cv_text_r fmt_cat str_cat str_cpy str_len
-aw_plan 268 bt aw_free
+aw_panel_bt 652 bt al_sty_name aw_plan aw_src aw_why cv_rect cv_text cv_text_in cv_text_r fmt_cat str_cat str_cpy str_len
+aw_plan 332 bt aw_free aw_plays
+aw_plays 132 bt al_answers al_layers clamp
 aw_ramp 152 bt clamp motion_set_event seq_is_empty
 aw_rec 434 bt aw_note gclear gdrum_hit glane_rat
 aw_rise 56 bt gdjf
@@ -136,7 +138,8 @@ aw_sounds 718 bt aw_sound clamp gen_mix gen_ott gen_voices gseed memcpy memset s
 aw_src 114 text al_cap_get
 aw_store 176 bt al_lift aw_ramp aw_rise aw_shift aw_third section_store
 aw_third 104 bt seq_is_empty
-aw_write 1654 bt al_advance al_again al_ladder al_lift al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_row aw_slots aw_sounds aw_src aw_store chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
+aw_why 204 bt str_cat str_cpy str_len
+aw_write 1650 bt al_advance al_again al_ladder al_lift al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_row aw_slots aw_sounds aw_src aw_store chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
 bar_cells 582 text cv_rect cv_rrect cv_text_on kit_grid lz_note pat_range seq_src step_accents_of step_lanes_of step_on tsel_p
 batt_shown 56 text
 bcen_fail 40 bt ble_hw_time_us

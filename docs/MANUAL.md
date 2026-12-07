@@ -2201,6 +2201,9 @@ one). The card:
 
 - **WRITE <STYLE> TO TRACKS?** (RADIO ON: the station playing) or **WRITE CAPTURE W<n>?** (RADIO OFF: the capture played
   last; none: **NO CAPTURE TO WRITE**); under it which role goes to which track (**T2 DRM T3 BAS T4 CHO T5 LEAD**).
+  (v1.4.3) A role the station never plays gets no track (the next role takes it), and a third line says why a role you
+  asked for is not written: **NO LEAD/ARP ON THIS STATION**, or **NO TRACK FOR LEAD/ARP (TRACKS 6)** (with MENU >
+  TRACKS 4, the default, only three tracks are free beside the ALIEN part: TRACKS 6 gives the lead and the arp theirs).
 - **KNOB 1 SCOPE**: **SONG** (sections A–D and a row each section, a draft: the saved project untouched until you save)
   or **LOOP** (the section playing, into the tracks; no rows).
 - **KNOB 2 ROLES**: 3 (drums, bass, chords), 4 (+ the lead and what is sung), 5 (+ the arp).

@@ -133,7 +133,9 @@ chip, IDM and noise. When a song ends the station plays its next one.
   or the capture played last (RADIO OFF). It transcribes, it does not compose again: the drums, the bass, the chords,
   the lead (and what is sung) and the arp, step by step, each section's first four bars into A..D and a row each
   section, the tracks muted where the radio had that role out. The card: KNOB 1 SCOPE (SONG: sections and rows, a
-  draft; LOOP: the section now into the tracks), KNOB 2 ROLES (3 drums bass chords, 4 + the lead, 5 + the arp), KNOB 3
+  draft; LOOP: the section now into the tracks), KNOB 2 ROLES (3 drums bass chords, 4 + the lead, 5 + the arp; v1.4.3: a
+  role the station never plays gets no track, and the card says why one is missing: NO LEAD/ARP ON THIS STATION or NO
+  TRACK FOR LEAD/ARP (TRACKS 6)), KNOB 3
   INTO (FREE: empty tracks only; ALL), (v1.4.3) KNOB 4 SOUND (ALIEN: the style's own sounds, the ones its references
   play: DRUM-W BREAKS or 909, WAVE SUB / 808 / REESE / XOR3 / OCT3 / ACID, MORPH / GLASS / SWEEP PAD, FORMANT, HIVE
   CHELO / TANPURA / ABISMO; a role the style has none for plays WAVE on the station's own timbre, its formula at its

@@ -24,7 +24,7 @@ static const uint8_t AW_GI[36] BTAPP_RO = {4, 4, 0, 4, 4, 10, 3, 3, 4, 4, 0, 0, 
                                            10, 19, 19, 19, 7, 7, 7, 8, 17, 14, 1, 4};
 _Static_assert(sizeof AW_GI == AL_NSTY, "a GEN genre each ALIEN style");
 static const uint8_t AW_SC[9] BTAPP_RO = {1, 3, 8, 9, 4, 2, 10, 7, 11};   /* AL_MD's modes as SCALE's (MAJ DOR PHRY ..) */
-static const char AW_RN[RL_N][5] BTAPP_RO = {"DRM", "BAS", "CHO", "LEAD", "ARP", "TEX"};
+static const char AW_RN[RL_N][5] BTAPP_RO = {"DRM", "BAS", "CHO", "LEAD", "ARP", "ARP"};   /* (the texture's track: the arp's) */
 static const uint8_t AW_ROLE[5] BTAPP_RO = {RL_DRUM, RL_BASS, RL_PAD, RL_LEAD, RL_TEX};
 static const uint8_t AW_AR[RL_N] BTAPP_RO = {AR_KICK | AR_SNARE | AR_HAT | AR_PERC, AR_BASS, AR_CHORD, AR_LEAD, AR_ARP, AR_ARP};
 static uint8_t al_wr_gi;                                /* the genre of the last write (+1; 0 none): the scenes' GEN */
@@ -66,14 +66,27 @@ static const al_gen_t *aw_src(uint32_t tr)
     if (trk[tr % NTRK].p[P_ARATE]) return r->init && r->g.used == AL_USED ? &r->g : 0;
     return r->es < AL_NCAP && al_cap_get(tr % NTRK, r->es) ? al_cap(tr % NTRK, r->es) : 0;
 }
-/* the roles' tracks (to[r]: NTRK none): the drums on a DRUM part first, then empty tracks, then (INTO ALL, SONG) the rest */
+/* (v1.4.3) the roles the station plays somewhere in its song (AR_*: its arrangement at the part's DENSITY; the answers
+ * on the arp's voice) */
+BTAPP_FN static uint32_t aw_plays(const al_gen_t *g)
+{
+    uint32_t s, b, m = al_answers(g) ? AR_ARP : 0u, d = (uint32_t)clamp(trk[aw.tr % NTRK].p[P_E6], 0, 127);
+    for (s = 0; s < g->nsec && s < 12u; s++)
+        for (b = 0; b < SE_BARS(g->form[s]); b++) m |= al_layers(g, s, b, d);
+    return m;
+}
+static uint8_t aw_miss[2];                              /* (v1.4.3) the last plan's roles asked but not written (bit j: AW_ROLE[j]):
+                                                         * [0] the station has none, [1] no track for it */
+/* the roles' tracks (to[r]: NTRK none): the drums on a DRUM part first, then empty tracks, then (INTO ALL, SONG) the rest;
+ * (v1.4.3) a role the station never plays none (its track for the next role) */
 BTAPP_FN static uint32_t aw_plan(const al_gen_t *g, uint8_t *to)
 {
-    uint32_t k, j, n = 0, used = 1u << aw.tr, all = aw.scope == AW_SONG || aw.into;
+    uint32_t k, j, n = 0, used = 1u << aw.tr, all = aw.scope == AW_SONG || aw.into, has = aw_plays(g);
     for (k = 0; k < RL_N; k++) to[k] = NTRK;
+    aw_miss[0] = aw_miss[1] = 0;
     for (j = 0; j < aw.roles && j < 5u; j++) {
         uint32_t r = AW_ROLE[j], pass, best = NTRK;
-        if (r == RL_DRUM && (g->fl & AF_NODRUM)) continue;
+        if (!(has & AW_AR[r])) { aw_miss[0] |= (uint8_t)(1u << j); continue; }
         for (pass = 0; pass < 3u && best == NTRK; pass++)
             for (k = 0; k < trk_live && best == NTRK; k++) {
                 const track_t *t = &trk[k];
@@ -81,6 +94,7 @@ BTAPP_FN static uint32_t aw_plan(const al_gen_t *g, uint8_t *to)
                 if (pass == 0u ? r == RL_DRUM && t->eng_req == ENGI_DRUM && (all || aw_free(t)) : pass == 1u ? aw_free(t) : all) best = k;
             }
         if (best < NTRK) { to[r] = (uint8_t)best; used |= 1u << best; n++; }
+        else aw_miss[1] |= (uint8_t)(1u << j);
     }
     return n;
 }
@@ -437,15 +451,27 @@ BTAPP_FN static void aw_cards_bt(void)
     }
 }
 static void aw_cards(void) { if (bt_hw_seg()) aw_cards_bt(); }
+/* (v1.4.3) the card's third line: why a role asked for is not written (the last plan's): NO LEAD/ARP ON THIS STATION (its
+ * song never plays them), else NO TRACK FOR LEAD/ARP (TRACKS 4: MENU > TRACKS 6 gives two more) */
+BTAPP_FN static void aw_why(char *c)
+{
+    uint32_t j, m = aw_miss[0] ? aw_miss[0] : aw_miss[1];
+    c[0] = 0;
+    if (!m) return;
+    str_cpy(c, aw_miss[0] ? "NO " : "NO TRACK FOR ", 40);
+    for (j = 0; j < 5u; j++)
+        if (m >> j & 1u) { if (c[str_len(c) - 1u] != ' ') str_cat(c, "/", 40 - str_len(c)); str_cat(c, AW_RN[AW_ROLE[j]], 40 - str_len(c)); }
+    str_cat(c, aw_miss[0] ? " ON THIS STATION" : trk_live < NTRK ? " (TRACKS 6)" : "", 40 - str_len(c));
+}
 /* the card's panel: what it writes, from what, into which tracks */
 BTAPP_FN static void aw_panel_bt(void)
 {
-    char a[40], b[40];
+    char a[40], b[40], c[40];
     uint8_t to[RL_N];
     uint32_t k, tr = aw.tr;
     const al_gen_t *g = tr < NTRK && trk[tr].eng_req == ENGI_ALIEN ? aw_src(tr) : 0;
     cv_rect(0, 0, 240, 140, T_BG);
-    b[0] = 0;
+    b[0] = c[0] = 0;
     if (tr >= NTRK || trk[tr].eng_req != ENGI_ALIEN) {
         str_cpy(a, "ADD ALIEN RADIO ON T", sizeof a); fmt_cat(a, (int32_t)song.sel + 1); str_cat(a, "?", 2);
     } else if (!g) str_cpy(a, trk[tr].p[P_ARATE] ? "NO STATION TO WRITE" : "NO CAPTURE TO WRITE", sizeof a);
@@ -459,9 +485,11 @@ BTAPP_FN static void aw_panel_bt(void)
                 str_cat(b, "T", 2); fmt_cat(b, (int32_t)to[k] + 1); str_cat(b, " ", 2); str_cat(b, AW_RN[k], 5);
             }
         if (!b[0]) str_cpy(b, "NO FREE TRACK", sizeof b);
+        aw_why(c);
     }
     cv_text_in(0, 40, 240, &AF_S, a, T_TEXT, T_BG);
     cv_text_in(0, 64, 240, &AF_X, b, T_THEME, T_BG);
+    if (c[0]) cv_text_in(0, 88, 240, &AF_X, c, T_TEXT, T_BG);
     cv_rect(0, 124, 240, 16, T_SURF);
     cv_text(4, 128, &AF_X, "OCT- CANCEL", T_TEXT);
     cv_text_r(236, 128, &AF_X, g ? "OCT+ WRITE" : "OCT+ ADD", T_ACCENT, T_SURF);
