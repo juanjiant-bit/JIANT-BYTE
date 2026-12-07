@@ -208,6 +208,47 @@ int main(void)
         printf("alien_write: %u builds, %u with the DJ FILTER's riser\n", found, any);
         xcheck(found && any && ok4, "a build's riser: the DJ FILTER's opening on the drums (by the seed), the other sections none");
     }
+    /* (v1.4.3, design 4) SOUND ALIEN: the style's own sounds (a BREAKCORE station: BREAKS, 808 BOOM, MORPH PAD, FORMANT),
+     * a role without one WAVE on the station's own timbre (its formula, its POS); SOUND GEN: GEN's (none of those) */
+    {
+        uint32_t d2, bc = 0, own = 0, okb = 1, okw = 1, okg = 1, n2 = 0;
+        for (d2 = 0; d2 < 256u && (!bc || !own); d2 += 3u) {
+            al_gen_t g;
+            uint32_t st;
+            part((int32_t)d2 - 128);
+            memcpy(&g, &al_rt[0].g, sizeof g);
+            st = g.sty % AL_NSTY;
+            if (st == 19u && !bc) {                     /* BREAKCORE */
+                aw.tr = 0; aw.scope = AW_SONG; aw.roles = 4; aw.into = 1; aw.snd = 0;
+                if (aw_write()) continue;
+                bc = 1;
+                okb &= aw.to[RL_DRUM] < NTRK && trk[aw.to[RL_DRUM]].eng_req == ENGI_DRUM && trk[aw.to[RL_DRUM]].preset == 8u;
+                okb &= aw.to[RL_BASS] < NTRK && trk[aw.to[RL_BASS]].eng_req == ENGI_WAVE && trk[aw.to[RL_BASS]].preset == 11u;
+                okb &= aw.to[RL_PAD] < NTRK && trk[aw.to[RL_PAD]].eng_req == ENGI_WAVE && trk[aw.to[RL_PAD]].preset == 14u;
+                okb &= aw.to[RL_LEAD] < NTRK && trk[aw.to[RL_LEAD]].eng_req == ENGI_WAVE && trk[aw.to[RL_LEAD]].preset == 7u;
+                undo_do();
+                aw.snd = 1;
+                if (!aw_write()) okg &= trk[aw.to[RL_DRUM]].preset != 8u || trk[aw.to[RL_BASS]].eng_req != ENGI_WAVE || trk[aw.to[RL_BASS]].preset != 11u;
+                undo_do();
+                aw.snd = 0;
+            } else if ((st == 5u || st == 27u || st == 28u) && !own) {   /* SYNTH POP JAZZ BOSSA: none of their own */
+                aw.tr = 0; aw.scope = AW_SONG; aw.roles = 4; aw.into = 1; aw.snd = 0;
+                if (aw_write()) continue;
+                own = 1;
+                for (k = RL_BASS; k <= RL_LEAD; k++) {
+                    const track_t *t = &trk[aw.to[k] % NTRK];
+                    if (aw.to[k] >= NTRK) continue;
+                    n2++;
+                    okw &= t->eng_req == ENGI_WAVE && t->p[P_E0] == AW_TF[g.tim[k - 1u] & 15u] && t->p[P_E4] == t->p[P_E0] &&
+                           t->p[P_E1] == (g.tpos[k - 1u] & 127u) && t->p[P_E2] == WW_OFF;
+                }
+                undo_do();
+            }
+        }
+        xcheck(bc && okb, "SOUND ALIEN, a BREAKCORE station: BREAKS (DRUM-W), 808 BOOM, MORPH PAD, FORMANT");
+        xcheck(bc && okg, "  SOUND GEN: GEN's sounds instead");
+        xcheck(own && n2 >= 2u && okw, "SOUND ALIEN, a style without its own: WAVE on the station's timbre (its formula A and B, its POS)");
+    }
     /* LOOP + FREE */
     {
         uint32_t sig;
@@ -225,8 +266,10 @@ int main(void)
         key_down(key_at(1, 10)); key_down(key_at(1, 6)); math_poll(); key_up(key_at(1, 6)); key_up(key_at(1, 10)); math_poll(); frame();
         xcheck(ui.confirm == CF_AL_WRITE && aw.tr == 0u, "SHIFT + KEEP: ALIEN WRITE's card (T1)");
         aw.scope = AW_SONG; aw.roles = 4; aw.into = 0;
-        aw_knob(0, 1); aw_knob(1, -1); aw_knob(2, 1); frame();
-        xcheck(aw.scope == AW_LOOP && aw.roles == 3u && aw.into == 1u, "  KNOB 1 SCOPE LOOP, KNOB 2 ROLES 3, KNOB 3 INTO ALL");
+        aw_knob(0, 1); aw_knob(1, -1); aw_knob(2, 1); aw_knob(3, 1); frame();
+        xcheck(aw.scope == AW_LOOP && aw.roles == 3u && aw.into == 1u && aw.snd == 1u, "  KNOB 1 SCOPE LOOP, KNOB 2 ROLES 3, KNOB 3 INTO ALL, KNOB 4 SOUND GEN");
+        aw_knob(3, -1);
+        xcheck(!aw.snd, "  KNOB 4 left: SOUND ALIEN (the default)");
         btn_down(B_OCTDN); frame(); btn_up(B_OCTDN); frame();
         xcheck(!ui.confirm && seq_is_empty(&trk[1]), "  OCT-: cancelled, nothing written");
         key_down(key_at(1, 10)); key_down(key_at(1, 6)); math_poll(); key_up(key_at(1, 6)); key_up(key_at(1, 10)); math_poll(); frame();

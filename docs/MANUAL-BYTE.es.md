@@ -1033,6 +1033,11 @@ la tarjeta ofrece **ADD ALIEN RADIO ON T<k>?**: OCT+ la crea en la pista elegida
   hasta que guardes) o **LOOP** (solo la sección que suena, en las pistas; sin filas).
 - **KNOB 2 ROLES**: 3 (batería, bajo, acordes), 4 (+ la melodía y lo cantado), 5 (+ el arpegio).
 - **KNOB 3 INTO**: **FREE** (solo pistas vacías) o **ALL**. La batería va a una pista DRUM-W si hay.
+- **KNOB 4 SOUND** (v1.4.3): **ALIEN** (el de fábrica) le da a cada rol el sonido propio del estilo, los que tocan sus
+  referencias (DRUM-W BREAKS o 909 CLUB; WAVE SUB BASS, 808 BOOM, REESE, ACID BASS, los WARP XOR3 y OCT3, MORPH, GLASS y
+  SWEEP PAD, FORMANT; HIVE CHELO, TANPURA, ABISMO); un rol sin sonido propio toca **WAVE con el timbre de la estación**
+  (A y B la fórmula de la estación para ese rol, POS su lugar, sin SUB): lo que sonaba en la radio sigue en las pistas.
+  **GEN**: los sonidos de GEN para el género más cercano (como escribía v1.4.2).
 - **OCT+** escribe, **OCT−** cancela. **UNDO** (GLO + G4) devuelve todo.
 
 **Transcribe, no vuelve a componer.** Las notas de la radio salen paso a paso del registro de 128 bytes de la estación y
@@ -1043,7 +1048,7 @@ el primer tipo de sección (el verso), B el siguiente; la intro y el outro toman
 pistas cuyo rol la radio tenía afuera en esa sección (la intro y el outro en dos filas). Una sección que vuelve trae
 las variaciones VAR 1 / 2 en la batería y la melodía.
 
-Los sonidos, la mezcla y el OTT son los de GEN para el género más cercano al estilo; el tempo, el swing y la tonalidad
+Los sonidos son los de SOUND (arriba); la mezcla y el OTT, los de GEN para el género más cercano al estilo; el tempo, el swing y la tonalidad
 los de la estación (con SCALE en la parte, los de la parte). Después la parte ALIEN queda en **RADIO OFF**: es el sampler
 del tema. Con RADIO ON vuelve a sonar por encima.
 

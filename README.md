@@ -134,9 +134,12 @@ chip, IDM and noise. When a song ends the station plays its next one.
   the lead (and what is sung) and the arp, step by step, each section's first four bars into A..D and a row each
   section, the tracks muted where the radio had that role out. The card: KNOB 1 SCOPE (SONG: sections and rows, a
   draft; LOOP: the section now into the tracks), KNOB 2 ROLES (3 drums bass chords, 4 + the lead, 5 + the arp), KNOB 3
-  INTO (FREE: empty tracks only; ALL). OCT+ writes, OCT- cancels; GLO + G4 undoes. The sounds, the mix and OTT are
-  GEN's for the style's genre; the part's RADIO goes OFF (the song's sampler). GEN's parts stay for SEQ + SELECT, TRACK
-  GEN and the scenes.
+  INTO (FREE: empty tracks only; ALL), (v1.4.3) KNOB 4 SOUND (ALIEN: the style's own sounds, the ones its references
+  play: DRUM-W BREAKS or 909, WAVE SUB / 808 / REESE / XOR3 / OCT3 / ACID, MORPH / GLASS / SWEEP PAD, FORMANT, HIVE
+  CHELO / TANPURA / ABISMO; a role the style has none for plays WAVE on the station's own timbre, its formula at its
+  POS, so the radio's sound goes on in the tracks; GEN: GEN's sounds for the style's genre). OCT+ writes, OCT- cancels;
+  GLO + G4 undoes. The mix and OTT are GEN's for the style's genre; the part's RADIO goes OFF (the song's sampler).
+  GEN's parts stay for SEQ + SELECT, TRACK GEN and the scenes.
 - **SCL > HARMONY**: a chord progression every melodic source follows (the steps, PLAYHEADS, the ARP, melodic EUCLID,
   FUNC, DRONE CLAY's drone; kits never): PROG (46 progressions, jazz ones among them), LENGTH (1/4 to 4 bars a chord),
   **EXTENS** (sevenths, ninths, suspensions, elevenths and thirteenths, per chord) and SKIP (the track that does not

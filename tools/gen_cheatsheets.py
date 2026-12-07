@@ -373,7 +373,7 @@ def sound():
                   'in POLY each voice its own place across the stereo field, drawn on the page (V10.52).</p>'))
     b.append(card('DICE', HEAT[5], '<p><b>EDIT + SELECT</b>: a random factory preset of the engine, every '
                   'parameter moved up to a quarter of its range. <b>FORM</b>: its own dice, all of it coherent (states, timbre, harmony, rules, clock); SEQ + SELECT its composition alone. DRUM-X: both sides of every sound around the factory '
-                  'kit. Heard at once: OCT+ OK keeps it, OCT- CANCEL brings the sound back. SEQ / LFO / FX + SELECT: the sequence, the LFO, the effects, the same way. HOME + SELECT (or SHIFT + KEEP on an ALIEN part): <b>ALIEN WRITE</b>, what the radio plays written into the other tracks: SCOPE (SONG: sections A–D and rows, a draft; LOOP: the section now) · ROLES (3–5) · INTO (FREE, ALL). OCT+ writes, OCT- cancels. GLO + G4 undoes.</p>'))
+                  'kit. Heard at once: OCT+ OK keeps it, OCT- CANCEL brings the sound back. SEQ / LFO / FX + SELECT: the sequence, the LFO, the effects, the same way. HOME + SELECT (or SHIFT + KEEP on an ALIEN part): <b>ALIEN WRITE</b>, what the radio plays written into the other tracks: SCOPE (SONG: sections A–D and rows, a draft; LOOP: the section now) · ROLES (3–5) · INTO (FREE, ALL) · SOUND (ALIEN: each style its own sounds, else the station timbre; GEN). OCT+ writes, OCT- cancels. GLO + G4 undoes.</p>'))
     b.append('</div>')
 
     b.append(sec('MODULATION'))

@@ -565,7 +565,7 @@ the bars with KNOB 1 the bar and KNOB 2 LEN.
   KNOB 2 sets it, KNOB 3 the **source** of the MOD slot aimed at it (turned up from OFF a free slot takes it, its DEST
   that parameter; back to OFF frees it), KNOB 4 that slot's **AMT**; E1–E8 as tabs under it.
 - **ALIEN WRITE** (v1.4.2, HOME held + SELECT or SHIFT + KEEP on an ALIEN part) is a card, not a page: KNOB 1 SCOPE,
-  KNOB 2 ROLES, KNOB 3 INTO, **OCT+** writes, **OCT−** cancels.
+  KNOB 2 ROLES, KNOB 3 INTO, KNOB 4 SOUND (v1.4.3), **OCT+** writes, **OCT−** cancels.
 
 ### Every page and its four knobs
 
@@ -2205,6 +2205,11 @@ one). The card:
   or **LOOP** (the section playing, into the tracks; no rows).
 - **KNOB 2 ROLES**: 3 (drums, bass, chords), 4 (+ the lead and what is sung), 5 (+ the arp).
 - **KNOB 3 INTO**: **FREE** (empty tracks only) or **ALL**. The drums take a DRUM-W track when there is one.
+- **KNOB 4 SOUND** (v1.4.3): **ALIEN** (the default) gives each role the style's own sound, the ones its references play
+  (DRUM-W BREAKS or 909 CLUB; WAVE SUB BASS, 808 BOOM, REESE, ACID BASS, the XOR3 and OCT3 WARPs, MORPH, GLASS and SWEEP
+  PAD, FORMANT; HIVE CHELO, TANPURA, ABISMO); a role the style has none for plays **WAVE on the station's own timbre**
+  (A and B the station's formula for that role, POS its place, no SUB), so what you heard on the radio goes on in the
+  tracks. **GEN**: GEN's sounds for the style's nearest genre (as v1.4.2 wrote them).
 - **OCT+** writes, **OCT−** cancels; **GLO + G4** undoes.
 
 It transcribes, it does not compose again: the radio's notes come step by step from the station's 128 bytes and the
@@ -2213,7 +2218,7 @@ plays (the drums lane by lane, the bass with its ties and slides, the chords as 
 syllables as notes, the arp). Each section keeps the first four bars of its first appearance: A the first kind of
 section (the verse), B the next; the intro and the outro take the first's. Each row mutes the tracks whose role the
 radio had out in that section (the intro and the outro in two rows); a section that comes back brings ARRANGE's VAR 1 / 2
-on the drums and the lead. The sounds, the mix and OTT are GEN's for the style's nearest genre; the tempo, swing and key
+on the drums and the lead. The sounds are SOUND's (above), the mix and OTT GEN's for the style's nearest genre; the tempo, swing and key
 the station's (with a SCALE on the part, the part's). The ALIEN part's **RADIO** goes **OFF** after: the song's sampler.
 
 ### Sound dice (EDIT + SELECT)
