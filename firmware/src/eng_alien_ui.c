@@ -131,10 +131,7 @@ C2_FN static void al_draw(const track_t *t, const int32_t *A)
         if (tp) { str_cat(s, tp > 0 ? " +" : " ", sizeof s - str_len(s)); fmt_cat(s, tp); }
     }
     cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_THEME);
-    str_cpy(s, "SCALE: ", sizeof s);
-    if ((scale_mask(t) & 0xFFFu) == 0xFFFu || !(scale_mask(t) & 0xFFFu)) str_cat(s, "SONG'S KEY", sizeof s - str_len(s));
-    else { str_cat(s, N_NOTE[clamp(t->p[P_ROOT], 0, 11)], sizeof s - str_len(s)); str_cat(s, " ", sizeof s - str_len(s)); str_cat(s, desc_nm(&TP[P_SCALE], clamp(t->p[P_SCALE], 0, N_SCALE_N - 1)), sizeof s - str_len(s)); }
-    cv_text_r(xx + w - 2, y + h - 30 - AF_X_CAP_Y, &AF_X, s, T_MID, T_BG);
+                                                        /* (v1.4.3 minimal: no SCALE line; the station and its style alone) */
     for (k = 0; k < 16u; k++) {                         /* the captures: each its station's sigil */
         int32_t bx = xx + 2 + (int32_t)k * ((w - 4) / 16), bw = (w - 4) / 16 - 2, by = y + h - 14;
         const al_gen_t *c = (const al_gen_t *)(const void *)comb_buf[tr] + k;
@@ -147,24 +144,11 @@ C2_FN static void al_draw(const track_t *t, const int32_t *A)
     }
     if (!r->init) return;
     cv_text(xx + 2, y + 16 - AF_X_CAP_Y, &AF_X, al_sty_name(g->sty), AL_ACID);   /* the station: its style, its kind */
-    cv_text(xx + 2, y + 28 - AF_X_CAP_Y, &AF_X, AL_KIND_N[g->kind % AK_N], AL_KIND_C[g->kind % AK_N]);
-    if (x && x->on && (x->sg.ns || x->sg.av)) {        /* a voice: its language; else the station's space */
-        str_cpy(s, AL_LANG[g->lang[0] & 7u].nm, sizeof s);
-        str_cat(s, g->lang[1] < 48u ? "-LIKE" : " INVENTED", sizeof s - str_len(s));
-    } else { str_cpy(s, "REV ", sizeof s); fmt_cat(s, g->snd[0]); str_cat(s, " DLY ", sizeof s - str_len(s)); fmt_cat(s, g->snd[1]); }
-    cv_text(xx + 2, y + h - 30 - AF_X_CAP_Y, &AF_X, s, x && x->on && (x->sg.ns || x->sg.av) ? HUD_YE : T_MID);
-    if (x && x->on) {                                   /* the song: its section, bar, key, tempo, chord; STATIC */
+    if (x && x->on) {                                   /* STATIC (v1.4.3 minimal: the kind, the space or the language, the
+                                                         * section, key, tempo and chord no more said: the station and its
+                                                         * style alone) */
         uint32_t wdw = x->steps >> 5, hh = al_hh(g->seed, wdw, 0x57A7u), ph = ((x->steps & 31u) << 5) + (x->frac >> 19);
         if ((hh & 255u) < 22u + (uint32_t)clamp(t->p[P_E2], 0, 127) / 2u) sta = ((hh >> 8 & 63u) + 20u) * (ph < 512u ? ph : 1024u - ph) >> 9;
-        str_cpy(s, AL_SEC_N[SE_T(g->form[x->sec % 12u]) % SE_N], sizeof s);
-        str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)x->bar + 1);
-        cv_text_r(xx + w - 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_TEXT, T_BG);
-        str_cpy(s, NN12[x->lroot % 12u], sizeof s);
-        str_cat(s, " ", sizeof s - str_len(s)); str_cat(s, x->follow ? "SCALE" : AL_MD_N[g->mode % 9u], sizeof s - str_len(s));
-        str_cat(s, " \xB7 ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)al_bpm(g));
-        cv_text_r(xx + w - 2, y + 16 - AF_X_CAP_Y, &AF_X, s, T_MID, T_BG);
-        str_cpy(s, "CHORD ", sizeof s); str_cat(s, NN12[x->croot % 12u], sizeof s - str_len(s));
-        cv_text_r(xx + w - 2, y + 28 - AF_X_CAP_Y, &AF_X, s, T_MID, T_BG);
     }
     al_dial(g, x, d, sta, A, t->p[P_ARATE] ? 0xF9E7u : T_LINE);
 }

@@ -295,13 +295,9 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
             cv_rect(sx - 2, sy - 2, 5, 5, HUD_YE);
         }
     }
-    hud_tag(rx, y + 2, "PHASE ORBIT", 0x0000, tc);
-    str_cpy(b, "POS ", sizeof b); fmt_int(b + 4, (int32_t)pos * 100 / 127); str_cat(b, "%", 2);
-    cv_text_on(rx, y + 20 - AF_X_CAP_Y, &AF_X, b, HUD_YE, T_BG);
-    cv_text_on(rx, y + 32 - AF_X_CAP_Y, &AF_X, "X  THE CYCLE", T_MID, T_BG);
-    cv_text_on(rx, y + 43 - AF_X_CAP_Y, &AF_X, "Y  +90 DEG", T_MID, T_BG);
+    (void)b;                                            /* (v1.4.3 minimal: the orbit and the mix's scope alone; POS is its
+                                                         * card's, the tag and the axes' words gone) */
     hud_lane(rx, y + ht - 34, x + wd - rx, 30);
-    cv_text_on(rx, y + ht - 46 - AF_X_CAP_Y, &AF_X, "MIX", T_MID, T_BG);
     scope_at(rx, x + wd - rx, y + ht - 19, 12, T_TEXT);
 }
 /* ui_layer.c: the keyboard drawn, each key by a pk_kf_t (its fill; its name and ink) */
@@ -329,22 +325,13 @@ static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
         cv_text_in(x, y + ht - 10 - AF_X_CAP_Y, wd, &AF_X, nm, bc, T_BG);
         return 1;
     }
-    {                                                   /* t now, the newest voice's, in hex (the time the formula reads) */
-        static const char HX[] = "0123456789ABCDEF";
-        char b[10] = {'t', '='};
-        uint32_t i, tt = 0, age = 0, k;
-        for (i = 0; i < NVOICE; i++)
-            if (t->v[i].active && t->v[i].age >= age) { age = t->v[i].age; tt = (uint32_t)t->v[i].s[2]; }
-        for (k = 0; k < 6u; k++) b[2u + k] = HX[(tt >> (20u - 4u * k)) & 15u];
-        b[8] = 0;
-        cv_text_r(x + wd - 2, y + 13 - AF_F_CAP_Y, &AF_F, b, age ? T_THEME : T_DIM, T_BG);
-    }
-    ub_text_draw(x + 2, y + 2, s, (uint32_t)(wd - 120) / 6u, 2u, T_TEXT);
+    if (trk_engp(t) != &ENG_WAVE)                       /* (v1.4.3 minimal: the formula MATH's alone; no t readout) */
+        ub_text_draw(x + 2, y + 2, s, (uint32_t)(wd - 120) / 6u, 2u, T_TEXT);
     {   /* (BYTE) its name in its colour, at the top right; under: CENSUS (MATH) or TELEMETRY (WAVE) */
         uint16_t tc = TRK_COL[tr % 6u];
         const char *en = trk_engp(t)->name;              /* (the owner: its engine, clear; was a made-up name) */
         int32_t tw = text_w(&AF_X, en) + 4;
-        hud_tag(x + wd - tw, y + 1, en, TRK_INK(tr), tc);
+        (void)tw; (void)en;                             /* (minimal: the engine's name is the header's) */
         (void)ec; (void)bob; (void)bc;
         if (trk_engp(t) == &ENG_WAVE)
             hud_wave(t, w, x, y + 22, wd, ht - 22, tc);

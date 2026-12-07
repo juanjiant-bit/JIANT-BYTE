@@ -250,6 +250,10 @@ static uint16_t head_title(char *b)
     b[0] = 'T';
     b[1] = (char)('1' + song.sel % NTRK);
     b[2] = 0;
+    if (glob && !ui.home) {                             /* (v1.4.3 minimal: the project's name on HOME alone) */
+        b[0] = 0;
+        return T_TEXT;
+    }
     if (glob) {
         char nm[16];
         b[0] = 'P';
@@ -367,7 +371,7 @@ static void draw_head(void)
         draw_rec_mark(lx + HEAD_GAP - 3, T_BG);
         lx += HEAD_GAP + 9;
     }
-    if (!msg && (chain.running || song.octave))
+    if (!msg && (chain.running || (song.octave && ui.home && !ui.menu)))   /* (minimal: the octave on HOME alone) */
         r = head_group() - 6;
     if (!msg) {                                        /* the centre's words on x 120, between the BPM and the right */
         int32_t w = text_w(&AF_X, ttl), x = 120 - HALF_UP(w), l = lx + 8;
@@ -497,7 +501,7 @@ static void lg_flush(void)
         int32_t vy, vx, fh = (int32_t)(ui.hot_t && ui.hot_col == f), uw;
         uint16_t vcol = lgc[f].vc == T_DIM ? T_DIM : fh ? T_ACCENT : lgc[f].vc;
         /* the knob in focus: no box; its label, its ball, one huge value, its line (hot: the bands) */
-        cv_text(tall ? 4 : 2, tall ? 4 : 3, tall ? &AF_M : &AF_F, lgc[f].l, fh ? T_ACCENT : T_MID);
+        cv_text(tall ? 4 : 2, tall ? 4 : 2, tall ? &AF_M : &AF_X, lgc[f].l, fh ? T_ACCENT : T_MID);
         if (tall)
             knob_ball(BW - 18, 17, 9, lgc[f].vc == T_DIM ? -1 : lgc[f].r, fh ? T_ACCENT : lgc[f].vc == T_DIM ? T_DIM : T_THEME,
                       T_TEXT);
@@ -527,12 +531,13 @@ static void lg_flush(void)
                 continue;
             y0 = ry[n]; h = ry[n + 1] - (tall ? 6 : 2) - y0; n++;
             if (tall && h >= 26) {                      /* its label small, the value in M under it */
-                cv_text(x0, y0 + 1, &AF_F, lgc[k].l, T_MID);
-                cv_text_fit(x0, y0 + 11 - AF_M_CAP_Y, ink_w(&AF_M, v) <= w ? &AF_M : &AF_S, v, rc, T_BG, w);
+                cv_text(x0, y0 + 1 - AF_X_CAP_Y + 1, &AF_X, lgc[k].l, T_MID);
+                cv_text_fit(x0, y0 + 13 - AF_M_CAP_Y, ink_w(&AF_M, v) <= w ? &AF_M : &AF_S, v, rc, T_BG, w);
             } else {                                    /* one line: the label left, the value right */
-                const aafont_t *rf = tall && ink_w(&AF_M, v) <= w - 40 ? &AF_M : &AF_F;
-                cv_text(x0, y0 + HALF_UP(h - AF_F_CAP_H) - AF_F_CAP_Y, &AF_F, lgc[k].l, T_MID);
-                cv_text_r(W - 1, y0 + HALF_UP(h - (rf == &AF_M ? AF_M_CAP_H : AF_F_CAP_H)) - lg_cap_y(rf), rf, v, rc, T_BG);
+                const aafont_t *rf = tall && ink_w(&AF_M, v) <= w - 40 ? &AF_M : &AF_X;
+                cv_text(x0, y0 + HALF_UP(h - AF_X_CAP_H) - AF_X_CAP_Y, &AF_X, lgc[k].l, T_MID);
+                cv_text_r(W - 1, y0 + HALF_UP(h - (rf == &AF_M ? AF_M_CAP_H : AF_X_CAP_H)) - (rf == &AF_M ? AF_M_CAP_Y : AF_X_CAP_Y), rf,
+                          v, rc, T_BG);
             }
         }
         cv_blit(3, card_y());
@@ -592,6 +597,11 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         str_cpy(ly_card[c].l, label, sizeof ly_card[c].l);
         str_cpy(ly_card[c].v, val, sizeof ly_card[c].v);
         str_cat(ly_card[c].v, unit, sizeof ly_card[c].v - str_len(ly_card[c].v));
+        if (ui.lylv % 3u == 1u) {                       /* (v1.4.3 minimal: a layer's KNOBS view says the four in its
+                                                         * rings: the cards over it empty) */
+            label = val = unit = "";
+            ratio = -1;
+        }
     }
     char key[56];
     int hot = c == ui.hot_col && ui.hot_t, named = fmt_named, mot = card_mot_next && label[0], strip, snap;
@@ -695,9 +705,9 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         if (label[0]) {
             /* the label: a lens page's the pixel mono (capitals rows 4..9), else S; MENU > LARGE on a list page or a
              * layer: the same. A parameter MOTION drives, an armed action: THEME */
-            const aafont_t *lf = lz ? &AF_F : &AF_S;
-            int32_t ly = lf == &AF_F ? 3 : 1;
-            int kt = lf == &AF_F && text_w(lf, label) <= COL_W - 24;   /* (its knob's ball where the label leaves room) */
+            const aafont_t *lf = lz ? &AF_X : &AF_S;   /* (minimal: one label face, the tabs' and footer's) */
+            int32_t ly = lf == &AF_X ? CARD_XY : 1;
+            int kt = lf == &AF_X && text_w(lf, label) <= COL_W - 24;   /* (its knob's ball where the label leaves room) */
             ball = kt && !(vc == T_DIM || curve != DJF_NOCURVE || ratio < 0);
             cv_text_fit(4, ly, lf, label, lc, cb, COL_W - 6 - (kt ? 18 : 0));
             if (kt && !strip && vc != T_DIM)            /* (v1.4.3, JIANT EAR's) its knob a ball in the box's corner, its
@@ -825,7 +835,7 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
         fmt_frac(pos, (int32_t)lv + 1, (int32_t)n);
         disc(6, LT_H / 2, 4, lit, T_BG);
         cv_text(16, CAP_IN(M, LT_H), &AF_M, nm[lv], T_TEXT);
-        cv_text_r(236, CAP_IN(F, LT_H), &AF_F, pos, T_DIM, T_BG);
+        cv_text_r(236, CAP_IN(X, LT_H), &AF_X, pos, T_DIM, T_BG);
         cv_blit(0, LT_Y);
         return;
     }
@@ -835,12 +845,12 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
     for (l = 0; l < n; l++) {
         int32_t x = tx[l], w = tx[l + 1u] - 2 - x;
         const char *s = nm[l];
-        if (tab && tab[l] && text_w(&AF_F, s) > w - 6)  /* (2 px clear at either side) */
+        if (tab && tab[l] && text_w(&AF_X, s) > w - 6)  /* (2 px clear at either side) */
             s = tab[l];
         if (l == lv)
             pill(x, 0, w, LT_H - 2, lit, T_BG);
         GFX_HOOK_ALIGN(x, 0, x + w, LT_H - 2, AL_HV, "group tab name centred in its tab");
-        cv_text_in(x, CAP_IN(F, LT_H - 2), w, &AF_F, s, l == lv ? ink : T_MID, l == lv ? lit : T_BG);
+        cv_text_in(x, CAP_IN(X, LT_H - 2), w, &AF_X, s, l == lv ? ink : T_MID, l == lv ? lit : T_BG);
     }
     cv_blit(0, LT_Y);
 }
@@ -2185,8 +2195,8 @@ static void dlg_button(int32_t x, int32_t y, int32_t w, int32_t h, const char *k
     int32_t px = yes ? h / 2 : 0;
     if (yes)
         pill(x, y, w, h, T_ACCENT, under), under = T_ACCENT;
-    cv_text_on(x + px, y + 4, &AF_F, k, yes ? T_INK : T_DIM, under);
-    cv_text_on(x + px, y + 14 - lg_cap_y(af), af, a, yes ? T_INK : T_TEXT, under);
+    cv_text_on(x + px, y + 3 - AF_X_CAP_Y, &AF_X, k, yes ? T_INK : T_DIM, under);
+    cv_text_on(x + px, y + 15 - lg_cap_y(af), af, a, yes ? T_INK : T_TEXT, under);
 }
 static void draw_confirm(void)
 {
