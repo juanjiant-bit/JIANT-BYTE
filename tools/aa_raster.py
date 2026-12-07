@@ -19,7 +19,7 @@ uneven (text_spacing_test.py measures it).
 import os
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 def open_font(spec, px):
@@ -55,6 +55,18 @@ def render_cell(font, ch, size, ox, oy, features=None, anchor="ls"):
 
 
 SS = 16          # supersampling of the glyphs: drawn at 16 x the size, then box-filtered down
+# (v1.4.3, from JIANT EAR's look: its round fat face) the rounding: the 16 x outline blurred (a gaussian of ROUND[0] px
+# of the final size), then hardened again by a curve around half coverage (ROUND[1]: its slope), before the box filter:
+# every corner of the face comes out round, the stems as fat as they were. 0: off. Host only (0 B on the device)
+ROUND = [0.0, 2.0]
+
+
+def _round(img):
+    if ROUND[0] <= 0:
+        return img
+    k = ROUND[1]
+    return img.filter(ImageFilter.GaussianBlur(ROUND[0] * SS)).point(
+        lambda v: max(0, min(255, int(round((v - 127.5) * k + 127.5)))))
 
 
 def _ss_cell(font_hi, ch, w, h, ox16, base, features=None):
@@ -63,7 +75,7 @@ def _ss_cell(font_hi, ch, w, h, ox16, base, features=None):
     1/32 px). The small-size rendering would snap stems and bowls to whole pixels one glyph at a time, which
     moves every glyph by up to +-0.8 px against its fractional advance (bowls the most)."""
     img = render_cell(font_hi, ch, (w * SS, h * SS), ox16, base * SS, features=features)
-    return img.reduce(SS)
+    return _round(img).reduce(SS)
 
 
 def _centroid_x(img):
