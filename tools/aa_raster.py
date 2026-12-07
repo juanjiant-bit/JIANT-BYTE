@@ -23,7 +23,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 def open_font(spec, px):
-    """spec = "path[#index][@wght]" (a .ttc takes the face index, a variable font the weight); '~' is expanded."""
+    """spec = "path[#index][@wght][~R/T]" (a .ttc takes the face index, a variable font the weight; ~R/T: rounded)."""
+    spec, _, rnd = spec.partition("~")
     spec, _, wght = spec.partition("@")
     path, _, idx = spec.partition("#")
     path = os.path.expanduser(path)
@@ -32,6 +33,10 @@ def open_font(spec, px):
     f = ImageFont.truetype(path, px, index=int(idx) if idx else 0, layout_engine=ImageFont.Layout.RAQM)
     if wght:
         f.set_variation_by_axes([float(wght)])
+    f.ear_round = None
+    if rnd:                                    # (JIANT EAR, v1.4.3: its round fat face) "~R/T": the corners rounded: the
+        r, _, th = rnd.partition("/")          # outline blurred by R em, cut at T of 255 (host only: 0 B on the device)
+        f.ear_round = (float(r) * px, int(th or 128))
     return f
 
 
@@ -51,31 +56,20 @@ def render_cell(font, ch, size, ox, oy, features=None, anchor="ls"):
     """one character drawn at (ox, oy) on a size x size L image (anchor: baseline-left by default)."""
     img = Image.new("L", size, 0)
     ImageDraw.Draw(img).text((ox, oy), ch, font=font, fill=255, anchor=anchor, features=features)
+    if getattr(font, "ear_round", None):
+        r, th = font.ear_round
+        img = img.filter(ImageFilter.GaussianBlur(r)).point(lambda v: 255 if v >= th else 0)
     return img
 
 
 SS = 16          # supersampling of the glyphs: drawn at 16 x the size, then box-filtered down
-# (v1.4.3, from JIANT EAR's look: its round fat face) the rounding: the 16 x outline blurred (a gaussian of ROUND[0] px
-# of the final size), then hardened again by a curve around half coverage (ROUND[1]: its slope), before the box filter:
-# every corner of the face comes out round, the stems as fat as they were. 0: off. Host only (0 B on the device)
-ROUND = [0.0, 2.0]
-
-
-def _round(img):
-    if ROUND[0] <= 0:
-        return img
-    k = ROUND[1]
-    return img.filter(ImageFilter.GaussianBlur(ROUND[0] * SS)).point(
-        lambda v: max(0, min(255, int(round((v - 127.5) * k + 127.5)))))
-
-
 def _ss_cell(font_hi, ch, w, h, ox16, base, features=None):
     """one character at 16 x, its origin at ox16 / 16 px (a fraction is a horizontal phase) on a w x h px cell,
     box-filtered to w x h: area coverage of the unhinted outline (FreeType's grid fitting at 16 x is within
     1/32 px). The small-size rendering would snap stems and bowls to whole pixels one glyph at a time, which
     moves every glyph by up to +-0.8 px against its fractional advance (bowls the most)."""
     img = render_cell(font_hi, ch, (w * SS, h * SS), ox16, base * SS, features=features)
-    return _round(img).reduce(SS)
+    return img.reduce(SS)
 
 
 def _centroid_x(img):

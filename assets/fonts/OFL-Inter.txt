@@ -1,6 +1,5 @@
-Copyright 2016-2022 The Inter Project Authors (https://github.com/rsms/inter)
-
-Inter-Black.otf: Inter 4.0 Black, subset to printable ASCII, the middle dot and the ellipsis (pyftsubset; features kern, tnum).
+Copyright 2016-2023 The Inter Project Authors (https://github.com/rsms/inter)
+(JIANT BYTE v1.4.3, from JIANT EAR: Inter Black, assets/fonts/Inter-Black.otf, subset to printable ASCII, the middle dot and the ellipsis (pyftsubset; features kern, tnum), rasterised with its corners rounded as EAR's: tools/gen_aa_font.py)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

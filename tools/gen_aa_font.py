@@ -59,7 +59,7 @@ HUFF = [("S", "M", "L")]
 RISE = {"IBMPlexMono-SemiBold.ttf": 1}
 UI_PRESET = "byte-readable"            # the firmware's faces (tools/build.py; tests/text_spacing_test.py)
 L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
-FAT_ROUND = 0.5                        # (v1.4.3) the fat face's rounding, px of blur at its size (0: the outline as drawn)
+FAT_ROUND = "~0.035/100"               # (v1.4.3, JIANT EAR's ear-play) Inter Black's rounding: blurred 0.035 em, cut at 100/255
 V_CHARS = " %+-./0123456789"
 
 
@@ -90,10 +90,11 @@ def preset(name):
         faces = [(n, fo, px, rng, UI_EXTRAS if n in ("S", "M") else ex, t, ph)
                  for n, fo, px, rng, ex, t, ph in preset("jiant-lab")]
         # (v1.4.3, look F, JIANT EAR's type) the values, the header's BPM and the big numerals in EAR's round fat face:
-        # Inter Black (SIL OFL 1.1, assets/fonts/Inter-Black.otf, ASCII subset), rounded (aa_raster.ROUND, ^r: r px of
-        # blur); M a touch tighter, as Inter Tight; L at 20 px, the capitals of Michroma's 18 (14 px)
-        fat = str(FONTS.parent / "assets" / "fonts" / "Inter-Black.otf") + "^" + str(FAT_ROUND)
-        fat_px = {"M": (15, -0.02), "L": (20, 0.0), "V": (19, 0.0)}
+        # Inter Black (SIL OFL 1.1, assets/fonts/Inter-Black.otf, ASCII subset), its corners rounded as EAR's
+        # ear-play preset has them (aa_raster "~R/T"); M at EAR's 14 px, L at 20 px (Michroma 18's 14 px capitals, so
+        # every place set for L still fits), V a card's number as before
+        fat = str(FONTS.parent / "assets" / "fonts" / "Inter-Black.otf") + FAT_ROUND
+        fat_px = {"M": (14, 0.0), "L": (20, 0.0), "V": (19, 0.0)}
         faces = [(n, fat, fat_px[n][0], rng, ex, fat_px[n][1], ph) if n in fat_px else (n, fo, px, rng, ex, t, ph)
                  for n, fo, px, rng, ex, t, ph in faces]
         f = FONTS.parent / "assets" / "fonts" / "pixel" / "fixed_5x8.bdf"
@@ -219,15 +220,12 @@ def huff_unpack(hc, data, n):
 
 def emit(face, tracking, gamma, kern_min):
     name, font, px, (first, last), extras, ftrack, phases = face
-    font, _, rnd = font.partition("^")             # (v1.4.3) "font^r": rounded (aa_raster.ROUND, r px of blur)
     chars = [chr(c) for c in range(first, last + 1)] + [chr(c) for c in extras]
     if font.startswith("bdf:"):                    # (JIANT BYTE) a pixel face: no antialiasing
         r = ar.raster_bdf(font, chars)
     else:
-        ar.ROUND[0] = float(rnd or 0)
         r = ar.raster_font(font, px, chars, tracking if ftrack is None else ftrack, gamma, True, kern_min, phases)
-        ar.ROUND[0] = 0.0
-    rise = RISE.get(os.path.basename(font.split("#")[0].split("@")[0]), 0)
+    rise = RISE.get(os.path.basename(font.split("~")[0].split("#")[0].split("@")[0]), 0)
     if rise:                                       # the ink up by rise px in its line (the line shorter by as much)
         r["asc"] -= rise
         r["h"] -= rise
@@ -307,7 +305,7 @@ def emit(face, tracking, gamma, kern_min):
             lines.append(f"#define AF_X_CAP_H {cap[5]}")
     cost = {"data": len(data) + len(hc), "glyph_table": gsize, "kern": len(kp) + 2 * len(ki), "extras": len(extras),
             "glyphs": len(chars), "phases": phases, "pairs": len(keys), "h": r["h"], "asc": r["asc"], "px": px,
-            "font": os.path.basename(font.split("#")[0]), "adv_digit": r["glyphs"]["0"][0] / 16}
+            "font": os.path.basename(font.split("~")[0].split("#")[0]), "adv_digit": r["glyphs"]["0"][0] / 16}
     cost["total"] = cost["data"] + cost["glyph_table"] + cost["kern"] + cost["extras"]
     return "\n".join(lines) + "\n", cost
 
