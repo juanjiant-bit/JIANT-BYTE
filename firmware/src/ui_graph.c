@@ -837,17 +837,6 @@ static void page_title(char *ti)
     }
 }
 /* the strip's title: L centred (M when L lacks a glyph or is too wide) */
-/* the thermal ramp (JIANT): a value 0..256 as heat, as a thermal camera sees it: cyan (cold) .. blue .. violet .. red
- * .. orange .. yellow .. white, in every palette of the family */
-static uint16_t heat_col(int32_t v)
-{
-    const uint16_t *H = ux.look->heat;                  /* (v1.4.3: the palette's look tokens; THERMAL the 0.6's ramp,
-                                                         * indigo violet red orange amber cream white; F's the census rainbow) */
-    int32_t k;
-    v = clamp(v, 0, 256);
-    k = v * 6 / 257;
-    return ux_mix(H[k], H[k + 1], (v * 6 - k * 256) * 100 / 256);
-}
 
 
 static void graph_title(void)

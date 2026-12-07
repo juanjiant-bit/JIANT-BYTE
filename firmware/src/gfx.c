@@ -533,15 +533,10 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
         return;
     }
 #if FELUCCA_PIXEL
-    /* (JIANT BYTE) the demoscene's boxes: square, a pixel cut from each corner (a chamfer: no blending, no curve) */
-    (void)i; (void)j;
+    /* (JIANT BYTE) the demoscene's boxes: square, a pixel cut from each corner; (v1.4.3, look F, the census' boxes)
+     * square */
+    (void)i; (void)j; (void)under;
     cv_rect(x, y, w, h, c);
-    if (!cv_halo || under != ux.bg) {
-        cv_pset0(x, y, under);
-        cv_pset0(x + w - 1, y, under);
-        cv_pset0(x, y + h - 1, under);
-        cv_pset0(x + w - 1, y + h - 1, under);
-    }
     return;
 #endif
     /* ((JIANT 0.6.60 .. 0.8.8) JIANT's SURF was black: its boxes square; 0.8.9 the 0.6 colours, a near-black SURF:
@@ -568,6 +563,97 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
             cv_pset0(x + i, y + h - 1 - j, px);
             cv_pset0(x + w - 1 - i, y + h - 1 - j, px);
         }
+}
+
+/* ------------------------------------------------- (v1.4.3) look F's shapes --- */
+/* Look F "Census / treemap" (refs 6 and 8): every frame a thin box, every level heat noise or polychrome bands, the
+ * tabs a treemap. Generated, no bitmaps, no RAM: frame_draw (the one frame call), gauge_draw (the one gauge call) and
+ * what they are made of. Their colours are the palette's tokens and look tokens (heat_col) */
+/* the heat ramp: a value 0..256 as heat, the palette's look tokens (THERMAL: indigo violet red orange amber cream
+ * white, the 0.6's; BLUE / GREEN: the census rainbow, blue .. red) */
+static uint16_t heat_col(int32_t v)
+{
+    const uint16_t *H = ux.look->heat;
+    int32_t k;
+    v = v < 0 ? 0 : v > 256 ? 256 : v;
+    k = v * 6 / 257;
+    return ux_mix(H[k], H[k + 1], (v * 6 - k * 256) * 100 / 256);
+}
+static int32_t cv_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg);
+static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg);
+static uint32_t lk_hash(uint32_t a) { a ^= a >> 15; a *= 0x2C1B3C6Du; a ^= a >> 12; a *= 0x297A2D39u; return a ^ (a >> 15); }
+/* heat noise (ref6): each pixel lit with the chance of the level (0..256), in the level's heat give or take its noise;
+ * the rest off. The same seed, the same noise (a still card stays still) */
+static void heat_fill(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level, uint32_t seed, uint16_t off)
+{
+    int32_t i, j, th = 40 + level * 3 / 4;
+    for (j = 0; j < h; j++)
+        for (i = 0; i < w; i++) {
+            uint32_t n = lk_hash(seed * 7919u + (uint32_t)(j * 263 + i));
+            cv_pset0(x + i, y + j, (int32_t)((n >> 8) & 255u) < th ? heat_col(level + (int32_t)(n & 63u) - 32) : off);
+        }
+}
+/* polychrome bands (ref8, Silbermann's fringes): bands of the ramp bw px wide across w; phase slides them */
+static void band_fill(int32_t x, int32_t y, int32_t w, int32_t h, int32_t bw, int32_t phase)
+{
+    int32_t i;
+    for (i = 0; i < w; i++)
+        cv_rect(x + i, y, 1, h, heat_col(((i + phase) / bw * 53 + 40) % 256));
+}
+/* a treemap's slice: n boxes along len px from x0, each its weight's share past `min` px, gap px apart: xs[i] box i's
+ * start, xs[n] the end (plus the gap) */
+static void treemap_split(const uint8_t *wt, uint32_t n, int32_t x0, int32_t len, int32_t min, int32_t gap, int16_t *xs)
+{
+    uint32_t i, sum = 0;
+    int32_t room = len - (int32_t)(n - 1u) * gap - (int32_t)n * min, at = x0, acc = 0;
+    if (room < 0) room = 0;
+    for (i = 0; i < n; i++) sum += wt[i];
+    for (i = 0; i < n; i++) {
+        int32_t a2 = i + 1u == n ? room : acc + (sum ? (int32_t)wt[i] : 1) * room / (int32_t)(sum ? sum : n);
+        xs[i] = (int16_t)at;
+        at += min + a2 - acc + gap;
+        acc = a2;
+    }
+    xs[n] = (int16_t)(x0 + len + gap);
+}
+/* the one frame call. FR_BOX: a census box, LINE (FRF_HOT: hot, its colour c), lw px; FR_PLATE: a dialog's plate, a box
+ * in a box under its corner labels (FRF_TITLE) and a heat strip at the inner box's foot. FRF_FILL clears the inside.
+ * Returns what lies under its inside (what text there is drawn on) */
+enum { FR_BOX, FR_PLATE };
+enum { FRF_HOT = 1, FRF_TITLE = 2, FRF_FILL = 4 };
+static uint16_t frame_draw(uint32_t s, int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t f)
+{
+    if (f & FRF_FILL)
+        cv_rect(x, y, w, h, T_BG);
+    cv_frame(x, y, w, h, f & FRF_HOT ? c : T_LINE);
+    if (s == FR_PLATE && (f & FRF_TITLE)) {
+        int32_t ih = h - 56;
+        cv_frame(x + 2, y + 2, w - 4, ih, T_LINE);
+        cv_text(x + 5, y + 5, &AF_F, "NOTICE", T_DIM);
+        cv_text_r(x + w - 5, y + 5, &AF_F, "Q.1", T_DIM, T_BG);
+        heat_fill(x + 3, y + ih - 9, w - 6, 8, 70, 7u, T_BG);
+    }
+    return T_BG;
+}
+/* the one gauge call: a census gauge w x h, ratio 0..1000 (< 0: none). Its box LINE, a cold floor of heat noise in it,
+ * the value's share a box of noise at the value's heat; hot (GA_HOT) Silbermann's bands instead, slid by `phase` */
+enum { GA_HOT = 1 };
+static void gauge_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio, uint32_t f, uint32_t seed, int32_t phase)
+{
+    int32_t fx;
+    if (ratio < 0)
+        return;
+    ratio = ratio > 1000 ? 1000 : ratio;
+    fx = ratio * w / 1000;
+    cv_frame(x, y, w, h, T_LINE);
+    heat_fill(x + 1, y + 1, w - 2, h - 2, 8, seed, T_BG);
+    if (fx > 2) {
+        if (f & GA_HOT)
+            band_fill(x + 1, y + 1, fx - 2, h - 2, h > 6 ? 4 : 3, phase);
+        else
+            heat_fill(x + 1, y + 1, fx - 2, h - 2, ratio * 256 / 1000, seed + 1u, T_BG);
+        cv_rect(x + fx, y, 1, h, T_LINE);
+    }
 }
 
 /* ------------------------------------------------- 4-bit alpha blit --- */
