@@ -14,13 +14,14 @@ static const char *knob_meaning(const char *label)    /* label's plain meaning i
         p += str_len(p) + 1u, p += str_len(p) + 1u;
     return p < e ? p + str_len(p) + 1u : 0;
 }
-static void knob_hint(const char *label, const char *meaning)   /* (func-tame) meaning: the knob's own (FUNC's A..D by
-                                                         * FORM, eng_lofi.c func_knob_tip), else 0: the table's */
+static void knob_hint(const char *label)          /* (func-tame) the knob's meaning: the table's (FUNC's own A..D by FORM
+                                                         * gone with FUNC) */
 {
     char b[40];
+    const char *meaning;
     if (!label || (ui_help_off & 1u))
         return;
-    if (!meaning && !(meaning = knob_meaning(label)))
+    if (!(meaning = knob_meaning(label)))
         return;
     str_cpy(b, label, sizeof b);
     str_cat(b, ": ", sizeof b - str_len(b));
@@ -1874,7 +1875,6 @@ static __attribute__((noinline)) void act_do(void)
     uint32_t c = act_col(), id, k = (uint32_t)song.g[G_SLOT] - 1u;
     if (!c--)
         return;
-    if (func_formula_page()) { name_open(NK_FUNC, song.sel); return; }
     if(cur_page()->graph==GR_TRACKGEN) {trackgen_make();return;}
     if (cur_page()->graph == GR_EVENTS) {
         ev_oct();
@@ -3415,7 +3415,7 @@ static void ui_input_frame(void)
         }
         if (!ui.home && !ui.menu && !ui.confirm) {      /* (JIANT FM V10.7.60) its meaning in the header */
             const param_desc_t *hd = page_desc(pg, k, &hv);
-            if (hd) knob_hint(hd->label, 0);
+            if (hd) knob_hint(hd->label);
         }
         if (home_macros()) {                            /* (0.8.5) HOME's MACROS: M1..M4 */
             macro_turn(k, s, accel(EN_K1 + k, s, 127));   /* (JIANT BYTE: left past 0, an equation) */

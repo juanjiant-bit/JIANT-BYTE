@@ -83,7 +83,7 @@ static const ng_t CG_HOME[] = {
 #endif
                                {"TIMELINE", "TIME"},
                                {"ARRANGE", "ARR"}, {"PARTS", 0}};
-static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("SOUND", 0, 0, 0),   /* (v1.3b1: DRUM-F's) */
+static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
                               NV("MORPH", 0, 0, 0),   /* (v1.2) MATH BYTE / FLOAT's ALGO B, MORPH */
@@ -91,8 +91,8 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("
                               NV("UNISON", 0, 0, 1), NV("FRAMES", 0, 0, 1),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
                               NV("COLONY", 0, 0, 0),   /* (v1.1b9: HIVE's third; its fourth MOTION, FUNC's name) */
-                              NV("GROOVE", 0, 0, 0), NV("EXTRA", 0, 0, 0), NV("LAYER", 0, 0, 0), NV("MOTION", 0, 0, 0),   /* (funcplay, funcmotion, func-rate) FUNC's */
-                              NV("BREAK", 0, 0, 0),   /* (v1.3b1) DRUM-F's (its KIT SOUND: EDIT 1 2, GROOVE, MORE) */
+                              NV("MOTION", 0, 0, 0),   /* (UI phase 1: FUNC's GROOVE EXTRA LAYER, DRUM-F's SOUND BREAK
+                                                         * gone with their pages) */
                               NV("SWARM", 0, 0, 1), NV("SWARM 2", 0, 0, 1),   /* (v1.3b7) EXT SWARM's FAR / NEAR, back */
                               NV("FILTER", 0, 1, 1), NV("TONE", 0, 1, 1), NV("AUTO KNOBS", "FOCUS", 2, 2),
                               NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1)};   /* (JIANT FM V10.7.60,

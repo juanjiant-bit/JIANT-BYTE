@@ -34,7 +34,7 @@
 #ifndef FELUCCA_PHRASES
 #define FELUCCA_PHRASES 1   /* (V10.7.33) SEQ > PHRASES and CHANCE: out of the image (core.h), kept in the tree and tested here */
 #endif
-#define KC_REF 1                 /* (0.9.0) ui_keycaps.h: the pills as nibbles too (al_keycaps; KC_DATA is Huffman-coded) */
+#define KC_REF 1                 /* (0.9.0) ui_keycaps.h: the pills as nibbles too (ual_keycaps; KC_DATA is Huffman-coded) */
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -60,29 +60,29 @@ static uint32_t nfree_seen;
  * cushion) against the box: the offset of the ink's centre from the box's, in half pixels. 0.5 is the odd pixel
  * left over (it goes left / up: a +0.5 is counted apart); 1 px or more is a finding. Per place (its tag): how
  * often it was measured, the worst offsets and where, in OUTDIR/align.txt */
-typedef struct { int32_t x0, y0, x1, y1, ix0, iy0, ix1, iy1; uint32_t mode, left, nv; const char *tag; char s[24]; } al_t;
+typedef struct { int32_t x0, y0, x1, y1, ix0, iy0, ix1, iy1; uint32_t mode, left, nv; const char *tag; char s[24]; } ual_t;
 typedef struct { const char *tag; uint32_t n, nfail, half_lo, half_hi; int32_t wh2, wv2; char ex_h[112], ex_v[112]; } alstat_t;
-static al_t al_stk[8];
-static uint32_t al_n, al_fail, al_lost, al_count, al_off;
-static int32_t al_cy0, al_cy1;                  /* GFX_HOOK_PEN: the capitals' band of the text being hooked */
-static alstat_t al_st[160];
-static uint32_t al_nst;
-static FILE *al_rep;
-static alstat_t *al_stat(const char *tag)
+static ual_t ual_stk[8];
+static uint32_t ual_n, ual_fail, ual_lost, ual_count, ual_off;
+static int32_t ual_cy0, ual_cy1;                  /* GFX_HOOK_PEN: the capitals' band of the text being hooked */
+static alstat_t ual_st[160];
+static uint32_t ual_nst;
+static FILE *ual_rep;
+static alstat_t *ual_stat(const char *tag)
 {
     uint32_t i;
-    for (i = 0; i < al_nst && strcmp(al_st[i].tag, tag); i++) ;
-    if (i == al_nst && al_nst < 160u) { memset(&al_st[i], 0, sizeof al_st[i]); al_st[i].tag = tag; al_nst++; }
-    return &al_st[i < 160u ? i : 159u];
+    for (i = 0; i < ual_nst && strcmp(ual_st[i].tag, tag); i++) ;
+    if (i == ual_nst && ual_nst < 160u) { memset(&ual_st[i], 0, sizeof ual_st[i]); ual_st[i].tag = tag; ual_nst++; }
+    return &ual_st[i < 160u ? i : 159u];
 }
 /* one measurement: offsets in half pixels (h2, v2; 99: not measured) */
-static void al_record(const char *tag, int32_t h2, int32_t v2, const char *s, int32_t bx0, int32_t by0, int32_t bx1,
+static void ual_record(const char *tag, int32_t h2, int32_t v2, const char *s, int32_t bx0, int32_t by0, int32_t bx1,
                       int32_t by1, int32_t ix0, int32_t iy0, int32_t ix1, int32_t iy1)
 {
-    alstat_t *a = al_stat(tag);
+    alstat_t *a = ual_stat(tag);
     int32_t ah = h2 == 99 ? 0 : h2 < 0 ? -h2 : h2, av = v2 == 99 ? 0 : v2 < 0 ? -v2 : v2;
     a->n++;
-    al_count++;
+    ual_count++;
     if (h2 == 1 || v2 == 1) a->half_hi++;
     if (h2 == -1 || v2 == -1) a->half_lo++;
     if (ah > a->wh2 || (!a->ex_h[0] && h2 != 99)) {
@@ -95,18 +95,18 @@ static void al_record(const char *tag, int32_t h2, int32_t v2, const char *s, in
     }
     if (ah >= 2 || av >= 2) {
         a->nfail++;
-        al_fail++;
-        if (al_rep && a->nfail <= 3u)
-            fprintf(al_rep, "OFF  %-28s %-26s '%s' across %+.1f, up/down %+.1f  (ink %d,%d-%d,%d box %d,%d-%d,%d)\n", tag, cur_name,
+        ual_fail++;
+        if (ual_rep && a->nfail <= 3u)
+            fprintf(ual_rep, "OFF  %-28s %-26s '%s' across %+.1f, up/down %+.1f  (ink %d,%d-%d,%d box %d,%d-%d,%d)\n", tag, cur_name,
                     s, h2 == 99 ? 0.0 : h2 / 2.0, v2 == 99 ? 0.0 : v2 / 2.0, ix0, iy0, ix1, iy1, bx0, by0, bx1, by1);
     }
 }
 static void hk_align(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t mode, const char *tag)
 {
-    al_t *a;
-    if (al_off) return;                         /* (the draw cost: timed without the check)  */
-    if (al_n >= 8u) { al_lost++; return; }
-    a = &al_stk[al_n++];
+    ual_t *a;
+    if (ual_off) return;                         /* (the draw cost: timed without the check)  */
+    if (ual_n >= 8u) { ual_lost++; return; }
+    a = &ual_stk[ual_n++];
     memset(a, 0, sizeof *a);
     a->x0 = x0; a->y0 = y0; a->x1 = x1; a->y1 = y1; a->mode = mode; a->tag = tag;
     a->left = mode >> 8 ? mode >> 8 : 1u;
@@ -114,13 +114,13 @@ static void hk_align(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t mo
 }
 /* an item drawn (cell: a cv_rrect, else ink): its extent across (x0..x1), up and down (y0..y1; vy 0: none), to the
  * place declared last (AL_PASS, its item done: to the one before it too) */
-static void al_item_k(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int vy, const char *s, int cell)
+static void ual_item_k(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int vy, const char *s, int cell)
 {
-    al_t *a;
+    ual_t *a;
     int32_t h2 = 99, v2 = 99;
     uint32_t pass;
-    if (!al_n) return;
-    a = &al_stk[al_n - 1u];
+    if (!ual_n) return;
+    a = &ual_stk[ual_n - 1u];
     if (!(a->mode & 32u) != !cell) return;          /* (AL_CELLS: its cells only; else ink only) */
     if (x0 < a->ix0) a->ix0 = x0;
     if (x1 > a->ix1) a->ix1 = x1;
@@ -132,48 +132,45 @@ static void al_item_k(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int vy, co
     if (!a->s[0] || strlen(a->s) + strlen(s) + 2u < sizeof a->s)
         snprintf(a->s + strlen(a->s), sizeof a->s - strlen(a->s), "%s%s", a->s[0] ? "+" : "", s);
     if (--a->left) return;
-    al_n--;
+    ual_n--;
     pass = a->mode & 16u;
     if (a->mode & 1u) h2 = (a->ix0 + a->ix1) - (a->x0 + a->x1);       /* AL_H: the centres */
     if (a->mode & 8u) h2 = 2 * (a->ix1 - a->x1);                      /* AL_R: the right edges */
     if (a->nv && (a->mode & 2u)) v2 = (a->iy0 + a->iy1) - (a->y0 + a->y1);
     if (a->nv && (a->mode & 4u)) v2 = 2 * (a->iy1 - a->y1);           /* AL_B: the baselines (capitals' bottoms) */
-    al_record(a->tag, h2, v2, a->s, a->x0, a->y0, a->x1, a->y1, a->ix0, a->iy0, a->ix1, a->iy1);
-    if (pass) al_item_k(x0, y0, x1, y1, vy, s, cell);
+    ual_record(a->tag, h2, v2, a->s, a->x0, a->y0, a->x1, a->y1, a->ix0, a->iy0, a->ix1, a->iy1);
+    if (pass) ual_item_k(x0, y0, x1, y1, vy, s, cell);
 }
-static void al_item(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int vy, const char *s) { al_item_k(x0, y0, x1, y1, vy, s, 0); }
-static int al_alnum(const char *s)
+static void ual_item(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int vy, const char *s) { ual_item_k(x0, y0, x1, y1, vy, s, 0); }
+static int ual_alnum(const char *s)
 {
     for (; *s; s++)
         if ((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9')) return 1;
     return 0;
 }
-static void al_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s, uint32_t flags)
+static void ual_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s, uint32_t flags)
 {
-    if (!al_n || ((flags & 4u) && !strcmp(s, "icon"))) return;      /* (an icon: GFX_HOOK_ICON) */
-    if (flags & 4u) al_item(x0, y0, x1, y1, 1, s);                    /* a keycap: its pill */
-    else al_item(x0, al_cy0, x1, al_cy1, al_alnum(s), s);
+    if (!ual_n || ((flags & 4u) && !strcmp(s, "icon"))) return;      /* (an icon: GFX_HOOK_ICON) */
+    if (flags & 4u) ual_item(x0, y0, x1, y1, 1, s);                    /* a keycap: its pill */
+    else ual_item(x0, ual_cy0, x1, ual_cy1, ual_alnum(s), s);
 }
-static void al_flush(void)                      /* a canvas blitted or begun: declared places left without their items */
+static void ual_flush(void)                      /* a canvas blitted or begun: declared places left without their items */
 {
     uint32_t i;
-    for (i = 0; i < al_n; i++)
-        if (al_rep && al_lost + i < 12u) fprintf(al_rep, "LOST %-28s %s (declared, nothing drawn after it)\n", al_stk[i].tag, cur_name);
-    al_lost += al_n;
-    al_n = 0;
+    for (i = 0; i < ual_n; i++)
+        if (ual_rep && ual_lost + i < 12u) fprintf(ual_rep, "LOST %-28s %s (declared, nothing drawn after it)\n", ual_stk[i].tag, cur_name);
+    ual_lost += ual_n;
+    ual_n = 0;
 }
-static int32_t icon_cell(uint32_t *size, uint32_t id);
-static void hk_icon(int32_t x, int32_t y, uint32_t size, uint32_t id);   /* (after the icons: their cells' nibbles) */
 #define GFX_HOOK_ALIGN(x0, y0, x1, y1, mode, tag) (cv_band ? (void)0 : hk_align(x0, (y0) + cv_oy, x1, (y1) + cv_oy, mode, tag))
 #define AL_CAPC(f) (glyph_at((f), 'H') < 0 ? '0' : 'H')   /* (V, the figures' face: a figure) */
-#define GFX_HOOK_PEN(y, f) (al_n && !cv_band ? (al_cy0 = (y) + cv_oy + ag((f), glyph((f), AL_CAPC(f))).by - (f)->rise, al_cy1 = al_cy0 + ag((f), glyph((f), AL_CAPC(f))).bh) : 0)
-#define GFX_HOOK_ITEM(x0, y0, x1, y1) (cv_band ? (void)0 : al_item(x0, (y0) + cv_oy, x1, (y1) + cv_oy, 1, "cushion"))
-#define GFX_HOOK_ICON(x, y, size, id) (cv_band ? (void)0 : hk_icon(x, (y) + cv_oy, size, id))
+#define GFX_HOOK_PEN(y, f) (ual_n && !cv_band ? (ual_cy0 = (y) + cv_oy + ag((f), glyph((f), AL_CAPC(f))).by - (f)->rise, ual_cy1 = ual_cy0 + ag((f), glyph((f), AL_CAPC(f))).bh) : 0)
+#define GFX_HOOK_ITEM(x0, y0, x1, y1) (cv_band ? (void)0 : ual_item(x0, (y0) + cv_oy, x1, (y1) + cv_oy, 1, "cushion"))
 static char splash_seen[96];                    /* the splash scene: its texts as drawn, '|' between (draw) */
 static uint8_t in_splash;
 static void hk_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s, uint32_t flags)
 {
-    al_text(x0, y0, x1, y1, s, flags);
+    ual_text(x0, y0, x1, y1, s, flags);
     if (in_splash && strlen(splash_seen) + strlen(s) + 2u < sizeof splash_seen)
         snprintf(splash_seen + strlen(splash_seen), sizeof splash_seen - strlen(splash_seen), "%s%s", splash_seen[0] ? "|" : "", s);
     n_text++;
@@ -184,7 +181,7 @@ static void hk_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *
 }
 static void hk_cell(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
-    al_item_k(x0, y0, x1, y1, 1, "cell", 1);
+    ual_item_k(x0, y0, x1, y1, 1, "cell", 1);
     if (ncells < 64u) {
         cells[ncells][0] = (int16_t)x0; cells[ncells][1] = (int16_t)y0;
         cells[ncells][2] = (int16_t)x1; cells[ncells][3] = (int16_t)y1;
@@ -220,7 +217,7 @@ static void rules_cover(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 #define GFX_HOOK_TEXT(x0, y0, x1, y1, s, flags) (cv_band ? (void)0 : hk_text(x0, y0, x1, y1, s, flags))   /* (devcpu3: a strip
                                                  * drawn in bands seen once, in its first: gfx.c cv_band) */
 #define GFX_HOOK_BLIT(x, y, r0) hk_blit(x, y, r0, cv_w, cv_h)
-#define GFX_HOOK_BEGIN() (npend = ncells = 0, al_flush())
+#define GFX_HOOK_BEGIN() (npend = ncells = 0, ual_flush())
 #define GFX_HOOK_CELL(x0, y0, x1, y1) (cv_band ? (void)0 : hk_cell(x0, y0, x1, y1))
 #define GFX_HOOK_RULE(x, y, w, h) hk_rule(x, y, w, h)
 static uint32_t nink;                           /* GFX_HOOK_INK: inks drawn on their own colour */
@@ -259,47 +256,6 @@ static void lg_hook(const char *s, int why)
         for (i = 0; i < *n && strcmp(l[i], s); i++) ;
         if (i == *n && *n < 16u) snprintf(l[(*n)++], 12, "%s", s);
     }
-}
-
-/* an icon drawn: its ink, read from its cell's nibbles here (not icons.c icon_ink's table: measured, not trusted) */
-/* n alpha values of a cell from its bit stream (the canonical Huffman code AI_HC, as gen_aa_font.py huff_unpack:
- * decoded here bit by bit, not by gfx.c's table) */
-static void icon_unpack(const uint8_t *d, uint8_t *out, uint32_t n)
-{
-    uint32_t k = 0, pos = 0;
-    while (k < n) {
-        uint32_t code = 0, first = 0, idx = 0, len, s, r;
-        for (len = 0; len < 15u; len++) {
-            code |= (d[pos >> 3] >> (7u - (pos & 7u))) & 1u;
-            pos++;
-            if (code - first < AI_HC[len]) break;
-            idx += AI_HC[len];
-            first = (first + AI_HC[len]) << 1;
-            code <<= 1;
-        }
-        s = AI_HC[15u + idx + code - first];
-        for (r = 0; r <= s >> 4 && k < n; r++) out[k++] = (uint8_t)(s & 15u);
-    }
-}
-static void hk_icon(int32_t x, int32_t y, uint32_t size, uint32_t id)
-{
-    int32_t k, x0 = 99, y0 = 99, x1 = -1, y1 = -1;
-    uint32_t i;
-    const uint8_t *c;
-    uint8_t cell[24 * 24];
-    if (!al_n || (k = icon_cell(&size, id)) < 0) return;
-    c = size == 24u ? AI24_DATA + AI24_OFF[k] : size == 16u ? AI16_DATA + AI16_OFF[k] : AI12_DATA + AI12_OFF[k];
-    icon_unpack(c, cell, size * size);
-    for (i = 0; i < size * size; i++)
-        if (cell[i]) {
-            int32_t px = (int32_t)(i % size), py = (int32_t)(i / size);
-            if (px < x0) x0 = px;
-            if (px + 1 > x1) x1 = px + 1;
-            if (py < y0) y0 = py;
-            if (py + 1 > y1) y1 = py + 1;
-        }
-    if (cv_flip) { int32_t t = x0; x0 = (int32_t)size - x1; x1 = (int32_t)size - t; }   /* (mirrored: the metronome) */
-    al_item(x + x0, y + y0, x + x1, y + y1, 1, "icon");
 }
 
 /* (0.9.6) the FM6 colony lint: each operator's bicho (its centre, its largest radius, Q4 px) as drawn; at the sixth the
@@ -429,7 +385,7 @@ static void contain(int32_t x, int32_t y)
 static void hk_overlay(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
     uint32_t i, k = 0;
-    al_flush();
+    ual_flush();
     for (i = 0; i < npend; i++)
         if (!(pend[i].x0 < x1 && x0 < pend[i].x1 && pend[i].y0 < y1 && y0 < pend[i].y1))
             pend[k++] = pend[i];
@@ -478,7 +434,7 @@ static void hk_rule_k(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t k
 static void hk_blit(uint32_t x, uint32_t y, uint32_t r0, uint32_t w, uint32_t h)
 {
     uint32_t i, k = 0;
-    al_flush();
+    ual_flush();
     contain((int32_t)x, (int32_t)y);
     ncells = 0;
     blit_px += (uint64_t)w * (h > r0 ? h - r0 : 0u);
@@ -582,6 +538,8 @@ static void write_ppm(const char *dir, const char *pal, const char *name)
     char path[512];
     uint32_t i;
     FILE *f;
+    if (getenv("UI_RENDER_NO_PPM"))              /* (tests/run_byte_tests.sh: the lint only, no 600 MB of PPMs) */
+        return;
     snprintf(path, sizeof path, "%s/ppm/%s_%s.ppm", dir, pal, name);
     f = fopen(path, "wb");
     if (!f) { fprintf(stderr, "cannot write %s\n", path); return; }
@@ -722,6 +680,19 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "mixer_tracks4", "home_tracks4", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu",
     "toast_env", "toast_mutate", "toast_mutate_hint", "toast_motion", "toast_motion_locks", "toast_auto_list",
     "toast_auto_list_drum", "toast_pattern", "toast_fm6_op", "toast_analog"};
+/* (JIANT BYTE) scenes of retired screens, not drawn: VOICE's singing and LYRIC (sing.c), FM6's operator pages, LIVE */
+static int s_retired(uint32_t s)
+{
+    return (s >= S_WORDS && s <= S_NAME_LYRIC_LONG) || (s >= S_VX_HEAD_A && s <= S_VX_HEAD_QUIET) ||
+           (s >= S_V6_FM6_OP && s <= S_V6_FM6_ENV_REL) || s == S_V6_VOICE_FULL ||
+           (s >= S_VX_TRACT_A_FULL && s <= S_VX_TRACT_M_HOME) || s == S_TOAST_FM6_OP ||
+           (s >= S_LIVE_RIELES && s <= S_LIVE_MANO_KEYS) ||
+           /* (pages BYTE has not: SEQ > MUTATE, MORPH, DRUM-X's SOUND pages, VOICES 2, OPERATOR, the sweep's RETRIG ROTOR KIT 2,
+            * and its two rows past the table) */
+           s == S_EUMUTATE || s == S_MORPH || s == S_DXSEND || s == S_DX_SOUND || s == S_DX_SOUND2 || s == S_ED_VOICE2 ||
+           s == S_ED_OPERATOR || s == S_VX_KIT || s == S_VX_KIT_HITS || s == S_VX_KIT_MUTED || s == S_PG0 ||
+           s == S_PG0 + 1 || s == S_PG0 + 9 || s >= S_PG0 + 15 && s <= S_PG_END;
+}
 
 /* (p2, main 0.9.11) GLO > LIVE: six sequences of their own lengths (16 32 7 16 . 1/8 20 4 . 1/4, as the mock-up's),
  * modifiers on T2 (THIN 70 %), T3 (x2 RATCH x3), T4 (LOOP 8), T5 (2/3), played two seconds from PLAY so the playheads
@@ -756,8 +727,7 @@ static void live_scene(int s)
     }
     song.sel = 2;
     seq_start();
-    live_publish();
-    for (k = 0; k < 2800u; k++) { events_block(CTL); if (!(k % 64u)) live_publish(); }
+    for (k = 0; k < 2800u; k++) events_block(CTL);   /* (JIANT BYTE: ui_live.c retired, the scenes skipped: s_retired) */
     nav_put(SEC_GLO, s >= S_LIVE_MANO ? "KEYS" : "RAILS");   /* (codex/coherence: were MANO, RIELES) */
     if (s == S_LIVE_RIELES_T3) { ui.hot_col = 0; ui.hot_t = 30; }
 }
@@ -934,51 +904,6 @@ static void vx_run(uint32_t blocks)
         for (i = 1; i < CTL; i += 2u)
             scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)clamp(o[2u * i], -32768, 32767);
     }
-}
-static void vx_phon(uint32_t ph, int32_t peak)
-{
-    sing_t *g = &sing[song.sel];
-    const phon_t *P = &PHON[ph];
-    eng(ENGI_VOICE_UI);
-    TSEL->p[P_VLANG] = LG_ES;
-    memset(g, 0, sizeof *g);
-    g->lang = LG_ES; g->live = 1; g->np = 1; g->nu = 0; g->cd = 1; g->i = 0; g->ph[0] = (uint8_t)ph; g->st = 1;
-    g->f[0] = (int16_t)(P->f1 ? P->f1 : 500); g->f[1] = (int16_t)(P->f1 ? P->f2 : 1500); g->f[2] = (int16_t)(P->f1 ? P->f3 : 2500);
-    g->gv = (int16_t)(P->av << 7); g->gf = (int16_t)(P->af << 7); g->ga = (int16_t)(P->cls == PC_ASP ? 14000 : 0);
-    str_cpy(g->w, "voz", sizeof g->w);
-    TSEL->peak = peak;
-    vxs.init = 0;
-    memset(vxs.fr, 0xFF, sizeof vxs.fr);   /* (its level read afresh at the first frame drawn) */
-    go_title("EDIT 1");
-}
-/* (0.9.9) VOICE's tract sung a while (the mock-up's time running: the nod struck at the vowel's onset, the pulses up the
- * tube and the waves out on their way): ph0 for n0 frames of 33 ms, then ph for n, at peak; full: the whole panel (SCOPE
- * OFF), home: HOME's BEING */
-static void vx_sing(uint32_t ph0, uint32_t n0, uint32_t ph, uint32_t n, int32_t peak, int full, int home)
-{
-    sing_t *g = &sing[song.sel];
-    uint32_t i, ms = fm1_ms, fr = ui.frame;              /* (the clock and the frame put back after: the scenes after
-                                                          * these see the time they always did) */
-    vx_phon(ph0, peak);
-    for (i = 0; i < n0 + n; i++) {
-        const phon_t *P = &PHON[i < n0 ? ph0 : ph];
-        g->ph[0] = (uint8_t)(i < n0 ? ph0 : ph);
-        g->f[0] = (int16_t)(P->f1 ? P->f1 : 500); g->f[1] = (int16_t)(P->f1 ? P->f2 : 1500);
-        g->gv = (int16_t)(P->av << 7); g->gf = (int16_t)(P->af << 7);
-        TSEL->peak = peak;
-        ui.frame++;
-        fm1_ms += 33u;
-        anim_sync();                                     /* (codex/anim: the animation's clock with it) */
-        cv_begin(240, 140, T_SURF);
-        vx_draw(TSEL, 4, 2, 232, 136, -1);
-    }
-    fm1_ms = vxs.ms[0] = ms;
-    ui.frame = fr;
-    anim_sync();
-    vxs.fr[0] = anim_fr;
-    TSEL->peak = peak;
-    ui_scope = !full;
-    if (home) { ui.home = 1; ui.hlv = 0; eco.en[song.sel] = 220; }
 }
 static void vx_animal_scene(const char *pre, int32_t size)
 {
@@ -1441,7 +1366,7 @@ static void setup(int s)
     case S_FM6_ALG5: eng(ENGI_FM6); TSEL->p[P_E0] = 5; TSEL->p[P_E1] = 3; go_title("EDIT 1"); ui.hot_col = 1; ui.hot_t = 30; break;
     case S_FM6_ALG22: eng(ENGI_FM6); TSEL->p[P_E0] = 22; TSEL->p[P_E6] = 40; go_title("EDIT 2"); ui.hot_col = 2; ui.hot_t = 30; break;
     case S_FM6_ALG32:
-        eng(ENGI_FM6); TSEL->p[P_E0] = 32; fm6_patch[song.sel][FP_OL] = 0; fm6_pgen[song.sel]++;   /* (op 6: the patch's first) */
+        eng(ENGI_FM6); TSEL->p[P_E0] = 32;   /* (JIANT BYTE: FM6 retired, its patch gone) */
         go_title("EDIT 1"); ui.hot_col = 2; ui.hot_t = 30;
         break;
     case S_CONFIRM_SEQ: ui.confirm = CF_CLEAR_SEQ; ui.confirm_trk = 2; break;
@@ -1764,45 +1689,6 @@ static void setup(int s)
         ui.msg_t = 0;
         break;
     }
-    /* (0.8.5) VOICE's words: EDIT > WORDS singing (TEXT, a consonant sounding; W3 in English; the dice in Japanese),
-     * EDIT 1 singing, WORDS with LANG OFF; the LYRIC typing screen (a short lyric; a long one, its window scrolled) */
-    case S_WORDS: case S_WORDS_EN: case S_WORDS_JA: case S_WORDS_EDIT: {
-        static const char *const W[4][2] = {{"corazon", "la noche es azul y el mar canta para ti"}, {"sunshine", ""},
-                                            {"sakura", ""}, {"strength", "construir estrellas"}};
-        static const uint8_t PH[4][4] = {{PH_S, PH_O, PH_N, 0}, {PH_SH, PH_AA, PH_IH, PH_N}, {PH_K, PH_UJ, 0, 0},
-                                         {PH_S, PH_T, PH_RA, PH_EH}};
-        uint32_t k = s - S_WORDS;
-        sing_t *g = &sing[song.sel];
-        eng(ENGI_VOICE_UI);
-        TSEL->p[P_VLANG] = (int16_t)(k == 1u ? LG_EN : k == 2u ? LG_JA : LG_ES);
-        TSEL->p[P_VLYR] = (int16_t)(k == 1u ? 3 : k == 2u ? 4 : 0);
-        TSEL->p[P_E1] = (int16_t)(k == 1u ? 8 : 64);
-        lyr_set(song.sel, W[k][1]);
-        memset(g, 0, sizeof *g);
-        str_cpy(g->w, W[k][0], sizeof g->w);
-        memcpy(g->ph, PH[k], 4); g->np = PH[k][3] ? 4u : PH[k][2] ? 3u : 2u; g->nu = 1; g->cd = 2; g->i = k == 3u ? 2u : 1u;
-        g->nsy = (uint16_t)(7u + k * 5u); g->to = k ? 0u : 13u;
-        g->f[0] = 520; g->f[1] = 950; g->f[2] = 2450; g->ff = 3300; g->fb = 250; g->bm = 16;
-        g->gv = k == 3u ? 2000 : 30000; g->gf = k == 3u ? 22000 : 0;
-        if (k == 3u) go_title("EDIT 1");
-        else go_page(GR_LYRIC);
-        break;
-    }
-    case S_VX_HEAD_A: vx_phon(PH_A, 7000); break;
-    case S_VX_HEAD_I: vx_phon(PH_I, 6000); break;
-    case S_VX_HEAD_U: vx_phon(PH_U, 6000); break;
-    case S_VX_HEAD_S: vx_phon(PH_S, 5000); break;
-    case S_VX_HEAD_M: vx_phon(PH_M, 4000); break;
-    case S_VX_HEAD_K: vx_phon(PH_K, 5000); break;
-    case S_VX_HEAD_T: vx_phon(PH_T, 5000); break;
-    case S_VX_HEAD_F: vx_phon(PH_F, 4000); ui.hot_col = 2; ui.hot_t = 30; break;
-    case S_VX_HEAD_VOWEL:                               /* LANG OFF: VOWEL -> VOWEL2 (O, rounded) */
-        eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = 0; TSEL->p[P_E0] = 100; TSEL->p[P_E5] = 90; TSEL->peak = 6000; vxs.init = 0;
-        memset(vxs.fr, 0xFF, sizeof vxs.fr);
-        go_title("EDIT 2");
-        break;
-    case S_VX_HEAD_HOME: vx_phon(PH_E, 6000); ui.home = 1; ui.hlv = 0; break;
-    case S_VX_HEAD_QUIET: vx_phon(PH_SIL, 0); break;
     case S_VX_BIRD: vx_animal_scene("CANARY", -1); break;
     case S_VX_CMOS: vx_animal_scene("CMOS BIRD", -1); break;
     case S_VX_INSECT: vx_animal_scene("CRICKET", -1); break;
@@ -1829,13 +1715,6 @@ static void setup(int s)
     case S_V6_ANALOG_FULL: { static const int16_t K[8] = {-99, -99, -99, 30, 70, 100, 110, -99}; v6_scene(ENGI_ANALOG, "ACID", "EDIT 1", K, 45, 300, 3); ui_scope = 0; break; }
     case S_V6_FM6: v6_scene(ENGI_FM6, "TINE EP", "EDIT 1", 0, 60, 300, 4); break;
     case S_V6_FM6_ALG32: { static const int16_t K[8] = {32, 5, -99, -99, -99, -99, -99, -99}; v6_scene(ENGI_FM6, "BELL", "EDIT 2", K, 72, 120, 4); break; }
-    case S_V6_FM6_OP: v6_scene(ENGI_FM6, "TINE EP", "OPERATOR", 0, 60, 300, 4); fop_op = 2; break;
-    case S_V6_FM6_OP2:
-        v6_scene(ENGI_FM6, "BRASS", "OPERATOR 2", 0, 55, 500, 4); fop_op = 1;
-        fm6_patch[song.sel][(5u - 1u) * FP_OP + FP_DET] = 13;   /* (DETUNE +6: OP 2 shimmers) */
-        break;
-    case S_V6_FM6_ENV: v6_scene(ENGI_FM6, "BELL", "OP ENV", 0, 72, 600, 4); fop_op = 0; fop_stg = 1; break;
-    case S_V6_FM6_ENV_REL: v6_scene(ENGI_FM6, "PAD", "OP ENV", 0, 0, 4000, 4); fop_op = 2; fop_stg = 3; break;
     case S_V6_FM6_HOME: v6_scene(ENGI_FM6, "MARIMBA", 0, 0, 67, 200, 4); break;
     case S_V6_FM6_FULL: v6_scene(ENGI_FM6, "TINE EP", "EDIT 1", 0, 60, 300, 4); ui_scope = 0; break;
     case S_V6_WHEEL: v6_scene(ENGI_WHEEL_UI, "ROCK DRIVE", "EDIT 1", 0, 60, 300, 5); break;
@@ -1864,25 +1743,8 @@ static void setup(int s)
     case S_V6_ADD_BELL: v6_scene(ENGI_ADD, "BELL", "EDIT 2", 0, 60, 120, 10); break;
     case S_V6_ADD_HOME: v6_scene(ENGI_ADD, "VOWEL AH", 0, 0, 55, 300, 10); break;
     case S_V6_ADD_FULL: v6_scene(ENGI_ADD, "GLASS", "EDIT 1", 0, 60, 200, 10); ui_scope = 0; break;
-    case S_V6_VOICE_FULL: vx_phon(PH_E, 6000); ui_scope = 0; break;            /* (0.9.7) SCOPE OFF: VOICE's head, ANIMAL's */
     case S_V6_ANIMAL_FULL: vx_animal_scene("CANARY", -1); ui_scope = 0; break;
-    case S_VX_TRACT_A_FULL: vx_sing(PH_M, 6, PH_A, 4, 7000, 1, 0); break;   /* (main 0.9.9) an open vowel, a nasal */
-    case S_VX_TRACT_M_FULL: vx_sing(PH_A, 8, PH_M, 7, 5000, 1, 0); break;
-    case S_VX_TRACT_A_EDIT: vx_sing(PH_M, 6, PH_A, 4, 7000, 0, 0); break;
-    case S_VX_TRACT_M_EDIT: vx_sing(PH_A, 8, PH_M, 7, 5000, 0, 0); break;
-    case S_VX_TRACT_A_HOME: vx_sing(PH_M, 6, PH_A, 4, 7000, 0, 1); break;
-    case S_VX_TRACT_M_HOME: vx_sing(PH_A, 8, PH_M, 7, 5000, 0, 1); break;
     case S_VX_KIT_MUTED: dx_mute_set(DXG_HAT | DXM_LANE(7)); vx_kit_scene(0x01u, 0); dx_ui_lane = 7; dx_ui_seen = last_note; go_title("SOUND 4"); break;
-    case S_WORDS_OFF: eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = 0; go_page(GR_LYRIC); break;
-    case S_NAME_LYRIC:
-        eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = LG_ES; lyr_set(song.sel, "LA NOCHE");
-        go_page(GR_LYRIC); name_open(NK_LYRIC, song.sel);
-        break;
-    case S_NAME_LYRIC_LONG:
-        eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = LG_JA; song.playing = 1;
-        lyr_set(song.sel, "SAKURA SAKURA YAYOI NO SORA WA MI WATASU KAGIRI KASUMI KA KUMO");
-        go_page(GR_LYRIC); name_open(NK_LYRIC, song.sel); nm.cur = 40; nm.key = 3; nm.tap = 1; nm.t = fm1_ms;
-        break;
     /* (0.8.5) DRUM-X octaves: the grid's HIT as its modes (the hat on step 3 x4; the snare on step 5 GHOST, the hat
      * beside it FLAM); OCT on a DRUM track names the octave (+3 RATCHET x2 since p1, -3 FLAM); COMP's TOUCH and ECHO EVEN */
     case S_DRUM_X4: case S_DRUM_GHOST:
@@ -2191,7 +2053,7 @@ static void align_sweeps(void)
         for (k = 0; k < NTRK; k++)
             for (i = 0; i < 3u; i++) {
                 cv_begin(40, 40, T_SURF);
-                cv_icon_on(4, 4, i == 0u ? 12u : i == 1u ? 16u : 24u, trk_icon(k, 1), T_ACCENT, T_SURF);
+                cv_trk(4, 4, i == 0u ? 12u : i == 1u ? 16u : 24u, k, T_ACCENT, T_SURF);   /* (icons.c's cushion) */
             }
         cur_name = st ? "sweep LINE: card icons" : "sweep FLAT: card icons";
         for (i = 0; i < ICON_COUNT; i++) {
@@ -2312,7 +2174,7 @@ static void align_sweeps(void)
 
 /* the keycaps' labels in their pills (tools/gen_aa_keycaps.py), from the data: the label's ink (nibbles 6..15) in the
  * pill (KC_H rows, its width) */
-static void al_keycaps(void)
+static void ual_keycaps(void)
 {
     uint32_t id;
     cur_name = "keycap data";
@@ -2328,26 +2190,26 @@ static void al_keycaps(void)
                     if (x + 1 > x1) x1 = x + 1;
                     if (y + 1 > y1) y1 = y + 1;
                 }
-        al_record("keycap label in its pill", (x0 + x1) - w, (y0 + y1) - KC_H, k->label, 0, 0, w, KC_H, x0, y0, x1, y1);
-        if (al_rep) fprintf(al_rep, "keycap %-8s w %2d  ink x %2d..%2d y %d..%d  across %+.1f up/down %+.1f\n", k->label, w, x0, x1, y0, y1,
+        ual_record("keycap label in its pill", (x0 + x1) - w, (y0 + y1) - KC_H, k->label, 0, 0, w, KC_H, x0, y0, x1, y1);
+        if (ual_rep) fprintf(ual_rep, "keycap %-8s w %2d  ink x %2d..%2d y %d..%d  across %+.1f up/down %+.1f\n", k->label, w, x0, x1, y0, y1,
                             ((x0 + x1) - w) / 2.0, ((y0 + y1) - KC_H) / 2.0);
     }
 }
-static void al_table(void)
+static void ual_table(void)
 {
     uint32_t i;
-    if (!al_rep) return;
-    fprintf(al_rep, "\n%-30s %8s %5s %5s %5s %6s %6s\n", "place", "measured", "1px+", "-0.5", "+0.5", "across", "up/dn");
-    for (i = 0; i < al_nst; i++) {
-        const alstat_t *a = &al_st[i];
+    if (!ual_rep) return;
+    fprintf(ual_rep, "\n%-30s %8s %5s %5s %5s %6s %6s\n", "place", "measured", "1px+", "-0.5", "+0.5", "across", "up/dn");
+    for (i = 0; i < ual_nst; i++) {
+        const alstat_t *a = &ual_st[i];
         if (!strcmp(a->tag, "self-test")) continue;
-        fprintf(al_rep, "%-30s %8u %5u %5u %5u %6.1f %6.1f\n", a->tag, a->n, a->nfail, a->half_lo, a->half_hi, a->wh2 / 2.0,
+        fprintf(ual_rep, "%-30s %8u %5u %5u %5u %6.1f %6.1f\n", a->tag, a->n, a->nfail, a->half_lo, a->half_hi, a->wh2 / 2.0,
                 a->wv2 / 2.0);
-        if (a->ex_h[0]) fprintf(al_rep, "    across  worst %s\n", a->ex_h);
-        if (a->ex_v[0]) fprintf(al_rep, "    up/down worst %s\n", a->ex_v);
+        if (a->ex_h[0]) fprintf(ual_rep, "    across  worst %s\n", a->ex_h);
+        if (a->ex_v[0]) fprintf(ual_rep, "    up/down worst %s\n", a->ex_v);
     }
-    fprintf(al_rep, "\n%u measurements, %u places, %u off by 1 px or more; %u declared places drawn without their items\n",
-            al_count, al_nst, al_fail, al_lost);
+    fprintf(ual_rep, "\n%u measurements, %u places, %u off by 1 px or more; %u declared places drawn without their items\n",
+            ual_count, ual_nst, ual_fail, ual_lost);
 }
 
 #ifndef UI_RENDER_NO_MAIN                          /* (codex/anim: tests/anim_test.c has its own) */
@@ -2364,8 +2226,8 @@ int main(int argc, char **argv)
     {
         char ap[600];
         snprintf(ap, sizeof ap, "%s/align.txt", out);
-        al_rep = fopen(ap, "w");
-        if (al_rep) fprintf(al_rep, "alignment: the ink of each centred text / icon / keycap against its box (gfx.c GFX_HOOK_ALIGN);"
+        ual_rep = fopen(ap, "w");
+        if (ual_rep) fprintf(ual_rep, "alignment: the ink of each centred text / icon / keycap against its box (gfx.c GFX_HOOK_ALIGN);"
                             " offsets in px, + right / down\n\n");
     }
     {
@@ -2394,15 +2256,15 @@ int main(int argc, char **argv)
         lint();
         nrules = 0;
         {   /* the alignment check: a word 2 px right of its box's centre, one centred */
-            uint32_t f0 = al_fail;
+            uint32_t f0 = ual_fail;
             cv_begin(60, 20, T_BG);
             GFX_HOOK_ALIGN(0, 0, 60, 20, AL_HV, "self-test");
             cv_text_in(4, 0 + CAP_IN(S, 20), 60, &AF_S, "OFF", T_TEXT, T_BG);
             GFX_HOOK_ALIGN(0, 0, 60, 20, AL_HV, "self-test");
             cv_text_in(0, 0 + CAP_IN(S, 20), 60, &AF_S, "MID", T_TEXT, T_BG);
-            if (al_fail - f0 != 1u) { fprintf(stderr, "ui_render: the alignment check missed its self-test (%u)\n", al_fail - f0); return 1; }
-            al_fail = f0;
-            al_count -= 2u;
+            if (ual_fail - f0 != 1u) { fprintf(stderr, "ui_render: the alignment check missed its self-test (%u)\n", ual_fail - f0); return 1; }
+            ual_fail = f0;
+            ual_count -= 2u;
             npend = 0;
         }
         if (nfind < 5u || !nspill) { fprintf(stderr, "ui_render: the lint missed its self-test (%u)\n", nfind); return 1; }
@@ -2413,7 +2275,7 @@ int main(int argc, char **argv)
         for (s = 0; s < S_COUNT; s++) {
             char name[64];
             uint32_t k;
-            if (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
+            if (s_retired(s) || (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL))))
                 continue;                           /* (DIGITAL's own screens: FELUCCA_FM4=1 only) */
             snprintf(name, sizeof name, "%s/%s", UI_PALETTES[p].name, S_NAME[s]);
             cur_name = name;
@@ -2436,7 +2298,7 @@ int main(int argc, char **argv)
             for (p = 0; p < NPALETTES; p++)
                 for (s = 0; s < S_COUNT; s++) {
                     char name[64], tag[24];
-                    if (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL)))
+                    if (s_retired(s) || (!FELUCCA_FM4 && (s == S_OP_ENV || (s >= S_ALG1 && s <= S_OP_LEVEL))))
                         continue;
                     snprintf(tag, sizeof tag, "%s_%s", ST_N[st], UI_PALETTES[p].name);
                     snprintf(name, sizeof name, "%s/%s", tag, S_NAME[s]);
@@ -2477,41 +2339,18 @@ int main(int argc, char **argv)
         }
         if (fmp_charts - c0 != 32u) { fprintf(stderr, "ui_render: %u FM6 colonies drawn of 32\n", fmp_charts - c0); return 1; }
     }
-    if (eng_idx(ENGI_FM6) == ENGI_FM6) {   /* (0.9.6) FM6's operator pages with their colony keep every number they showed: ALG, the operator and its frequency
-         * (OPERATOR, OPERATOR 2), OP ENV's stage with its R and L, the four cards */
-        static const struct { int s; const char *w[6]; } FT[] = {
-            {S_V6_FM6_OP, {"ALG 05 PAT", "OP3 x1.00", "COARSE", "FINE", "OUTPUT", "/6"}},   /* (codex/coherence: COARSE OUTPUT,
-                                                         * were RATIO LEVEL; KEY VEL, was VEL) */
-            {S_V6_FM6_OP2, {"ALG ", "OP2 x", "MODE", "DETUNE", "KEY VEL", "+6"}},
-            {S_V6_FM6_ENV, {"OP1", "DEC  R ", "STAGE", "RATE", "LEVEL", "DEC"}}};
-        uint32_t f, w, i, n0 = nfind;
-        for (f = 0; f < NELEM(FT); f++) {
-            cur_name = S_NAME[FT[f].s];
-            setup(FT[f].s); pal(UI_JIANT_INDEX);
-            draw(FT[f].s);
-            for (w = 0; w < 6u; w++) {
-                for (i = 0; i < nscr && !strstr(scr[i].s, FT[f].w[w]); i++)
-                    ;
-                if (i == nscr) {
-                    fprintf(rep, "FIND %-26s FM6's page lost '%s'\n", cur_name, FT[f].w[w]);
-                    nfind++;
-                }
-            }
-        }
-        if (nfind != n0) { fprintf(stderr, "ui_render: FM6's operator pages lost numbers (report.txt)\n"); return 1; }
-    }
     sweep_columns();
     roll_frames(argc > 2 ? argv[2] : 0);
-    al_off = 1;                                     /* (the alignment check is not timed) */
+    ual_off = 1;                                     /* (the alignment check is not timed) */
     /* draw cost: a full redraw of a screen (all strips), and HOME frame by frame (the scope, every other frame) */
     {
         static const int COST[] = {S_HOME, S_PRESETS, S_STEP, S_ROLL_CHORDS, S_DRUM, S_MIXER, S_MENU, S_ABOUT_CREDITS, S_CONFIRM_PROJ,
                                    S_PATTERN, S_COMP, S_LENTE_PAT, S_LENTE_BAR, S_LENTE_STEP, S_LENTE_STEP_DRUM,
                                    S_SAVE_LIB, S_SAVE_PROJ, S_SAVE_SOUND, S_FXL_SENDS, S_FXL_BUSES, S_FXL_REVERB,
                                    S_HOME_SCOPE, S_HOME_TRK6, S_EDIT_ANALOG, S_ED_FILTER, S_ED_FOCUS, S_ENV_TRACKS, S_MOD, S_KEY_CHORD,
-                                   S_SYSTEM, S_MENU_ROW, S_LY_FX_KNOBS, S_DLG_DICE_SOUND, S_EDIT_SAMPLE, S_VX_HEAD_S, S_VX_BIRD,
-                                   S_VX_MAMMAL, S_VX_KIT_HITS, S_VX_HEAD_HOME, S_VX_KIT_HOME, S_VX_BUG_SD,
-                                   S_V6_ANALOG, S_V6_FM6, S_V6_FM6_OP, S_V6_FM6_OP2, S_V6_FM6_ENV, S_V6_WHEEL, S_V6_WEST, S_V6_PHASE,
+                                   S_SYSTEM, S_MENU_ROW, S_LY_FX_KNOBS, S_DLG_DICE_SOUND, S_EDIT_SAMPLE, S_VX_BIRD,
+                                   S_VX_MAMMAL, S_VX_KIT_HOME, S_VX_BUG_SD,
+                                   S_V6_ANALOG, S_V6_FM6, S_V6_WHEEL, S_V6_WEST, S_V6_PHASE,
                                    S_V6_LOFI, S_V6_LOFI_FLOAT, S_V6_ANALOG_HOME, S_V6_FM6_HOME, S_V6_WHEEL_HOME, S_V6_WEST_HOME,
                                    S_V6_PHASE_HOME, S_V6_LOFI_HOME, S_V6_ANALOG_FULL, S_V6_FM6_FULL, S_V6_WHEEL_FULL,
                                    S_V6_WEST_FULL, S_V6_PHASE_FULL, S_V6_LOFI_FULL};   /* (0.9.6: the six, EDIT, HOME, the whole panel) */   /* (0.9.4: the creatures against a being) */   /* (0.8.5: the lenses everywhere) */   /* (0.8.3:
@@ -2544,7 +2383,7 @@ int main(int argc, char **argv)
         {   /* the STEP page's piano roll: its panel alone redrawn, and a frame that changes nothing (the signature only) */
             static const int G[] = {S_ROLL_CHORDS, S_ROLL_PLAYING, S_DRUM, S_PATTERN, S_COMP, S_LENTE_PAT, S_LENTE_STEP,
                                     S_SAVE_LIB, S_SAVE_SOUND, S_FXL_BUSES, S_FXL_REVERB, S_FXL_DELAY, S_EDIT_ANALOG,
-                                    S_ENV_TRACKS, S_MOD, S_SYSTEM, S_VX_HEAD_S, S_VX_INSECT, S_VX_KIT_HITS, S_DX_SOUND,
+                                    S_ENV_TRACKS, S_MOD, S_SYSTEM, S_VX_INSECT,
                                     S_HOME_TRK6, S_HOME_MACROS};   /* (V10.7.34: HOME > TRACKS, MACROS beside it) */
             for (k = 0; k < sizeof G / sizeof G[0]; k++) {
                 clock_t c0;
@@ -2564,7 +2403,7 @@ int main(int argc, char **argv)
         roll_cost();
         {   /* (0.8.9) HOME, EDIT, SEQ's BAR, FX's BUSES redrawn whole (us, texts, LCD px sent), and HOME frame by frame
              * (V10.7.23: COLORS, the one skin) */
-            static const int SC[] = {S_HOME, S_EDIT_ANALOG, S_LENTE_BAR, S_FXL_BUSES, S_VX_HEAD_S, S_VX_WING, S_VX_KIT_HOME};
+            static const int SC[] = {S_HOME, S_EDIT_ANALOG, S_LENTE_BAR, S_FXL_BUSES, S_VX_WING, S_VX_KIT_HOME};
             uint32_t sk;
             fprintf(rep, "  COLORS (full redraw us / texts / LCD px; HOME a frame without force):\n");
             for (sk = 0; sk < 1u; sk++) {
@@ -2624,12 +2463,12 @@ int main(int argc, char **argv)
             large_on = 0;
         }
     }
-    al_off = 0;
-    al_keycaps();
+    ual_off = 0;
+    ual_keycaps();
     align_sweeps();
-    al_table();
-    if (al_rep) fclose(al_rep);
-    fprintf(rep, "\nalignment: %u measurements of %u places, %u off by 1 px or more (OUTDIR/align.txt)\n", al_count, al_nst - 1u, al_fail);
+    ual_table();
+    if (ual_rep) fclose(ual_rep);
+    fprintf(rep, "\nalignment: %u measurements of %u places, %u off by 1 px or more (OUTDIR/align.txt)\n", ual_count, ual_nst - 1u, ual_fail);
     if (audf) fclose(audf);
     fprintf(rep, "\n%u lint findings, %u inks on their own colour, %u ellipsised free texts, %u inks under contrast %.1f; "
             "%u column values swept; %u FM6 charts linted; %u cards linted with MOTION's icon\n", nfind, nink, nfree, ink_bad, INK_MIN,
@@ -2643,8 +2482,8 @@ int main(int argc, char **argv)
            "%u inks on their own colour, %u under contrast %.1f; report %s\n",
            (unsigned)(S_COUNT - (FELUCCA_FM4 ? 0 : 1 + S_OP_LEVEL - S_ALG1 + 1)), (unsigned)NPALETTES, nfind, nfree, nfree_seen, nink,
            ink_bad, INK_MIN, path);
-    printf("ui_render: alignment: %u measurements of %u places, %u off by 1 px or more%s\n", al_count, al_nst - 1u, al_fail,
-           al_fail ? " (see align.txt)" : "");
-    return nfind || nink || ink_bad || al_fail ? 1 : 0;
+    printf("ui_render: alignment: %u measurements of %u places, %u off by 1 px or more%s\n", ual_count, ual_nst - 1u, ual_fail,
+           ual_fail ? " (see align.txt)" : "");
+    return nfind || nink || ink_bad || ual_fail ? 1 : 0;
 }
 #endif

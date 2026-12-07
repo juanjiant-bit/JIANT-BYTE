@@ -6,8 +6,7 @@
 
 /* ---------------------------------------------------- build options --- */
 /* build.py: FELUCCA_<NAME>=0 / 1 in the environment overrides these. Elsewhere: FELUCCA_FM4
- * (core.h: the DIGITAL engine), FELUCCA_ICONS (icons.c, the parameter icons; on by default),
- * FELUCCA_OTA_RAMONLY (ota.c). */
+ * (core.h: the DIGITAL engine), FELUCCA_OTA_RAMONLY (ota.c). */
 #ifndef FELUCCA_FLASH
 #define FELUCCA_FLASH 1          /* flash driver + storage.c: settings, projects, user presets */
 #endif
@@ -119,7 +118,7 @@ static void vel_tick(void);              /* (V10.7.10) a press's wait bounded in
 #include "panel.c"
 #include "ui.c"
 #include "menu_items.c"          /* MENU's rows and settings (ui_menu.c, editor_menu.c) */
-#include "icons.c"               /* parameter icons (FELUCCA_ICONS), used by ui_draw.c */
+#include "icons.c"               /* the parameter icons' names, the track cushions, used by ui_draw.c */
 #include "ui_graph.c"
 #include "ui_draw.c"
 #include "ui_menu.c"

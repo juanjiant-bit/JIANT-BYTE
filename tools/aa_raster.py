@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 # Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-"""Shared rasteriser of the UI fonts and icons (gen_aa_font.py, gen_aa_icons.py).
+"""Shared rasteriser of the UI fonts (gen_aa_font.py; gen_aa_icons.py, the icons', retired in UI phase 1).
 
 TTF -> trimmed 4-bit alpha bitmaps. Pillow + FreeType (+ Raqm for kerning and OpenType features);
 fontTools is not needed here. Nothing is downloaded, nothing is installed.

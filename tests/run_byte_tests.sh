@@ -22,6 +22,26 @@ for test in fvm fvm_bank genv eyes mathtime math_morph harmony func_music alien 
         cat "$OUT/form-checks.log"; exit 1
     fi
 done
+# (UI guard rails) the eight palettes; tests/ui_test.c built alone (JIANT FM's suite: compiled, not run: many of its
+# tests are of retired engines); tests/ui_render.c's lint, contrast and alignment against their baseline; the golden
+# screens, pixel for pixel (tests/ui_golden.py: --update records a change meant, --png DIR draws them)
+"${CC:-cc}" -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/theme_test" tests/theme_test.c -lm
+"$OUT/theme_test" > "$OUT/theme_test.log" 2>&1 || { cat "$OUT/theme_test.log"; exit 1; }
+tail -n 1 "$OUT/theme_test.log"
+FV=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)
+"${CC:-cc}" -std=gnu99 -O1 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_test_alone" \
+    tests/ui_test.c -lm
+rm -f "$OUT/ui_test_alone"
+echo "BYTE: ui_test.c builds alone"
+"${CC:-cc}" -std=gnu99 -O1 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" \
+    tests/ui_render.c -lm
+mkdir -p "$OUT/ui_render_out/ppm"
+rc=0
+UI_RENDER_NO_PPM=1 "$OUT/ui_render" "$OUT/ui_render_out" > "$OUT/ui_render.log" 2>&1 || rc=$?
+[ "$rc" -le 1 ] || { cat "$OUT/ui_render.log"; echo "BYTE: ui_render crashed ($rc)"; exit 1; }   # (1: its findings, the
+                                                                                                 # baseline judges them)
+python3 tests/ui_render_check.py "$OUT/ui_render_out/report.txt"
+python3 tests/ui_golden.py --out "$OUT/ui-golden"
 mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM and CLOUD at half the rate, as their reference
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }

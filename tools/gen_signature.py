@@ -8,8 +8,8 @@
 The ink is thresholded at the drawing's scale (W x H px, the splash's canvas), thinned to one pixel (Zhang-Suen),
 traced into polylines (from the ends first, then the loops), simplified (Ramer-Douglas-Peucker, 0.6 px) and ordered as
 the hand wrote them: the top line (JIANT) then the bottom one (FM1), each by its strokes' leftmost points. Out: SIG_PTS, x y bytes
-per point, a stroke starting where y has bit 7 set; SIG_N points, SIG_W x SIG_H. ui_draw.c draw_splash writes it.
-Needs numpy and PIL (run by hand: the header is committed, firmware/src/ui_signature.h).
+per point, a stroke starting where y has bit 7 set; SIG_N points, SIG_W x SIG_H (the FM tools draw it; the firmware no more).
+Needs numpy and PIL (run by hand: the header is committed, assets/ui-art/signature/ui_signature.h).
 """
 import sys
 import numpy as np
