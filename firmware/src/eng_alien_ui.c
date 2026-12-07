@@ -141,7 +141,8 @@ C2_FN static void al_draw(const track_t *t, const int32_t *A)
         uint32_t on = r->hold == k + 1u || (r->sel == k && r->cap), v = (uint32_t)al_valid(c);
         uint16_t col = v ? AL_KIND_C[c->kind % AK_N] : T_LINE;
         if (on) cv_rect(bx, by, bw, 12, r->hold == k + 1u ? 0xF800u : col);
-        else cv_frame(bx, by, bw, 12, v ? ux_mix(T_BG, AL_VIO, 80) : T_LINE);
+        else if (v) cv_frame(bx, by, bw, 12, ux_mix(T_BG, AL_VIO, 80));
+        else cv_rect(bx, by + 10, bw, 1, T_LINE);      /* (v1.4.3, synthesis: an empty capture a hairline) */
         if (v) al_sig((bx << 4) + bw * 8, (by << 4) + 96, 4, c->seed, on ? 0u : col, 256);
     }
     if (!r->init) return;
