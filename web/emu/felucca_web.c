@@ -847,7 +847,7 @@ EXPORT uint32_t web_func_apply(uint32_t track){       /* (v1.4a1) FUNC retired: 
 
 /* RUN: mode 0 NOTE, 1 PLAY (the transport's), (func panel) 2 FREE (its own clock, a voice always: the panel's preview);
  * -1 only asks. The answer: 0 NOTE, 1 PLAY (or not a FUNC part), 2 FREE */
-EXPORT uint32_t web_func_mode(uint32_t track,int32_t mode){track%=NTRK;track_t*t=&trk[track];if(mode>=0){t->p[P_E0]=mode==2?6:mode?5:4;if(mode)t->p[P_SUS]=127;ui.force=1;}return func_free(t)?2u:!func_on(t)||func_song(t);}
+EXPORT uint32_t web_func_mode(uint32_t track,int32_t mode){track%=NTRK;track_t*t=&trk[track];if(mode>=0){t->p[P_E0]=mode==2?6:mode?5:4;if(mode)t->p[P_SUS]=127;ui.force=1;}return 1u;}   /* (v1.4a1: no FUNC part: 1, as PLAY's) */
 #if FELUCCA_WEB_EDITOR                                   /* (studio) the whole web editor into this emulator: web/emu/build.sh's
                                                           * felucca.wasm only */
 #include "editor-api.h"

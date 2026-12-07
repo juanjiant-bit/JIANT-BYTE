@@ -529,7 +529,6 @@ static void up_ui_named(uint32_t op, uint32_t k, const char *name)   /* 0 load, 
 {
     char l[4];
     int rc;
-    if(op==2u && func_on(TSEL)){ui_message("FUNC: SAVE THE PROJECT");return;}
     up_slot_label(l, k);
     if ((op < 2u || op == 3u) && !up_used(k)) {
         ui_message("EMPTY SLOT");

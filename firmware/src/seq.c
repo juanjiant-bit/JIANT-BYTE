@@ -1979,9 +1979,6 @@ static void seq_release(track_t*);
 static uint32_t seq_org[NTRK], seq_rs;              /* (FM V10.8.40: seq_anchor's, below) */
 static void seq_start(void)
 {
-    for(uint32_t k=0;k<NTRK;k++){if((func_song_mask&(1u<<k))&&!func_free(&trk[k])){seq_release(&trk[k]);func_song_mask&=(uint8_t)~(1u<<k);}   /* (FREE runs on) */
-        if(func_song(&trk[k])){trk_all_off(&trk[k]);func_pitch[k]=0;}}   /* PLAY: the keys played stopped let go, the formula at its root */
-    func_clock_begin=func_clock_end=0;
     memset(shift_valid, 0, sizeof shift_valid);
     uint32_t i;
     ms_clock = 0;                                  /* (JIANT) the modulation sequences from their step 0 */
@@ -2669,7 +2666,7 @@ static void seq_stop(void)
     uint32_t i;
     if (song.playing && mo_clock_on())             /* (0.6.72) MIDI OUT CLOCK / ALL: STOP */
         mo_send(0xFCu, 0, 0);
-    song.playing = 0;func_song_mask=0;
+    song.playing = 0;
     cin_left = 0;                                  /* (a count-in: cancelled, nothing recorded) */
     cin_flush = 0;
     memset(cin_n, 0, sizeof cin_n);
@@ -2895,8 +2892,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             t->arp_k = 0;
         }
     }
-    if (s->time == ST_REST || (!s->n && (!s->hit || (func_on(t) && !kit)))) {   /* (funcui: a FUNC part's hits its own,
-                                                     * funcplay.c; v1.3b1: DRUM-F's its sounds') */
+    if (s->time == ST_REST || (!s->n && !s->hit)) {
         seq_release(t);
         return;
     }
@@ -2953,7 +2949,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         uint32_t m2 = hm_ext(t, nn, m);
         for (; m < m2; m++) vv[m] = vv[0];
     }
-    for (i = 0; i < NLANE && !arp && (!func_on(t) || kit); i++)
+    for (i = 0; i < NLANE && !arp; i++)
         if ((s->hit >> i) & 1u) {
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = (uint8_t)((s->acc >> i) & 1u ? 127u : vel);
@@ -3633,7 +3629,6 @@ static void events_block(uint32_t n)
         ev_midi_in(clock_mode);
     if (clock_mode)
         seq_n = ev_ext_clock();
-    func_clock_begin=lofi_sync(&i)*8u;
     chain_tick(seq_n);
     live_q(seq_n);                                  /* (p2) LIVE: what goes in now (seq_live.c; idle: a test) */
     for (i = 0; i < NTRK; i++)
@@ -3646,7 +3641,7 @@ static void events_block(uint32_t n)
     if (song.playing)
         click_tick(seq_n);
     for (i = 0; i < NPART; i++)
-        if(!func_song(&trk[i]))arp_step(&trk[i], clock_mode || song.playing ? seq_n : n, clock_mode && song.playing ? seq_n : n);   /* (V10.8.45: playing, the sequencer's time) */
+        arp_step(&trk[i], clock_mode || song.playing ? seq_n : n, clock_mode && song.playing ? seq_n : n);   /* (V10.8.45: playing, the sequencer's time) */
     beat_pos += clock_mode ? seq_n : n;               /* the beat the ARP LED flashes on (ui_leds) */
     if (beat_pos >= beat_samples()) {
         beat_pos -= beat_samples();
@@ -3655,7 +3650,6 @@ static void events_block(uint32_t n)
         if (!beat_n && song.playing)
             bar_n++;
     }
-    func_clock_end=song.playing?lofi_sync(&i)*8u:func_clock_begin;
     if (song.playing)
         song.tick++;
     ev_off = 0;

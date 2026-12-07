@@ -836,19 +836,10 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
 
 /* (v1.4a1) FUNC (BYTE 0.17 .. v1.3) and DRUM-F (v1.2b2 .. v1.3) retired: their recipes, renderer (lofi_func_render),
  * live play (funcplay.c), knobs, pages and presets gone; a part of theirs, or a MATH WAVE FUNC, plays as ALIEN
- * (eng_alien.c al_from_func). What stays here is what MATH and the sequencer still read: FUNC's predicates (always 0,
- * core.h ENG_FN: the audio paths that test them fold away), MATH's SPEED (fp_kp's FK_SPEED, the project's 'F' 'S'), the
+ * (eng_alien.c al_from_func). What stays here is what MATH and the sequencer still read (v1.4.8: FUNC's predicates,
+ * always 0, and its FN sources' state gone): MATH's SPEED (fp_kp's FK_SPEED, the project's 'F' 'S'), the
  * matrix's FN sources (0 now), the parts' COMB lines and program texts */
-static uint32_t func_clock_begin,func_clock_end;
-static uint8_t func_song_mask;
-static inline __attribute__((always_inline)) int func_on(const track_t*t){return ENG_FN(t->eng_req);}
-static inline int func_song(const track_t*t){return func_on(t)&&t->p[P_E0]==5;}
-static inline int func_free(const track_t*t){return func_on(t)&&t->p[P_E0]==6;}
 static int math_is_func(const char*s){while(*s&&(uint8_t)*s<=32u)s++;return s[0]=='f'&&s[1]=='u'&&s[2]=='n'&&s[3]=='c';}
-/* the matrix's FN HIT FN NOTE FN BAR (mod.c MS_FNHIT ..): FUNC's formula as sources, 0 since FUNC's retirement */
-typedef struct { int16_t v[3], slow, line; uint8_t side, rsv; } fn_sg_t;
-#define FN_SRC0 29u                                     /* (mod.c MS_FNHIT: checked there) */
-static fn_sg_t fn_sg[NTRK] __attribute__((section(".pool"), aligned(4)));
 /* (v1.1b12 speed) SPEED: MATH's time factor (spd_q16), fp_kp[FK_SPEED], the project's 'F' 'S' (v1.4.4 cleanup: FUNC's
  * other knobs of these rows, MOTION RATE LAYER B, gone from them: a part's SPEED alone) */
 enum { FK_SPEED, FK_N };

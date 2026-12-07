@@ -82,7 +82,7 @@ EXPORT uint32_t web_math_apply(uint32_t track)
     if (rc) return rc;
     t = &trk[track];
     song.sel = (uint8_t)track;
-    if (!ENG_IS_MATH(trk_engp(t)) || func_on(t)) set_engine_of(t, ENGI_LOFI);
+    if (!ENG_IS_MATH(trk_engp(t))) set_engine_of(t, ENGI_LOFI);
     t->p[P_E1] = RW_USER; t->p[P_E3] = 0;              /* (its own text, no VAR moving it) */
     lyr_set(track, web_func_text); math_hash[track] = 0; math_poll(); ui.force = 1;
     return 0;
@@ -95,7 +95,7 @@ EXPORT uint32_t web_math_bank(uint32_t track, uint32_t flt, uint32_t i)
     if (track >= NTRK || i >= FVM_NBYTE) return FE_ARGS;
     t = &trk[track];
     song.sel = (uint8_t)track;
-    if (!ENG_IS_MATH(trk_engp(t)) || func_on(t) || t->p[P_E1] == RW_FUNC) set_engine_of(t, ENGI_LOFI);
+    if (!ENG_IS_MATH(trk_engp(t)) || t->p[P_E1] == RW_FUNC) set_engine_of(t, ENGI_LOFI);
     t->p[P_E1] = flt ? RW_FLOAT : RW_BYTE; t->p[P_E2] = (int16_t)(4u * i); t->p[P_E3] = 0;
     math_hash[track] = 0; math_poll(); ui.force = 1;
     return 0;

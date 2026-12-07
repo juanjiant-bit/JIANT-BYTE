@@ -240,7 +240,7 @@ static __attribute__((noinline)) void life_mod(track_t *t, int32_t *off)
                                                          * middle moved down, under it up: an open CUTOFF (most BYTE
                                                          * sounds') closed by the others' notes, opened by a kit's hits */
             x = -x;
-        if (!q && (e == ENGI_LOFI || ENG_FN(e) || e == ENGI_HIVE)) {   /* FILTER: the voices' cut where they have one */
+        if (!q && (e == ENGI_LOFI || e == ENGI_HIVE)) {   /* FILTER: the voices' cut where they have one */
             mp->cut += (x * a) >> 7;
             continue;
         }

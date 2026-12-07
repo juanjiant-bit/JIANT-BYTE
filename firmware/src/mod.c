@@ -173,7 +173,6 @@ _Static_assert(N_MSRC_N == MS_N && N_MDST_N == MD_N, "N_MSRC / N_MDST == MS_* / 
 _Static_assert(PS_LFO == MS_LFO && PS_ENV2 == MS_ENV2 && PS_NOISE == MS_NOISE && PS_MODW == MS_MODW && PS_RAND == MS_RAND &&
                PD_VIB == MD_VIB && PD_E1 == MD_E1 && PD_FCUT == MD_FCUT && PD_LEVEL == MD_LEVEL && PD_REV == MD_REV,
                "core.h PS_* / PD_* (a preset's MOD slots) == MS_* / MD_*");
-_Static_assert(MS_FNHIT == FN_SRC0 && MS_FNBAR == FN_SRC0 + 2u, "eng_lofi.c fn_read: the FN sources");
 _Static_assert(LW_DRIFT == 5, "core.h LW_*: params.c N_LWAVE6");
 _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
 #define NMSLOT 4u
@@ -322,7 +321,7 @@ static int32_t ramp_src(const track_t *t);              /* (seq.c: RAMP) */
 /* source s of the track: the per-track ones, the per-voice ones of the latest note-on */
 static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
-    if (s >= MS_T1) return s == MS_RAMP ? ramp_src(t) : s < MS_OCTUP ? track_env[s - MS_T1] : s == MS_FNZ ? fn_src(t) : s >= MS_FNHIT ? fn_sg[(uint32_t)(t - trk) % NTRK].v[s - MS_FNHIT] : s >= MS_LIFE ? life_src(t, s) : kx_src(t, s);   /* (V10.7.22
+    if (s >= MS_T1) return s == MS_RAMP ? ramp_src(t) : s < MS_OCTUP ? track_env[s - MS_T1] : s == MS_FNZ ? fn_src(t) : s >= MS_FNHIT ? 0 : s >= MS_LIFE ? life_src(t, s) : kx_src(t, s);   /* (V10.7.22
                                                          * OCT+ OCT-: the keys; filter2-mod F.NOISE) */
     if ((s == MS_ENV || s == MS_ENV2) && (t->m_vi >= NVOICE || !t->v[t->m_vi].active)) return 0;
     switch (s) {
@@ -716,7 +715,7 @@ static int mod_dst_ok(const track_t *t, uint32_t d)     /* (v1.4a1: out of the B
     if (d == MD_CUT) {
     }
     if (d == MD_SHP && e == ENGI_DRUM) return 0;
-    if (d >= MD_FX1) return ENG_FN(e);                   /* (funcplay) FUNC's GROOVE; (v1.2b2) DRUM-F's */
+    if (d >= MD_FX1) return 0;                          /* (FUNC's GROOVE, DRUM-F's: retired; a stored route still drives them) */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */
     if (d == MD_PITCH && e == ENGI_DRUM) return 0;
@@ -739,7 +738,7 @@ BTAPP_FN static int mod_dst_offer_bt(const track_t *t, uint32_t d)
  * packages retain the generic selector; never call an unmatched segment. */
 static int mod_dst_offer(const track_t *t, uint32_t d)
 {
-    return bt_hw_seg() ? mod_dst_offer_bt(t, d) : d < MD_X1 || (d >= MD_FX1 && d < MD_N && ENG_FN(eng_idx(t->eng_req)));
+    return bt_hw_seg() ? mod_dst_offer_bt(t, d) : d < MD_X1;
 }
 
 /* Bounded, clamped navigation. An old unavailable route survives until edited. */
