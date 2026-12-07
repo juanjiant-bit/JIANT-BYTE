@@ -84,8 +84,19 @@ check("every event on its track's channel (1..6), inside the render, in time ord
   }
   const spread = [...swung.values()].map((w) => Math.max(...w) - Math.min(...w)), swingOk = spread.every((v) => v <= 2 * tol);
   const songBars = Math.round((n - out.rate) / (4 * beat)), bars = new Set(ons.map((e) => Math.floor((e.t - first + tol) / (4 * beat))));
+  { /* (v1.4.3) a bar some part sounds in: a note struck there or held into it (ALIEN's long pads: struck every two bars) */
+    const held = new Map();
+    for (const e of midi) {
+      const key = e.track * 128 + e.data[1];
+      if ((e.data[0] & 0xF0) === 0x90) held.set(key, e.t);
+      else if (held.has(key)) {
+        for (let b = Math.floor((held.get(key) - first + tol) / (4 * beat)); b * 4 * beat + first < e.t - tol; b++) bars.add(b);
+        held.delete(key);
+      }
+    }
+  }
   check(`the note-ons on the steps: ${ons.length - kind.off} of ${ons.length} (eighths ${kind.eighth}, odd steps ${kind.odd}, ` +
-        `ratchets ${kind.ratchet}) within ${tol} samples, one swing a track; some part plays in ${bars.size} of ${songBars} bars`,
+        `ratchets ${kind.ratchet}) within ${tol} samples, one swing a track; some part sounds in ${bars.size} of ${songBars} bars`,
         kind.off === 0 && swingOk && kind.eighth >= ons.length / 4 && bars.size === songBars);
   const mix = unzipStore(out.zip).find((f) => f.name === "MIX.wav").data, dv = new DataView(mix.buffer, mix.byteOffset);
   let audible = -1;

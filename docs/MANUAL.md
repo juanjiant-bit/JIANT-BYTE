@@ -2221,6 +2221,26 @@ radio had out in that section (the intro and the outro in two rows); a section t
 on the drums and the lead. The sounds are SOUND's (above), the mix and OTT GEN's for the style's nearest genre; the tempo, swing and key
 the station's (with a SCALE on the part, the part's). The ALIEN part's **RADIO** goes **OFF** after: the song's sampler.
 
+(v1.4.3) The stations are of **version 5**: their songs do more, the radio plays it and ALIEN WRITE writes it. A capture
+taken before (version 4 or older) plays exactly as it did, sample for sample.
+
+- **Key lift**: in pop, synth pop, disco, chip and folk songs (half of them) the last chorus goes up a whole step, and the
+  outro stays there. Written: the lifted chorus is a section of its own (its notes and its SCALE root two semitones up),
+  on the last chorus's row (only when the song has three kinds of section or fewer: there is a section free for it).
+  Not with a SCALE on the part (the part's key wins).
+- **Call and response**: in half the stations with a melody, the melody's answers (every second phrase) in the verses,
+  bridges and solos are played by the arp's voice. Written on the arp's track (or the lead's when there is none).
+- **CUT**: two stations in three with drums stop the whole mix dead for the last 2 or 3 steps of a build (or a
+  pre-chorus), into the drop. Written as empty steps on every track (what was held is let go there).
+- **Come again**: a chorus (or a drop) that comes back brings the arp in (DENSITY drops the percussion first), the lead
+  an octave up, a ghost note more. Written: the chorus's section is taken from its second time, and the first chorus's
+  row plays the lead an octave down (ARRANGE's OCT-) with the arp muted.
+- **Long pads**: in the ambient and choir sections (and a choral station's breaks) of a station whose chords are held
+  (not stabbed or skanked), the chords become a pad: the root, its fifth and ninth, struck every two bars and held.
+  Written on the chords' track.
+- **A build's filter**: ALIEN WRITE opens the filter of the chords, the lead and the arp over a build (CUT automation,
+  40 under to where it was), with the drums' DJ FILTER riser.
+
 ### Sound dice (EDIT + SELECT)
 
 (0.9.9-seq2f: **EDIT + SELECT** is the sound dice again; seq2e had given it to the presets, which stay on PRESETS.)

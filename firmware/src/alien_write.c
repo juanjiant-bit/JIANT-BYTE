@@ -97,9 +97,14 @@ BTAPP_FN static void aw_note(track_t *t, uint32_t p, const int32_t *n, uint32_t 
 BTAPP_FN static void aw_rec(const al_rx_t *x, const uint8_t *to, uint32_t p, uint32_t wl, uint32_t spb)
 {
     uint32_t i, k;
+    if (x->cut) {                                       /* (v1.4.3) a cut (5.5's, a glitch's): the radio silent, the steps
+                                                         * too (what holds into them let go) */
+        for (k = 0; k < RL_N; k++) if (to[k] < NTRK && trk[to[k]].step[p].time == ST_TIE) gclear(&trk[to[k]].step[p]);
+        return;
+    }
     for (i = 0; i < al_wn; i++) {
         const al_wev_t *e = &al_wev[i];
-        uint32_t r = e->k == 0u ? RL_DRUM : e->k == 1u ? RL_BASS : e->k == 2u ? RL_PAD : e->k == 4u ? RL_TEX : RL_LEAD,
+        uint32_t r = e->k == 0u ? RL_DRUM : e->k == 1u ? RL_BASS : e->k == 2u ? RL_PAD : e->k == 4u ? (to[RL_TEX] < NTRK ? RL_TEX : RL_LEAD) : RL_LEAD,
                  len = (e->g + spb / 2u) / spb;
         int32_t n[4];
         track_t *t;
@@ -135,11 +140,17 @@ BTAPP_FN static uint32_t aw_slots(const al_gen_t *g, uint8_t *so, uint8_t *first
         if (so[s] == 0xFFu)
             for (so[s] = 0, k = 0; k < n; k++) if (al_sec_prog(tk[k]) == al_sec_prog(t)) { so[s] = (uint8_t)k; break; }
     }
+    for (k = 0; k < n; k++)                             /* (v1.4.3, 5.6) a chorus (a drop) come again: its window the
+                                                         * second's (the arp in, the lead an octave up, a ghost more) */
+        for (s = first[k] + 1u; s < g->nsec && s < 12u; s++)
+            if (SE_T(g->form[s]) == tk[k] && al_again(g, s) && al_moment(g, s) == al_moment(g, first[k])) { first[k] = (uint8_t)s; break; }
+                                                        /* (its moment the first's: a choir's, an ambient one's, the same) */
     return n;
 }
 /* a row: section s's bars from b0 (nb of them), the tracks whose role the radio's arrangement had out muted, DRUM's
  * groups out with them; a slot come again: the drums' and the lead's ARRANGE VAR 1 / 2 */
-BTAPP_FN static uint32_t aw_row(uint32_t r, const al_gen_t *g, uint32_t s, uint32_t slot, uint32_t b0, uint32_t nb, const uint8_t *to, uint32_t seen)
+BTAPP_FN static uint32_t aw_row(uint32_t r, const al_gen_t *g, uint32_t s, uint32_t slot, uint32_t b0, uint32_t nb, const uint8_t *to, uint32_t seen,
+                                uint32_t ag)
 {
     scene_t *sc = &song_idx.scene[song_cur][r % CHAIN_ROWS];
     uint32_t lay = 0, b, k, m = 0, gm = 0, var = 0;
@@ -153,7 +164,9 @@ BTAPP_FN static uint32_t aw_row(uint32_t r, const al_gen_t *g, uint32_t s, uint3
         k = to[RL_DRUM];
         if (seen) var |= (RV_MUT1 + ((seen - 1u) & 1u)) << (4u * k);
     }
-    if (seen && to[RL_LEAD] < NTRK) var |= (RV_MUT1 + ((seen - 1u) & 1u)) << (4u * to[RL_LEAD]);
+    if (to[RL_LEAD] < NTRK && (ag ? !al_again(g, s) : seen))   /* (v1.4.3: the slot a chorus come again's: the first
+                                                         * one's lead an octave down, ARRANGE's OCT-; the rest as written) */
+        var |= (ag ? RV_OCTD : RV_MUT1 + ((seen - 1u) & 1u)) << (4u * to[RL_LEAD]);
     chain_config.row[r].slot = (uint8_t)slot;
     chain_config.row[r].bars = (uint8_t)(nb > CHAIN_BARS ? CHAIN_BARS : nb);
     sc->on = (uint8_t)(1u | ((m >> 3) & 6u));
@@ -248,6 +261,44 @@ BTAPP_FN static void aw_rise(const al_gen_t *g, uint32_t sec, const uint8_t *to)
     uint32_t t = SE_T(g->form[sec % 12u]);
     if (to[RL_DRUM] < NTRK && (t == SE_BUILD || t == SE_PRE)) gdjf(&trk[to[RL_DRUM]]);
 }
+/* (v1.4.3, design 5.2's macro ramp) a build's (a pre-chorus's) filter opening on the pitched tracks: their CUT from 40
+ * under where it is to where it is over the window (a ramp of automation; a row's scene holds one macro value) */
+BTAPP_FN static void aw_ramp(const al_gen_t *g, uint32_t sec, const uint8_t *to, uint32_t wl)
+{
+    uint32_t t = SE_T(g->form[sec % 12u]), k;
+    if (t != SE_BUILD && t != SE_PRE) return;
+    for (k = RL_PAD; k < RL_N; k++) {
+        track_t *x = &trk[to[k] % NTRK];
+        if (to[k] >= NTRK || seq_is_empty(x)) continue;
+        (void)motion_set_event(x, 0, P_FCUT, (int16_t)clamp(x->p[P_FCUT] - 40, 0, 127));
+        if (!motion_set_event(x, wl - 1u, P_FCUT, x->p[P_FCUT])) motion.event[motion.count - 1u].value ^= (int16_t)(1 << 13);
+    }
+}
+/* (v1.4.3, 5.3) the written tracks' key up (or down) sm semitones, their notes with it (nt) or not (the drums as they are) */
+BTAPP_FN static void aw_shift(const uint8_t *to, int32_t sm, uint32_t nt)
+{
+    uint32_t k, i, j;
+    for (k = RL_BASS; k < RL_N; k++) {
+        track_t *t = &trk[to[k] % NTRK];
+        if (to[k] >= NTRK || drum_track(t)) continue;
+        for (i = 0; i < NSTEP && nt; i++) for (j = 0; j < t->step[i].n && j < 4u; j++) t->step[i].note[j] = (uint8_t)clamp(t->step[i].note[j] + sm, 0, 127);
+        t->p[P_ROOT] = (int16_t)((t->p[P_ROOT] + 12 + sm) % 12);
+    }
+}
+/* a window over: its section stored (the counter-line, the riser, the ramp with it), the lifted chorus's too (ls: the
+ * slot whose last chorus is lifted, ns the slot it takes); the slots stored */
+BTAPP_FN static uint32_t aw_store(const al_gen_t *g, uint32_t cur, const uint8_t *first, const uint8_t *to, uint32_t ls, uint32_t ns, uint32_t wl)
+{
+    uint32_t up = al_lift(g, first[cur]);               /* (the window itself the lifted chorus: the others from it, down) */
+    aw_third(g, first[cur], to, 1);                     /* (v1.4.2, design 5.1) a chorus's counter-line */
+    aw_rise(g, first[cur], to);                         /* (5.2) a build's riser */
+    aw_ramp(g, first[cur], to, wl);                     /* (v1.4.3, 5.2) its filter ramp */
+    if (up && cur == ls) aw_shift(to, 2, 0);            /* (its notes the radio's lifted ones: the key with them) */
+    section_store(up && cur == ls ? ns : cur);
+    if (cur == ls) { aw_shift(to, up ? -2 : 2, 1); section_store(up ? cur : ns); }
+    aw_third(g, first[cur], to, 0);
+    return 1u << cur | (cur == ls ? 1u << ns : 0u);
+}
 /* the write: 0 done; else nothing written (said why) */
 BTAPP_FN static int aw_write(void)
 {
@@ -255,7 +306,7 @@ BTAPP_FN static int aw_write(void)
     al_rx_t x;
     al_wev_t ev[AL_WEVN];
     uint8_t to[RL_N], so[12], first[4], seen[4] = {0};
-    uint32_t tr = aw.tr % NTRK, L, wb, ns, k, cur = 0xFFu, w, cs, steps, spb, r = 0, s, nb, slots = 0, f;
+    uint32_t tr = aw.tr % NTRK, L, wb, wl = 16u, ns, k, cur = 0xFFu, w, cs, steps, spb, r = 0, s, nb, slots = 0, f, ls = 0xFFu;
     const al_gen_t *src = aw_src(tr);
     _Static_assert(sizeof x + sizeof ev + sizeof g < 4096u, "ALIEN WRITE's main-stack budget");
     if (!src) { ui_message(trk[tr].p[P_ARATE] ? "NO STATION TO WRITE" : "NO CAPTURE TO WRITE"); return 1; }
@@ -280,6 +331,9 @@ BTAPP_FN static int aw_write(void)
     if (al_prep_f) al_prep_f(&x, &g, 0xFFu);
     al_ladder(&x, &trk[tr], &g);
     x.dens = (uint8_t)clamp(trk[tr].p[P_E6], 0, 127); x.on = 1;
+    for (s = 0; s < g.nsec && s < 12u && ns < 4u && !x.follow && aw.scope == AW_SONG; s++)   /* (v1.4.3, 5.3) the last chorus
+                                                         * lifted: its slot's (the radio's key: the part's SCALE none) */
+        if (al_lift(&g, s) && SE_T(g.form[s]) == SE_CHORUS) ls = so[s];
     if (aw.scope == AW_SONG) dice_secs = 0;
     for (steps = 0; steps < 6000u && !x.ended; steps++) {
         uint32_t sec = x.sec % 12u, bars = SE_BARS(g.form[sec]);
@@ -288,14 +342,11 @@ BTAPP_FN static int aw_write(void)
         if (w != cur) {
             if (cur != 0xFFu && aw.scope == AW_LOOP) break;   /* (LOOP: its window written, the rest not needed) */
             if (cur != 0xFFu) {                         /* a window over: its section; the tracks clear for the next */
-                aw_third(&g, first[cur], to, 1);        /* (v1.4.2, design 5.1) a chorus's counter-line */
-                aw_rise(&g, first[cur], to);            /* (5.2) a build's riser */
-                section_store(cur); dice_secs |= (uint8_t)(1u << cur); slots |= 1u << cur;
-                aw_third(&g, first[cur], to, 0);
+                slots |= aw_store(&g, cur, first, to, ls, ns, wl);
                 for (k = 0; k < RL_N; k++) if (to[k] < NTRK) { load_begin(&trk[to[k]], LOAD_PAT); gclear_all(&trk[to[k]]); motion_clear(&trk[to[k]]); load_end(&trk[to[k]]); }
             }
             if (w != 0xFFu)
-                for (k = 0; k < RL_N; k++) if (to[k] < NTRK) trk[to[k]].p[P_SLEN] = (int16_t)(wb * L);
+                for (wl = wb * L, k = 0; k < RL_N; k++) if (to[k] < NTRK) trk[to[k]].p[P_SLEN] = (int16_t)wl;
             cur = w;
         }
         al_wn = 0; x.rq = 0;
@@ -304,12 +355,8 @@ BTAPP_FN static int aw_write(void)
         x.rq = 0;
         al_advance(&x, &g);
     }
-    if (cur != 0xFFu && aw.scope == AW_SONG) {
-        aw_third(&g, first[cur], to, 1);
-        aw_rise(&g, first[cur], to);
-        section_store(cur); dice_secs |= (uint8_t)(1u << cur); slots |= 1u << cur;
-        aw_third(&g, first[cur], to, 0);
-    }
+    if (cur != 0xFFu && aw.scope == AW_SONG) slots |= aw_store(&g, cur, first, to, ls, ns, wl);
+    if (aw.scope == AW_SONG) dice_secs = (uint8_t)slots;
     al_wx = 0; al_wn = 0;
     for (k = 0; k < RL_N; k++)
         if (to[k] < NTRK) { pat_sig[to[k]] = steps_sig(&trk[to[k]]); pat_last[to[k]] = 0; }
@@ -318,12 +365,13 @@ BTAPP_FN static int aw_write(void)
         chain_defaults(&chain_config);
         dice_secs = (uint8_t)f;
         for (s = 0; s < g.nsec && s < 12u && r < CHAIN_ROWS; s++) {
-            uint32_t t = SE_T(g.form[s]), sl = so[s] < ns && (slots >> so[s] & 1u) ? so[s] : 0u, h;
+            uint32_t t = SE_T(g.form[s]), sl = so[s] < ns && (slots >> so[s] & 1u) ? so[s] : 0u, h, ag = al_again(&g, first[sl]);
+            if (sl == ls && (slots >> ns & 1u) && al_lift(&g, s)) sl = ns;    /* (v1.4.3, 5.3) the last chorus (the outro after it): lifted */
             nb = SE_BARS(g.form[s]);
             h = (t == SE_INTRO || t == SE_OUTRO) && nb >= 4u ? nb / 2u : nb;   /* (the intro and the outro in two rows:
                                                          * their layers change at the half) */
-            r = aw_row(r, &g, s, sl, 0, h, to, seen[sl]);
-            if (h < nb) r = aw_row(r, &g, s, sl, h, nb - h, to, seen[sl]);
+            r = aw_row(r, &g, s, sl, 0, h, to, seen[sl], ag);
+            if (h < nb) r = aw_row(r, &g, s, sl, h, nb - h, to, seen[sl], ag);
             if (seen[sl] < 255u) seen[sl]++;
         }
         chain_config.count = (uint8_t)r;

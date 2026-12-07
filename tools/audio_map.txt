@@ -15,6 +15,7 @@ ain_render 240 text * ain_fill
 ain_swarm 548 text * sw_prep
 ain_thru 58 text * ain_fill
 al_advance 184 text memset
+al_again 56 text al_nth
 al_block 610 text * al_h al_pitch osc_tri sine_i trk_note_off trk_note_on
 al_bpm 82 text
 al_cap 32 text
@@ -33,7 +34,7 @@ al_dkn 136 text
 al_dr_run 944 text
 al_draw 1744 c2 al_bpm al_dial al_hh al_sig al_sty_name al_valid clamp cv_frame cv_rect cv_text cv_text_r desc_nm fmt_cat fmt_fix scale_mask str_cat str_cpy str_len ux_mix
 al_drum_hit 374 text al_tpk al_wput
-al_drums 1438 text al_drum_hit al_hh
+al_drums 1454 text al_drum_hit al_hh
 al_ev1 24 text
 al_g2p 56 text
 al_gen 3088 c2 al_h al_kind_at al_n al_prog al_r al_rh al_sum clamp memset
@@ -43,10 +44,11 @@ al_hh 66 text
 al_kb 656 text al_ev1 clay_kev fx_choke_go key_place rec_note rec_on
 al_kg 32 text
 al_kind_at 160 text al_h
-al_ladder 178 text scale_mask
-al_layers 94 text al_layers_
+al_ladder 188 text scale_mask
+al_layers 118 text al_again al_layers_
 al_layers_ 370 text al_moment
 al_let 52 text al_radio fx_choke_go
+al_lift 232 text al_hh
 al_long 188 text al_kg
 al_lv 26 text
 al_mod 318 text al_off
@@ -55,6 +57,7 @@ al_mq 18 text
 al_n 24 text al_r
 al_near 80 text
 al_note_on 72 text *
+al_nth 66 text
 al_oct_up 78 text oct_key
 al_off 88 text
 al_p2g 106 c2 clamp
@@ -80,14 +83,14 @@ al_sg_syl 370 text al_wput
 al_sig 204 text al_h og_cos og_line_a og_sin
 al_sn_run 686 text
 al_song 2900 text al_advance al_cho_render al_cv_run al_dr_run al_drum_hit al_hh al_long al_pv_run al_sg_block al_sn_run al_step_ev al_talk_next al_walk
-al_step_ev 2142 text al_cho_set al_chord al_cv_on al_drum_hit al_drums al_hh al_layers al_moment al_near al_pv_on al_sec_prog al_sg_syl al_step_in al_syl al_unit al_voice_chord fx_choke_go fx_choke_open
+al_step_ev 2614 text al_again al_cho_set al_chord al_cv_on al_drum_hit al_drums al_hh al_layers al_lift al_moment al_near al_pv_on al_sec_prog al_sg_syl al_step_in al_syl al_unit al_voice_chord fx_choke_go fx_choke_open
 al_step_in 114 text
 al_sty_name 26 text
 al_sum 34 text
 al_syl 396 text al_h
 al_talk_next 362 text al_hh al_sg_syl al_syl
 al_tpk 60 text pitch_inc
-al_unit 1388 text al_chord al_hh al_layers al_near al_pcd al_step_in
+al_unit 1424 text al_again al_chord al_hh al_layers al_near al_pcd al_step_in
 al_valid 46 text al_sum
 al_voice_chord 214 text
 al_walk 116 text
@@ -122,15 +125,18 @@ aw_on 20 text
 aw_open 72 text bt_hw_seg seg_missing
 aw_panel_bt 566 bt al_sty_name aw_plan aw_src cv_rect cv_text cv_text_in cv_text_r fmt_cat str_cat str_cpy str_len
 aw_plan 268 bt aw_free
-aw_rec 350 bt aw_note gdrum_hit glane_rat
+aw_ramp 152 bt clamp motion_set_event seq_is_empty
+aw_rec 434 bt aw_note gclear gdrum_hit glane_rat
 aw_rise 56 bt gdjf
-aw_row 338 bt al_layers clamp memcpy
-aw_slots 280 bt al_sec_prog
+aw_row 404 bt al_again al_layers clamp memcpy
+aw_shift 172 bt clamp drum_track
+aw_slots 402 bt al_again al_moment al_sec_prog
 aw_sound 246 bt apply_preset_to clamp set_engine_of
 aw_sounds 718 bt aw_sound clamp gen_mix gen_ott gen_voices gseed memcpy memset scale_mask set_engine_of
 aw_src 114 text al_cap_get
+aw_store 176 bt al_lift aw_ramp aw_rise aw_shift aw_third section_store
 aw_third 104 bt seq_is_empty
-aw_write 1612 bt al_advance al_ladder al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_rise aw_row aw_slots aw_sounds aw_src aw_third chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load section_store song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
+aw_write 1654 bt al_advance al_again al_ladder al_lift al_rx_prep al_step_ev al_sty_name aw_plan aw_rec aw_row aw_slots aw_sounds aw_src aw_store chain_defaults clamp gclear_all load_begin load_end memcpy memset motion_clear section_load song_draft_begin steps_sig str_cat str_cpy str_len ui_message ui_say undo_mark
 bar_cells 582 text cv_rect cv_rrect cv_text_on kit_grid lz_note pat_range seq_src step_accents_of step_lanes_of step_on tsel_p
 batt_shown 56 text
 bcen_fail 40 bt ble_hw_time_us
@@ -1596,7 +1602,7 @@ roll_note 266 text str_cpy
 roll_text 448 text cv_text_on lz_on str_cpy text_w
 roll_view 22 text
 room_block 288 text * gfx_val
-room_clock 62 text * room_block
+room_clock 62 text room_block
 room_zero 58 text !
 row_copy 188 text memset
 row_src 60 text
@@ -1616,7 +1622,7 @@ scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
 scene_capture 90 text
-scene_key 676 text * input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
+scene_key 676 text input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
 scn_notes 284 text chord_build_mode
 scope_at 260 text cv_rect scope_lod scope_seg
 scope_lod 110 text scope_seg

@@ -140,6 +140,13 @@ chip, IDM and noise. When a song ends the station plays its next one.
   POS, so the radio's sound goes on in the tracks; GEN: GEN's sounds for the style's genre). OCT+ writes, OCT- cancels;
   GLO + G4 undoes. The mix and OTT are GEN's for the style's genre; the part's RADIO goes OFF (the song's sampler).
   GEN's parts stay for SEQ + SELECT, TRACK GEN and the scenes.
+- **ALIEN's songs, v1.4.3** (stations of version 5; a capture of before plays exactly as it did): the last chorus a
+  whole step up (pop, synth pop, disco, chip, folk: half their songs), call and response (the melody's answers on the
+  arp's voice in the verses), a CUT (the whole mix silent the last 2-3 steps of a build, into the drop), a chorus that
+  comes again with the arp in, the lead an octave up and a ghost note more, long pads (root, fifth and ninth held two
+  bars) in the ambient and choir sections of a station whose chords are held. The radio plays them and ALIEN WRITE writes them: the lifted chorus as a
+  section of its own, the cut as empty steps, the first chorus's lead an octave down (ARRANGE's OCT-), and a build's
+  filter opening on the pitched tracks (CUT automation over the build).
 - **SCL > HARMONY**: a chord progression every melodic source follows (the steps, PLAYHEADS, the ARP, melodic EUCLID,
   FUNC, DRONE CLAY's drone; kits never): PROG (46 progressions, jazz ones among them), LENGTH (1/4 to 4 bars a chord),
   **EXTENS** (sevenths, ninths, suspensions, elevenths and thirteenths, per chord) and SKIP (the track that does not

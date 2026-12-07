@@ -1052,6 +1052,23 @@ Los sonidos son los de SOUND (arriba); la mezcla y el OTT, los de GEN para el g�
 los de la estación (con SCALE en la parte, los de la parte). Después la parte ALIEN queda en **RADIO OFF**: es el sampler
 del tema. Con RADIO ON vuelve a sonar por encima.
 
+(v1.4.3) Las estaciones son **versión 5**: sus temas hacen más, la radio lo toca y ALIEN WRITE lo escribe. Una captura
+de antes (versión 4 o anterior) suena exactamente como sonaba.
+
+- **Subida de tono**: en pop, synth pop, disco, chip y folk (la mitad de los temas) el último estribillo sube un tono, y
+  el outro queda arriba. Escrito: ese estribillo es una sección propia (notas y raíz de SCALE dos semitonos arriba), en
+  la fila del último estribillo (si el tema tiene tres tipos de sección o menos). Con SCALE en la parte, no.
+- **Pregunta y respuesta**: en la mitad de las estaciones con melodía, las respuestas (cada segunda frase) de versos,
+  puentes y solos las toca la voz del arpegio. Escrito en la pista del arpegio (o la de la melodía si no hay).
+- **CUT**: dos de cada tres estaciones con batería cortan la mezcla entera los últimos 2 o 3 pasos de un build (o un
+  pre-estribillo), antes del drop. Escrito como pasos vacíos en todas las pistas.
+- **Vuelta**: un estribillo (o un drop) que vuelve trae el arpegio, la melodía una octava arriba y un ghost más.
+  Escrito: la sección sale de su segunda vez; la fila del primero toca la melodía una octava abajo (OCT- de ARRANGE).
+- **Pads largos**: en las secciones ambient y de coro de una estación de acordes sostenidos (no stabs ni skank), los
+  acordes son un pad: raíz, quinta y novena, cada dos compases.
+- **Filtro del build**: ALIEN WRITE abre el filtro de acordes, melodía y arpegio a lo largo de un build (automatización
+  de CUT), junto al riser del DJ FILTER de la batería.
+
 ### TRACK GEN: una sola pista (SEQ › TRACK GEN)
 
 La última página de SEQ escribe el patrón de la pista elegida con las reglas del generador, sin tocar las otras.
