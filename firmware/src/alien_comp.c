@@ -458,7 +458,7 @@ C2_FN static void al_fx(const al_gen_t *g, uint32_t tr, uint32_t wr)
     f = amb ? 0u : dub ? 1u : hv ? 2u : cut ? 3u : 4u;  /* AMBIENT DUB HEAVY CHOPPED CLUB/SONG */
     {   /* type, size, damp, pre, width; delay time (two of the style's), feedback, mix, type, ping, drive; clip, gates */
         static const uint8_t FX[5][14] = {
-            {4, 104, 40, 30, 40, 0, 6, 70, 80, 0, 1, 0, 0, 0},
+            {4, 104, 40, 30, 70, 0, 6, 70, 80, 0, 1, 0, 0, 0},
             {1, 96, 70, 10, 60, 4, 1, 88, 100, 0, 1, 30, 10, 0},
             {0, 40, 70, 0, 30, 2, 5, 30, 70, 1, 0, 60, 55, 0},
             {3, 76, 55, 0, 70, 2, 5, 52, 90, 1, 1, 10, 20, 24},

@@ -171,7 +171,12 @@ static void choir(double sec, uint32_t dial)
     trk[0].p[P_MUTE] = 0;
     trk[0].p[P_E0] = (int16_t)((int)dial - 128); trk[0].p[P_E1] = 30; trk[0].p[P_E3] = 120; trk[0].p[P_E7] = 100;
     trk[0].p[P_REV] = 70;
-    math_poll(); blocks(8);
+    {   /* (v1.4.7: the radio's song sets the project's FX, eng_alien.c al_fx_f; this reference keeps power-on's) */
+        int16_t g0[G_COUNT];
+        memcpy(g0, song.g, sizeof g0);
+        math_poll(); blocks(8);
+        memcpy(song.g, g0, sizeof g0); fx_gt[0] = fx_gt[1] = 0;
+    }
     for (k = 0; k < al_rt[0].g.nsec; k++) al_rt[0].g.form[k] = (uint8_t)((al_rt[0].g.form[k] & ~15u) | SE_CHORUS);
     al_rt[0].g.fl2 |= F2_CHOIR;
     als_mute = 1u | 2u | 4u | 8u;                         /* (the choir and the voice: S) */
