@@ -565,7 +565,7 @@ the bars with KNOB 1 the bar and KNOB 2 LEN.
   KNOB 2 sets it, KNOB 3 the **source** of the MOD slot aimed at it (turned up from OFF a free slot takes it, its DEST
   that parameter; back to OFF frees it), KNOB 4 that slot's **AMT**; E1–E8 as tabs under it.
 - **ALIEN WRITE** (v1.4.2, HOME held + SELECT or SHIFT + KEEP on an ALIEN part) is a card, not a page: KNOB 1 SCOPE,
-  KNOB 2 ROLES, KNOB 3 INTO, **OCT+** writes, **OCT−** cancels.
+  KNOB 2 ROLES, KNOB 3 INTO, KNOB 4 SOUND (v1.4.3), **OCT+** writes, **OCT−** cancels.
 
 ### Every page and its four knobs
 
@@ -2201,10 +2201,18 @@ one). The card:
 
 - **WRITE <STYLE> TO TRACKS?** (RADIO ON: the station playing) or **WRITE CAPTURE W<n>?** (RADIO OFF: the capture played
   last; none: **NO CAPTURE TO WRITE**); under it which role goes to which track (**T2 DRM T3 BAS T4 CHO T5 LEAD**).
+  (v1.4.3) A role the station never plays gets no track (the next role takes it), and a third line says why a role you
+  asked for is not written: **NO LEAD/ARP ON THIS STATION**, or **NO TRACK FOR LEAD/ARP (TRACKS 6)** (with MENU >
+  TRACKS 4, the default, only three tracks are free beside the ALIEN part: TRACKS 6 gives the lead and the arp theirs).
 - **KNOB 1 SCOPE**: **SONG** (sections A–D and a row each section, a draft: the saved project untouched until you save)
   or **LOOP** (the section playing, into the tracks; no rows).
 - **KNOB 2 ROLES**: 3 (drums, bass, chords), 4 (+ the lead and what is sung), 5 (+ the arp).
 - **KNOB 3 INTO**: **FREE** (empty tracks only) or **ALL**. The drums take a DRUM-W track when there is one.
+- **KNOB 4 SOUND** (v1.4.3): **ALIEN** (the default) gives each role the style's own sound, the ones its references play
+  (DRUM-W BREAKS or 909 CLUB; WAVE SUB BASS, 808 BOOM, REESE, ACID BASS, the XOR3 and OCT3 WARPs, MORPH, GLASS and SWEEP
+  PAD, FORMANT; HIVE CHELO, TANPURA, ABISMO); a role the style has none for plays **WAVE on the station's own timbre**
+  (A and B the station's formula for that role, POS its place, no SUB), so what you heard on the radio goes on in the
+  tracks. **GEN**: GEN's sounds for the style's nearest genre (as v1.4.2 wrote them).
 - **OCT+** writes, **OCT−** cancels; **GLO + G4** undoes.
 
 It transcribes, it does not compose again: the radio's notes come step by step from the station's 128 bytes and the
@@ -2213,8 +2221,28 @@ plays (the drums lane by lane, the bass with its ties and slides, the chords as 
 syllables as notes, the arp). Each section keeps the first four bars of its first appearance: A the first kind of
 section (the verse), B the next; the intro and the outro take the first's. Each row mutes the tracks whose role the
 radio had out in that section (the intro and the outro in two rows); a section that comes back brings ARRANGE's VAR 1 / 2
-on the drums and the lead. The sounds, the mix and OTT are GEN's for the style's nearest genre; the tempo, swing and key
+on the drums and the lead. The sounds are SOUND's (above), the mix and OTT GEN's for the style's nearest genre; the tempo, swing and key
 the station's (with a SCALE on the part, the part's). The ALIEN part's **RADIO** goes **OFF** after: the song's sampler.
+
+(v1.4.3) The stations are of **version 5**: their songs do more, the radio plays it and ALIEN WRITE writes it. A capture
+taken before (version 4 or older) plays exactly as it did, sample for sample.
+
+- **Key lift**: in pop, synth pop, disco, chip and folk songs (half of them) the last chorus goes up a whole step, and the
+  outro stays there. Written: the lifted chorus is a section of its own (its notes and its SCALE root two semitones up),
+  on the last chorus's row (only when the song has three kinds of section or fewer: there is a section free for it).
+  Not with a SCALE on the part (the part's key wins).
+- **Call and response**: in half the stations with a melody, the melody's answers (every second phrase) in the verses,
+  bridges and solos are played by the arp's voice. Written on the arp's track (or the lead's when there is none).
+- **CUT**: two stations in three with drums stop the whole mix dead for the last 2 or 3 steps of a build (or a
+  pre-chorus), into the drop. Written as empty steps on every track (what was held is let go there).
+- **Come again**: a chorus (or a drop) that comes back brings the arp in (DENSITY drops the percussion first), the lead
+  an octave up, a ghost note more. Written: the chorus's section is taken from its second time, and the first chorus's
+  row plays the lead an octave down (ARRANGE's OCT-) with the arp muted.
+- **Long pads**: in the ambient and choir sections (and a choral station's breaks) of a station whose chords are held
+  (not stabbed or skanked), the chords become a pad: the root, its fifth and ninth, struck every two bars and held.
+  Written on the chords' track.
+- **A build's filter**: ALIEN WRITE opens the filter of the chords, the lead and the arp over a build (CUT automation,
+  40 under to where it was), with the drums' DJ FILTER riser.
 
 ### Sound dice (EDIT + SELECT)
 

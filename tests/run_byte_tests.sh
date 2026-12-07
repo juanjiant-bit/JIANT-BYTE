@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 OUT=build/byte-check
 mkdir -p "$OUT"
 python3 -c 'import tools.build as b; b.generate()' > "$OUT/generate.log"
-for test in fvm fvm_bank genv eyes mathtime math_morph harmony func_music alien alien_write byte wave waveframes wave_click life_byte life_fm life_sound life_extreme drumw drumw_snare hive voice_limit euclid_mel byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack gen_mix part_state arp_grid gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play seqedit legacy_engines; do
+for test in fvm fvm_bank genv eyes mathtime math_morph harmony func_music alien alien_v4 alien_write byte wave waveframes wave_click life_byte life_fm life_sound life_extreme drumw drumw_snare hive voice_limit euclid_mel byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack gen_mix part_state arp_grid gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play seqedit legacy_engines; do
     echo "BYTE: $test"
     # ui_test.c still contains unused helpers for retired FM engines. GCC 14+
     # diagnoses their declarations; they are eliminated from these host checks.
@@ -42,6 +42,7 @@ UI_RENDER_NO_PPM=1 "$OUT/ui_render" "$OUT/ui_render_out" > "$OUT/ui_render.log" 
                                                                                                  # baseline judges them)
 python3 tests/ui_render_check.py "$OUT/ui_render_out/report.txt"
 python3 tests/ui_golden.py --out "$OUT/ui-golden"
+python3 tests/alien_write_render.py "$OUT/awr" 60   # (v1.4.3) ALIEN WRITE's songs rendered, measured, against the slice
 mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM and CLOUD at half the rate, as their reference
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }

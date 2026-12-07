@@ -4,7 +4,8 @@
  * the only music generator: GEN's screen, its pieces and MY LOOP are gone; GEN's parts stay for SEQ + SELECT, TRACK
  * GEN and the scenes, its sounds and mix for this). SHIFT + KEEP on an ALIEN part (or HOME + SELECT) opens the card:
  * KNOB 1 SCOPE (SONG: sections A..D and rows, a draft; LOOP: the section now, into the tracks), KNOB 2 ROLES (3 drums
- * bass chords, 4 + the lead, 5 + the arp), KNOB 3 INTO (FREE: empty tracks only; ALL), OCT+ writes, OCT- cancels.
+ * bass chords, 4 + the lead, 5 + the arp), KNOB 3 INTO (FREE: empty tracks only; ALL), (v1.4.3) KNOB 4 SOUND (ALIEN: the
+ * style's own sounds, else the station's timbre; GEN: GEN's for the style's genre), OCT+ writes, OCT- cancels.
  *
  * It transcribes, it does not compose again: the radio's notes are worked out step by step from the station's 128 B
  * and the song's place, with no randomness (eng_alien.c al_step_ev). A scratch receiver runs the whole song on the main
@@ -16,17 +17,46 @@
  * Bluetooth segment (BTAPP_FN), every entry behind bt_hw_seg() */
 
 enum { AW_SONG, AW_LOOP };
-static struct { uint8_t tr, scope, roles, into, hot, to[RL_N], pad[1]; } aw = {0xFFu, AW_SONG, 4, 0, 0xFFu, {0}, {0}};   /* (to: the
-                                                         * last write's tracks a role) */
+static struct { uint8_t tr, scope, roles, into, hot, to[RL_N], snd; } aw = {0xFFu, AW_SONG, 4, 0, 0xFFu, {0}, 0};   /* (to: the
+                                                         * last write's tracks a role; snd: KNOB 4 SOUND, 0 ALIEN 1 GEN) */
 /* the styles' GEN genre (alien_comp.c AL_STY's order): the sounds, the kit and the mix GEN gives that genre */
 static const uint8_t AW_GI[36] BTAPP_RO = {4, 4, 0, 4, 4, 10, 3, 3, 4, 4, 0, 0, 0, 1, 2, 14, 10, 11, 12, 12, 13, 13, 13, 13,
                                            10, 19, 19, 19, 7, 7, 7, 8, 17, 14, 1, 4};
 _Static_assert(sizeof AW_GI == AL_NSTY, "a GEN genre each ALIEN style");
 static const uint8_t AW_SC[9] BTAPP_RO = {1, 3, 8, 9, 4, 2, 10, 7, 11};   /* AL_MD's modes as SCALE's (MAJ DOR PHRY ..) */
-static const char AW_RN[RL_N][5] BTAPP_RO = {"DRM", "BAS", "CHO", "LEAD", "ARP", "TEX"};
+static const char AW_RN[RL_N][5] BTAPP_RO = {"DRM", "BAS", "CHO", "LEAD", "ARP", "ARP"};   /* (the texture's track: the arp's) */
 static const uint8_t AW_ROLE[5] BTAPP_RO = {RL_DRUM, RL_BASS, RL_PAD, RL_LEAD, RL_TEX};
 static const uint8_t AW_AR[RL_N] BTAPP_RO = {AR_KICK | AR_SNARE | AR_HAT | AR_PERC, AR_BASS, AR_CHORD, AR_LEAD, AR_ARP, AR_ARP};
 static uint8_t al_wr_gi;                                /* the genre of the last write (+1; 0 none): the scenes' GEN */
+/* (v1.4.3, design 4) SOUND ALIEN: the style's own sound a role (drums bass chords lead texture: a nibble each, 0 none), one
+ * of 15 the slice's references played (tests/alien_slice.c); a pitched role with none: WAVE on the station's own timbre
+ * (its table's formula at its POS: the radio's sound goes on in the tracks); the drums with none: GEN's kit */
+enum { AWS_DRUM, AWS_WAVE, AWS_HIVE, AWS_WARP };
+#define AWS(e, p) (uint8_t)((e) << 5 | (p))
+static const uint8_t AW_SND[15] BTAPP_RO = {
+    AWS(AWS_DRUM, 8), AWS(AWS_DRUM, 1), AWS(AWS_WAVE, 4), AWS(AWS_WAVE, 11), AWS(AWS_WAVE, 8), AWS(AWS_WARP, WW_XOR3),
+    AWS(AWS_WARP, WW_OCT3), AWS(AWS_WAVE, 14), AWS(AWS_WAVE, 15), AWS(AWS_WAVE, 7), AWS(AWS_HIVE, 4), AWS(AWS_HIVE, 7),
+    AWS(AWS_HIVE, 8), AWS(AWS_WAVE, 9), AWS(AWS_WAVE, 13)};   /* 1 BREAKS 2 909 CLUB (DRUM-W); 3 SUB BASS 4 808 BOOM 5 REESE
+                                                         * 6 XOR3 7 OCT3 (WAVE's WARPs) 8 MORPH PAD 9 GLASS PAD 10 FORMANT;
+                                                         * 11 CHELO 12 TANPURA 13 ABISMO (HIVE); 14 ACID BASS 15 SWEEP PAD */
+#undef AWS
+#define AWO(d, b, c, l, t) {(uint8_t)((d) | (b) << 4), (uint8_t)((c) | (l) << 4), (uint8_t)(t)}
+static const uint8_t AW_SO[36][3] BTAPP_RO = {   /* (AL_STY's order) */
+    AWO(0, 0, 13, 11, 15), AWO(0, 0, 15, 11, 9), AWO(0, 12, 13, 0, 0), AWO(0, 12, 8, 0, 0),   /* DEEP AMBIENT AMBIENT DRONE CHANT */
+    AWO(0, 0, 8, 0, 9), AWO(0, 0, 0, 0, 0), AWO(0, 0, 0, 0, 0), AWO(2, 0, 0, 0, 0),           /* DREAM POP SYNTH POP DISCO HOUSE */
+    AWO(2, 3, 8, 0, 0), AWO(0, 3, 0, 0, 0), AWO(2, 3, 8, 0, 0), AWO(2, 0, 0, 0, 9),           /* DEEP HOUSE DUB DUB TECHNO MINIMAL */
+    AWO(2, 14, 9, 0, 0), AWO(2, 4, 0, 0, 0), AWO(2, 3, 0, 0, 0), AWO(0, 14, 0, 0, 0),         /* TECHNO HARD TECHNO GABBER EBM */
+    AWO(2, 4, 0, 0, 0), AWO(1, 3, 0, 0, 0), AWO(1, 5, 8, 10, 0), AWO(1, 4, 8, 10, 0),         /* ELECTRO BREAKBEAT D&B BREAKCORE */
+    AWO(1, 3, 9, 0, 0), AWO(1, 6, 0, 7, 0), AWO(0, 6, 0, 7, 0), AWO(1, 0, 0, 0, 0),           /* DRILL N BASS IDM GLITCH WEIRD BEAT */
+    AWO(0, 0, 0, 0, 0), AWO(0, 4, 0, 0, 0), AWO(0, 3, 0, 0, 0), AWO(0, 0, 0, 0, 0),           /* CHIP HIP HOP LO-FI JAZZ */
+    AWO(0, 0, 0, 0, 0), AWO(0, 0, 0, 11, 0), AWO(0, 0, 0, 0, 0), AWO(0, 4, 0, 0, 0),          /* BOSSA FOLK CUMBIA REGGAETON */
+    AWO(0, 4, 0, 0, 0), AWO(0, 0, 13, 0, 0), AWO(0, 0, 13, 0, 0), AWO(0, 0, 13, 0, 12)};      /* PHONK INDUSTRIAL NOISE WALL FIELD */
+#undef AWO
+_Static_assert(sizeof AW_SO / sizeof AW_SO[0] == AL_NSTY, "ALIEN's sounds: a row each style");
+static const uint8_t AW_TF[16] BTAPP_RO = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 8, 1};   /* the station's formulas
+                                                         * (alien_comp.c AT_*) as WAVE's (SINTR's place; ORGAN: ODD, EP: FM2) */
+static const uint8_t AW_WP[RL_N] BTAPP_RO = {0, 4, 2, 3, 20, 20};   /* the role's WAVE under the station's timbre (its
+                                                         * envelope, filter, sub): SUB BASS, SAW PAD, SYNC LEAD, FM PLUCK */
 
 static int aw_free(const track_t *t) { return seq_is_empty(t) && !motion_count(t); }
 /* the source: the station playing (RADIO ON) or the capture played last (OFF); 0 none */
@@ -36,14 +66,27 @@ static const al_gen_t *aw_src(uint32_t tr)
     if (trk[tr % NTRK].p[P_ARATE]) return r->init && r->g.used == AL_USED ? &r->g : 0;
     return r->es < AL_NCAP && al_cap_get(tr % NTRK, r->es) ? al_cap(tr % NTRK, r->es) : 0;
 }
-/* the roles' tracks (to[r]: NTRK none): the drums on a DRUM part first, then empty tracks, then (INTO ALL, SONG) the rest */
+/* (v1.4.3) the roles the station plays somewhere in its song (AR_*: its arrangement at the part's DENSITY; the answers
+ * on the arp's voice) */
+BTAPP_FN static uint32_t aw_plays(const al_gen_t *g)
+{
+    uint32_t s, b, m = al_answers(g) ? AR_ARP : 0u, d = (uint32_t)clamp(trk[aw.tr % NTRK].p[P_E6], 0, 127);
+    for (s = 0; s < g->nsec && s < 12u; s++)
+        for (b = 0; b < SE_BARS(g->form[s]); b++) m |= al_layers(g, s, b, d);
+    return m;
+}
+static uint8_t aw_miss[2];                              /* (v1.4.3) the last plan's roles asked but not written (bit j: AW_ROLE[j]):
+                                                         * [0] the station has none, [1] no track for it */
+/* the roles' tracks (to[r]: NTRK none): the drums on a DRUM part first, then empty tracks, then (INTO ALL, SONG) the rest;
+ * (v1.4.3) a role the station never plays none (its track for the next role) */
 BTAPP_FN static uint32_t aw_plan(const al_gen_t *g, uint8_t *to)
 {
-    uint32_t k, j, n = 0, used = 1u << aw.tr, all = aw.scope == AW_SONG || aw.into;
+    uint32_t k, j, n = 0, used = 1u << aw.tr, all = aw.scope == AW_SONG || aw.into, has = aw_plays(g);
     for (k = 0; k < RL_N; k++) to[k] = NTRK;
+    aw_miss[0] = aw_miss[1] = 0;
     for (j = 0; j < aw.roles && j < 5u; j++) {
         uint32_t r = AW_ROLE[j], pass, best = NTRK;
-        if (r == RL_DRUM && (g->fl & AF_NODRUM)) continue;
+        if (!(has & AW_AR[r])) { aw_miss[0] |= (uint8_t)(1u << j); continue; }
         for (pass = 0; pass < 3u && best == NTRK; pass++)
             for (k = 0; k < trk_live && best == NTRK; k++) {
                 const track_t *t = &trk[k];
@@ -51,6 +94,7 @@ BTAPP_FN static uint32_t aw_plan(const al_gen_t *g, uint8_t *to)
                 if (pass == 0u ? r == RL_DRUM && t->eng_req == ENGI_DRUM && (all || aw_free(t)) : pass == 1u ? aw_free(t) : all) best = k;
             }
         if (best < NTRK) { to[r] = (uint8_t)best; used |= 1u << best; n++; }
+        else aw_miss[1] |= (uint8_t)(1u << j);
     }
     return n;
 }
@@ -67,9 +111,14 @@ BTAPP_FN static void aw_note(track_t *t, uint32_t p, const int32_t *n, uint32_t 
 BTAPP_FN static void aw_rec(const al_rx_t *x, const uint8_t *to, uint32_t p, uint32_t wl, uint32_t spb)
 {
     uint32_t i, k;
+    if (x->cut) {                                       /* (v1.4.3) a cut (5.5's, a glitch's): the radio silent, the steps
+                                                         * too (what holds into them let go) */
+        for (k = 0; k < RL_N; k++) if (to[k] < NTRK && trk[to[k]].step[p].time == ST_TIE) gclear(&trk[to[k]].step[p]);
+        return;
+    }
     for (i = 0; i < al_wn; i++) {
         const al_wev_t *e = &al_wev[i];
-        uint32_t r = e->k == 0u ? RL_DRUM : e->k == 1u ? RL_BASS : e->k == 2u ? RL_PAD : e->k == 4u ? RL_TEX : RL_LEAD,
+        uint32_t r = e->k == 0u ? RL_DRUM : e->k == 1u ? RL_BASS : e->k == 2u ? RL_PAD : e->k == 4u ? (to[RL_TEX] < NTRK ? RL_TEX : RL_LEAD) : RL_LEAD,
                  len = (e->g + spb / 2u) / spb;
         int32_t n[4];
         track_t *t;
@@ -105,11 +154,17 @@ BTAPP_FN static uint32_t aw_slots(const al_gen_t *g, uint8_t *so, uint8_t *first
         if (so[s] == 0xFFu)
             for (so[s] = 0, k = 0; k < n; k++) if (al_sec_prog(tk[k]) == al_sec_prog(t)) { so[s] = (uint8_t)k; break; }
     }
+    for (k = 0; k < n; k++)                             /* (v1.4.3, 5.6) a chorus (a drop) come again: its window the
+                                                         * second's (the arp in, the lead an octave up, a ghost more) */
+        for (s = first[k] + 1u; s < g->nsec && s < 12u; s++)
+            if (SE_T(g->form[s]) == tk[k] && al_again(g, s) && al_moment(g, s) == al_moment(g, first[k])) { first[k] = (uint8_t)s; break; }
+                                                        /* (its moment the first's: a choir's, an ambient one's, the same) */
     return n;
 }
 /* a row: section s's bars from b0 (nb of them), the tracks whose role the radio's arrangement had out muted, DRUM's
  * groups out with them; a slot come again: the drums' and the lead's ARRANGE VAR 1 / 2 */
-BTAPP_FN static uint32_t aw_row(uint32_t r, const al_gen_t *g, uint32_t s, uint32_t slot, uint32_t b0, uint32_t nb, const uint8_t *to, uint32_t seen)
+BTAPP_FN static uint32_t aw_row(uint32_t r, const al_gen_t *g, uint32_t s, uint32_t slot, uint32_t b0, uint32_t nb, const uint8_t *to, uint32_t seen,
+                                uint32_t ag)
 {
     scene_t *sc = &song_idx.scene[song_cur][r % CHAIN_ROWS];
     uint32_t lay = 0, b, k, m = 0, gm = 0, var = 0;
@@ -123,7 +178,9 @@ BTAPP_FN static uint32_t aw_row(uint32_t r, const al_gen_t *g, uint32_t s, uint3
         k = to[RL_DRUM];
         if (seen) var |= (RV_MUT1 + ((seen - 1u) & 1u)) << (4u * k);
     }
-    if (seen && to[RL_LEAD] < NTRK) var |= (RV_MUT1 + ((seen - 1u) & 1u)) << (4u * to[RL_LEAD]);
+    if (to[RL_LEAD] < NTRK && (ag ? !al_again(g, s) : seen))   /* (v1.4.3: the slot a chorus come again's: the first
+                                                         * one's lead an octave down, ARRANGE's OCT-; the rest as written) */
+        var |= (ag ? RV_OCTD : RV_MUT1 + ((seen - 1u) & 1u)) << (4u * to[RL_LEAD]);
     chain_config.row[r].slot = (uint8_t)slot;
     chain_config.row[r].bars = (uint8_t)(nb > CHAIN_BARS ? CHAIN_BARS : nb);
     sc->on = (uint8_t)(1u | ((m >> 3) & 6u));
@@ -133,7 +190,26 @@ BTAPP_FN static uint32_t aw_row(uint32_t r, const al_gen_t *g, uint32_t s, uint3
     song_idx.tvar[song_cur][r] = var;
     return r + 1u;
 }
-/* the sounds by role (GEN's for the style's genre), the mix, the key, the tempo, the space */
+/* (v1.4.3) a role's sound with SOUND ALIEN: the style's (AW_SO), else (pitched) WAVE on the station's own table */
+BTAPP_FN static void aw_sound(track_t *t, const al_gen_t *g, uint32_t r)
+{
+    uint32_t i = r < RL_ARP ? r : 4u, o = (uint32_t)AW_SO[g->sty % AL_NSTY][i >> 1] >> ((i & 1u) * 4u) & 15u, k = i ? i - 1u : 0u, c, e;
+    if (!o && r == RL_DRUM) return;                     /* (GEN's kit) */
+    c = o ? AW_SND[o - 1u] : (uint32_t)AWS_WAVE << 5 | AW_WP[r % RL_N];
+    e = c >> 5;
+    set_engine_of(t, e == AWS_DRUM ? ENGI_DRUM : e == AWS_HIVE ? ENGI_HIVE : ENGI_WAVE);
+    apply_preset_to(t, e == AWS_WARP ? 0u : c & 31u);
+    if (e == AWS_WARP) { t->p[P_E2] = (int16_t)(c & 31u); t->p[P_E3] = 0; }
+    if (!o) {                                           /* (the station's: A and B its formula, POS its place) */
+        t->p[P_E0] = t->p[P_E4] = (int16_t)AW_TF[g->tim[k] & 15u];
+        t->p[P_E1] = (int16_t)(g->tpos[k] & 127u); t->p[P_E2] = WW_OFF; t->p[P_E3] = 0; t->p[P_E5] = 0; t->p[P_E7] = 0;   /* (no
+                                                         * SUB: the station's table alone) */
+        if (r == RL_BASS) t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL] - 8, 1, 127);   /* (its formula brighter than a sub:
+                                                         * louder at the level; gen_mix keeps the trim) */
+    }
+}
+/* the sounds by role (GEN's for the style's genre; v1.4.3 SOUND ALIEN: then ALIEN's own), the mix, the key, the tempo,
+ * the space */
 BTAPP_FN static void aw_sounds(const al_gen_t *g, const uint8_t *to)
 {
     const track_t *src = &trk[aw.tr];
@@ -153,6 +229,8 @@ BTAPP_FN static void aw_sounds(const al_gen_t *g, const uint8_t *to)
     }
     if (to[RL_DRUM] < NTRK && trk[to[RL_DRUM]].eng_req != ENGI_DRUM) set_engine_of(&trk[to[RL_DRUM]], ENGI_DRUM);
     gen_voices(0);
+    if (!aw.snd)
+        for (k = 0; k < NTRK; k++) if (gs.role[k] < RL_N) aw_sound(&trk[k], g, gs.role[k]);
     gseed(GS_MIX);
     for (k = 0; k < NTRK; k++)
         if (gs.role[k] < RL_N) {
@@ -162,7 +240,8 @@ BTAPP_FN static void aw_sounds(const al_gen_t *g, const uint8_t *to)
             t->p[P_CHRD] = 0;
             if (gs.role[k] == RL_BASS) {               /* (the radio's bass lines busier than GEN's: under the drums) */
                 t->p[P_SGATE] = (int16_t)clamp(g->bgate, 20, 127);
-                t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL] - 10, 1, 127);
+                t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL] - (aw.snd ? 10 : 18), 1, 127);   /* (v1.4.3 SOUND ALIEN: its
+                                                         * basses heavier, 808 SUB REESE, the station's table: 8 more) */
             }
         }
     gen_ott();
@@ -196,6 +275,44 @@ BTAPP_FN static void aw_rise(const al_gen_t *g, uint32_t sec, const uint8_t *to)
     uint32_t t = SE_T(g->form[sec % 12u]);
     if (to[RL_DRUM] < NTRK && (t == SE_BUILD || t == SE_PRE)) gdjf(&trk[to[RL_DRUM]]);
 }
+/* (v1.4.3, design 5.2's macro ramp) a build's (a pre-chorus's) filter opening on the pitched tracks: their CUT from 40
+ * under where it is to where it is over the window (a ramp of automation; a row's scene holds one macro value) */
+BTAPP_FN static void aw_ramp(const al_gen_t *g, uint32_t sec, const uint8_t *to, uint32_t wl)
+{
+    uint32_t t = SE_T(g->form[sec % 12u]), k;
+    if (t != SE_BUILD && t != SE_PRE) return;
+    for (k = RL_PAD; k < RL_N; k++) {
+        track_t *x = &trk[to[k] % NTRK];
+        if (to[k] >= NTRK || seq_is_empty(x)) continue;
+        (void)motion_set_event(x, 0, P_FCUT, (int16_t)clamp(x->p[P_FCUT] - 40, 0, 127));
+        if (!motion_set_event(x, wl - 1u, P_FCUT, x->p[P_FCUT])) motion.event[motion.count - 1u].value ^= (int16_t)(1 << 13);
+    }
+}
+/* (v1.4.3, 5.3) the written tracks' key up (or down) sm semitones, their notes with it (nt) or not (the drums as they are) */
+BTAPP_FN static void aw_shift(const uint8_t *to, int32_t sm, uint32_t nt)
+{
+    uint32_t k, i, j;
+    for (k = RL_BASS; k < RL_N; k++) {
+        track_t *t = &trk[to[k] % NTRK];
+        if (to[k] >= NTRK || drum_track(t)) continue;
+        for (i = 0; i < NSTEP && nt; i++) for (j = 0; j < t->step[i].n && j < 4u; j++) t->step[i].note[j] = (uint8_t)clamp(t->step[i].note[j] + sm, 0, 127);
+        t->p[P_ROOT] = (int16_t)((t->p[P_ROOT] + 12 + sm) % 12);
+    }
+}
+/* a window over: its section stored (the counter-line, the riser, the ramp with it), the lifted chorus's too (ls: the
+ * slot whose last chorus is lifted, ns the slot it takes); the slots stored */
+BTAPP_FN static uint32_t aw_store(const al_gen_t *g, uint32_t cur, const uint8_t *first, const uint8_t *to, uint32_t ls, uint32_t ns, uint32_t wl)
+{
+    uint32_t up = al_lift(g, first[cur]);               /* (the window itself the lifted chorus: the others from it, down) */
+    aw_third(g, first[cur], to, 1);                     /* (v1.4.2, design 5.1) a chorus's counter-line */
+    aw_rise(g, first[cur], to);                         /* (5.2) a build's riser */
+    aw_ramp(g, first[cur], to, wl);                     /* (v1.4.3, 5.2) its filter ramp */
+    if (up && cur == ls) aw_shift(to, 2, 0);            /* (its notes the radio's lifted ones: the key with them) */
+    section_store(up && cur == ls ? ns : cur);
+    if (cur == ls) { aw_shift(to, up ? -2 : 2, 1); section_store(up ? cur : ns); }
+    aw_third(g, first[cur], to, 0);
+    return 1u << cur | (cur == ls ? 1u << ns : 0u);
+}
 /* the write: 0 done; else nothing written (said why) */
 BTAPP_FN static int aw_write(void)
 {
@@ -203,7 +320,7 @@ BTAPP_FN static int aw_write(void)
     al_rx_t x;
     al_wev_t ev[AL_WEVN];
     uint8_t to[RL_N], so[12], first[4], seen[4] = {0};
-    uint32_t tr = aw.tr % NTRK, L, wb, ns, k, cur = 0xFFu, w, cs, steps, spb, r = 0, s, nb, slots = 0, f;
+    uint32_t tr = aw.tr % NTRK, L, wb, wl = 16u, ns, k, cur = 0xFFu, w, cs, steps, spb, r = 0, s, nb, slots = 0, f, ls = 0xFFu;
     const al_gen_t *src = aw_src(tr);
     _Static_assert(sizeof x + sizeof ev + sizeof g < 4096u, "ALIEN WRITE's main-stack budget");
     if (!src) { ui_message(trk[tr].p[P_ARATE] ? "NO STATION TO WRITE" : "NO CAPTURE TO WRITE"); return 1; }
@@ -228,6 +345,9 @@ BTAPP_FN static int aw_write(void)
     if (al_prep_f) al_prep_f(&x, &g, 0xFFu);
     al_ladder(&x, &trk[tr], &g);
     x.dens = (uint8_t)clamp(trk[tr].p[P_E6], 0, 127); x.on = 1;
+    for (s = 0; s < g.nsec && s < 12u && ns < 4u && !x.follow && aw.scope == AW_SONG; s++)   /* (v1.4.3, 5.3) the last chorus
+                                                         * lifted: its slot's (the radio's key: the part's SCALE none) */
+        if (al_lift(&g, s) && SE_T(g.form[s]) == SE_CHORUS) ls = so[s];
     if (aw.scope == AW_SONG) dice_secs = 0;
     for (steps = 0; steps < 6000u && !x.ended; steps++) {
         uint32_t sec = x.sec % 12u, bars = SE_BARS(g.form[sec]);
@@ -236,14 +356,11 @@ BTAPP_FN static int aw_write(void)
         if (w != cur) {
             if (cur != 0xFFu && aw.scope == AW_LOOP) break;   /* (LOOP: its window written, the rest not needed) */
             if (cur != 0xFFu) {                         /* a window over: its section; the tracks clear for the next */
-                aw_third(&g, first[cur], to, 1);        /* (v1.4.2, design 5.1) a chorus's counter-line */
-                aw_rise(&g, first[cur], to);            /* (5.2) a build's riser */
-                section_store(cur); dice_secs |= (uint8_t)(1u << cur); slots |= 1u << cur;
-                aw_third(&g, first[cur], to, 0);
+                slots |= aw_store(&g, cur, first, to, ls, ns, wl);
                 for (k = 0; k < RL_N; k++) if (to[k] < NTRK) { load_begin(&trk[to[k]], LOAD_PAT); gclear_all(&trk[to[k]]); motion_clear(&trk[to[k]]); load_end(&trk[to[k]]); }
             }
             if (w != 0xFFu)
-                for (k = 0; k < RL_N; k++) if (to[k] < NTRK) trk[to[k]].p[P_SLEN] = (int16_t)(wb * L);
+                for (wl = wb * L, k = 0; k < RL_N; k++) if (to[k] < NTRK) trk[to[k]].p[P_SLEN] = (int16_t)wl;
             cur = w;
         }
         al_wn = 0; x.rq = 0;
@@ -252,12 +369,8 @@ BTAPP_FN static int aw_write(void)
         x.rq = 0;
         al_advance(&x, &g);
     }
-    if (cur != 0xFFu && aw.scope == AW_SONG) {
-        aw_third(&g, first[cur], to, 1);
-        aw_rise(&g, first[cur], to);
-        section_store(cur); dice_secs |= (uint8_t)(1u << cur); slots |= 1u << cur;
-        aw_third(&g, first[cur], to, 0);
-    }
+    if (cur != 0xFFu && aw.scope == AW_SONG) slots |= aw_store(&g, cur, first, to, ls, ns, wl);
+    if (aw.scope == AW_SONG) dice_secs = (uint8_t)slots;
     al_wx = 0; al_wn = 0;
     for (k = 0; k < RL_N; k++)
         if (to[k] < NTRK) { pat_sig[to[k]] = steps_sig(&trk[to[k]]); pat_last[to[k]] = 0; }
@@ -266,12 +379,13 @@ BTAPP_FN static int aw_write(void)
         chain_defaults(&chain_config);
         dice_secs = (uint8_t)f;
         for (s = 0; s < g.nsec && s < 12u && r < CHAIN_ROWS; s++) {
-            uint32_t t = SE_T(g.form[s]), sl = so[s] < ns && (slots >> so[s] & 1u) ? so[s] : 0u, h;
+            uint32_t t = SE_T(g.form[s]), sl = so[s] < ns && (slots >> so[s] & 1u) ? so[s] : 0u, h, ag = al_again(&g, first[sl]);
+            if (sl == ls && (slots >> ns & 1u) && al_lift(&g, s)) sl = ns;    /* (v1.4.3, 5.3) the last chorus (the outro after it): lifted */
             nb = SE_BARS(g.form[s]);
             h = (t == SE_INTRO || t == SE_OUTRO) && nb >= 4u ? nb / 2u : nb;   /* (the intro and the outro in two rows:
                                                          * their layers change at the half) */
-            r = aw_row(r, &g, s, sl, 0, h, to, seen[sl]);
-            if (h < nb) r = aw_row(r, &g, s, sl, h, nb - h, to, seen[sl]);
+            r = aw_row(r, &g, s, sl, 0, h, to, seen[sl], ag);
+            if (h < nb) r = aw_row(r, &g, s, sl, h, nb - h, to, seen[sl], ag);
             if (seen[sl] < 255u) seen[sl]++;
         }
         chain_config.count = (uint8_t)r;
@@ -304,6 +418,7 @@ static void aw_knob(uint32_t k, int32_t s)
     if (k == 0u) aw.scope = (uint8_t)(s > 0 ? AW_LOOP : AW_SONG);
     else if (k == 1u) aw.roles = (uint8_t)clamp((int32_t)aw.roles + (s > 0 ? 1 : -1), 3, 5);
     else if (k == 2u) aw.into = (uint8_t)(s > 0);
+    else aw.snd = (uint8_t)(s > 0);
     ui.force = 1;
 }
 /* OCT+: the write (or, no ALIEN part: the selected track an ALIEN part, its radio on) */
@@ -326,26 +441,37 @@ static void aw_go(void)
 }
 BTAPP_FN static void aw_cards_bt(void)
 {
-    static const char *const LB[3] BTAPP_RO = {"SCOPE", "ROLES", "INTO"};
+    static const char *const LB[4] BTAPP_RO = {"SCOPE", "ROLES", "INTO", "SOUND"};
     char v[8];
     uint32_t k;
-    for (k = 0; k < 3u; k++) {
+    for (k = 0; k < 4u; k++) {
         if (k == 1u) { v[0] = (char)('0' + aw.roles); v[1] = 0; }
-        else str_cpy(v, k ? (aw.into ? "ALL" : "FREE") : aw.scope ? "LOOP" : "SONG", sizeof v);
-        draw_column(k, LB[k], v, "", VAL(k), k == 1u ? (int32_t)(aw.roles - 3u) * 500 : (k ? aw.into : aw.scope) * 1000, ICON_NONE);
+        else str_cpy(v, k == 3u ? (aw.snd ? "GEN" : "ALIEN") : k ? (aw.into ? "ALL" : "FREE") : aw.scope ? "LOOP" : "SONG", sizeof v);
+        draw_column(k, LB[k], v, "", VAL(k), k == 1u ? (int32_t)(aw.roles - 3u) * 500 : (k == 3u ? aw.snd : k ? aw.into : aw.scope) * 1000, ICON_NONE);
     }
-    draw_column(3, "", "", "", VAL(3), 0, ICON_NONE);
 }
 static void aw_cards(void) { if (bt_hw_seg()) aw_cards_bt(); }
+/* (v1.4.3) the card's third line: why a role asked for is not written (the last plan's): NO LEAD/ARP ON THIS STATION (its
+ * song never plays them), else NO TRACK FOR LEAD/ARP (TRACKS 4: MENU > TRACKS 6 gives two more) */
+BTAPP_FN static void aw_why(char *c)
+{
+    uint32_t j, m = aw_miss[0] ? aw_miss[0] : aw_miss[1];
+    c[0] = 0;
+    if (!m) return;
+    str_cpy(c, aw_miss[0] ? "NO " : "NO TRACK FOR ", 40);
+    for (j = 0; j < 5u; j++)
+        if (m >> j & 1u) { if (c[str_len(c) - 1u] != ' ') str_cat(c, "/", 40 - str_len(c)); str_cat(c, AW_RN[AW_ROLE[j]], 40 - str_len(c)); }
+    str_cat(c, aw_miss[0] ? " ON THIS STATION" : trk_live < NTRK ? " (TRACKS 6)" : "", 40 - str_len(c));
+}
 /* the card's panel: what it writes, from what, into which tracks */
 BTAPP_FN static void aw_panel_bt(void)
 {
-    char a[40], b[40];
+    char a[40], b[40], c[40];
     uint8_t to[RL_N];
     uint32_t k, tr = aw.tr;
     const al_gen_t *g = tr < NTRK && trk[tr].eng_req == ENGI_ALIEN ? aw_src(tr) : 0;
     cv_rect(0, 0, 240, 140, T_BG);
-    b[0] = 0;
+    b[0] = c[0] = 0;
     if (tr >= NTRK || trk[tr].eng_req != ENGI_ALIEN) {
         str_cpy(a, "ADD ALIEN RADIO ON T", sizeof a); fmt_cat(a, (int32_t)song.sel + 1); str_cat(a, "?", 2);
     } else if (!g) str_cpy(a, trk[tr].p[P_ARATE] ? "NO STATION TO WRITE" : "NO CAPTURE TO WRITE", sizeof a);
@@ -359,15 +485,18 @@ BTAPP_FN static void aw_panel_bt(void)
                 str_cat(b, "T", 2); fmt_cat(b, (int32_t)to[k] + 1); str_cat(b, " ", 2); str_cat(b, AW_RN[k], 5);
             }
         if (!b[0]) str_cpy(b, "NO FREE TRACK", sizeof b);
+        aw_why(c);
     }
     cv_text_in(0, 40, 240, &AF_S, a, T_TEXT, T_BG);
     cv_text_in(0, 64, 240, &AF_X, b, T_THEME, T_BG);
+    if (c[0]) cv_text_in(0, 82, 240, &AF_X, c, T_MID, T_BG);   /* (v1.4.5: why a role is missing, quiet, above the
+                                                         * answers) */
     dlg_button(16, 100, 80, 35, "OCT-", "CANCEL", 0, T_BG, &AF_M);   /* (v1.4.3: the answers as the dialogs', the one that
                                                          * acts an ACCENT pill) */
     dlg_button(100, 100, 124, 35, "OCT+", g ? "WRITE" : "ADD", 1, T_BG, &AF_M);
 }
 static void aw_panel(void) { if (bt_hw_seg()) aw_panel_bt(); }
-static uint32_t aw_sig(void) { return (uint32_t)aw.scope * 7u + aw.roles * 31u + aw.into * 131u + aw.hot * 977u + aw.tr * 7919u + trk[aw.tr % NTRK].p[P_ARATE] * 104729u; }
+static uint32_t aw_sig(void) { return (uint32_t)aw.scope * 7u + aw.roles * 31u + aw.into * 131u + aw.snd * 3571u + aw.hot * 977u + aw.tr * 7919u + trk[aw.tr % NTRK].p[P_ARATE] * 104729u; }
 /* (eng_alien.c al_poll: SHIFT + KEEP) */
 static void al_write_open(uint32_t tr) { aw_open(tr); }
 static void (*const al_write_f)(uint32_t tr) = al_write_open;

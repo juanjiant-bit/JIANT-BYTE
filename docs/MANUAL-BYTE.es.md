@@ -1029,10 +1029,18 @@ la tarjeta ofrece **ADD ALIEN RADIO ON T<k>?**: OCT+ la crea en la pista elegida
 - Línea 1: **WRITE <ESTILO> TO TRACKS?** (RADIO ON: la estación que suena) o **WRITE CAPTURE W<n>?** (RADIO OFF: la
   última captura que sonó; sin ninguna, **NO CAPTURE TO WRITE**).
 - Línea 2: qué rol va a qué pista, por ejemplo **T2 DRM T3 BAS T4 CHO T5 LEAD**.
+- (v1.4.3) Línea 3: por qué un rol pedido no se escribe: **NO LEAD/ARP ON THIS STATION** (la estación no lo toca: su
+  pista queda para el rol siguiente) o **NO TRACK FOR LEAD/ARP (TRACKS 6)** (con MENU › TRACKS 4, el de fábrica, hay tres
+  pistas libres al lado de la parte ALIEN; TRACKS 6 da lugar a la melodía y al arpegio).
 - **KNOB 1 SCOPE**: **SONG** (las secciones A–D y una fila por sección, como borrador: el proyecto guardado no se toca
   hasta que guardes) o **LOOP** (solo la sección que suena, en las pistas; sin filas).
 - **KNOB 2 ROLES**: 3 (batería, bajo, acordes), 4 (+ la melodía y lo cantado), 5 (+ el arpegio).
 - **KNOB 3 INTO**: **FREE** (solo pistas vacías) o **ALL**. La batería va a una pista DRUM-W si hay.
+- **KNOB 4 SOUND** (v1.4.3): **ALIEN** (el de fábrica) le da a cada rol el sonido propio del estilo, los que tocan sus
+  referencias (DRUM-W BREAKS o 909 CLUB; WAVE SUB BASS, 808 BOOM, REESE, ACID BASS, los WARP XOR3 y OCT3, MORPH, GLASS y
+  SWEEP PAD, FORMANT; HIVE CHELO, TANPURA, ABISMO); un rol sin sonido propio toca **WAVE con el timbre de la estación**
+  (A y B la fórmula de la estación para ese rol, POS su lugar, sin SUB): lo que sonaba en la radio sigue en las pistas.
+  **GEN**: los sonidos de GEN para el género más cercano (como escribía v1.4.2).
 - **OCT+** escribe, **OCT−** cancela. **UNDO** (GLO + G4) devuelve todo.
 
 **Transcribe, no vuelve a componer.** Las notas de la radio salen paso a paso del registro de 128 bytes de la estación y
@@ -1043,9 +1051,26 @@ el primer tipo de sección (el verso), B el siguiente; la intro y el outro toman
 pistas cuyo rol la radio tenía afuera en esa sección (la intro y el outro en dos filas). Una sección que vuelve trae
 las variaciones VAR 1 / 2 en la batería y la melodía.
 
-Los sonidos, la mezcla y el OTT son los de GEN para el género más cercano al estilo; el tempo, el swing y la tonalidad
+Los sonidos son los de SOUND (arriba); la mezcla y el OTT, los de GEN para el género más cercano al estilo; el tempo, el swing y la tonalidad
 los de la estación (con SCALE en la parte, los de la parte). Después la parte ALIEN queda en **RADIO OFF**: es el sampler
 del tema. Con RADIO ON vuelve a sonar por encima.
+
+(v1.4.3) Las estaciones son **versión 5**: sus temas hacen más, la radio lo toca y ALIEN WRITE lo escribe. Una captura
+de antes (versión 4 o anterior) suena exactamente como sonaba.
+
+- **Subida de tono**: en pop, synth pop, disco, chip y folk (la mitad de los temas) el último estribillo sube un tono, y
+  el outro queda arriba. Escrito: ese estribillo es una sección propia (notas y raíz de SCALE dos semitonos arriba), en
+  la fila del último estribillo (si el tema tiene tres tipos de sección o menos). Con SCALE en la parte, no.
+- **Pregunta y respuesta**: en la mitad de las estaciones con melodía, las respuestas (cada segunda frase) de versos,
+  puentes y solos las toca la voz del arpegio. Escrito en la pista del arpegio (o la de la melodía si no hay).
+- **CUT**: dos de cada tres estaciones con batería cortan la mezcla entera los últimos 2 o 3 pasos de un build (o un
+  pre-estribillo), antes del drop. Escrito como pasos vacíos en todas las pistas.
+- **Vuelta**: un estribillo (o un drop) que vuelve trae el arpegio, la melodía una octava arriba y un ghost más.
+  Escrito: la sección sale de su segunda vez; la fila del primero toca la melodía una octava abajo (OCT- de ARRANGE).
+- **Pads largos**: en las secciones ambient y de coro de una estación de acordes sostenidos (no stabs ni skank), los
+  acordes son un pad: raíz, quinta y novena, cada dos compases.
+- **Filtro del build**: ALIEN WRITE abre el filtro de acordes, melodía y arpegio a lo largo de un build (automatización
+  de CUT), junto al riser del DJ FILTER de la batería.
 
 ### TRACK GEN: una sola pista (SEQ › TRACK GEN)
 

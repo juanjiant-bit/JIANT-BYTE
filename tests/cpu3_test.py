@@ -7,7 +7,9 @@ core's instructions in every block of 64 samples, the mean and the worst, as the
 hot functions (build/felucca.dis against gcc -O2: fvm_blk_op 0.72, rev_room 0.85, master_run 0.77, fvm_music 0.77), at
 about one a cycle; R = 1 cycle an x86 instruction leaves a quarter of it for the stalls (ABOUT before c1fault: a FUNC
 voice ~39 us a block, the buses 17 us, as this reads them). The three parts the owner plays (T1 DRUM-W, T2 FUNC, T4 MATH)
-under 60 % of a core on either core, mean and worst block; T3 / T5 / T6 with them as well.
+under 60 % of a core on either core, mean and worst block; T3 / T5 / T6 with them as well. (v1.4.3) ALIEN's scenes: a
+song ALIEN WRITE wrote (BREAKCORE, DEEP AMBIENT, DRUM & BASS, SYNTH POP: SOUND ALIEN, its fullest section, every track
+in) with its ALIEN part's radio over it, and BREAKCORE's with a capture held instead (RADIO OFF), under 60 % too.
    python3 tests/cpu3_test.py BINARY        (run_byte_tests.sh, when valgrind is there)"""
 import glob, os, re, subprocess, sys, tempfile
 
@@ -37,7 +39,10 @@ if not per:
     print("cpu3: no blocks measured")
     sys.exit(1)
 bad = 0
-NAMES = {"0b": "T1 DRUM-W + T2 ALIEN + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH"}
+NAMES = {"0b": "T1 DRUM-W + T2 ALIEN + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH",
+         "40": "ALIEN WRITE BREAKCORE + RADIO", "41": "ALIEN WRITE DEEP AMBIENT + RADIO", "42": "ALIEN WRITE D&B + RADIO",
+         "43": "ALIEN WRITE SYNTH POP + RADIO", "44": "ALIEN WRITE BREAKCORE + W1"}   # (v1.4.3: a written song, its
+                                                                                 # ALIEN part's radio over it, or a capture)
 for mask in sorted({k[0] for k in per}):
     row = []
     for core in (0, 1):

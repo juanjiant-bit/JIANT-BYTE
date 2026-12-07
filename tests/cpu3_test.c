@@ -147,6 +147,55 @@ static void move(void)                                   /* the matrix's sources
     for (k = 0; k < NTRK; k++) { trk[k].at = (uint8_t)((ph * 5u + k * 17u) % 128u); trk[k].mw = (uint8_t)((ph * 2u) % 128u); }
 }
 #define NBLK 256u
+/* (v1.4.3) ALIEN's scenes: a song ALIEN WRITE wrote (6 tracks, SOUND ALIEN: the style's own sounds, HIVE's and WAVE's
+ * included), its fullest section (the most tracks with steps) looped with every track in, its ALIEN part's RADIO ON over
+ * it (the radio a layer: the heaviest it gets), or OFF with a capture held (the song's sampler) */
+static const char *const AW_STY[4] = {"BREAKCORE", "DEEP AMBIENT", "DRUM & BASS", "SYNTH POP"};
+static uint32_t aw_scene(uint32_t which, int vg)
+{
+    uint32_t b, q, d, h = 2166136261u, cnt0 = fvm_audio_compiles, st = which & 3u, cap = which >> 2 & 1u;
+    al_gen_t g;
+    char nm[24];
+    ui_power_on();
+    ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
+    song.sel = 0; select_engine(ENGI_ALIEN);
+    for (d = 0; d < 256u; d++) {                         /* (the style's first station) */
+        al_gen(&g, (al_dkn(TSEL) & ~255u) | d, 0);
+        if (!strcmp(al_sty_name(g.sty), AW_STY[st]) && g.kind != AK_VOICE && g.kind != AK_NOISE) break;
+    }
+    aw.snd = 0;
+    if (test_alien_song((int32_t)d - 128, 5)) { fprintf(stderr, "cpu3: %s not written\n", AW_STY[st]); bad++; }
+    song.master_q12 = 4096;
+    if (cap) {                                           /* (RADIO OFF: W1 the station's chorus, held) */
+        g = al_rt[0].g; g.pos = (uint8_t)(2u << 4); g.sum = al_sum(&g);
+        al_cap_put(0, 0, (const uint8_t *)&g);
+    } else trk[0].p[P_ARATE] = 1;                        /* (RADIO ON: the station over the song) */
+    for (q = 0; q < 8u; q++) { mix_block(vo, CTL); main_loop_poll(); }
+    {
+        uint32_t sl, best = 0, bn = 0, k, n;
+        for (sl = 0; sl < 4u; sl++) {
+            if (!(dice_secs >> sl & 1u)) continue;
+            section_load(sl);
+            for (n = 0, k = 1; k < NTRK; k++) n += !seq_is_empty(&trk[k]);
+            if (n > bn) { bn = n; best = sl; }
+        }
+        section_load(best); live.cur = (uint8_t)best; live.mode = 0;
+        for (k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 0;
+    }
+    transport_req = 1; ui_input();
+    if (cap) { trk_note_on(&trk[0], 36, 110); }
+    for (b = 0; b < 64u + NBLK; b++) {
+        snprintf(nm, sizeof nm, "cpu3/%02x/%03u", 0x40u | which, b - 64u);
+        if (vg) CALLGRIND_ZERO_STATS;
+        mix_block(vo, CTL);
+        if (vg && b >= 64u) CALLGRIND_DUMP_STATS_AT(nm);
+        if (b & 1u) main_loop_poll();
+        if (b % 32u == 31u) { ui_input(); song_poll(); }
+        for (q = 0; q < 2u * CTL; q++) h = (h ^ (uint32_t)vo[q]) * 16777619u;
+    }
+    if (fvm_audio_compiles != cnt0) { fprintf(stderr, "cpu3: ALIEN %u a formula compiled in the audio\n", which); bad++; }
+    return h;
+}
 static uint32_t scene(uint32_t mask, int vg)             /* the hash of what it played */
 {
     static const uint8_t CH[4][3] = {{48, 55, 60}, {50, 57, 62}, {45, 52, 57}, {43, 50, 55}};
@@ -184,6 +233,7 @@ int main(int argc, char **argv)
         c3_core = atoi(argv[2]) & 1;                     /* (cpu3_test.py: core 0 collected from the start, core 1
                                                          * not: core1_run toggles it either way) */
         for (s = 0; s < NELEM(MASKS); s++) scene(MASKS[s], 1);
+        for (s = 0; s < 5u; s++) aw_scene(s, 1);
         return 0;
     }
     for (s = 0; s < NELEM(MASKS); s++) {
@@ -191,6 +241,12 @@ int main(int argc, char **argv)
         for (k = 0; k < NTRK; k++) sounding += (MASKS[s] >> k & 1u) && trk[k].peak > 0;
         printf("cpu3: parts %02x hash %08x, %u of them sounding\n", MASKS[s], h, sounding);
         if (!sounding) bad++;
+    }
+    for (s = 0; s < 5u; s++) {
+        uint32_t k, sounding = 0, h = aw_scene(s, 0);
+        for (k = 0; k < NTRK; k++) sounding += trk[k].peak > 0;
+        printf("cpu3: ALIEN WRITE %s%s hash %08x, %u parts sounding\n", AW_STY[s & 3u], s >> 2 ? " (RADIO OFF, a capture held)" : " (RADIO ON over it)", h, sounding);
+        if (sounding < 3u) bad++;
     }
     printf(bad ? "cpu3: FAILED\n" : "cpu3: the owner's project builds and plays\n");
     return bad != 0;

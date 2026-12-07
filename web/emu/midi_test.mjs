@@ -84,12 +84,24 @@ check("every event on its track's channel (1..6), inside the render, in time ord
   }
   const spread = [...swung.values()].map((w) => Math.max(...w) - Math.min(...w)), swingOk = spread.every((v) => v <= 2 * tol);
   const songBars = Math.round((n - out.rate) / (4 * beat)), bars = new Set(ons.map((e) => Math.floor((e.t - first + tol) / (4 * beat))));
+  { /* (v1.4.3) a bar some part sounds in: a note struck there or held into it (ALIEN's long pads: struck every two bars) */
+    const held = new Map();
+    for (const e of midi) {
+      const key = e.track * 128 + e.data[1];
+      if ((e.data[0] & 0xF0) === 0x90) held.set(key, e.t);
+      else if (held.has(key)) {
+        for (let b = Math.floor((held.get(key) - first + tol) / (4 * beat)); b * 4 * beat + first < e.t - tol; b++) bars.add(b);
+        held.delete(key);
+      }
+    }
+  }
   check(`the note-ons on the steps: ${ons.length - kind.off} of ${ons.length} (eighths ${kind.eighth}, odd steps ${kind.odd}, ` +
-        `ratchets ${kind.ratchet}) within ${tol} samples, one swing a track; some part plays in ${bars.size} of ${songBars} bars`,
+        `ratchets ${kind.ratchet}) within ${tol} samples, one swing a track; some part sounds in ${bars.size} of ${songBars} bars`,
         kind.off === 0 && swingOk && kind.eighth >= ons.length / 4 && bars.size === songBars);
   const mix = unzipStore(out.zip).find((f) => f.name === "MIX.wav").data, dv = new DataView(mix.buffer, mix.byteOffset);
   let audible = -1;
-  for (let i = 0; i < (mix.length - 44) / 4 && audible < 0; i++) if (Math.abs(dv.getInt16(44 + 4 * i, true)) > 64) audible = i;
+  for (let i = 0; i < (mix.length - 44) / 4 && audible < 0; i++) if (Math.abs(dv.getInt16(44 + 4 * i, true)) > 4) audible = i;   // (v1.4.3:
+  // -78 dBFS, was -54: ALIEN WRITE's SOUND ALIEN pads (MORPH PAD, HIVE) start with an attack of a few ms; the note on time)
   check(`the first note-on (${first}) where the music starts (${audible}), within 128 samples`, audible >= 0 && Math.abs(audible - first) <= 128);
 }
 { /* (BYTE) each part alone: its first note-on where its stem starts to sound (the stem of a fresh device, the others
@@ -101,7 +113,7 @@ check("every event on its track's channel (1..6), inside the render, in time ord
     if (!mine.length) continue;
     const p = renderPass(await deviceFromBackup(bytes, bk), 63 & ~(1 << (k - 1)), { ...opts, maxFrames: mine[0].t + 4 * 44100 });
     let audible = -1;
-    for (let i = 0; i < p.l.length && audible < 0; i++) if (Math.abs(p.l[i]) > 64 / 32768 || Math.abs(p.r[i]) > 64 / 32768) audible = i;
+    for (let i = 0; i < p.l.length && audible < 0; i++) if (Math.abs(p.l[i]) > 4 / 32768 || Math.abs(p.r[i]) > 4 / 32768) audible = i;
     rows.push(`T${k} ${mine[0].t}/${audible}`);
     ok &&= audible >= 0 && Math.abs(audible - mine[0].t) <= 128;
   }
