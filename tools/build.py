@@ -285,7 +285,11 @@ HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reac
     "fvm_run",
     "mul64", "umul64", "mul64_sh15",
     "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
-    "dw_snare")                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    "dw_snare",                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    # (v1.4.9, the owner: "the ALIEN radio uses a lot of CPU") the radio's every block, every station's (the lines model:
+    # ~50 of its ~250 lines of the flash a block): its block (the MOD, the note), the pitched voices, the chords, the
+    # sidechain and its curve, the voices' pitch
+    "al_block", "al_pv_run", "al_cv_run", "al_long", "al_kg", "al_pitch")
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
 # two sines a block): their room for the GRAIN delay's constants held in fx_buses (fx.c grk_set, gr_one)
 
@@ -976,6 +980,7 @@ C2_GATES = {
     "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
     "al_poll": "eng_alien.c: (v1.4b2) a song's derived tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
+    "al_rx_build": "eng_alien.c: (v1.4.9) the next receiver's tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
     "al_radio": "eng_alien.c: (v1.4b3) a station's song (alien_comp.c al_gen) after bt_hw_seg(), else a silent one",
     "al_csync": "eng_alien.c: (v14h) the CAP EDIT knobs into a capture (al_p2g) after bt_hw_seg(), else not kept",
     "se_do": "ui_tools.c: SEQ EDIT's action (seq_sel, se_words): its callers tools_key and se_knob ask bt_hw_seg() first",

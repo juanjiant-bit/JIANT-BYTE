@@ -26,11 +26,14 @@
  * states (al_rt, 6 x ~170 B) and two RECEIVERS (al_rx: the songs' voices; two ALIEN parts sound at once, a third waits) */
 
 #define AL_SZ __attribute__((noinline, minsize))     /* (the step's and the main loop's work: small, not fast) */
-#define AL_VER 5u                                       /* the generator's version (al_gen_t ver; 2: v1.4b1's, read: its
+#define AL_VER 6u                                       /* the generator's version (al_gen_t ver; 2: v1.4b1's, read: its
                                                          * fl2 byte then a tape's wobble, cleared; 3: v1.4b3's; both read
                                                          * as 4 with its capture bytes 0, al_v4; v1.4.3: 5, the design's
-                                                         * composition features (AL_V5): a v4 capture plays as it did) */
+                                                         * composition features (AL_V5): a v4 capture plays as it did;
+                                                         * v1.4.9: 6 (AL_V6), a groove that repeats, the chords over G3,
+                                                         * the kick in the key: a v5 capture plays as it did) */
 #define AL_V5(g) ((g)->ver >= 5u)
+#define AL_V6(g) ((g)->ver >= 6u)
 #define AL_USED 0xA5u
 #define AL_NCAP 16u
 #define AL_NRX 2u                                       /* receivers: ALIEN parts sounding at once */
@@ -169,8 +172,9 @@ typedef struct {
     al_cv_t ch;
     al_sg_t sg;
     int32_t lvl, fade;           /* the song's level, the fade (Q15) */
-    uint8_t chop, rsv3[3];       /* (v1.4.7, the owner: "cut like a sampler") this bar chopped: its notes cut short, a
-                                  * millisecond's fade, the formula voice gated on the eighths */
+    uint8_t chop, fst, rsv3[2];  /* (v1.4.7, the owner: "cut like a sampler") this bar chopped: its notes cut short, a
+                                  * millisecond's fade, the formula voice gated on the eighths; (v1.4.9) fst: the start's
+                                  * first step to come (its chord struck, its pads already in, the downbeat's kick) */
     uint32_t nz, steps;          /* noise, steps played since the start */
     int32_t sic1, sic2, tic1, tic2;   /* the station's tone filter; the TALK bed's */
     int32_t dc;                  /* the output's DC (a one-pole high-pass: a choke steps nothing) */
@@ -193,6 +197,8 @@ typedef struct {
     uint32_t mph[6];             /* (v1.4.7) the hats' six squares (METAL) */
     int32_t mh[3];               /* .. their band's state, the high-pass's */   /* the snare's body (two modes, a
                                                          * pitch drop) and wires (a band of noise the body drives) */
+    int32_t sv;                  /* (v1.4.9) the band's static (Q15): up at once while a station is on its way, down over
+                                  * ~70 ms under the new one */
 } al_rx_t;
 typedef struct {                 /* (v1.4b2) a receiver's CHOIR: four glottal pulses through three shared formants (the .bss's,
                                   * out of the receivers: the pool's room) */
@@ -230,6 +236,19 @@ static al_rx_t *const AL_RXP[AL_NRX] = {&al_rx0, &al_rx1};
 #define al_rx(i) (*AL_RXP[(i) % AL_NRX])
 static al_ch_t al_chs[AL_NRX];
 #define AL_CH(x) (al_chs[(x) != AL_RXP[0]])             /* (a receiver's choir) */
+/* (v1.4.9, the owner: "it doesn't start fast; the start always has a silence") the next receiver, built whole on the main
+ * loop (al_rx_build: the song's tables, its place, its first bar) and taken by the audio at a block's start (al_take): the
+ * old one faded (3 ms) into the band's static (a station) or to silence (a capture, its choke), the new one in the same
+ * block. Was: the old one choked, then a main-loop pass more (a UI frame, 15 .. 100 ms of silence) to build the new one */
+typedef struct {
+    al_rx_t x;
+    uint32_t s0, p0;             /* (a capture's: the step it starts on, the transport's place then) */
+    uint16_t want;               /* the program it was built for (al_rt_t want: a station turned past, not taken) */
+    uint8_t tr, cap;             /* the part; 1 a capture (its choke, no static) */
+    volatile uint8_t st;         /* 0 free (the main loop's), 2 ready (the audio's to take), 3 given up (free next pass) */
+    uint8_t kind, age, rsv;      /* r->start's (given back when given up); passes waited */
+} al_stg_t;
+static al_stg_t al_stg __attribute__((section(".pool"), aligned(4)));
 /* the composer and the derived tables (alien_comp.c, after gen.c: GEN's tables), through pointers it defines: a build
  * of the sound alone (a host test's, tests/hostsim.c) has none, its ALIEN parts silent */
 static void (*const al_gen_f)(al_gen_t *g, uint32_t kd, uint32_t songn);   /* (kd: al_dkn's) */
@@ -447,7 +466,8 @@ static int32_t al_step_in(int32_t n, uint32_t mask, int32_t k)   /* k notes of m
     for (; k < 0; k++) n = al_near(n - 1, mask, -1);
     return n;
 }
-static AL_SZ void al_voice_chord(al_rx_t *x)                  /* the chord voiced near the last (the least motion) */
+static AL_SZ void al_voice_chord(al_rx_t *x, int32_t lo)      /* the chord voiced near the last (the least motion), its
+                                                         * lowest note lo or over (v1.4.9, AL_V6: G3, no mud under it) */
 {
     uint32_t k, n = 0;
     int32_t c = 0, v[4] = {0, 0, 0, 0};
@@ -458,7 +478,7 @@ static AL_SZ void al_voice_chord(al_rx_t *x)                  /* the chord voice
             int32_t pc = (int32_t)((x->croot + k) % 12u), best = 60, bd = 99, j;
             for (j = 0; j < 4; j++) {
                 int32_t cand = 48 + pc + 12 * j, ref = x->cv[n] ? x->cv[n] : c, d = cand > ref ? cand - ref : ref - cand;
-                if (cand < 53 || cand > 77) continue;
+                if (cand < lo || cand > 77) continue;
                 if (d < bd) { bd = d; best = cand; }
             }
             v[n++] = best;
@@ -596,7 +616,9 @@ static AL_SZ void al_unit(al_rx_t *x, const al_gen_t *g, uint32_t sec, uint32_t 
         else if (g->mel == ML_CHIP) note = al_step_in(al_near(center, x->cmask, 0), x->cmask, c + (int32_t)(i & 3u));
         else {                                          /* (each note from the one before by the contour's move: steps
                                                          * and skips; the unit's first near the last unit's end) */
-            if (!n) note = al_near(x->mlast ? (x->mlast + center) / 2 : center, x->cmask, 0);
+            if (!n) note = al_near(x->mlast && !(AL_V6(g) && !resp) ? (x->mlast + center) / 2 : center, x->cmask, 0);   /* (v1.4.9,
+                                                         * AL_V6: a call from the motif's own place, not drifting with the
+                                                         * last answer: the motif heard again) */
             else note = al_step_in(al_near(pst, x->cmask, 0), x->cmask, clamp(c - pcv, g->wild > 80u ? -2 : -1, g->wild > 80u ? 2 : 1));
             if (note > center + 9 || note < center - 8)   /* (out of the range: the other way; v1.4.3, AL_V5: the unit's
                                                          * first from itself, not from 0, a v4 capture as it played) */
@@ -680,13 +702,24 @@ static AL_SZ uint32_t al_tpk(uint32_t inc)                    /* (the kick's ste
     int32_t c = clamp(al_tp, -5, 5);
     return c ? (inc >> 12) * (pitch_inc((uint32_t)(1024 + c * 16)) / (pitch_inc(1024u) >> 12)) : inc;
 }
+/* (v1.4.9, AL_V6, the owner: "the kick tuned to the key") the kick's end (its body, ~45 Hz) the key's root nearest it */
+static AL_SZ uint32_t al_kick_end(const al_rx_t *x, const al_gen_t *g, uint32_t inc)
+{
+    uint32_t n, best = inc, bd = 0xFFFFFFFFu;
+    if (!AL_V6(g) || !x->ln) return inc;
+    for (n = 24u + (x->lroot % 12u); n < 48u; n += 12u) {
+        uint32_t c = pitch_inc(n * 16u), dd = c > inc ? c - inc : inc - c;
+        if (dd < bd) { bd = dd; best = c; }
+    }
+    return best;
+}
 static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_gen_t *g)
 {
     const uint16_t *K = AL_KIT[g->kit % 10u];
     al_dv_t *d;
     if (x == al_wx) { al_wput(0, lane, vel, 0, 0); return; }
     switch (lane) {
-    case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0; d->env2 = (int32_t)al_tpk((uint32_t)(45 + ((int32_t)K[1] - 45) / 3) * 97391u);   /* (v1.4.7:
+    case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0; d->env2 = (int32_t)al_tpk(al_kick_end(x, g, (uint32_t)(45 + ((int32_t)K[1] - 45) / 3) * 97391u));   /* (v1.4.7:
                                                          * the law's end ~45 Hz; its start 66.7 times it) */
         if (AL_SNB[g->kit % 10u][4] && x->sn2.wenv < (int32_t)AL_SNB[g->kit % 10u][4] << 15) {   /* (the wires rattle with it) */
             x->sn2.wenv = (int32_t)AL_SNB[g->kit % 10u][4] << 15;
@@ -865,6 +898,7 @@ static AL_SZ void al_cho_set(al_rx_t *x, const al_gen_t *g, uint32_t on, uint32_
     c->vow = (uint8_t)vow;
     c->tenv = on ? 32767 : 0;
     if (!on) return;
+    if (x->fst) c->env = 32767 << 8;                    /* (v1.4.9: a start, the choir already standing) */
     for (k = 0; k < 4u; k++) {
         int32_t v = monk ? al_near(k & 1u ? 43 : 36, 1u << (x->croot + (k & 1u ? 7u : 0u)) % 12u, 0) + (k >> 1) * 12 : x->cv[k];
         if (!v) continue;
@@ -920,7 +954,8 @@ static __attribute__((noinline)) void al_cho_render(al_rx_t *x, int32_t *o, uint
     if (!g && !c->tenv) c->n = 0;
 }
 #ifndef AL_MUTE
-#define AL_MUTE 0u                              /* (tests: roles silenced, 1 drums 2 bass 4 chords 8 lead / arp 16 voice) */
+#define AL_MUTE 0u                              /* (tests: roles silenced, 1 drums 2 bass 4 chords 8 lead / arp 16 voice;
+                                                 * v1.4.9: 128 the tuning's static) */
 #endif
 #ifndef AL_TRACE
 #define AL_TRACE(x, r, a, b) ((void)0)        /* (tests/alien_song.c: every event, the proxies' input) */
@@ -962,9 +997,12 @@ static const uint8_t AL_MG[23] = {[10] = 0x41, [12] = 0x41, [14] = 0x45, [18] = 
 static AL_SZ void al_drums(al_rx_t *x, const al_gen_t *g, uint32_t lay, uint32_t e, uint32_t M)
 {
     uint32_t sec = x->sec, bar = x->bar, stp = x->stp, b = g->form[sec % 12u], t = SE_T(b), bars = SE_BARS(b);
-    uint32_t L = g->meter ? g->meter : 16u, G = x->gl, h = al_hh(g->seed, sec * 256u + bar, stp), l;
+    uint32_t L = g->meter ? g->meter : 16u, G = x->gl, h, l;
     uint32_t thr = (uint32_t)clamp(11 - (int32_t)e - (int32_t)g->dens / 40, 2, 9), fill = 0, gh = g->ghost + (x->vf & AV_AGAIN);   /*
                                                          * (5.6: a ghost level more, come again) */
+    h = al_hh(g->seed, sec * 256u + (AL_V6(g) && (bar & 3u) != 3u && bar + 1u < bars ? bar & 1u : bar), stp);   /* (v1.4.9, AL_V6,
+                                                         * the owner: "vague": its ghosts, re-hits and repeats the same every
+                                                         * two bars, a phrase's last bar its own: a groove that repeats) */
     if (x->mom == MO_HARD) {                            /* gabber: the kick on every beat (speedcore bursts: every step) */
         uint32_t burst = (bar & 3u) == 3u && (h & 3u) != 0u;
         if (!(stp & (burst ? 1u : 3u))) al_drum_hit(x, 0, 127, g);
@@ -1072,6 +1110,8 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
     }
     /* the drums */
     if (lay & (AR_KICK | AR_SNARE | AR_HAT | AR_PERC) || x->mom == MO_HARD) al_drums(x, g, lay, e, M);
+    if (x->fst && !stp && (lay & AR_KICK) && !x->dv[ADV_KICK].on) al_drum_hit(x, 0, 110, g);   /* (v1.4.9) the start's downbeat:
+                                                         * a kick, its groove's or one */
     /* the bass: the archetype's step (its note over the chord, approaches to the next one) */
     if ((lay & AR_BASS) && pos != 0xFFu && !(kind == AK_DRONE && (stp & 7u))) {
         uint32_t c = x->bp[M][pos] & 15u, f = x->bp[M][pos] >> 4 & 3u, ln = 1, k;
@@ -1116,10 +1156,10 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
         uint32_t fig = x->cfig[M], on = fig ? fig >> stp & 1u : stp == 0u, chg = 0;
         uint8_t was = x->ci;
         (void)was;
-        if (stp == 0u || (g->cbars == 0u && stp == 8u)) {
-            al_voice_chord(x); chg = 1;
+        if (stp == 0u || (g->cbars == 0u && stp == 8u) || x->fst) {
+            al_voice_chord(x, AL_V6(g) ? 55 : 53); chg = 1;
             if (x->vf & AV_PAD) {                       /* (v1.4.3, 5.7) a long pad: the root, its fifth and ninth, open */
-                int32_t r = al_near(50, 1u << x->croot, 0);
+                int32_t r = al_near(AL_V6(g) ? 55 : 50, 1u << x->croot, 0);
                 x->cv[0] = (uint8_t)r; x->cv[1] = (uint8_t)al_near(r + 7, x->smask, 0); x->cv[2] = (uint8_t)al_near(r + 14, x->smask, 0); x->cv[3] = 0;
             }
             al_cho_set(x, g, (((g->fl2 & F2_CHOIR) || x->dens >= 118u) && (t == SE_CHORUS || t == SE_DROP || t == SE_BRIDGE || t == SE_BREAK)) ||
@@ -1130,8 +1170,11 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
         if (AL_PAD(g) && !(x->vf & AV_PAD)) { on = chg; fig = 0; }   /* (v1.4.7) a long far pad: each chord held to the next */
         if (kind == AK_DRONE && !(stp == 0u && !(bar & 1u))) on = 0;
         if (x->vf & AV_PAD) on = stp == 0u && !(bar & 1u);   /* (v1.4.3, 5.7: struck every two bars, held) */
+        if (x->fst) on = 1;                             /* (v1.4.9) a start: the chord sounding now struck (a held one, in) */
         if (on) AL_TRACE(x, 17u, x->cv[0] | x->cv[1] << 8, x->cv[2] | x->cv[3] << 8);
         if (on) al_cv_on(x, t == SE_BREAK ? 70u : 96u, x->chop ? spb * 3u / 4u : (x->vf & AV_PAD ? 32u : fig ? x->cgate : (g->cbars ? g->cbars * 16u : 8u)) * spb);
+        if (on && x->fst && !fig) { x->ch.env = 20000 << 8; x->ch.stage = 2; }   /* (a held chord: as it was, already
+                                                         * swelled: no 370 ms attack from silence) */
     } else x->ch.gate = 0;
     /* the arp: the voiced chord in its order */
     if ((lay & AR_ARP) && x->an && g->arate && !(stp % g->arate) && x->cv[0]) {
@@ -1174,6 +1217,7 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
     /* the formula voice: the texture in the quiet sections, the lead with AF_FORM */
     x->tex = (uint8_t)((g->fl & AF_FORM) && (lay & AR_LEAD) ? 2u : t == SE_INTRO || t == SE_BREAK || t == SE_OUTRO || t == SE_BUILD || kind == AK_DRONE || kind == AK_NOISE ? 1u : 0u);
     if (x->tex == 1u) x->texn = (uint8_t)al_near(48, 1u << x->croot, 0);
+    x->fst = 0;
 }
 /* the clock: the next step (the bar, the section; the song's end) */
 static AL_SZ void al_advance(al_rx_t *x, const al_gen_t *g)
@@ -1423,8 +1467,12 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
             if (v->gap) v->gap--;
             else if (!v->ns) al_talk_next(x, g);
         }
-        al_sg_block(x, g);
-        al_sg_render(x, S, n);
+        if (x->sg.ns | x->sg.av | x->sg.aa | x->sg.af | x->sg.tav || x->sg.age < 64u) {   /* (v1.4.9, CPU: a singer quiet a
+                                                         * while, its formants and pitch where they glide to, not run: ~30
+                                                         * lines of the flash a block on a chopped or sung station) */
+            al_sg_block(x, g);
+            al_sg_render(x, S, n);
+        }
         if (kind == AK_VOICE || kind == AK_NOISE)          /* (a broadcast's band: 300 .. 3400 Hz) */
             for (i = 0; i < n; i++) { x->tic1 += (S[i] - x->tic1) >> 5; x->tic2 += ((S[i] - x->tic1) - x->tic2) * 3 >> 3; S[i] = x->tic2 * 3 / 2; }
     }
@@ -1727,27 +1775,6 @@ static uint32_t al_bpm(const al_gen_t *g)
     if (p * 2u <= b + b / 3u) p *= 2u; else if (p >= b * 2u - b / 3u) p /= 2u;
     return p;
 }
-/* a receiver set on the station in r->g, from its start (a capture: its place), every state clean */
-static void al_rx_start(uint32_t tr, al_rt_t *r, al_rx_t *x)
-{
-    const al_gen_t *g = &r->g;
-    uint32_t pos = r->cap ? g->pos : 0u, i;
-    memset(x, 0, sizeof *x);
-    memset(&AL_CH(x), 0, sizeof(al_ch_t));
-    x->tr = (uint8_t)tr;
-    if (al_prep_f && bt_hw_seg()) al_prep_f(x, g, tr);   /* (the second segment's: al_rx_prep) */
-    al_ladder(x, &trk[tr], g);
-    x->sec = (uint8_t)((pos >> 4) % (g->nsec ? g->nsec : 1u));
-    x->bar = (uint16_t)((pos & 15u) % SE_BARS(g->form[x->sec]));
-    x->bar &= (uint16_t)~1u;                            /* (a unit's start: the motif whole) */
-    x->nz = g->seed | 1u; x->sg.nz = g->seed * 7u | 1u;
-    x->inc = al_bpm(g) * 25363u / 1000u;
-    x->sw = (uint32_t)g->swing * ((1u << 24) / 100u);
-    for (i = 0; i < 4u; i++) x->cv[i] = 0;
-    x->fade = 0;
-    memset(trk[tr].v[0].s, 0, sizeof trk[tr].v[0].s);   /* (the formula voice's clock, its state) */
-    x->on = 1;
-}
 static uint32_t al_dkn(const track_t *t)               /* the dial and the knobs that make the station */
 {
     uint32_t d = (uint32_t)(t->p[P_E0] + 128) & 255u;   /* (DIAL, then CLIMATE WEIRD VOICES WORLD, 6 bits each) */
@@ -1834,16 +1861,107 @@ static void al_rec(track_t *t, al_rt_t *r, uint32_t tr, uint32_t k)   /* what pl
     if (r->rx && (!r->roff || !r->start)) {           /* (v1.4.2: the radio OFF, no preview started: the station's start) */
         const al_rx_t *y = &al_rx(r->rx - 1u);
         c.pos = (uint8_t)((y->sec & 15u) << 4 | (y->bar & 15u));
-        c.cst = (uint8_t)(y->stp & 15u); c.csp = (uint8_t)((c.csp & 15u) | (y->bar & 1u) << 7);
+        c.cst = 0; c.csp = (uint8_t)((c.csp & 15u) | (y->bar & 1u) << 7);
     }
     c.sum = al_sum(&c);
     al_cap_put(tr, k, (const uint8_t *)&c);
     r->es = (uint8_t)k; al_csync(t, tr, r, 2u);
     clay_kev(tr, 6u, 12u, k, 0u);
 }
+/* (v1.4.9) a bar worth starting on: drums, the kick (or a hard moment's) and something with it; no drums, a tone; a talk,
+ * the field radio: any. Loose (a song whose next 32 bars have no kick: its ambient moments): a tone, or drums */
+static AL_SZ uint32_t al_has(const al_gen_t *g, uint32_t sec, uint32_t bar, uint32_t dens, uint32_t loose)
+{
+    uint32_t l = al_layers(g, sec, bar, dens), tone = l & (AR_BASS | AR_CHORD | AR_LEAD | AR_ARP);
+    if (g->kind == AK_VOICE || g->kind == AK_NOISE) return 1u;
+    if ((g->fl & AF_NODRUM) || loose) return tone || (l & (AR_KICK | AR_SNARE));
+    return ((l & AR_KICK) || al_moment(g, sec) == MO_HARD) && (tone || (l & AR_SNARE));
+}
+static AL_SZ uint32_t al_snap(const al_gen_t *g, const al_rx_t *x)   /* two bars at a time (the motif whole) to it: how many */
+{
+    uint32_t pass, k, s, b, ns = g->nsec ? g->nsec : 1u;
+    for (pass = 0; pass < 2u; pass++)
+        for (k = 0, s = x->sec, b = x->bar; k < 16u; k++) {
+            if (al_has(g, s, b, x->dens, pass)) return k;
+            if ((b += 2u) >= SE_BARS(g->form[s % 12u])) { b = 0; s = (s + 1u) % ns; }
+        }
+    return 0;
+}
+/* the next receiver (al_stg.x) set on the station in r->g, every state clean, at its place: a capture's; the radio's back
+ * after a capture (where it would be by now); a station tuned in (where its song is by now, from the clock); its song's
+ * start. (v1.4.9) The main loop's whole (the audio takes it ready, al_take); a station tuned in (the dial, RADIO ON) on
+ * the next bar worth starting on (al_has: no dead lead-in, a downbeat with its kick); every start's first step its chord
+ * struck, its pads and choir already in (fst) */
+static AL_SZ void al_rx_build(uint32_t tr, al_rt_t *r)
+{
+    al_rx_t *x = &al_stg.x;
+    const al_gen_t *g = &r->g;
+    uint32_t pos = r->cap ? g->pos : 0u, i, k, bl = g->meter ? g->meter : 16u, snap = r->tun;
+    memset(x, 0, sizeof *x);
+    x->tr = (uint8_t)tr;
+    if (al_prep_f && bt_hw_seg()) al_prep_f(x, g, tr);   /* (the second segment's: al_rx_prep) */
+    al_ladder(x, &trk[tr], g);
+    x->sec = (uint8_t)((pos >> 4) % (g->nsec ? g->nsec : 1u));
+    x->bar = (uint16_t)((pos & 15u) % SE_BARS(g->form[x->sec]));
+    x->bar &= (uint16_t)~1u;                            /* (a unit's start: the motif whole) */
+    x->nz = g->seed | 1u; x->sg.nz = g->seed * 7u | 1u;
+    x->inc = al_bpm(g) * 25363u / 1000u;
+    x->sw = (uint32_t)g->swing * ((1u << 24) / 100u);
+    x->dens = (uint8_t)clamp(trk[tr].p[P_E6], 0, 127);
+    x->on = 1; x->fst = 1; x->cg = 32767;               /* (the cuts' gain open: no fade in) */
+    al_stg.s0 = al_stg.p0 = 0;
+    if (r->tun) {                                       /* (a radio's song already going: its place from the clock) */
+        uint32_t n2 = (mns_clk * 7u + (r->g.seed >> 7)) % 1500u;
+        for (k = 0; k < n2 && !x->ended; k++) al_advance(x, g);
+        x->ended = 0; x->bar &= (uint16_t)~1u; x->stp = 0;
+        r->tun = 0;
+    }
+    if (r->start == 2u) {                               /* (v14h) a capture: from its step (and START's bars on), its transport
+                                                         * place kept (its steps run from there) */
+        uint32_t n = ((uint32_t)r->lv[AC_ST] & 15u) * bl + (r->g.cst & 15u) + (r->g.csp >> 7) * bl, q;
+        for (i = 0; i < n && !x->ended; i++) al_advance(x, g);
+        x->ended = 0; al_stg.s0 = x->stp; x->rsv = 1;
+        if (song.playing) {                             /* (lofi_sync in RAM: through a register, past a call's reach) */
+            uint32_t (*ls)(uint32_t *) = lofi_sync;
+            FM1_OPAQUE(ls);
+            al_stg.p0 = ls(&q) & ~2047u;
+        }
+    } else if (r->rsteps) {                             /* (the radio back: where it would be by now) */
+        for (k = 0; k < r->rsteps % 2048u && !x->ended; k++) al_advance(x, g);
+        x->ended = 0; r->rsteps = 0;
+    }
+    for (k = snap ? al_snap(g, x) * 2u * bl : 0u; k; k--) al_advance(x, g);
+    x->ended = 0;
+    x->sv = 0;                                          /* (the owner: "generations start with their transients": no static
+                                                         * of its own, no fade in; a station turned to carries the old's) */
+}
+/* (v1.4.9) the audio: the receiver built takes the old one's place (the formula voice's clock and the choir clean); the
+ * static carried over (a station's, under it) */
+static AL_SZ void al_take(al_rt_t *r, al_rx_t *x, voice_t *v)
+{
+    int32_t sv = x->on ? x->sv : 0, s1 = x->sic1, s2 = x->sic2;
+    memcpy(x, &al_stg.x, sizeof *x);
+    memset(&AL_CH(x), 0, sizeof(al_ch_t));
+    memset(v->s, 0, sizeof v->s);
+    if (al_stg.cap) { r->s0 = al_stg.s0; r->p0 = al_stg.p0; fx_choke_open(); }
+    else { x->sv = sv; x->sic1 = s1; x->sic2 = s2; x->fade = 32767; }   /* (a station: its downbeat at its first sample,
+                                                         * whole; the static it was tuned through going off over it) */
+    r->choke = 0;
+    al_stg.st = 0;
+}
 static __attribute__((noinline)) void al_poll(gq_work_t *w)
 {
     uint32_t tr;
+    if (al_stg.st == 3u) al_stg.st = 0;                 /* (v1.4.9) given up a pass ago: free */
+    else if (al_stg.st == 2u) {                         /* (a part that is not sounding, or has not taken it in ~250 ms:
+                                                         * given up, its start back to it) */
+        uint32_t qt = al_stg.tr % NTRK;
+        al_rt_t *q = &al_rt[qt];
+        if (trk[qt].v[0].active && trk[qt].eng_req == ENGI_ALIEN && q->rx && (uint8_t)((fm1_ms >> 4) - al_stg.age) < 16u) goto keep;
+        al_stg.st = 3;
+        if (q->want == al_stg.want && !q->start) q->start = al_stg.kind;
+    }
+keep:
     for (tr = 0; tr < NTRK; tr++) {
         track_t *t = &trk[tr];
         al_rt_t *r = &al_rt[tr];
@@ -1953,8 +2071,9 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
         if (AK_VOX(r->g.kind) || (r->g.fl & AF_FORM) || 1) {   /* the formula voice */
             if (r->pid != r->want || lofi_prg_id[tr] != r->want) al_music(w, tr);
         }
-        if (r->start == 1u && r->smp && !(t->v[0].active && t->v[0].gate)) {   /* (a sampler: the radio waits for the dial, a note) */
-            if (x->on && r->choke != 2u && !r->choke) r->choke = 1;
+        if (r->start == 1u && r->smp && !(t->v[0].active && t->v[0].gate && !r->air)) {   /* (a sampler: the radio waits for the dial, a note;
+                                                         * v1.4.9: not its own held note, a capture's let go) */
+            if (x->on && r->choke != 2u && r->choke != 1u) r->choke = 1;
             if (r->choke == 2u) r->choke = 0;
             if (r->roff && (!x->on || !t->v[0].active)) {   /* (v1.4.2) the radio OFF and quiet: its receiver let go (a
                                                          * third ALIEN part may take it; al_block idle) */
@@ -1962,33 +2081,16 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
             }
             continue;
         }
-        if (r->start) {                                 /* a program to start: the one playing let go first (3 ms) */
-            if (x->on && r->choke != 2u) { if (!r->choke) r->choke = 1; continue; }
-            if (r->choke == 1u) continue;
-            r->choke = 0;
-            al_rx_start(tr, r, x);
+        if (r->start) {                                 /* a program to start: (v1.4.9) built now, whole, for the audio to
+                                                         * take at its next block (al_take: the one playing faded first) */
+            if (al_stg.st) continue;                    /* (the last one not taken yet: a block, the next pass) */
+            al_rx_build(tr, r);
             if (r->start == 1u && !r->roff && (r->g.layer & AL_LFX) && al_fx_f && bt_hw_seg()) al_fx_f(&r->g, tr, 0);   /* (v1.4.7)
                                                          * a radio song: the project's FX its */
-            if (r->tun) {                               /* (a radio's song already going: its place from the clock) */
-                uint32_t k2, n2 = (mns_clk * 7u + (r->g.seed >> 7)) % 1500u;
-                for (k2 = 0; k2 < n2 && !x->ended; k2++) al_advance(x, &r->g);
-                x->ended = 0; x->bar &= (uint16_t)~1u; x->stp = 0;
-                x->tun = 360u / (CTL / 16u);                 /* (~250 ms of tuning) */
-                r->tun = 0;
-            }
-            if (r->start == 2u) {                       /* (v14h) a capture: from its step (and START's bars on), its transport
-                                                         * place kept (its steps run from there) */
-                uint32_t bl = r->g.meter ? r->g.meter : 16u, n = ((uint32_t)r->lv[AC_ST] & 15u) * bl + (r->g.cst & 15u) + (r->g.csp >> 7) * bl, q;
-                for (i = 0; i < n && !x->ended; i++) al_advance(x, &r->g);
-                x->ended = 0; r->s0 = x->stp; x->rsv = 1;
-                r->p0 = song.playing ? lofi_sync(&q) & ~2047u : 0u;
-                fx_choke_open();
-            }
-            else if (r->rsteps) {                       /* (the radio back: where it would be by now) */
-                uint32_t k;
-                for (k = 0; k < r->rsteps % 2048u && !x->ended; k++) al_advance(x, &r->g);
-                x->ended = 0; r->rsteps = 0;
-            }
+            al_stg.want = r->want; al_stg.tr = (uint8_t)tr; al_stg.cap = (uint8_t)(r->start == 2u);
+            al_stg.kind = r->start; al_stg.age = (uint8_t)(fm1_ms >> 4);
+            __asm__ volatile("" ::: "memory");
+            al_stg.st = 2;
             r->start = 0;
             r->zap = 0;
         }
@@ -2045,17 +2147,18 @@ static AL_SZ void al_block(track_t *t)            /* (v14h: once a block, for si
     al_pitch(t, r, (al_rx_t *)(uintptr_t)x);
     lay = g->layer | AL_LSND;
     /* the MOD routes and the motion lane: their sources from the song's own clock (a capture: the same each press) */
-    ph = (int32_t)(x->steps * 16u + (x->frac >> 20));
-    src[AS_LFO] = sine_i((uint32_t)ph << 22);
-    src[AS_TRI] = osc_tri((uint32_t)ph << 21);
-    src[AS_RND] = (int32_t)(al_h(g->seed ^ x->steps >> 2) & 0xFFFFu) - 32768;
-    src[AS_ENV] = x->dv[ADV_KICK].env >> 8;
-    src[AS_STEP] = (int32_t)x->stp * 4369 - 32767;
-    if (lay & AL_LMOD)
+    if (lay & AL_LMOD) {                                /* (v1.4.9: the sources only when the routes are on) */
+        ph = (int32_t)(x->steps * 16u + (x->frac >> 20));
+        src[AS_LFO] = sine_i((uint32_t)ph << 22);
+        src[AS_TRI] = osc_tri((uint32_t)ph << 21);
+        src[AS_RND] = (int32_t)(al_h(g->seed ^ x->steps >> 2) & 0xFFFFu) - 32768;
+        src[AS_ENV] = x->dv[ADV_KICK].env >> 8;
+        src[AS_STEP] = (int32_t)x->stp * 4369 - 32767;
         for (k = 0; k < 3u; k++) {
             int32_t a = (int8_t)g->mod[k][1];
             if (a) m[(g->mod[k][0] >> 3) % AD_N] += (src[(g->mod[k][0] & 7u) % AS_N] * a) >> 6;
         }
+    }
     if ((lay & AL_LMOT) && g->mdst < AD_N)
         m[g->mdst] += ((int32_t)(g->mot[(x->stp >> 2) & 3u] >> ((x->stp >> 1) & 1u) * 4u & 15u) - 8) * 2048;
     for (k = 0; k < AD_N; k++) r->mv[k] = (int16_t)clamp(m[k], -32767, 32767);
@@ -2118,11 +2221,23 @@ static void al_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     int32_t S[CTL], st, corr = clamp((t->p[P_E2] > 80 ? (t->p[P_E2] - 80) * 2 : 0) + (r->fx & 2u ? 90 : 0) + r->mv[AD_CORR] / 400, 0, 127);
     if (!r->init || !r->rx || v != &t->v[0] || !n) return;
     x = &al_rx(r->rx - 1u);
+    if (al_stg.st == 2u && al_stg.tr == tr && x->tr == tr) {   /* (v1.4.9) the next receiver ready: taken now (the one
+                                                         * playing quiet), or once it has faded (3 ms) */
+        if (al_stg.want != r->want) al_stg.st = 3;      /* (a station turned past meanwhile: the main loop's next) */
+        else if (!x->on || r->choke == 2u) al_take(r, x, v);
+        else if (!r->choke) r->choke = al_stg.cap ? 1u : 3u;
+    }
     if (!x->on || x->tr != tr) return;
+    if (!r->cap && !r->smp && !r->choke && al_dkn(t) != r->knobs) r->choke = 3;   /* (the dial turned: the static at once, this block,
+                                                         * before the main loop has seen it) */
     if (n > CTL) n = CTL;
     otp = al_tp; al_tp = x->tpa;                        /* (v14h: the receiver's semitones, put back after) */
     memset(S, 0, n * sizeof *S);
-    x->dens = (uint8_t)clamp(t->p[P_E6], 0, 127);
+    {                                                   /* DENSITY: (v1.4.9, the owner: "clumsy") at the next step, not the
+                                                         * next bar (its roles this bar again) */
+        uint8_t nd = (uint8_t)clamp(t->p[P_E6], 0, 127);
+        if (nd != x->dens) { x->dens = nd; if (x->lay) x->lay = (uint8_t)al_layers(g, x->sec, x->bar, nd); }
+    }
     {                                                   /* STATIC: no knob, a radio's: now and then (a window of 32 steps in
                                                          * ten or so, more with WEIRD) interference, a fade, a drop-out, a
                                                          * neighbour bleeding in; from the seed and the place (a capture:
@@ -2173,15 +2288,6 @@ static void al_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         }
         v->s[2] = (int32_t)tq; v->s[4] = y;
     }
-    if (x->tun) {                                       /* tuning: the band's noise and a whistle sliding, the station in */
-        uint32_t tn = x->tun--, tot = 360u / (CTL / 16u);
-        for (i = 0; i < n; i++) {
-            uint32_t nz = al_rnd(&x->nz);
-            int32_t a = (int32_t)(tn * 32767u / tot);
-            x->sic1 += (((int32_t)(nz >> 17) - 16384) - x->sic1) >> 2;
-            S[i] = mulq15(S[i], 32767 - a) + mulq15(x->sic1 + (sine_i(x->sic2 += (int32_t)(tn * 9000u + 300000u)) >> 2), a / 2);
-        }
-    }
     for (i = 0; i < n; i++) {
         int32_t s = S[i];
         if (st) {                                       /* STATIC: noise in the band and crackle; a fade; a drop-out; a bleed */
@@ -2193,19 +2299,33 @@ static void al_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         }
         if (corr && (al_h(x->steps * 7u + (x->frac >> 22) ^ g->seed) & 127u) < (uint32_t)corr) s = (s >> 9) << 9;   /* CORRUPT */
         if (r->fx & 1u) s += sine_i((x->steps * 977u + i) * 0x03000000u) >> 3;   /* BLEED: the neighbour's whistle */
-        if (r->choke == 1u) {                           /* the choke: 3 ms to silence */
-            x->fade -= 32767 / 130 + 1;
+        if (r->choke == 1u || r->choke == 3u) {         /* the choke: 3 ms to silence (3: a block, into the static) */
+            x->fade -= r->choke == 3u ? 32767 / CTL + 1 : 32767 / 130 + 1;
             if (x->fade <= 0) { x->fade = 0; }
         } else if (x->fade < 32767) x->fade = x->fade + 32767 / 130 + 1 > 32767 ? 32767 : x->fade + 32767 / 130 + 1;
         x->dc += (s * 256 - x->dc) >> 10;                /* (the DC out: ~7 Hz) */
         s -= x->dc >> 8;
         s = mulq15(s, x->fade);
+        if (x->sv | (r->choke == 3u)) {                 /* (v1.4.9) tuning: the band's noise and a whistle sliding; up at
+                                                         * once (~1 ms) while a station is on its way, off over ~10 ms on
+                                                         * top of the new one (its downbeat whole from its first sample) */
+            uint32_t nz = al_rnd(&x->nz);
+            int32_t sv = x->sv;
+            sv = r->choke == 3u ? sv + ((32767 - sv) >> 5) : sv - (sv >> 7) - (sv > 0);
+            x->sic1 += (((int32_t)(nz >> 17) - 16384) - x->sic1) >> 2;
+            s += AL_MUTE & 128u ? 0 : mulq15(x->sic1 + (sine_i((uint32_t)(x->sic2 += (sv >> 5) * 790 + 300000)) >> 2), sv >> 1);
+            x->sv = sv;
+        }
         out[i] += voice_amp(soft_knee(s, 22000), m, i);
     }
-    if (r->choke == 1u && x->fade == 0) {               /* silent: every state cleared, the receiver idle */
-        uint8_t keep = x->tr;
-        memset(x, 0, sizeof *x); memset(&AL_CH(x), 0, sizeof(al_ch_t)); x->tr = keep;
-        r->choke = 2;
+    if ((r->choke == 1u || r->choke == 3u) && x->fade == 0) {   /* silent: the next receiver taken (v1.4.9), or every state
+                                                         * cleared, the receiver idle */
+        if (al_stg.st == 2u && al_stg.tr == tr && al_stg.want == r->want) al_take(r, x, v);
+        else if (r->choke == 1u) {
+            uint8_t keep = x->tr;
+            memset(x, 0, sizeof *x); memset(&AL_CH(x), 0, sizeof(al_ch_t)); x->tr = keep;
+            r->choke = 2;
+        }
     }
     al_tp = otp;
 }

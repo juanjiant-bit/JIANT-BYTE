@@ -229,7 +229,7 @@ int main(void)
         char ca[24], cb[40];
         alien_part();
         al_gen(&c, kdn(77, 64, 40, 64, 40), 0);
-        xcheck(c.ver == 5u && !c.ctp && !c.cst && !c.csp && !c.csnd && !c.cbd && al_valid(&c), "a station of now: v5 (v1.4.3), its capture bytes 0");
+        xcheck(c.ver == 6u && !c.ctp && !c.cst && !c.csp && !c.csnd && !c.cbd && al_valid(&c), "a station of now: v6 (v1.4.9), its capture bytes 0");
         c.ver = 4u; c.sum = al_sum(&c);                 /* (an older capture read: v4, as it played; 5's features none) */
         v = c; v.ver = 3; v.ctp = 0x55; v.cst = 0x7A; v.csp = 3; v.csnd = 2; v.cbd = 61; v.sum = al_sum(&v);   /* (v1.4b3's
                                                          * WORLD BIAS EVOLVE VREG DRIVE there) */
@@ -246,7 +246,7 @@ int main(void)
         al_caps_clear(0);
         xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) && al_caps_mask(0) == 0x40u &&
                !memcmp(al_cap(0, 6), &c, sizeof c), "  and loads it as v4 (its new bytes 0)");
-        v.ver = 6; v.sum = al_sum(&v);
+        v.ver = 7; v.sum = al_sum(&v);
         al_cap_put(0, 7, (const uint8_t *)&v);
         xcheck(!al_cap_get(0, 7), "a capture of a later version: dropped");
         xcheck(TSEL->p[P_AORDER] == 0 && TSEL->p[P_AHOLD] == 0 && TSEL->p[P_AOCT] == 1 && TSEL->p[P_ASWING] == 0 &&
@@ -453,7 +453,7 @@ int main(void)
             for (i = 0; i < 2u * CTL; i++) h = (h ^ (uint32_t)blk[i]) * 16777619u;
         }
         printf("alien: RADIO ON, dial 37, 3000 blocks: hash %08x\n", h);
-        xcheck(h == 0x0457812Au, "RADIO ON: the radio bit for bit as recorded (v1.4.7: the references' drums, sidechain, pads, FX)");
+        xcheck(h == 0xDDDD3016u, "RADIO ON: the radio bit for bit as recorded (v1.4.9: its start built whole, its downbeat at once, v6)");
         key_down(w1); math_poll(); key_up(w1); math_poll();   /* (W1: the station now) */
         key_down(key_at(1, 10)); key_down(key_at(1, 5)); math_poll(); key_up(key_at(1, 5)); key_up(key_at(1, 10)); math_poll();
         xcheck(TSEL->p[P_ARATE] == 0 && !strcmp(ui.msg, "RADIO OFF") && al_cap_get(0, 0), "SHIFT + EVOLVE: RADIO OFF (its message), W1 kept");

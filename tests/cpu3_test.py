@@ -9,7 +9,8 @@ about one a cycle; R = 1 cycle an x86 instruction leaves a quarter of it for the
 voice ~39 us a block, the buses 17 us, as this reads them). The three parts the owner plays (T1 DRUM-W, T2 FUNC, T4 MATH)
 under 60 % of a core on either core, mean and worst block; T3 / T5 / T6 with them as well. (v1.4.3) ALIEN's scenes: a
 song ALIEN WRITE wrote (BREAKCORE, DEEP AMBIENT, DRUM & BASS, SYNTH POP: SOUND ALIEN, its fullest section, every track
-in) with its ALIEN part's radio over it, and BREAKCORE's with a capture held instead (RADIO OFF), under 60 % too.
+in) with its ALIEN part's radio over it, and BREAKCORE's with a capture held instead (RADIO OFF), under 60 % too. (v1.4.9)
+The ALIEN radio alone (IDM, DEEP AMBIENT TALK), 400 blocks: under 40 % (the user's parts their room).
    python3 tests/cpu3_test.py BINARY        (run_byte_tests.sh, when valgrind is there)"""
 import glob, os, re, subprocess, sys, tempfile
 
@@ -43,7 +44,9 @@ NAMES = {"0b": "T1 DRUM-W + T2 ALIEN + T4 MATH", "0f": "  + T3 WAVE", "1b": "  +
          "40": "ALIEN WRITE BREAKCORE + RADIO", "41": "ALIEN WRITE DEEP AMBIENT + RADIO", "42": "ALIEN WRITE D&B + RADIO",
          "43": "ALIEN WRITE SYNTH POP + RADIO", "44": "ALIEN WRITE BREAKCORE + W1",   # (v1.4.3: a written song, its
                                                                                  # ALIEN part's radio over it, or a capture)
-         "8f": "HIVE: T2 T3 6 voices, TRACK"}   # (v1.4.4)
+         "8f": "HIVE: T2 T3 6 voices, TRACK",   # (v1.4.4)
+         "60": "ALIEN radio alone, IDM (-2)", "61": "ALIEN radio alone, DEEP AMB. TALK"}   # (v1.4.9: 400 blocks, under 40 %)
+LIMITS = {"60": 0.40, "61": 0.40}
 for mask in sorted({k[0] for k in per}):
     row = []
     for core in (0, 1):
@@ -52,9 +55,9 @@ for mask in sorted({k[0] for k in per}):
         us_m, us_w = mean * R / MHZ, worst * R / MHZ
         row.append(f"core {core} {mean / 1000:5.1f} k / {worst / 1000:5.1f} k instr = {us_m:4.0f} / {us_w:4.0f} us "
                    f"({us_m / BLOCK_US * 100:3.0f} / {us_w / BLOCK_US * 100:3.0f} %)")
-        if us_w > LIMIT * BLOCK_US:
+        if us_w > LIMITS.get(mask, LIMIT) * BLOCK_US:
             bad += 1
-            row[-1] += "  OVER"
+            row[-1] += f"  OVER {LIMITS.get(mask, LIMIT) * 100:.0f} %"
     print(f"cpu3: {NAMES.get(mask, mask):30s} " + "   ".join(row))
 print("cpu3: " + ("FAILED: over 60 % of a core" if bad else "every core under 60 % of its block (mean / worst)"))
 sys.exit(1 if bad else 0)

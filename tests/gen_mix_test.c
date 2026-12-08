@@ -26,7 +26,7 @@ int main(void)
     int bad = 0, ok, mid_ok = 1;
     ui_power_on();
     {   /* ALIEN WRITE's songs as recorded, byte for byte; a change to the writer or GEN's sounds records them again */
-        static const uint32_t MID = 0xa02e855eu;   /* (v1.4.2: recorded; v1.4.3: SOUND ALIEN, AL_VER 5; v1.4.6: HIVE the body, its presets: the songs with a HIVE part; v1.4.7: the references' laws, DUCK, FX, IDM 168) */
+        static const uint32_t MID = 0xc5160e8au;   /* (v1.4.2: recorded; v1.4.3: SOUND ALIEN, AL_VER 5; v1.4.6: HIVE the body, its presets: the songs with a HIVE part; v1.4.7: the references' laws, DUCK, FX, IDM 168; v1.4.9: AL_VER 6, each section a hit on step 1) */
         uint32_t h = mid_hash();
         if (getenv("GEN_MID")) printf("  MID 0x%08xu\n", h);
         mid_ok = h == MID;
