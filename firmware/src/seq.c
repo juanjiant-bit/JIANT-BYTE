@@ -594,12 +594,13 @@ static int rec_on(const track_t *t)
 
 #include "motion.c"
 
-/* the ARP's modes (P_AMODE). Append-only: a stored value keeps its meaning (ORD plays as UP, the ORD switch of
- * ARP 2 orders the notes). 1.2 (Discussion #95), over the note list (the held notes low to high, or as played,
- * across OCT octaves), C E G held: DNUP G E C E; UP+8 C E G C' (the first note again an octave above the top);
- * CONV C G E (outside in); DIVG E G C (inside out); PINKY C G E G (the top note between the others); THUMB
- * C E C G (the bottom one); WALK a random step up or down the list (bouncing off its ends); CHORD all the held
- * notes together (the first 4), an octave higher each step through OCT */
+/* the ARP's modes (P_AMODE). Append-only: a stored value keeps its meaning. 1.2 (Discussion #95), over the note list
+ * (the held notes low to high, or as played (ORDER), across OCT octaves), C E G held: DNUP G E C E; UP+8 C E G C' (the
+ * first note again an octave above the top); CONV C G E (outside in); DIVG E G C (inside out); PINKY C G E G (the top
+ * note between the others); THUMB C E C G (the bottom one); WALK a random step up or down the list (bouncing off its
+ * ends); CHORD all the held notes together (the first 4), an octave higher each step through OCT. (v1.5.0) ORD the
+ * notes as played whatever ORDER says (it played as UP with ORDER NOTE); HARM INV STACK appended (arp_core.h): every one
+ * but TRNS and the formulas through the harmonic euclidean core (arp_core.c, arp_step_on) */
 enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8, AM_CONV, AM_DIVG, AM_PINKY,
        AM_THUMB, AM_WALK, AM_CHORD,
        AM_TRNS, AM_EQ0 };   /* (JIANT) TRNS: a key no note but the track's sequence transposed by its interval from C4 (t->trn, kept
@@ -622,26 +623,6 @@ static __attribute__((noinline)) void arp_chord_off(track_t *t, int rec)   /* th
             seq_note_off(t, t->arp_ch[i]);
             t->arp_ch[i] = 0;
         }
-}
-
-static __attribute__((noinline)) void arp_chord(track_t *t, const uint32_t *list, uint32_t n)
-{
-    uint32_t i, nt, top = 0, o = t->arp_idx % (uint32_t)(t->p[P_AOCT] > 0 ? t->p[P_AOCT] : 1);
-    uint32_t av = ARP_VEL(t);                       /* (V10.6z6: its keys' velocity) */
-    if (n > 4u)
-        n = 4u;
-    for (i = 0; i < n; i++) {                       /* the held notes (sorted or as played), o octaves up */
-        nt = (uint32_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
-        if (nt == 127u && top++)
-            continue;                               /* (notes clamped onto the top one: once) */
-        if (!t->arp_note)
-            t->arp_note = (uint8_t)nt;
-        else
-            t->arp_ch[i - 1u] = (uint8_t)nt;
-        if (rec_on(t))
-            rec_note(t, nt, av);
-        seq_note_on(t, nt, tvel(t, av));
-    }
 }
 
 static void arp_silence(track_t *t)              /* the sounding arp note(s) end */
@@ -688,48 +669,105 @@ static uint32_t arp_eq(uint32_t m, uint32_t i, uint32_t len)
         o = (uint32_t)((int32_t)o >> 16);
     return len ? o % len : 0u;
 }
-/* the place in the note list (len notes) the step arp_idx plays (not inlined, as arp_chord); UP+8 adds its note */
-static __attribute__((noinline)) uint32_t arp_pick(track_t *t, uint32_t *list, uint32_t len)
+/* (v1.5.0) the harmonic euclidean core (arp_core.c: no division, no state of its own; once an arp step, out of the
+ * audio's RAM code as arp_step_on): its modes past the formulas', its parameters from the track's knobs */
+#define ARPC_FN __attribute__((minsize))           /* (once a step: the core small, its time nothing) */
+#include "arp_core.c"
+enum { AM_HARM = ARPC_HARM, AM_INV, AM_STACK, AM_N };
+_Static_assert(AM_EQ0 + ARP_NEQ == AM_HARM && AM_N == ARPC_NMODE, "the ARP's modes: the core's appended after the formulas");
+static __attribute__((noinline)) void arp_par(const track_t *t, arpc_par_t *p)
 {
-    uint32_t i = t->arp_idx, m = (uint32_t)t->p[P_AMODE], cyc, k, w;
-    if (m == AM_UP8 && len < 64u)                   /* UP+8: the first note again over the top */
-        list[len++] = (uint32_t)clamp((int32_t)list[0] + 12 * t->p[P_AOCT], 0, 127);
-    cyc = len > 1u ? 2u * len - 2u : 1u;
-    k = i % cyc;
-    if (m >= AM_EQ0 && m < AM_EQ0 + ARP_NEQ)         /* (JIANT BYTE) an equation of the step */
-        return arp_eq(m, i, len);
-    switch (m) {
-    case AM_DN:
-        return len - 1u - i % len;
-    case AM_UPDN:
-        return k < len ? k : cyc - k;
-    case AM_DNUP:
-        return k < len ? len - 1u - k : k - (len - 1u);
-    case AM_RND:
-        return rng() % len;
-    case AM_CONV:
-    case AM_DIVG:
-        k = i % len;
-        if (m == AM_DIVG)
-            k = len - 1u - k;
-        return (k & 1u) ? len - 1u - k / 2u : k / 2u;
-    case AM_PINKY:
-        return len < 2u ? 0u : (k & 1u) ? len - 1u : k / 2u;
-    case AM_THUMB:
-        return len < 2u ? 0u : (k & 1u) ? 1u + k / 2u : 0u;
-    case AM_WALK:
-        w = t->arp_walk;
-        if (!i)
-            w = 0;                                  /* (from the bottom) */
-        else if (w >= len)
-            w = len - 1u;                           /* (notes let go) */
-        else if (len > 1u)
-            w = !w ? 1u : w == len - 1u ? w - 1u : (rng() >> 7) & 1u ? w + 1u : w - 1u;
-        t->arp_walk = (uint8_t)w;
-        return w;
-    default:
-        return i % len;
+    const arpx_t *x = &t->ax;
+    uint32_t o = (uint32_t)clamp(t->p[P_AOCT], 1, 12) - 1u, ns = ARP_STEPS(x);
+    p->mode = (uint8_t)t->p[P_AMODE];
+    p->order = t->p[P_AORDER] != 0;
+    p->oct = (uint8_t)((o & 3u) + 1u);                  /* (OCT: 1..4 UP, 5..8 DN, 9..12 CTR) */
+    p->odir = (uint8_t)(o >> 2);
+    p->hits = x->hits;
+    p->steps = (uint8_t)ns;
+    p->rot = x->rot;
+    p->gate = (uint8_t)clamp(t->p[P_AGATE], 1, 127);
+    p->src = x->src < ARPC_NSRC ? x->src : 0u;
+    p->amt = (int8_t)clamp(x->amt, -100, 100);
+    p->dest = (uint8_t)(x->dest < ARPC_NDEST - 1u ? x->dest + 1u : ARPC_D_TIMB);
+    p->e2 = (uint8_t)(x->e2 < 2u * ns ? x->e2 : 2u * ns);
+}
+static uint32_t seq_src(const track_t *t, uint32_t idx);
+/* its randomness plays a part (RND, WALK, SRC RND with an AMOUNT): OCT- on ARP / MOD another seed (ui_input.c) */
+static int arp_seeded(const track_t *t)
+{
+    return t->p[P_AMODE] == AM_RND || t->p[P_AMODE] == AM_WALK || (t->ax.src == ARPC_S_RND && t->ax.amt);
+}
+/* the new settings of b (a project's 'A' 'P', AX_N bytes) onto track t, each within its range */
+static __attribute__((noinline)) void arpx_put(track_t *t, const uint8_t *b)
+{
+    arpx_t *x = &t->ax;
+    x->hits = b[AX_HITS] > 32u ? 32u : b[AX_HITS];
+    x->steps = b[AX_STEPS] > 32u ? 0u : b[AX_STEPS];
+    x->rot = b[AX_ROT] & 31u;
+    x->src = b[AX_SRC] < ARPC_NSRC ? b[AX_SRC] : 0u;
+    x->dest = b[AX_DEST] < ARPC_NDEST - 1u ? b[AX_DEST] : 0u;
+    x->e2 = b[AX_E2] > 64u ? 64u : b[AX_E2];
+    x->amt = (int8_t)clamp((int8_t)b[AX_AMT], -100, 100);
+    x->seed = b[AX_SEED];
+}
+/* (REC armed: a destination with a lock on the track gets one at the step of the note recorded) the main loop's work:
+ * the step + 1, the hit's MOD */
+static volatile uint8_t arp_lk_at[NTRK];
+static volatile int8_t arp_lk_mv[NTRK];
+/* the hit's notes struck (t->ar), recorded too when rec (REC armed: the step's first hit) */
+static __attribute__((noinline)) void arp_strike(track_t *t, uint32_t rec)
+{
+    uint32_t i, k, c = 0, nt, av = t->ar.vel;
+    for (i = 0; i < t->ar.nn && i < 4u; i++) {
+        nt = t->ar.nt[i];
+        for (k = 0; k < i && t->ar.nt[k] != nt; k++)
+            ;
+        if (k < i)
+            continue;                               /* (notes clamped onto one: once) */
+        if (!t->arp_note)
+            t->arp_note = (uint8_t)nt;
+        else if (c < 3u)
+            t->arp_ch[c++] = (uint8_t)nt;
+        else
+            continue;
+        if (rec)
+            rec_note(t, nt, av);                    /* recording: what the arp plays */
+        seq_note_on(t, nt, tvel(t, av));
     }
+}
+/* a ratchet's next hit, rn samples into the step (arp_pos: samples into it at the block's end): the same notes again */
+static __attribute__((noinline)) void arp_ratch(track_t *t, uint32_t n)
+{
+    uint32_t at = t->arp_pos - t->ar.rn;
+    if (t->arp_note)
+        arp_off(t);
+    ev_at(at < n ? n - at : 0u);
+    t->arp_off = t->ar.rq * t->ar.gate / 128u + ev_off;
+    arp_strike(t, 0);
+    t->ar.rl--;
+    t->ar.rn += t->ar.rq;
+    ev_off = 0;
+}
+/* (JIANT BYTE) the formulas' place (arp_eq) in the held notes (low to high, or as played) over OCT octaves (in
+ * arp_step_on, as arp_eq was in arp_pick: the formula machine's RAM code in its reach) */
+static inline __attribute__((always_inline)) uint32_t arp_eq_note(track_t *t, const uint8_t *hb, uint32_t cnt)
+{
+    uint8_t list[64];
+    uint32_t i, j, o, len = 0, oc = ((uint32_t)clamp(t->p[P_AOCT], 1, 12) - 1u) % 4u + 1u;
+    for (i = 0; i < cnt; i++)
+        list[i] = hb[i];
+    if (!t->p[P_AORDER])
+        for (i = 1; i < cnt; i++)
+            for (j = i; j > 0 && list[j - 1] > list[j]; j--) {
+                uint8_t x = list[j];
+                list[j] = list[j - 1];
+                list[j - 1] = x;
+            }
+    for (len = cnt, o = 1; o < oc; o++)
+        for (i = 0; i < cnt && len < 64u; i++)
+            list[len++] = (uint8_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
+    return list[arp_eq((uint32_t)t->p[P_AMODE], t->arp_idx, len) % len];
 }
 
 /* n: samples the arp advances by (the external clock's while it runs, 0 stopped); gate_n: samples its
@@ -941,17 +979,21 @@ static void arp_step_do(track_t *t, uint32_t n)
 /* (devcpu) an ARP playing: out of mix_block's RAM code (it inlines arp_step_do), run while one plays */
 static __attribute__((noinline)) void arp_step_on(track_t *t, uint32_t n)
 {
-    uint32_t period, cnt, list[64], len = 0, i, j, o;
-    int32_t hf;
+    uint32_t period, cnt, i, m = (uint32_t)t->p[P_AMODE], rec;
+    int32_t hf, sw;
     uint8_t hb[16];
-    int32_t sw;
+    arpc_par_t par;
+    arpc_ev_t ev;
     period = div_samples((uint32_t)t->p[P_ARATE]);
     sw = t->p[P_ASWING] * (int32_t)period / 250;
     t->arp_pos += n;
     {
         uint32_t per = period + (uint32_t)((t->arp_idx & 1u) ? sw : -sw);
-        if (t->arp_pos < per && t->arp_pos != 0xFFFFFFF + n)
+        if (t->arp_pos < per && t->arp_pos != 0xFFFFFFF + n) {
+            if (t->ar.rl && t->arp_pos >= t->ar.rn)    /* (v1.5.0) a ratchet's next hit */
+                arp_ratch(t, n);
             return;
+        }
         if (t->arp_pos == 0xFFFFFFF + n) {               /* the start: now; (V10.8.45) playing: on the transport's grid */
             if (arp_grid_start(t, n, period, (uint32_t)sw))
                 return;
@@ -963,48 +1005,84 @@ static __attribute__((noinline)) void arp_step_on(track_t *t, uint32_t n)
             ev_at(n - t->arp_pos);
         }
     }
-    /* build the note list: held notes (sorted or as played) over OCT octaves; (BYTE) SCL > HARMONY: on its chord, with
-     * its extensions (recording: what the keys hold) */
-    o = (uint32_t)(hm_on(t) && !drum_track(t) && !rec_on(t));
-    hf = o ? hm_shift(t) : 0;
-    for (i = 0; i < t->nheld; i++)
-        hb[i] = (uint8_t)hm_move(t, t->held[i], hf);
-    cnt = o ? hm_ext(t, hb, t->nheld) : t->nheld;
-    for (i = 0; i < cnt; i++)
-        list[i] = hb[i];
-    if (!t->p[P_AORDER])
-        for (i = 1; i < cnt; i++)
-            for (j = i; j > 0 && list[j - 1] > list[j]; j--) {
-                uint32_t x = list[j];
-                list[j] = list[j - 1];
-                list[j - 1] = x;
-            }
-    for (o = 0; o < (uint32_t)t->p[P_AOCT]; o++)
-        for (i = 0; i < cnt && len < 64u; i++)
-            list[len++] = clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
-    if (t->p[P_AMODE] == AM_REPEAT) { list[0] = hb[t->nheld - 1u]; len = 1; } /* REPEAT: last played note, no octave traversal */
+    /* the notes: the held ones (as played); (BYTE) SCL > HARMONY: on its chord, with its extensions (recording: what the
+     * keys hold); REPEAT the last played */
+    i = (uint32_t)(hm_on(t) && !drum_track(t) && !rec_on(t));
+    hf = i ? hm_shift(t) : 0;
+    for (cnt = 0; cnt < t->nheld; cnt++)
+        hb[cnt] = (uint8_t)hm_move(t, t->held[cnt], hf);
+    if (i && m != AM_REPEAT)
+        cnt = hm_ext(t, hb, cnt);
     t->arp_idx++;
-    j = t->p[P_AMODE] == AM_CHORD ? 0u : arp_pick(t, list, len);
+    if (m >= AM_EQ0 && m < AM_EQ0 + ARP_NEQ) {         /* (JIANT BYTE) a formula's place */
+        ev.n = 1; ev.note[0] = (uint8_t)arp_eq_note(t, hb, cnt);
+        ev.vel = (uint8_t)ARP_VEL(t); ev.gate = (uint8_t)clamp(t->p[P_AGATE], 1, 127); ev.ratch = 1; ev.mod = 0;
+    } else {                                            /* (v1.5.0) the core: the euclid's hit or rest, its notes, its MOD */
+        arp_par(t, &par);
+        if (!t->arp_idx)
+            arpc_start(&t->ar.s, &par, t->ax.seed);
+        arpc_step(&t->ar.s, &par, hb, cnt, (uint8_t)ARP_VEL(t), &ev);
+        if (ev.n && par.amt && arpc_dest_bits(par.dest))
+            arp_mr |= (uint8_t)(1u << (trk_index(t) % NTRK));   /* (TIMB DEC PAN CUT: mod.c arp_mod, s.mv) */
+    }
     if (t->arp_note)
         arp_off(t);
+    t->ar.rl = 0;
     rec_arp = t->arp_pos + 1u;                      /* (V10.8.45) recorded where its step is, not where a key was heard */
-    if ((uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB]) {
-        t->arp_off = period * (uint32_t)t->p[P_AGATE] / 128u + ev_off;   /* (from the step's sample) */
-        if (t->p[P_AMODE] == AM_CHORD) {            /* CHORD: the first 4 notes, an octave up each step */
-            arp_chord(t, list, cnt);
-            ev_off = rec_arp = 0;
-            return;
+    if (ev.n && (uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB]) {   /* (a rest: nothing; PROB as ever) */
+        uint32_t sub = ev.ratch > 2u ? period * 21u >> 6 : ev.ratch > 1u ? period >> 1 : period;
+        t->arp_off = sub * ev.gate / 128u + ev_off;  /* (from the step's sample) */
+        t->ar.nn = ev.n; t->ar.vel = ev.vel; t->ar.gate = ev.gate;
+        for (i = 0; i < 4u; i++)
+            t->ar.nt[i] = ev.note[i];
+        rec = (uint32_t)rec_on(t);
+        arp_strike(t, rec);
+        if (ev.ratch > 1u) {                        /* a ratchet: its hits in the step (REC: the step's RATCH) */
+            t->ar.rl = (uint8_t)(ev.ratch - 1u); t->ar.rq = sub; t->ar.rn = sub;
+            if (rec && t->rh_n && !kit_grid(t))
+                step_set_ratchet(&t->step[seq_src(t, t->rh_start)], ev.ratch);
         }
-        uint32_t av = ARP_VEL(t);                   /* (V10.6z6: its keys' velocity) */
-        t->arp_note = (uint8_t)list[j];
-        if (rec_on(t))
-            rec_note(t, t->arp_note, av);            /* recording: what the arp plays */
-        seq_note_on(t, t->arp_note, tvel(t, av));
+        if (rec && t->rh_n && ev.mod && arpc_dest_bits(par.dest)) {   /* (REC: the MOD's locks, the main loop's) */
+            arp_lk_mv[trk_index(t) % NTRK] = ev.mod;
+            arp_lk_at[trk_index(t) % NTRK] = (uint8_t)(t->rh_start + 1u);
+        }
     }
     ev_off = rec_arp = 0;
 }
 
 static void arp_tick(track_t *t, uint32_t n) { arp_step(t, n, n); }
+/* (v1.5.0) the main loop's side of the ARP's MOD, each UI frame: a part's TIMB DEC PAN CUT let go (arp_mr) once its ARP,
+ * its AMOUNT or a block DEST is off, or nothing is held nor sounds; (REC armed) a hit's value as a lock at the step of its
+ * note on each such destination the track already has a lock on (never a new kind of lock: the owner's) */
+BTAPP_FN static void arp_poll(void)   /* (the Bluetooth segment's: ui_input.c, after bt_hw_seg()) */
+{
+    uint32_t k, j, b, id, m = arp_mr;
+    for (k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        uint32_t d = t->ax.dest < ARPC_NDEST - 1u ? t->ax.dest + 1u : ARPC_D_TIMB, at = arp_lk_at[k];
+        if (((m >> k) & 1u) && (!t->p[P_AMODE] || !t->ax.amt || !arpc_dest_bits(d) || (!t->nheld && !t->arp_note))) {
+            uint32_t f = motion_guard();
+            arp_mr &= (uint8_t)~(1u << k);
+            motion_unguard(f);
+        }
+        if (!at)
+            continue;
+        arp_lk_at[k] = 0;
+        b = arpc_dest_bits(d);
+        for (j = 0; j < 4u; j++) {
+            uint32_t i, has = 0;
+            if (!((b >> j) & 1u) || (id = arp_mod_id(eng_idx(t->engine), j)) == 0xFFu)
+                continue;
+            for (i = 0; i < motion.count && !has; i++)
+                has = MOTION_TRK(&motion.event[i]) == k && (motion.event[i].param & MOTION_LOCK) && MOTION_ID(&motion.event[i]) == id;
+            if (has) {
+                const param_desc_t *pd = motion_desc(t, id);
+                (void)motion_set_lock(t, (at - 1u) % NSTEP, id,
+                                      (int16_t)clamp(motion_base_value(t, id) + (arp_lk_mv[k] >> 1), pd->min, pd->max));
+            }
+        }
+    }
+}
 
 /* -------------------------------------------------------- note input --- */
 /* the length of step idx in samples: SWING (the track's + the global, at most 100) makes the even steps longer

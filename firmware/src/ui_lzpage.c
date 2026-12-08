@@ -281,11 +281,11 @@ BTAPP_FN static void graph_key(const track_t *t, const page_t *pg)   /* (BYTE, f
 }
 /* (BYTE, JIANT FM V10.8.20's table) a chord's name from its notes (pn[0] the root): long "D MIN ADD9", short the quality
  * alone "MIN9" */
-static void chord_label(const uint8_t *pn, uint32_t n, char *o, int lng)
+BTAPP_FN static void chord_label(const uint8_t *pn, uint32_t n, char *o, int lng)   /* (v1.5.0: the segment's) */
 {
-    static const char LQ[12][10] = {" DIM7", " HALF-DIM", " DIM", " AUG", " SUS4", " SUS2", " MIN7", " MIN MAJ7", " MIN", " MAJ7",
+    static const char LQ[12][10] BTAPP_RO = {" DIM7", " HALF-DIM", " DIM", " AUG", " SUS4", " SUS2", " MIN7", " MIN MAJ7", " MIN", " MAJ7",
                                     " 7", " MAJ"};
-    static const char SQ[15][5] = {"DIM7", "M7B5", "DIM", "AUG", "SUS4", "SUS2", "MIN7", "MIN", "MIN", "MAJ7", "7", "MAJ",
+    static const char SQ[15][5] BTAPP_RO = {"DIM7", "M7B5", "DIM", "AUG", "SUS4", "SUS2", "MIN7", "MIN", "MIN", "MAJ7", "7", "MAJ",
                                    "MIN9", "MAJ9", "9"};   /* (the last three: 6, 9, 10 with a ninth) */
     uint32_t m = 0, k, q;
     int mi, dim, aug, s4, s2, b7, M7, six, nine, d7;
@@ -306,15 +306,15 @@ static void chord_label(const uint8_t *pn, uint32_t n, char *o, int lng)
     if (nine && !b7 && !M7) str_cpy(o, mi ? "MI+9" : dim ? "DIM+9" : "ADD9", 12);
 }
 /* (BYTE) note k of a chord: its interval over the root on a key (R 3 5 7 9 ..) */
-static void chord_ivl(int32_t x, int32_t y, const uint8_t *pn, uint32_t k)
+BTAPP_FN static void chord_ivl(int32_t x, int32_t y, const uint8_t *pn, uint32_t k)
 {
-    static const char *const IV[12] = {"R", "-9", "9", "-3", "3", "4", "-5", "5", "#5", "6", "-7", "7"};
+    static const char *const IV[12] BTAPP_RO = {"R", "-9", "9", "-3", "3", "4", "-5", "5", "#5", "6", "-7", "7"};
     const char *s = k ? IV[((uint32_t)pn[k] + 120u - pn[0]) % 12u] : "R";
     cv_text(x + (13 - text_w(&AF_X, s)) / 2, y - AF_X_CAP_Y, &AF_X, s, 0x0000u);
 }
-static __attribute__((noinline)) void graph_chord(const track_t *t)
+BTAPP_FN static void graph_chord(const track_t *t)   /* (v1.5.0: the Bluetooth segment's, as graph_key) */
 {
-    static const char *const RN[7] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    static const char *const RN[7] BTAPP_RO = {"I", "II", "III", "IV", "V", "VI", "VII"};
     uint32_t mask = scale_mask(t), deg[12], c = 0, i, d, rt = (uint32_t)clamp(t->p[P_ROOT], 0, 11);
     const char *u = "";
     char b[48], v[12];
@@ -382,36 +382,125 @@ static __attribute__((noinline)) void graph_chord(const track_t *t)
         }
     }
 }
-static void graph_arp(const track_t *t)
+/* (v1.5.0, the approved mock-ups) ARP: the euclid's ring (its hits, the accents larger, the step playing yellow, E(h,n) and
+ * ROT inside) and the notes of two cycles (one past 16 steps) as the core plays them over the keys held (none: a Cm7),
+ * stems from the floor, rests a dot; MOD: each destination's value a hit (TIMBRE DECAY PAN CUTOFF, or the event's one), up
+ * or down from its line, the layer's ROT SRC E2 SWG under them; OCT+ held: the layer's chip lit. The core run on the
+ * stack, from the start (arp_core.c: nothing of the ISR's state touched) */
+BTAPP_FN static void graph_arp(const track_t *t, const page_t *pg)   /* (the Bluetooth segment's, as graph_key) */
 {
-    static const uint8_t TRI[3] = {0, 4, 7};
+    static const uint8_t M7[4] BTAPP_RO = {48, 51, 55, 58};
+    static const char DN[4][7] BTAPP_RO = {"TIMBRE", "DECAY", "PAN", "CUTOFF"};
+    uint8_t nn[16], cn[32], ca[32], cv[32];
+    int8_t cm[32];
+    arpc_par_t par;
+    arpc_st_t st;
+    arpc_ev_t ev;
+    uint32_t i, k, n = 0, md = (uint32_t)t->p[P_AMODE], ns, cols, lo = 127, hi = 0, mod = pg->id[0] == P_ARATE;
+    uint32_t play = md && t->nheld, now = play ? t->arp_idx : ~0u, db;
+    int32_t h = (int32_t)graph_h(), x, y;
     const char *u = "";
-    char b[40], v[12];
-    uint32_t i, md = (uint32_t)t->p[P_AMODE], oc = (uint32_t)clamp(t->p[P_AOCT], 1, 4), n = 3u * oc;
-    param_format(&TP[P_AMODE], t->p[P_AMODE], b, &u);
-    str_cat(b, " \xB7 ", 40 - str_len(b));
-    param_format(&TP[P_ARATE], t->p[P_ARATE], v, &u);
-    str_cat(b, v, 40 - str_len(b));
-    str_cat(b, " \xB7 OCT ", 40 - str_len(b));
-    fmt_cat(b, (int32_t)oc);
-    ed_cap(10, 6, b, T_TEXT);
-    param_format(&TP[P_AORDER], t->p[P_AORDER], b, &u);
-    cv_text_r(228, 6 - AF_X_CAP_Y, &AF_X, b, T_TEXT, T_SURF);
-    if (!md) {
-        cv_text_in(4, 56 - AF_M_CAP_Y, 232, &AF_M, "ARP OFF", T_TEXT, T_SURF);
-        cv_text_in(4, 76 - AF_X_CAP_Y, 232, &AF_X, "KEYS PLAY STRAIGHT", T_TEXT, T_SURF);
+    char b[24], v[12];
+    if (!md || md == AM_TRNS || (md >= AM_EQ0 && md < AM_EQ0 + ARP_NEQ)) {
+        param_format(&TP[P_AMODE], t->p[P_AMODE], v, &u);
+        cv_text_in(4, 50 - AF_M_CAP_Y, 232, &AF_M, md ? v : "ARP OFF", T_TEXT, T_SURF);
+        cv_text_in(4, 70 - AF_X_CAP_Y, 232, &AF_X, !md ? "KNOB 1 PICKS AN ORDER" : md == AM_TRNS ? "THE KEY TRANSPOSES THE SEQUENCE" :
+                   "A FORMULA PICKS THE NOTES", T_TEXT, T_SURF);
         return;
     }
-    for (i = 0; i < 16u; i++) {                         /* the pattern over a triad, OCT octaves */
-        uint32_t pp = n > 1u ? 2u * n - 2u : 1u, j = i % pp;
-        uint32_t k = md == 2u ? n - 1u - i % n : md == 3u ? (j < n ? j : pp - j) : md == 4u ? (i * 2654435761u >> 16) % n :
-                     md == 6u ? i / 2u % n : i % n;
-        int32_t semi = TRI[k % 3u] + 12 * (int32_t)(k / 3u), x = 10 + (int32_t)i * 14 + (i & 1u ? t->p[P_ASWING] * 6 / 127 : 0);
-        int32_t w = 2 + t->p[P_AGATE] * 10 / 127, y = 118 - semi * 2;
-        uint32_t on = (i * 40503u >> 8) % 100u < (uint32_t)t->p[P_APROB] * 100u / 127u;
-        cv_rect(x, y, w, 4, on ? note_col((uint32_t)(clamp(t->p[P_ROOT], 0, 11) + semi)) : T_RAISE);
+    for (i = 0; i < t->nheld && i < 16u; i++)
+        nn[n++] = t->held[i];
+    if (!n)
+        for (; n < 4u; n++) nn[n] = M7[n];
+    arp_par(t, &par);
+    ns = par.steps;
+    cols = ns <= 16u ? 2u * ns : ns;
+    arpc_start(&st, &par, t->ax.seed);
+    for (i = 0; i < cols; i++) {
+        cn[i] = (uint8_t)arpc_step(&st, &par, nn, n, 100, &ev);
+        ca[i] = ev.acc; cv[i] = ev.note[0]; cm[i] = ev.mod;
+        if (cn[i] && ev.note[0] < lo) lo = ev.note[0];
+        if (cn[i] && ev.note[0] > hi) hi = ev.note[0];
     }
-    cv_rect(10, 124, 220, 1, T_RAISE);
+    if (hi < lo) lo = hi = 60;
+    x = (int32_t)(122u / cols);                         /* (a column's width) */
+    if (!mod) {                                         /* ARP: the ring */
+        int32_t cy = 62, rad = ns > 16u ? 44 : 40, hh = par.hits && par.hits < ns ? par.hits : (int32_t)ns;
+        for (i = 0; i < 64u; i++)                       /* the ring's line */
+            cv_rect(54 + ((rad * og_cos(i * 1024u)) >> 15), cy + ((rad * og_sin(i * 1024u)) >> 15), 1, 1, T_LINE);
+        for (i = 0; i < ns; i++) {
+            uint32_t a = i * 65536u / ns + 49152u, hit = arpc_hit(&par, i), r = ns > 20u ? 2u : 3u;
+            int32_t px = 54 + ((rad * og_cos(a)) >> 15), py = cy + ((rad * og_sin(a)) >> 15);
+            uint16_t c = now != ~0u && now % ns == i ? HUD_YE : T_K(ca[i % cols] ? 1u : 0u);
+            if (!hit) { cv_rect(px - 1, py - 1, 3, 3, now != ~0u && now % ns == i ? HUD_YE : T_DIM); continue; }
+            og_node(px << 4, py << 4, (int32_t)(r + ca[i % cols] * 2u), c);
+        }
+        b[0] = 'E'; b[1] = '('; fmt_int(b + 2, hh); str_cat(b, ",", sizeof b); fmt_int(v, (int32_t)ns); str_cat(b, v, sizeof b);
+        str_cat(b, ")", sizeof b);
+        cv_text_in(14, cy - 10 - AF_M_CAP_Y, 80, &AF_M, b, T_TEXT, cv_bg);
+        str_cpy(b, "ROT ", sizeof b); fmt_int(v, par.rot % ns); str_cat(b, v, sizeof b);
+        cv_text_in(14, cy + 8 - AF_X_CAP_Y, 80, &AF_X, b, T_TEXT, cv_bg);
+        for (i = 0; i < cols; i++) {                    /* the notes: the floor at 118, the range above */
+            int32_t px = 110 + (int32_t)i * x + x / 2;
+            uint16_t c = now != ~0u && now % cols == i ? HUD_YE : note_col(cv[i]);
+            if (!cn[i]) { cv_rect(px, 118, 1, 1, T_DIM); continue; }
+            y = 112 - (int32_t)((cv[i] - lo) * 84u / (hi > lo ? hi - lo : 1u));
+            cv_rect(px, y, 1, 118 - y, T_RAISE);
+            og_node(px << 4, y << 4, ca[i] ? 3 : 2, c);
+        }
+        if (hi >= lo + 12u) {                           /* an octave up from the lowest */
+            y = 112 - (int32_t)(12u * 84u / (hi - lo));
+            cv_rect(108, y, 126, 1, T_LINE);
+            cv_text_r(232, y - 9 - AF_X_CAP_Y, &AF_X, "+1 OCT", T_DIM, cv_bg);
+        }
+        if (t->nheld) {                                 /* what the keys hold: its chord's name */
+            uint8_t s[16];
+            for (i = 0; i < n; i++) s[i] = nn[i];
+            for (i = 1; i < n; i++)
+                for (k = i; k > 0 && s[k - 1] > s[k]; k--) { uint8_t q = s[k]; s[k] = s[k - 1]; s[k - 1] = q; }
+            str_cpy(b, N_NOTE[s[0] % 12u], sizeof b);
+            if (n > 2u) { chord_label(s, n, v, 0); str_cat(b, " ", sizeof b); str_cat(b, v, sizeof b); }
+            str_cat(b, " HELD", sizeof b);
+        } else
+            str_cpy(b, "NO KEYS: C MIN7", sizeof b);
+        cv_text(6, h - 12 - AF_X_CAP_Y, &AF_X, b, T_TEXT);
+        cv_text_r(232, h - 12 - AF_X_CAP_Y, &AF_X, t->p[P_AHOLD] ? "HOLD ON" : "HOLD OFF", t->p[P_AHOLD] ? HUD_YE : T_DIM, cv_bg);
+        return;
+    }
+    /* MOD: the destinations' lines */
+    k = par.dest;
+    db = arpc_dest_bits(k);
+    {
+        uint32_t row[3], nr = 0, r;
+        for (i = 0; i < 4u && nr < 3u; i++)
+            if ((db >> i) & 1u) row[nr++] = i;
+        if (!nr) row[nr++] = 4u + k;                     /* (VEL GATE RATCH OCT: the event's own, one line) */
+        for (r = 0; r < nr; r++) {
+            int32_t y0 = 26 + (int32_t)r * (nr > 2u ? 36 : nr > 1u ? 46 : 52) + (nr == 1u ? 24 : 0);
+            const char *nm = row[r] < 4u ? DN[row[r]] : PN_AT(N_ADEST, k - 1u);
+            cv_text(6, y0 - 16 - AF_X_CAP_Y, &AF_X, nm, T_TEXT);
+            cv_rect(50, y0, 182, 1, T_LINE);
+            for (i = 0; i < cols; i++) {
+                int32_t px = 54 + (int32_t)i * (176 / (int32_t)cols) + 2, d = par.amt ? cm[i] * 14 / 127 : 0;
+                uint16_t c = now != ~0u && now % cols == i ? T_TEXT : T_K(r);   /* (the hit playing white) */
+                if (!cn[i]) { cv_rect(px, y0, 1, 1, T_DIM); continue; }
+                if (d > 0) cv_rect(px, y0 - d, 1, d, c); else if (d < 0) cv_rect(px, y0, 1, -d, c);
+                og_node(px << 4, (y0 - d) << 4, 2, c);
+            }
+        }
+    }
+    {                                                   /* the layer (OCT+ held: its knobs), its chip lit while held */
+        uint32_t lit = eu_hold != 0u;
+        uint16_t bg = lit ? HUD_YE : T_RAISE;
+        cv_rect(6, h - 22, 40, 14, bg);
+        cv_text_in(6, h - 18 - AF_X_CAP_Y, 40, &AF_X, "OCT+", lit ? 0x0000u : T_TEXT, bg);
+        str_cpy(b, "ROT ", sizeof b); fmt_int(v, par.rot % ns); str_cat(b, v, sizeof b);
+        str_cat(b, " SRC ", sizeof b); str_cat(b, PN_AT(N_ASRC, par.src), sizeof b);
+        cv_text(52, h - 18 - AF_X_CAP_Y, &AF_X, b, T_TEXT);
+        str_cpy(b, "E2 ", sizeof b); fmt_int(v, par.e2); str_cat(b, v, sizeof b);
+        str_cat(b, " SWG ", sizeof b); fmt_int(v, t->p[P_ASWING]); str_cat(b, v, sizeof b);
+        cv_text_r(232, h - 18 - AF_X_CAP_Y, &AF_X, b, T_TEXT, cv_bg);
+    }
 }
 /* (BYTE, the owner) a chord of SCL > HARMONY's as EXTENS plays it (seq.c hm_pick), five letters at most: its root, "-"
  * minor (a suspension: none), "M" its major seventh, its top extension (7 9 11 13, #11 its 11; 2 an add9), "+" altered */
@@ -476,12 +565,12 @@ static int graph_key_lz(const track_t *t, const page_t *pg)
                                                          * default picture) */
     if (pg->graph == GR_SCALE && seg)
         graph_key(t, pg);
-    else if (pg->id[0] == P_CHRD)
+    else if (pg->id[0] == P_CHRD && seg)
         graph_chord(t);
     else if (pg->graph == GR_HARM && seg)               /* (BYTE) SCL > HARMONY */
         graph_harm(t);
-    else if (pg->fam == FAM_ARP)
-        graph_arp(t);
+    else if (pg->fam == FAM_ARP && seg)                 /* (v1.5.0) ARP, MOD */
+        graph_arp(t, pg);
     else
         return 0;
     return 1;

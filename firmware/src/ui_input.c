@@ -448,7 +448,9 @@ static __attribute__((noinline)) void ui_leds(void)
     }
     if (!ui.layer || FAM_BTN[fam] != layer_btn())
         led_put(nl, panel.btn[FAM_BTN[fam]], 1);
-    if ((k = arp_led()) != 2u && (!ui.layer || layer_btn() != B_ARP))
+    if (TSEL->p[P_AHOLD] && TSEL->p[P_AMODE] && trk_eng(TSEL) != ENGI_ALIEN && (!ui.layer || layer_btn() != B_ARP))
+        led_put(nl, panel.btn[B_ARP], 1);               /* (v1.5.0) HOLD on: lit, steady */
+    else if ((k = arp_led()) != 2u && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : (int)k);   /* (on ARP's page: dark flashes) */
     if (!ui.layer && (perf_latched || perf_k[0] || perf_k[1] || perf_k[2] || perf_k[3]))
         led_put(nl, panel.btn[B_FX], 1);                /* FX LATCH: lit while an effect or a macro is on */
@@ -1548,6 +1550,8 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (eu_hold && slot == 3u && gate_pg(pg))             /* (v1.1b7, FM V10.8.44) REVERB / DELAY, OCT+ held: KNOB 4 the
                                                          * GATE (page_desc), no octave when let go */
         eu_hold = 2;
+    if (eu_hold && arp_pg(pg))                           /* (v1.5.0) ARP / MOD, OCT+ held: ROT SRC E2 SWG (page_desc) */
+        eu_hold = 2;
     if (BAR_PAGE(pg) && slot == 0u) {                    /* (0.9.2) SEQ > BAR: KNOB 1 the bar (no wrap), the cursor at its
                                                          * place in it */
         uint32_t len = (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP), nb = (len + 15u) / 16u;
@@ -1805,6 +1809,8 @@ sect:
     v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
     if (d->names == N_MSRC)                             /* (BYTE) a matrix SRC: F.NOISE stepped over */
         v = mod_src_turn(*vp, v);
+    else if (d->names == N_AMODE && bt_hw_seg())        /* (v1.5.0) MODE: HARM INV STACK after CHORD */
+        v = amode_turn(*vp, steps);
     int32_t was_clay = *vp;
     {
         int32_t was = *vp;
@@ -1815,6 +1821,13 @@ sect:
     }
     if (vp >= sc_v && vp < sc_v + 4) {                  /* (V10.25) SCENE's SCENE TRACK ROLE; (V10.6j) PATTERN STYLE */
         sc_put((uint32_t)(vp - sc_v), v);
+        return;
+    }
+    if (vp >= arp_v && vp <= arp_v + AX_N) {            /* (v1.5.0) the ARP's new knobs */
+        arp_put((uint32_t)(vp - arp_v), v);
+        if (vp == &arp_v[AX_AMT] && !v != !was_clay)
+            ui_message(v ? "ARP MOD ON" : "ARP MOD OFF");
+        ui.force = 1;
         return;
     }
     if (vp >= eu_v && vp < eu_v + EK_N) {               /* (V10.6) EUCLID / MODES: the setting, the pattern again */
@@ -2593,9 +2606,26 @@ static uint32_t ly_bit(uint32_t l);
 /* a page button let go (they act on release; a layer's own button: layer_gesture): its section (rule 2; 0.9.2: EDIT is
  * always EDIT: a step's clear and AUTO LIST's delete are SEQ + G5, a slot's rename SAVE + C5, ui_layer.c). 1: it acted
  * (a step held on STEP + EDIT: its locks go, the step stays) instead of opening a page */
+/* (v1.5.0, the owner) the ARP button tapped twice (the second within 400 ms): the selected part's HOLD on / off (the
+ * notes latched; its LED lit while on), the page as the first tap left it */
+static int arp_dbl(void)
+{
+    static uint32_t at;
+    uint32_t now = fm1_ms, d = now - at;
+    at = now;
+    if (d > 400u || ui.home || cur_page()->fam != FAM_ARP || trk_eng(TSEL) == ENGI_ALIEN)
+        return 0;
+    at = now - 1000u;                                   /* (a third tap: a page again) */
+    TSEL->p[P_AHOLD] = (int16_t)!TSEL->p[P_AHOLD];
+    ui_message(TSEL->p[P_AHOLD] ? "ARP HOLD ON" : "ARP HOLD OFF");
+    ui.force = 1;
+    return 1;
+}
 static int page_tap(uint32_t b)
 {
     uint32_t f;
+    if (b == B_ARP && arp_dbl())
+        return 1;
     if (b == B_EDIT && song.seq_mode && !ui.home && cur_page()->graph == GR_ROLL && lock_held()) {
         if (song_busy_say()) {}
         else lock_clear(lock_held());
@@ -2724,6 +2754,8 @@ static void ui_input(void)
     ui_input_frame();
     clay_card_poll();                                   /* (BYTE) DRONE CLAY's key cards */
     eu_tick();                                          /* (V10.16) EUCLID's MUTATE, on the bar */
+    if (bt_hw_seg())
+        arp_poll();                                     /* (v1.5.0) the ARP's MOD: its mask, REC's locks */
     hm_load();                                          /* (BYTE) SCL > HARMONY's progression, for the audio side */
     scale_link();                                       /* (JIANT 0.4) one scale for every melodic track (after the
                                                          * frame's edits) */
@@ -3248,6 +3280,13 @@ static void ui_input_frame(void)
                                                          * / MELODY: a new variation, the one before */
                 break;
             }
+            if (b == B_OCTDN && !fm1_in.notes && !ui.home && !ui.menu && !ui.confirm && arp_pg(cur_page()) &&
+                arp_seeded(TSEL)) {                     /* (v1.5.0) ARP / MOD, RND WALK or SRC RND: OCT- another seed */
+                TSEL->ax.seed = (uint8_t)(rng() | 1u);
+                ui_message("NEW RND SEED");
+                ui.force = 1;
+                break;
+            }
             if (b == B_OCTUP && !fm1_in.notes && !ui.home && !ui.menu && !ui.confirm) {
                 const page_t *pg = cur_page();
                 if (pg->id[1] == P_UGB && pg->id[0] == P_E2) {   /* (v1.1b12) USER's page: OCT+ FIJAR, the
@@ -3258,7 +3297,7 @@ static void ui_input_frame(void)
                     ui_message(f ? "FIJADO" : "LIBRE");
                     break;
                 }
-                if (gate_pg(pg)) {
+                if (gate_pg(pg) || arp_pg(pg)) {         /* (v1.5.0) ARP / MOD: ROT SRC E2 SWG while held */
                     eu_hold = 1;                        /* (v1.1b7, FM V10.8.44) REVERB / DELAY: KNOB 4 the GATE while
                                                          * held, the octave when let go (KNOB 4 not turned) */
                     ui.force = 1;
@@ -3300,7 +3339,8 @@ static void ui_input_frame(void)
                                                          * mutation now, unless KNOB 4 turned under it (EVERY) or the page left */
         if (eu_hold == 1u && !ui.home && !ui.menu && !ui.confirm && cur_page()->id[0] == ID_EU0)
             eu_oct(1, 1);
-        else if (eu_hold == 1u && gate_pg(cur_page()))   /* (v1.1b7) REVERB / DELAY: OCT+ alone, the octave */
+        else if (eu_hold == 1u && (gate_pg(cur_page()) || arp_pg(cur_page())))   /* (v1.1b7) REVERB / DELAY, (v1.5.0)
+                                                         * ARP / MOD: OCT+ alone, the octave */
             oct_key(B_OCTUP, 1u << panel.btn[B_OCTDN]);
         eu_hold = 0;
         ui.force = 1;

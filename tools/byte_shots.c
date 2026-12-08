@@ -8,7 +8,8 @@
  * voice T V, gen GENRE SEED ENERGY FORM (web_gen), info, genres; (v1.4.2: FUNC's fp / fpfill / fpp gone with it) alien
  * (the ALIEN test song), aw T SCOPE ROLES (web_alien_write), radio R (the track's RADIO), awopen T (ALIEN WRITE's card),
  * page, unmute; (v1.4.3) palette N (MENU > COLOR's N: 8 BLUE, 9 GREEN), large 0 / 1 (MENU > LARGE); (visgen) visrec R
- * (HOME > VIS's recipe byte), saver 1 / 0 (MENU > SAVER shown / not), visinfo: built with -DFELUCCA_VIS=1 */
+ * (HOME > VIS's recipe byte), saver 1 / 0 (MENU > SAVER shown / not), visinfo: built with -DFELUCCA_VIS=1; (v1.5.0) ax T K V
+ * (track T's ARP setting AX_K, core.h arpx_t) */
 #include "felucca_web.c"
 static void run_ms(uint32_t ms){ while(ms--){ web_ms(); ring_r = ring_w; } }
 static void shot(const char *path){
@@ -58,6 +59,7 @@ int main(void){
         else if(!strcmp(cmd,"palette")) { settings.palette=(uint8_t)(atoi(a)%NPALETTES); palette_set(settings.palette); ui.force=1; }
         else if(!strcmp(cmd,"large")) { ui_prefs=(uint8_t)(atoi(a)?ui_prefs|PREF_LARGE:ui_prefs&~PREF_LARGE); ui.force=1; }
         else if(!strcmp(cmd,"unmute")) { for(int t=0;t<NTRK;t++) trk[t].p[P_MUTE]=0; }
+        else if(!strcmp(cmd,"ax")) { int t,k,v; sscanf(a,"%d %d %d",&t,&k,&v); ((uint8_t *)&trk[t].ax)[k%AX_N]=(uint8_t)v; ui.force=1; }   /* (v1.5.0) the ARP's new settings: T AX_* V */
         else if(!strcmp(cmd,"genres")) { for(unsigned g=0;g<NGENRE;g++) fprintf(stderr,"%u %s\n",g+1,GENRE[g].name); }
         else fprintf(stderr,"? %s\n",cmd);
     }

@@ -12880,14 +12880,14 @@ static int test_lz_key(void)
     ok &= pd_level() == 2u && str_eq(cur_page()->title, "ARP") && lz_tab_lit(0) && lz_tabs() == 1u &&
           lz_crumb_is("ARP \xB7 ARP \xB7 ARP") && lz_count_is("1/2");
     turn(EN_SELECT, 1); frame();
-    ok &= str_eq(cur_page()->title, "ARP 2") && lz_crumb_is("ARP \xB7 ARP \xB7 ARP 2");
+    ok &= str_eq(cur_page()->title, "MOD") && lz_crumb_is("ARP \xB7 MOD \xB7 MOD");
     frames(320); press(B_ARP); frame();
     ok &= str_eq(cur_page()->title, "ARP");                         /* (its one group: back to ARP) */
     turn(EN_SELECT, 1); frame();
     press(B_SCL); frame();
     ok &= str_eq(cur_page()->title, "CHORD");                       /* (SCL from ARP: SCL's page left) */
     press(B_ARP); frame();
-    ok &= str_eq(cur_page()->title, "ARP 2");                       /* (ARP from SCL: ARP's) */
+    ok &= str_eq(cur_page()->title, "MOD");                         /* (ARP from SCL: ARP's) */
     bad += check("0.9.2 SCL and ARP: two sections; SCL KEY . CHORD, ARP ARP . ARP 2; taps, SELECT, each its page left", ok);
     press(B_SCL); frame();
     pr = TSEL->preset;
@@ -13423,7 +13423,7 @@ static const old_lv_t OLD_LV[] = {
                                                          * STAGE out, FELUCCA_ENVX) */
 #endif
     {FAM_LFO, 0, 9, {"MATRIX"}}, {FAM_LFO, 1, 9, {"LFO", "LFO 2", "LFO DEST"}}, {FAM_LFO, 2, 9, {"STEP MOD", "STEP MOD 2"}},
-    {FAM_SCL, 0, 9, {"SCL"}}, {FAM_SCL, 1, 9, {"CHORD"}}, {FAM_ARP, 2, 9, {"ARP", "ARP 2"}},
+    {FAM_SCL, 0, 9, {"SCL"}}, {FAM_SCL, 1, 9, {"CHORD"}}, {FAM_ARP, 2, 9, {"ARP", "MOD"}},
     {FAM_GLO, 0, 9, {"MIXER", "BUS SENDS"}}, {FAM_GLO, 1, 9, {"GLOBAL"}}, {FAM_GLO, 2, 9, {"SYSTEM", "PORTS"}},
     {FAM_SAVE, SV_LIB, 9, {"PROJECT", "TOOLS"}}, {FAM_SAVE, SV_PROJ, 9, {"PROJECT", "ARRANGE"}},
     {FAM_SAVE, SV_SOUND, 9, {"USER", "PRESETS"}},

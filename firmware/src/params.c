@@ -6,7 +6,7 @@
 #define PN_LWAVE6 "SIN\0" "TRI\0" "SAW\0" "SQR\0" "S&H\0" "DRIFT\0"   /* (V10.36) the LFO's own: AUTO PAN keeps five */
 /* (JIANT 0.6.51) the LFO's RATE below 0: in time with the tempo, -1 the slowest (next to the slowest free rate) */
 #define PN_LSYNC "4BAR\0" "2BAR\0" "1BAR\0" "1/2\0" "1/4\0" "1/8D\0" "1/4T\0" "1/8\0" "1/8T\0" "1/16\0" "1/16T\0" "1/32\0" "8BAR\0" "16BAR\0"   /* (bigtext: packed, PNB) */   /* (V10.27: -13 8BAR, -14 16BAR, a tester's) */
-#define PN_AMODE "OFF\0" "UP\0" "DN\0" "UPDN\0" "RND\0" "ORD\0" "REPEAT\0" "DNUP\0" "UP+8\0" "CONV\0" "DIVG\0" "PINKY\0" "THUMB\0" "WALK\0" "CHORD\0" "TRNS\0" "E:3X\0" "E:XOR\0" "E:SQR\0" "E:GRAY\0" "E:TAB\0" "E:GROW\0" "E:JUMP\0" "E:HASH\0"   /* (JIANT
+#define PN_AMODE "OFF\0" "UP\0" "DN\0" "UPDN\0" "RND\0" "ORD\0" "REPEAT\0" "DNUP\0" "UP+8\0" "CONV\0" "DIVG\0" "PINKY\0" "THUMB\0" "WALK\0" "CHORD\0" "TRNS\0" "E:3X\0" "E:XOR\0" "E:SQR\0" "E:GRAY\0" "E:TAB\0" "E:GROW\0" "E:JUMP\0" "E:HASH\0" "HARM\0" "INV\0" "STACK\0"   /* (JIANT
                                                          * BYTE) the step's note an equation of it: seq.c ARP_EQ */
 #define PN_DIV "1/4\0" "1/8\0" "1/16\0" "1/32\0" "8T\0" "16T\0" "1/2\0" "1/1\0" "2BAR\0" "4BAR\0"
 /* (JIANT 0.4) the delay's TIME: N_DIV's ten, then free times past the last division (5 ms .. 1.48 s, exponential;
@@ -89,7 +89,11 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 #define PN_RFOLW "OFF\0" "T1\0" "T2\0" "T3\0" "T4\0" "T5\0" "T6\0"
 /* (bigtext, as JIANT FM V10.8.70) the long enum lists packed one after the other, each name 0-terminated (str_nth: desc_nm,
  * PN_AT), for the flash (a pointer each saved); N_* the list's start, N_*_N its count */
-static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE PN_RTYPE PN_APDIV PN_MSRC PN_MDST PN_ENGNAME PN_LWAVE PN_LWAVE6 PN_DIV PN_DRTIM PN_ONOFF PN_PFXRES PN_HLEN PN_HSKIP PN_QUANT PN_FTYPE PN_VOICE PN_GLMODE PN_PRIO PN_ALLOC PN_ORDER PN_CLOCK PN_MIDI_INPUT PN_ROUTE PN_GO PN_SLCR PN_SLDIV PN_SLPQ PN_APSYNC PN_DKEYMODE PN_TRKS PN_LMODE PN_RFOLW;
+#define PN_AOCT "-\0" "1 UP\0" "2 UP\0" "3 UP\0" "4 UP\0" "1 DN\0" "2 DN\0" "3 DN\0" "4 DN\0" "1 CTR\0" "2 CTR\0" "3 CTR\0" "4 CTR\0"   /* (v1.5.0) ARP's OCT:
+ * the octaves and their way, UP low to high (1..4: the values of before), DN, CTR (0, +1, -1, +2) */
+#define PN_ASRC "STEP\0" "NOTE\0" "OCT\0" "ACC\0" "E2\0" "RND\0"   /* (v1.5.0) ARP's MOD: SRC (arp_core.h ARPC_S_*), DEST (ARPC_D_* less 1) */
+#define PN_ADEST "TIMB\0" "DEC\0" "PAN\0" "CUT\0" "VEL\0" "GATE\0" "RATCH\0" "OCT\0" "T+D\0" "T+P\0" "D+P\0" "T+D+P\0"
+static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE PN_RTYPE PN_APDIV PN_MSRC PN_MDST PN_ENGNAME PN_LWAVE PN_LWAVE6 PN_DIV PN_DRTIM PN_ONOFF PN_PFXRES PN_HLEN PN_HSKIP PN_QUANT PN_FTYPE PN_VOICE PN_GLMODE PN_PRIO PN_ALLOC PN_ORDER PN_CLOCK PN_MIDI_INPUT PN_ROUTE PN_GO PN_SLCR PN_SLDIV PN_SLPQ PN_APSYNC PN_DKEYMODE PN_TRKS PN_LMODE PN_RFOLW PN_AOCT PN_ASRC PN_ADEST;
 #define N_DTIME ((const char *const *)(PNB + 0))
 #define N_HPROG ((const char *const *)(PNB + sizeof PN_DTIME - 1u))
 #define N_LSYNC ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u))
@@ -128,7 +132,10 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 #define N_TRKS ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u))
 #define N_LMODE ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u))
 #define N_RFOLW ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u))
-#define N_AMODE_N 24u
+#define N_AOCT ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u))
+#define N_ASRC ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u + sizeof PN_AOCT - 1u))
+#define N_ADEST ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u + sizeof PN_AOCT - 1u + sizeof PN_ASRC - 1u))
+#define N_AMODE_N 27u                                  /* (v1.5.0: HARM INV STACK, seq.c AM_HARM ..) */
 #define N_SCALE_N 16u
 #define N_DTYPE_N 17u
 #define N_RTYPE_N 5u
@@ -218,7 +225,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
     [P_AMODE] = {"MODE", F_ENUM, 0, N_AMODE_N - 1, 0, N_AMODE},
     [P_ARATE] = {"RATE", F_ENUM, 0, N_DIV_N - 1, 2, N_DIV},
-    [P_AOCT] = PD("OCT", F_INT, 1, 4, 1),
+    [P_AOCT] = {"OCT", F_ENUM, 1, 12, 1, N_AOCT},   /* (v1.5.0) 5..12 the octaves down and centred */
     [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
     [P_ASWING] = PD("ARP SWG", F_PCT, 0, 100, 0),
     [P_APROB] = PD("PROB", F_PCT, 0, 127, 127),
@@ -376,6 +383,7 @@ static const param_desc_t CLEN_DESC = {"C.LEN", F_STEPS, 0, 64, 0, 0};   /* (0.6
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 /* (V10.6) SEQ > EUCLID / MODES' knobs (ui_euclid.c: ids ID_EU0 + EK_*, the views of the selected track's settings) */
 #define ID_EU0 0xF0u
+#define ID_AR0 0x90u                                    /* (v1.5.0) the ARP's new knobs (arp_desc): ID_AR0 + AX_* */
 #define ID_SC0 0xE8u                                    /* (V10.25) SCL > SCENE's four (ui_scene.c sc_desc) */
 #define ID_CL0 0xC0u                                    /* (BYTE) DRONE CLAY's CLAY_NF and its MOD (eng_form.c CL_*, CL_SEL; clay.c clay_desc) */
 _Static_assert(ID_CL0 + CL_KEYS < 0xE0u && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and EQ's");
@@ -1151,8 +1159,10 @@ static const page_t PAGES[] = {
                                                          * (codex/coherence) LOAD ERASE SAVE, as USER (G_SLOT: ERASE's place) */
     {"ARRANGE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6.12) the project's song (SEQ > SONG) */
     {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_TOOLS, {G_CLRSEQ, G_INITSND, 0xFF, 0xFF}},
-    {"ARP", FAM_ARP, SC_TRACK, GR_ARP, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},
-    {"ARP 2", FAM_ARP, SC_TRACK, GR_NONE, {P_ASWING, P_APROB, P_AHOLD, P_AORDER}},
+    {"ARP", FAM_ARP, SC_TRACK, GR_ARP, {P_AMODE, ID_AR0 + AX_HITS, ID_AR0 + AX_STEPS, P_AOCT}},   /* (v1.5.0, the owner: two
+                                                         * pages; OCT+ held on either: ROT SRC E2 SWG, page_desc; HOLD the
+                                                         * ARP button tapped twice; ORDER MODE's ORD; PROB kept, no knob) */
+    {"MOD", FAM_ARP, SC_TRACK, GR_ARP, {P_ARATE, P_AGATE, ID_AR0 + AX_DEST, ID_AR0 + AX_AMT}},
     /* (0.6.90) SEQ: STEP (the piano roll) and the pages that edit it, one after another: NOTE, TIMING, STRETCH, COMP,
      * COMP 2, WHEN; then the track's: PATTERN, SHIFT, HUMAN, PLAYHEADS, AUTOMATION, AUTO LIST, MUTATE; PHRASES, SONG and
      * CHANCE out of the cycle (ui.c page_visible) */
@@ -1325,10 +1335,71 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         return id == ID_LMODE ? &LFO_MODE_DESC : &LFO_PHASE_DESC;
     }
 }
+static int arp_pg(const page_t *pg) { return pg->fam == FAM_ARP && pg->graph == GR_ARP; }   /* (v1.5.0) ARP or MOD */
 static __attribute__((noinline)) int gate_pg(const page_t *pg)   /* FX > REVERB or DELAY (OCT+ held: KNOB 4 the GATE) */
 {
     return pg->scope == SC_GLOBAL && (pg->id[0] == G_RTYPE || pg->id[0] == G_DTIME);   /* (no other global page
                                                          * starts with either) */
+}
+/* (v1.5.0) the ARP's new knobs (ids ID_AR0 + AX_*: core.h arpx_t), views of the selected track's (ui_input.c edit_param:
+ * arp_put): HITS (0 every step) STEPS ROT SRC DEST AMT E2; AX_N: the layer's SWG (P_ASWING: "ARP SWG" elsewhere, its
+ * label the librarian's) */
+#define ARP_SWG AX_N
+static int16_t arp_v[AX_N + 1];
+static param_desc_t arp_d;
+BTAPP_FN static const param_desc_t *arp_desc(uint32_t k, int16_t **valp)   /* (the Bluetooth segment's: page_desc) */
+{
+    static const char LB[AX_N + 1][6] BTAPP_RO = {"HITS", "STEPS", "ROT", "SRC", "DEST", "E2", "AMT", "SEED", "SWG"};
+    const arpx_t *x = &TSEL->ax;
+    int32_t ns = (int32_t)ARP_STEPS(x), v = 0;
+    k %= AX_N + 1u;
+    arp_d.label = LB[k]; arp_d.fmt = F_INT; arp_d.min = 0; arp_d.max = 0; arp_d.def = 0; arp_d.names = 0;
+    switch (k) {
+    case AX_HITS: arp_d.max = (int16_t)ns; v = x->hits > ns ? ns : x->hits; break;
+    case AX_STEPS: arp_d.min = 1; arp_d.max = 32; arp_d.def = 16; v = ns; break;
+    case AX_ROT: arp_d.max = (int16_t)(ns - 1); v = x->rot % ns; break;
+    case AX_SRC: arp_d.fmt = F_ENUM; arp_d.max = ARPC_NSRC - 1; arp_d.names = N_ASRC; v = x->src % ARPC_NSRC; break;
+    case AX_DEST: arp_d.fmt = F_ENUM; arp_d.max = ARPC_NDEST - 2; arp_d.names = N_ADEST; v = x->dest % (ARPC_NDEST - 1u); break;
+    case AX_E2: arp_d.max = (int16_t)(2 * ns); v = x->e2 > 2 * ns ? 2 * ns : x->e2; break;
+    case AX_AMT: arp_d.fmt = F_PCT; arp_d.min = -100; arp_d.max = 100; v = x->amt; break;
+    case ARP_SWG: arp_d.fmt = F_PCT; arp_d.max = 100; v = TSEL->p[P_ASWING]; break;
+    default: arp_d.max = 255; v = x->seed; break;
+    }
+    arp_v[k] = (int16_t)v;
+    *valp = &arp_v[k];
+    return &arp_d;
+}
+BTAPP_FN static void arp_put(uint32_t k, int32_t v)
+{
+    arpx_t *x = &TSEL->ax;
+    uint32_t ns;
+    switch (k % (AX_N + 1u)) {
+    case AX_HITS: x->hits = (uint8_t)clamp(v, 0, 32); break;
+    case AX_STEPS:
+        x->steps = (uint8_t)clamp(v, 1, 32);
+        ns = ARP_STEPS(x);
+        if (x->hits > ns) x->hits = (uint8_t)ns;
+        if (x->rot >= ns) x->rot = 0;
+        if (x->e2 > 2u * ns) x->e2 = (uint8_t)(2u * ns);
+        break;
+    case AX_ROT: x->rot = (uint8_t)clamp(v, 0, 31); break;
+    case AX_SRC: x->src = (uint8_t)clamp(v, 0, ARPC_NSRC - 1); break;
+    case AX_DEST: x->dest = (uint8_t)clamp(v, 0, ARPC_NDEST - 2); break;
+    case AX_E2: x->e2 = (uint8_t)clamp(v, 0, 64); break;
+    case AX_AMT: x->amt = (int8_t)clamp(v, -100, 100); break;
+    case ARP_SWG: TSEL->p[P_ASWING] = (int16_t)clamp(v, 0, 100); break;
+    default: x->seed = (uint8_t)v; break;
+    }
+}
+/* (v1.5.0) MODE's knob: the new orders after CHORD, before TRNS and the formulas (their stored numbers appended) */
+BTAPP_FN static int32_t amode_turn(int32_t was, int32_t steps)
+{
+    static const uint8_t ORD[N_AMODE_N] BTAPP_RO = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 24, 25, 26, 15, 16, 17, 18, 19,
+                                           20, 21, 22, 23};
+    int32_t i;
+    for (i = 0; i < (int32_t)N_AMODE_N - 1 && ORD[i] != was; i++)
+        ;
+    return ORD[clamp(i + steps, 0, (int32_t)N_AMODE_N - 1)];
 }
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
@@ -1347,6 +1418,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (eu_hold && slot == 3u && gate_pg(pg))         /* (v1.1b7, FM V10.8.44) REVERB / DELAY, OCT+ held: KNOB 4 the GATE */
         id = ID_GTR + 2u + (pg->id[0] == G_DTIME);
+    if (eu_hold && pg->graph == GR_ARP && pg->fam == FAM_ARP)   /* (v1.5.0) ARP / MOD, OCT+ held: ROT SRC E2 SWG */
+        id = ID_AR0 + (slot == 0u ? AX_ROT : slot == 1u ? AX_SRC : slot == 2u ? AX_E2 : ARP_SWG);
     if (id == ID_VMAX || (id >= ID_TAPE && id <= ID_LMODE) || (id >= ID_EQ0 && id <= ID_CMIX) || (id >= ID_BAL && id <= ID_LIF) ||
         id - ID_OT0 < OT_N + 4u || id - ID_GE0 < 4u)  /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE; GLOBAL ENV;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
@@ -1377,6 +1450,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id += ms_ui_step & 15u;
     if (id >= ID_EU0 && id < ID_EU0 + 8u)            /* (V10.6) EUCLID's and MODES' views (ui_euclid.c eu_put) */
         return eu_desc(id - ID_EU0, valp);
+    if (id - ID_AR0 <= AX_N) {                       /* (v1.5.0) the ARP's new knobs (the segment's: without it, none) */
+        *valp = 0;
+        return bt_hw_seg() ? arp_desc(id - ID_AR0, valp) : 0;
+    }
     if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */
         return sc_desc(id - ID_SC0, valp);
     if (id == ID_FM0 + 9u) {                            /* (v1.1b12 speed) MATH's SPEED (fp_kp's; FUNC's other views

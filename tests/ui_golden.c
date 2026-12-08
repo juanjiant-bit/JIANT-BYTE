@@ -216,6 +216,21 @@ static void c_seq(intptr_t drum)
     ui.cursor = 6;
 }
 static void c_wave(intptr_t a) { (void)a; base(); engine(ENGI_WAVE, -1); acid(); g_pre = "wave"; }
+/* (v1.5.0) the ARP on: UP, E(5,8), 2 octaves, a Cm7 latched (HOLD), its MOD on T+D+P at 75 % (STEP); the layer OCT+ held */
+static void c_arp(intptr_t a)
+{
+    static const uint8_t M7[4] = {48, 51, 55, 58};
+    track_t *t;
+    uint32_t k;
+    (void)a; base(); engine(ENGI_WAVE, -1); acid(); g_pre = "arp_on";
+    t = TSEL;
+    t->p[P_AMODE] = AM_UP; t->p[P_AOCT] = 2; t->p[P_AGATE] = 89; t->p[P_AHOLD] = 1;
+    t->ax.hits = 5; t->ax.steps = 8; t->ax.dest = ARPC_D_TDP - 1u; t->ax.amt = 75; t->ax.e2 = 5;
+    for (k = 0; k < 4u; k++) t->held[k] = M7[k];
+    t->nheld = 4;
+}
+static void s_arp_layer(intptr_t a) { s_nav(a); btn_down(B_OCTUP); frames(60); }   /* (held, not let go) */
+static void arp_shots(intptr_t a) { (void)a; sec_pages(SEC_ARP); shot("arp_on_layer", s_arp_layer, (intptr_t)(SEC_ARP << 8 | 1)); }
 
 /* MENU, dialogs, messages, layers */
 static void s_menu_tab(intptr_t t) { ui.menu = 1; ui.menu_sel = (uint8_t)mtab_first((uint32_t)t); frames(100); }
@@ -349,6 +364,7 @@ int main(int argc, char **argv)
     /* FX GLO ENV LFO SCL ARP SAVE */
     context(c_wave, 0, sec_list, 1 << SEC_FX | 1 << SEC_GLO | 1 << SEC_ENV | 1 << SEC_LFO | 1 << SEC_SCL | 1 << SEC_ARP |
                                  1 << SEC_SAVE);
+    context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
     context(c_engine, 5, aw_shots, 0);         /* (v1.4.2) ALIEN WRITE (ENGS[5]: ALIEN) */

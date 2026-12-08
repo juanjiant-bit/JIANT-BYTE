@@ -176,6 +176,10 @@ typedef struct {
     uint8_t dwy[4];                            /* (v1.4b2) the DRUM-W SNARE's layer (drumx_voice.c dw_snr: BODY TUNE WIRES
                                                 * LENGTH): 'D' 'Y' after the 'A' 'L's, when not all 0 (absent: 0, none, the
                                                 * snare as before; an older firmware stops before it) */
+    uint8_t arp[NTRK][AX_N];                   /* (v1.5.0) each track's ARP's new settings (core.h arpx_t: HITS STEPS ROT SRC
+                                                * DEST E2 AMT SEED, 0 each its default): 'A' 'P' after 'H' 'C', when one is
+                                                * set (an older firmware stops before it: its ARP as it was; absent, every
+                                                * project of before: the defaults, HITS 0 every step, AMT 0 no MOD) */
     uint32_t sum;
 } project_t;
 /* Serialized FUN7 keeps the retained cache's exact extent. Params are biased
@@ -809,7 +813,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) the KICK's */
     n = proj_blk(0, n, 0, q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
     n = proj_blk(0, n, 0, q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
-    return proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY) + 2u;   /* (FM V10.8.89) GLOBAL ENVELOPE's; (v1.4.4) 'H' 'C' */
+    n = proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY) + 2u;   /* (FM V10.8.89) GLOBAL ENVELOPE's; (v1.4.4) 'H' 'C' */
+    return proj_blk(0, n, 0, q->arp, sizeof q->arp, PB_ANY);   /* (v1.5.0) the ARP's */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -1047,8 +1052,10 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_blk(b, pos, PB('D', 'C'), q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
     pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge, PB_ANY);   /* (FM V10.8.89) GLOBAL ENVELOPE, when a knob is off
                                                          * its middle (an older firmware stops before it: OFF) */
-    b[pos++] = 'H'; b[pos++] = 'C';                     /* (v1.4.4) HIVE's knobs the body's, always, the last (none: a
-                                                         * project of before, its HIVE parts the strings: proj_hive_in) */
+    b[pos++] = 'H'; b[pos++] = 'C';                     /* (v1.4.4) HIVE's knobs the body's, always (none: a project of
+                                                         * before, its HIVE parts the strings: proj_hive_in) */
+    pos = proj_blk(b, pos, PB('A', 'P'), q->arp, sizeof q->arp, PB_ANY);   /* (v1.5.0) the ARP's new settings, when one is
+                                                         * set, the last (an older firmware stops before it) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1432,6 +1439,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->dwc, b, pos, room, PB('D', 'C'), sizeof q->dwc);   /* (v14h) CURVE (else 0: none) */
             pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);   /* (FM V10.8.89) GLOBAL ENVELOPE (else OFF) */
             proj_hc = (uint8_t)proj_at(b, pos, room, 2u, PB('H', 'C'));   /* (v1.4.4) HIVE's knobs the body's */
+            if (proj_hc)                                /* (v1.5.0) the ARP's new settings (else 0: the defaults) */
+                (void)proj_get(q->arp, b, pos + 2u, room, PB('A', 'P'), sizeof q->arp);
         }
     }
     (void)hvm;
@@ -1659,6 +1668,7 @@ static void project_capture(project_t *p)
         clay_pack(clay[i], p->clay[i]);
         memcpy(p->clay_ln[i], clay_ln[i], sizeof clay_ln[i]);
         p->fsp[i] = (int8_t)fp_kp[i][FK_SPEED];        /* (v1.1b12 speed: FUNC's and MATH's; 0 else) */
+        memcpy(p->arp[i], &trk[i].ax, AX_N);            /* (v1.5.0) the ARP's new settings */
     }
     p->motion = motion;
     memcpy(p->vis, vis_id, sizeof p->vis);              /* (visgen) */
@@ -1968,6 +1978,7 @@ static int project_restore_runtime(const project_t *input)
         uint32_t e = s->engine;                         /* (< NENGINES: proj_engines_ok) */
         t->eng_req = (uint8_t)e;
         t->user = 0;                                    /* (no user preset slot is saved) */
+        arpx_put(t, p->arp[k]);                         /* (v1.5.0) the ARP's new settings, within their ranges */
         for (i = 0; i < P_COUNT; i++) {                 /* every value back inside its range (param_fit) */
             const param_desc_t *d = param_desc_of(e, i);
             t->p[i] = (int16_t)param_fit(d, s->p[i]);
@@ -2375,6 +2386,8 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, scn_pat, sizeof scn_pat);
     h = as_mix(h, eq_v, sizeof eq_v);                   /* the master's EQ and TAPE (an EQ change alone: */
     h = as_mix(h, genv_v, sizeof genv_v);               /* (FM V10.8.89) GLOBAL ENVELOPE */
+    for (i = 0; i < NTRK; i++)
+        h = as_mix(h, &trk[i].ax, sizeof trk[i].ax);    /* (v1.5.0) the ARP's new settings */
     {                                                   /* (v141) ALIEN's captures (REC, ERASE alone: autosaved too; they
                                                          * live in the parts' COMB lines, not in project_t) */
         uint32_t t;

@@ -1295,7 +1295,7 @@ static void setup(int s)
     case S_KEY_CHORD_OFF: go_title("CHORD"); break;
     case S_KEY_ARP: case S_KEY_ARP2:                   /* (0.8.5) SCL . ARP's lens: ARP on (UPDN, 2 octaves), ARP 2 */
         TSEL->p[P_AMODE] = 3; TSEL->p[P_AOCT] = 2; TSEL->p[P_ASWING] = 40; TSEL->p[P_APROB] = 100;
-        go_title(s == S_KEY_ARP ? "ARP" : "ARP 2");
+        go_title(s == S_KEY_ARP ? "ARP" : "MOD");
         break;           /* (0.8.5) LFO . MOD's lens: MSEQ 2 */
     case S_ED_OPERATOR: eng(ENGI_FM6); go_title("OPERATOR"); break;
     case S_GEN_EXPLORE:                                 /* (the name kept: its render's file) GEN 1/3 on RANDOM, where it

@@ -340,7 +340,7 @@ enum { VO_CLOSE, VO_OPEN, VO_PLANE };
  * third at the very bottom; CLOSE keeps the hand inside a tenth, OPEN (washes, film) spreads it (drop 2: the second
  * voice from the top an octave down; a triad's middle an octave up); PLANE the same shape moved, the root at the bottom
  * (techno, impressionism). Sorted low to high, no unisons */
-static uint32_t gvoice(const gch_t *c, uint32_t q, int32_t lo, int32_t hi, int32_t *prev, uint32_t *np, uint32_t mode, int32_t *out)
+C2_IN static uint32_t gvoice(const gch_t *c, uint32_t q, int32_t lo, int32_t hi, int32_t *prev, uint32_t *np, uint32_t mode, int32_t *out)   /* (v1.5.0: the second segment's, gchord_at's) */
 {
     int32_t pc[4], best[4], cd[4], bcost = 0x7FFFFFFF;
     uint32_t n = 0, j, r, v, k;
@@ -1517,7 +1517,7 @@ static const uint8_t GEN_WAVE_ROLE[RL_N][3] = {
     {0,0,0}, {0,5,8}, {1,8,14}, {1,5,7}, {1,9,15}, {10,11,13}
 };
 static const uint8_t GEN_BYTE_ROLE[] = {16,17,18,20,22,23,24,27};
-static void gen_formula_sound(track_t *t,uint32_t role)
+C2_IN static void gen_formula_sound(track_t *t,uint32_t role)   /* (v1.5.0: the second segment's, gen_sound's) */
 {
     uint32_t complex=gs.complex,energy=gs.energy;
     if(t->eng_req==ENGI_LOFI) {

@@ -315,6 +315,9 @@ static __attribute__((noinline)) uint32_t kx_route(uint32_t i)
             m |= 2u >> s;
     return m;
 }
+/* (v1.5.0) the ARP's MOD on TIMB DEC PAN CUT (arp_mod, through the LIFE hook): the parts it moves, life.c life_master's
+ * mask (set by an ARP hit, seq.c arp_step_on; let go by the main loop, seq.c arp_poll, once the ARP or its AMOUNT is off) */
+static volatile uint8_t arp_mr;
 #include "life.c"                                       /* (V10.7.34) LIFE: what it needs is above */
 static int32_t fn_src(const track_t *t);                /* (filter2-mod: voice.c, F.NOISE) */
 static int32_t ramp_src(const track_t *t);              /* (seq.c: RAMP) */
@@ -452,12 +455,62 @@ static __attribute__((noinline)) void clay_mod(track_t *t, mod_t *mp, int32_t *o
  * 10000^(k/127)), SUS times that factor (GENV_F), and a DRUM-W kit's DECAY (P_E3: its hits') moved by DECAY's steps x1.5
  * (the kit's 9 octaves over 127 against ENV's 13.3: the same factor), added to what the slots move them by, put back by
  * mod_end. A parameter with no room left among the block's stays as it is. In the flash, as life_mod */
+/* (v1.5.0) the parameter an ARP MOD destination k (0 TIMB, 1 DEC, 2 PAN, 3 CUT) moves on engine e (eng_idx): WAVE's POS,
+ * MATH's VAR, DRUM-W's WT POS; ENV's DECAY (HIVE's, a kit's own DECAY); PAN; the part's CUTOFF. 0xFF: the voices' own (HIVE's
+ * shape; MATH's and HIVE's cut), or none (ALIEN, EXT) */
+static uint32_t arp_mod_id(uint32_t e, uint32_t k)
+{
+    if (e == ENGI_ALIEN || e == ENGI_INPUT)
+        return 0xFFu;
+    if (!k)
+        return e == ENGI_WAVE ? P_E1 : e == ENGI_LOFI ? P_E3 : e == ENGI_DRUM ? P_E2 : 0xFFu;
+    if (k == 1u)
+        return e == ENGI_HIVE ? P_E0 : e == ENGI_DRUM ? P_E3 : P_DEC;
+    return k == 2u ? P_PAN : e == ENGI_LOFI || e == ENGI_HIVE ? 0xFFu : P_FCUT;
+}
+/* (v1.5.0, the owner's "timbre arpeggiator with AMOUNT") the ARP's MOD on track t, once a part's block while arp_mr has it
+ * (genv_mod, the LIFE hook: in the flash): the last hit's value (s.mv, held to the next one, AMOUNT in it) on its DEST's
+ * TIMB DEC PAN CUT, up to half their range each way, added to what the slots move them by, put back by mod_end. AMOUNT 0
+ * never gets here (seq.c arp_step_on): the sound bit for bit */
+static __attribute__((noinline, minsize)) void arp_mod(track_t *t, int32_t *off)
+{
+    mod_t *const mp = &MOD;
+    uint32_t b, k, j, id, e = eng_idx(t->engine);
+    int32_t x = (int32_t)t->ar.s.mv - 128;
+    if (!t->p[P_AMODE] || !t->ax.amt || !x)
+        return;
+    b = arpc_dest_bits(t->ax.dest < ARPC_NDEST - 1u ? t->ax.dest + 1u : ARPC_D_TIMB);
+    for (k = 0; k < 4u; k++) {
+        if (!((b >> k) & 1u))
+            continue;
+        if ((id = arp_mod_id(e, k)) == 0xFFu) {         /* (the voices': a Q15 of their range, half of it) */
+            if (!k && e == ENGI_HIVE)
+                mp->shp += x * 129;
+            else if (k == 3u && (e == ENGI_LOFI || e == ENGI_HIVE))
+                mp->cut += x * 129;
+            continue;
+        }
+        for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
+            ;
+        if (j == mp->nk) {
+            if (j >= sizeof mp->kid)                    /* (no room left: as it is) */
+                continue;
+            mp->kid[j] = (uint8_t)id;
+            mp->keep[j] = t->p[id];
+            off[j] = 0;
+            mp->nk++;
+        }
+        off[j] += x >> 1;                               /* (each a 0..127 knob, PAN -64..63: its steps) */
+    }
+}
 static __attribute__((noinline, minsize)) void genv_mod(track_t *t, int32_t *off)
 {
     mod_t *const mp = &MOD;
     uint32_t k, j, id;
     if ((life.rt >> ((uint32_t)(t - trk) % NTRK)) & 1u)
         life_mod(t, off);                               /* (LIFE's routes on it, as before) */
+    if ((arp_mr >> ((uint32_t)(t - trk) % NTRK)) & 1u)
+        arp_mod(t, off);                                /* (v1.5.0) the ARP's MOD */
     if (!GENV_ON)
         return;
     for (k = 0; k < 5u; k++) {

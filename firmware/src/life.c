@@ -128,7 +128,8 @@ static LIFE_SZ void life_master(void)
         if((mns_clk&7u)==i)life_swim(i,life.en[i]);
     }
     if(life.on){void (*f)(void)=life_ring;FM1_OPAQUE(f);f();}
-    life.mr=(uint8_t)(life.rt|(GENV_ON?0xFFu:0u));   /* (mod_begin's: LIFE's routes, or GLOBAL ENVELOPE on every track) */
+    life.mr=(uint8_t)(life.rt|arp_mr|(GENV_ON?0xFFu:0u));   /* (mod_begin's: LIFE's routes, (v1.5.0) the ARP's MOD, or GLOBAL
+                                                       * ENVELOPE on every track) */
 }
 /* After note events and performance mutes, before either render core starts. */
 static uint32_t fl_blk;
