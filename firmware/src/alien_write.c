@@ -395,11 +395,8 @@ BTAPP_FN static int aw_write(void)
                 slots |= aw_store(&g, cur, first, to, ls, ns, wl);
                 for (k = 0; k < RL_N; k++) if (to[k] < NTRK) { load_begin(&trk[to[k]], LOAD_PAT); gclear_all(&trk[to[k]]); motion_clear(&trk[to[k]]); load_end(&trk[to[k]]); }
             }
-            if (w != 0xFFu) {
+            if (w != 0xFFu)
                 for (wl = wb * L, k = 0; k < RL_N; k++) if (to[k] < NTRK) trk[to[k]].p[P_SLEN] = (int16_t)wl;
-                x.fst = 1;                              /* (v1.4.9, the owner: "they start with their transients, easier to
-                                                         * sequence") its first step: the kick and the chord struck */
-            }
             cur = w;
         }
         al_wn = 0; x.rq = 0;

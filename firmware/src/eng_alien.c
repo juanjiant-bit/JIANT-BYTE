@@ -1487,7 +1487,8 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
             cut = (56 << 8) + al_walk(g->seed ^ 0x51u, tq, 12) / 3 + al_walk(g->seed ^ 0x7Fu, tq, 15) / 4 + (24 << 8);
             for (k2 = 0; k2 < 4u; k2++) dt[k2] = (int32_t)(x->ch.inc[k2] >> 13) * (al_walk(g->seed + k2 * 31u, tq, 12 + (k2 & 1u)) >> 12) / 8;
             sw = 22000 + al_walk(g->seed ^ 0x99u, tq, 14) / 3;
-        }
+        } else if (AL_V6(g)) cut += al_walk(g->seed ^ 0x2Du, tq, 14) / 16;   /* (v1.4.9, AL_V6, the owner: "pads
+                                                         * with movement") the chords' tone wandering slowly, +-8 semitones */
         tsvf_coef(&fc, clamp(cut, 30 << 8, 120 << 8), 10 + (dm >= 0 ? (al_walk(g->seed ^ 0x3u, tq, 14) + 32768) >> 11 : 0));
     }
     tsvf_coef(&fl, (84 << 8) + (x->lead.env >> 14), 20);
@@ -1957,11 +1958,14 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
                                                          * given up, its start back to it) */
         uint32_t qt = al_stg.tr % NTRK;
         al_rt_t *q = &al_rt[qt];
-        if (trk[qt].v[0].active && trk[qt].eng_req == ENGI_ALIEN && q->rx && (uint8_t)((fm1_ms >> 4) - al_stg.age) < 16u) goto keep;
-        al_stg.st = 3;
-        if (q->want == al_stg.want && !q->start) q->start = al_stg.kind;
+        if (trk[qt].eng_req == ENGI_ALIEN && q->rx && q->want == al_stg.want && !trk[qt].v[0].active)
+            al_take(q, &al_rx(q->rx - 1u), &trk[qt].v[0]);   /* (its voice not sounding: no audio on it, taken here, as
+                                                         * v1.4.8 built it here) */
+        else if (!(trk[qt].v[0].active && trk[qt].eng_req == ENGI_ALIEN && q->rx && (uint8_t)((fm1_ms >> 4) - al_stg.age) < 16u)) {
+            al_stg.st = 3;
+            if (q->want == al_stg.want && !q->start) q->start = al_stg.kind;
+        }
     }
-keep:
     for (tr = 0; tr < NTRK; tr++) {
         track_t *t = &trk[tr];
         al_rt_t *r = &al_rt[tr];
@@ -2091,6 +2095,8 @@ keep:
             al_stg.kind = r->start; al_stg.age = (uint8_t)(fm1_ms >> 4);
             __asm__ volatile("" ::: "memory");
             al_stg.st = 2;
+            if (!t->v[0].active) al_take(r, x, &t->v[0]);   /* (nothing sounding on the part: no audio on the receiver,
+                                                         * taken now; its first block whole when its note comes) */
             r->start = 0;
             r->zap = 0;
         }

@@ -55,8 +55,8 @@ int main(void)
     }
     h_caps = hsh;
     printf("alien_v4: the 12 captures played with the radio OFF: hash %08x\n", h_caps);
-    xcheck(h_radio == 0x1D938015u, "the radio: v4 stations bit for bit as recorded (v1.4.9: their starts; v1.4.2's 2c95c6c2)");
-    xcheck(h_caps == 0xADB843F6u, "the captures: v4 captures bit for bit as recorded (v1.4.9: their starts; v1.4.2's 0b464694)");
+    xcheck(h_radio == 0x598E665Au, "the radio: v4 stations bit for bit as recorded (v1.4.9: their starts; v1.4.2's 2c95c6c2)");
+    xcheck(h_caps == 0xBB894ADEu, "the captures: v4 captures bit for bit as recorded (v1.4.9: their starts; v1.4.2's 0b464694)");
     printf("alien_v4: %s\n", bad ? "FAILED" : "all passed");
     return bad != 0;
 }

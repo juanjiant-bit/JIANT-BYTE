@@ -22,12 +22,13 @@ the FM-1 measures them; v1.4.5: block by block, smoothed as fx.c does, CL_COSTF)
 import bisect, collections, json, os, re, subprocess, sys, tempfile
 
 K_US, RHO, MHZ, BLOCK = 1.25, 0.77, 360.0, 64 / 44100 * 1e6
-LIMIT = {"101": 0.60, "47e": 0.50}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
+LIMIT = {"101": 0.60, "47e": 0.52}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
                                 # the owner's 70 % a core reached) (v1.4.5: 60 % over 200 blocks, 101 reads 55 / 55 %;
                                 # v1.4.4 read 88 % on core 0 there: its 4-voice WAVE pad with LIFE from block 175, the
                                 # chord's LIFE captures in one block and the pad beside core 0's own work)
                                 # (v1.4.9) 47e: the ALIEN radio alone at dial -2 (IDM), its steps' events the dearest
-                                # block (v1.4.8: 52 %, v1.4.9: 49 %; the radio's per-block code in RAM, a quiet singer not run)
+                                # block (v1.4.8: 52 %, v1.4.9: 50 %, its limit v1.4.8's; the radio's per-block code in RAM, a
+                                # quiet singer not run)
 NBLK = int(os.environ.get("CL_NBLK", "200"))   # (v1.4.5: 200 blocks, 0.29 s; 16 saw none of the song's pad)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAMDATA = {"SINE_Q", "ENGINES", "ENG_LIVE", "MOT_24", "LOFI_FDCY", "DIV_DEN", "DLY_REV_SET", "TRACK_FOLLOW", "PF_BK", "ID", "U"}

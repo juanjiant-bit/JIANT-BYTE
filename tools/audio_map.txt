@@ -68,7 +68,7 @@ al_p2g 106 c2 clamp
 al_pcd 48 text
 al_pitch 102 hot_text al_semi
 al_play 162 text al_cap al_csync clay_kev memcpy
-al_poll 3260 text al_bpm al_cap_get al_cap_put al_cat al_compile al_csync al_dkn al_fx al_h al_kind_at al_let al_play al_radio al_rec al_rx_build al_rx_prep aw_open bt_hw_seg clay_kev fmt_cat fvm_bank_to gq_word lofi_slot memcpy memset str_cpy str_len ui_message undo_do undo_mark
+al_poll 3312 text al_bpm al_cap_get al_cap_put al_cat al_compile al_csync al_dkn al_fx al_h al_kind_at al_let al_play al_radio al_rec al_rx_build al_rx_prep al_take aw_open bt_hw_seg clay_kev fmt_cat fvm_bank_to gq_word lofi_slot memcpy memset str_cpy str_len ui_message undo_do undo_mark
 al_prog 254 c2
 al_pv_on 152 text al_wput pitch_inc
 al_pv_run 488 hot_text
@@ -88,7 +88,7 @@ al_sg_syl 370 text al_wput
 al_sig 204 text al_h og_cos og_line_a og_sin
 al_sn_run 1074 text atan_clp isqrt32
 al_snap 138 text al_has
-al_song 2868 text al_advance al_cho_render al_cv_run al_dr_run al_drum_hit al_hh al_long al_pv_run al_sg_block al_sn_run al_step_ev al_talk_next al_walk
+al_song 2880 text al_advance al_cho_render al_cv_run al_dr_run al_drum_hit al_hh al_long al_pv_run al_sg_block al_sn_run al_step_ev al_talk_next al_walk
 al_step_ev 2882 text al_again al_answers al_cho_set al_chord al_cv_on al_drum_hit al_drums al_hh al_layers al_lift al_moment al_near al_pv_on al_sec_prog al_sg_syl al_step_in al_syl al_unit al_voice_chord fx_choke_go fx_choke_open
 al_step_in 114 text
 al_sty_name 26 text
@@ -1624,7 +1624,7 @@ roll_note 266 text str_cpy
 roll_text 448 text cv_text_on lz_on str_cpy text_w
 roll_view 22 text
 room_block 288 text * gfx_val
-room_clock 62 text room_block
+room_clock 62 text * room_block
 room_zero 58 text !
 row_copy 188 text memset
 row_src 60 text
@@ -1644,7 +1644,7 @@ scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
 scene_capture 90 text
-scene_key 676 text input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
+scene_key 676 text * input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
 scn_notes 284 text chord_build_mode
 scope_at 260 text cv_rect scope_lod scope_seg
 scope_lod 110 text scope_seg
