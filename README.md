@@ -279,6 +279,22 @@ JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMI
 
 ## Release notes
 
+### v1.5.0 (2026-12-08): the public release of v1.4.2 .. v1.5.0
+
+The first public version since v1.2.1 (v1.4 was withdrawn: it crashed at boot on some devices, a misaligned memory
+read; fixed in v1.4.2, and the build now stops on any misaligned RAM object or word access). The installer keeps
+offering v1.2.1 and the versions before it.
+
+- **ARP** (v1.5.0): a harmonic euclidean arpeggiator with a timbre arpeggiator (MOD), two pages; JIANT FM's same core
+  and modes (HARM INV STACK, SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS TRIAD SHUFFL); two taps on ARP for HOLD. HITS 0 and
+  AMT 0 play the ARP of before.
+- **ALIEN** (v1.4.3 .. v1.4.9): the only song generator; ALIEN WRITE writes the radio into the tracks; the stations at
+  the references' level; a station starts at once on its downbeat; less CPU.
+- **HOME's IDEAS** (v1.4.8): OCT+ held a loop on every track with random sounds, OCT- held the one before.
+- **HIVE, the body** (v1.4.4, below); **SEQ EDIT** from JIANT FM; the minimal look (v1.4.4).
+- **Removed**: GEN's screen and pieces (v1.4.2), SCL > SCENE (v1.5.0). A project with SCENE on opens with its tracks
+  as saved; the song rows' scenes stay.
+
 ### v1.4.4: HIVE, the body
 
 - **HIVE** is new (the owner's pick of the HIVE research, CUERPO): a MATH formula, the other parts' sound (TRACK, as the
