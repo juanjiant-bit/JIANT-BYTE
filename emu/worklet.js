@@ -44,7 +44,7 @@ export function edServe(ex, req) {
 /* (pm) the project manager's device actions the editor protocol has no command for (pm-api.h): { pm: "save", n, name }
  * (SAVE > PROJECT n of the music playing), { pm: "load", n } (PROJECT n opened), { pm: "cur" }: the reply [rc] (pm-api.h's
  * codes; "cur": [the open project | 128 for a generator draft]), [255] when this build has neither. (BYTE) { pm: "gen" }:
- * the generator's info and whole state (web_gen_info, web_gen_state), [255] without them: [rc 0, ...9 info, ...state] */
+ * the generator's info (web_gen_info), [255] without it: [rc 0, ...9 info] */
 export function pmServe(ex, q) {
   if (q.pm === "cur") return ex.web_pm_cur ? [ex.web_pm_cur() & 255] : ex.web_song_cur ? [ex.web_song_cur() & 127] : [255];
   if (q.pm === "load") return ex.web_pm_load ? [ex.web_pm_load(q.n >>> 0)] : [255];
@@ -56,10 +56,8 @@ export function pmServe(ex, q) {
     return [ex.web_pm_save(q.n >>> 0)];
   }
   if (q.pm === "gen") {
-    if (!ex.web_gen_info || !ex.web_gen_state) return [255];
-    const glen = ex.web_gen_state_len ? ex.web_gen_state_len() : 19;
-    const st = Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen));
-    return [0, ...Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9)), ...st];
+    if (!ex.web_gen_info) return [255];
+    return [0, ...Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9))];
   }
   return [255];
 }
@@ -257,6 +255,11 @@ class Felucca extends AudioWorkletProcessor {
         this.port.postMessage({ type: "formulas", id: m.id, tracks, playing: ex.web_playing() });
         return;
       }
+      if (m.type === "audio-in") {                 // (v1.3b7) EXT's AUDIO IN: 0 off, 1 the page's input, 2 the test signal
+        this.inMode = m.mode | 0;
+        if (ex.web_in_mode) ex.web_in_mode(this.inMode);
+        return;
+      }
       if (m.type === "bt-sim") {                   // (SWARM) the simulated swarm, both instances alike (bt_sim.h)
         if (ex.web_bt_sim) ex.web_bt_sim(m.on ? 1 : 0, m.seed >>> 0, m.hand == null ? -1 : m.hand | 0);
         const dev = []; for (let i = 0; i < 5; i++) dev.push(ex.web_bt_read ? ex.web_bt_read(i) : 0);
@@ -318,7 +321,7 @@ class Felucca extends AudioWorkletProcessor {
         const on = !!m.on && !!ex.web_stems;
         if (ex.web_stems) ex.web_stems(on ? 1 : 0);
         if (ex.web_midi_tap) ex.web_midi_tap(on ? 1 : 0);
-        this.tap = on ? { planes: Array.from({ length: 8 }, () => new Float32Array(4096)), n: 0, at: this.pos, midi: [] } : null;
+        this.tap = on ? { planes: Array.from({ length: 8 }, () => new Float32Array(4096)), mix: [new Float32Array(4096), new Float32Array(4096)], n: 0, at: this.pos, midi: [] } : null;
         this.port.postMessage({ type: "tap", on, stems: !!ex.web_stems });
       }
       else if (m.type === "sysex") {               // (studio) the web editor's frame (editor-api.h): its replies at once
@@ -348,23 +351,15 @@ class Felucca extends AudioWorkletProcessor {
           quality: o[18], step: o[19], playing: o[20] };
         this.port.postMessage({ type: "vis", id: m.id, info });
       }
-      else if (m.type === "gen") {                 // (studio) the RADIO page: a command (cmd a number), then the state
+      else if (m.type === "gen") {                 // (studio) the generator: a command (cmd a number), then its info
         if (!ex.web_gen_info) { this.port.postMessage({ type: "gen", id: m.id, error: "This engine has no GEN for the page." }); return; }
         let rc;
-        const glen = ex.web_gen_state_len ? ex.web_gen_state_len() : 19;   // (v1.1b4) the 19 and the regenerations' log
-        if (Array.isArray(m.state) && (m.state.length === 19 || m.state.length === glen) && ex.web_gen_state) {   // (v1.1b2)
-          const st = new Int32Array(glen);                                 // the generator's whole state; a 19: no log
-          st.set(m.state.map((v) => v | 0));
-          new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen).set(st);
-          rc = ex.web_gen_set_state(m.regen ? 1 : 0);
-        }
         if (m.cmd === 10) rc = ex.web_gen_resound ? ex.web_gen_resound(m.arg >>> 0) : null;   // (v1.1b5) RESOUND (arg: a seed
         else if (m.cmd === 11) rc = ex.web_gen_resound_undo ? ex.web_gen_resound_undo() : null;   // 0..9999), 11 its undo
         else if (typeof m.cmd === "number") ex.web_gen_cmd(m.cmd >>> 0, m.arg | 0);
-        const o = new Int32Array(ex.memory.buffer, ex.web_gen_info(), ex.web_gen_state ? 9 : 8);
-        const info = { radio: o[0], genre: o[1], seed: o[2], mood: o[3], energy: o[4], form: o[5], n: o[6], playing: o[7],
-          salt: ex.web_gen_state ? o[8] : 0 };
-        const state = ex.web_gen_state ? Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen)) : null;
+        const o = new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9);
+        const info = { genre: o[1], seed: o[2], energy: o[4], form: o[5], playing: o[7], salt: o[8] };
+        const state = null;                        // (the generator's whole state retired with RADIO, MOOD and EXPLORE)
         let genres;
         if (m.genres) {
           genres = [];
@@ -476,18 +471,21 @@ class Felucca extends AudioWorkletProcessor {
     }
 
     /* (studio) a block's stems (web_stem_out: T1..T6, FX L, FX R) and the MIDI OUT packets it sent (each at its sample),
-       posted about every 93 ms: { at: the first sample's number, planes, midi: [{ at, data }] } */
+       posted about every 93 ms: { at: the first sample's number, planes, midi: [{ at, data }], mix: [L, R] (the output
+       as it plays, after the master: the emulator page's ● REC) } */
     tapBlock(ex, n) {
       const T = this.tap;
       for (let c = 0; c < 8; c++) T.planes[c].set(new Float32Array(ex.memory.buffer, ex.web_stem_out(c), n), T.n);
+      T.mix[0].set(new Float32Array(ex.memory.buffer, ex.web_out_l(), n), T.n);
+      T.mix[1].set(new Float32Array(ex.memory.buffer, ex.web_out_r(), n), T.n);
       for (let p; ex.web_midi_take && (p = ex.web_midi_take()) !== 0;) {
         const cin = p & 15, len = cin === 0xC || cin === 0xD ? 2 : cin >= 0x8 && cin <= 0xE ? 3 : cin === 0xF ? 1 : 0;
         if (len) T.midi.push({ at: this.pos, data: [(p >>> 8) & 255, (p >>> 16) & 255, (p >>> 24) & 255].slice(0, len) });
       }
       T.n += n;
       if (T.n + 128 > 4096) {
-        const planes = T.planes.map((pl) => pl.slice(0, T.n));
-        this.port.postMessage({ type: "tap-chunk", at: T.at, planes, midi: T.midi }, planes.map((pl) => pl.buffer));
+        const planes = T.planes.map((pl) => pl.slice(0, T.n)), mix = T.mix.map((pl) => pl.slice(0, T.n));
+        this.port.postMessage({ type: "tap-chunk", at: T.at, planes, midi: T.midi, mix }, [...planes, ...mix].map((pl) => pl.buffer));
         T.n = 0; T.at = this.pos + n; T.midi = [];
       }
     }
@@ -505,6 +503,12 @@ class Felucca extends AudioWorkletProcessor {
       if (this.idle) { for (const ch of out) ch.fill(0); return true; }   // (the preview stopped: nothing run, silence)
       const t0 = clock();
       if (this.pat) this.patTick(ex, n);
+      const inp = inputs && inputs[0];             // (v1.3b7) AUDIO IN: the page's microphone or line input, for EXT
+      if (this.inMode === 1 && inp && inp.length && ex.web_in_push) {
+        new Float32Array(ex.memory.buffer, ex.web_in_l(), n).set(inp[0].subarray(0, n));
+        new Float32Array(ex.memory.buffer, ex.web_in_r(), n).set((inp[1] || inp[0]).subarray(0, n));
+        ex.web_in_push(n);
+      }
       ex.web_render(n);
       if (this.tap) this.tapBlock(ex, n);
       this.pos = (this.pos || 0) + n;
