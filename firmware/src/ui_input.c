@@ -1809,7 +1809,7 @@ sect:
     v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
     if (d->names == N_MSRC)                             /* (BYTE) a matrix SRC: F.NOISE stepped over */
         v = mod_src_turn(*vp, v);
-    else if (d->names == N_AMODE && bt_hw_seg())        /* (v1.5.0) MODE: HARM INV STACK after CHORD */
+    else if (d->names == N_AMODE && bt_hw_seg())        /* (v1.5.0) MODE: the core's after CHORD */
         v = amode_turn(*vp, steps);
     int32_t was_clay = *vp;
     {

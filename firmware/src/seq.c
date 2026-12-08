@@ -653,9 +653,10 @@ static uint32_t arp_eq(uint32_t m, uint32_t i, uint32_t len)
 }
 /* (v1.5.0) the harmonic euclidean core (arp_core.c: no division, no state of its own; once an arp step, out of the
  * audio's RAM code as arp_step_on): its modes past the formulas', its parameters from the track's knobs */
-#define ARPC_FN __attribute__((minsize))           /* (once a step: the core small, its time nothing) */
+#define ARPC_API __attribute__((minsize))          /* (once a step: the core small, its time nothing; v1.5.0: JIANT FM's arp_core.c/.h as they are) */
 #include "arp_core.c"
-enum { AM_HARM = ARPC_HARM, AM_INV, AM_STACK, AM_N };
+enum { AM_HARM = ARPC_HARM, AM_INV, AM_STACK, AM_SPIRAL, AM_SKIP, AM_MIRROR, AM_BOUNCE, AM_STAIR, AM_CHAOS, AM_TRIAD,
+       AM_SHUFFL, AM_N };   /* (JIANT FM V10.8.99's eight, the same core) */
 _Static_assert(AM_EQ0 + ARP_NEQ == AM_HARM && AM_N == ARPC_NMODE, "the ARP's modes: the core's appended after the formulas");
 static __attribute__((noinline)) void arp_par(const track_t *t, arpc_par_t *p)
 {

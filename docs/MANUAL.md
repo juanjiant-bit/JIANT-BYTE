@@ -698,7 +698,17 @@ since 0.6.51: every project opens as it was.
 (BYTE v1.5.0) The ARP is a **harmonic euclidean arpeggiator** with a **timbre arpeggiator (MOD)**: HITS hits spread
 evenly over STEPS steps of RATE (ROT turns the pattern); rests take no note (each hit plays the next of the order); half
 the hits are accents. New orders **HARM** (each pass a chord tone higher), **INV** (inversions up and back) and
-**STACK** (two tones a hit); ORD always plays as played. MOD: each hit's value of **SRC** (STEP, NOTE, OCT, ACC, E2, RND)
+**STACK** (two tones a hit), then JIANT FM's eight (the same core in both firmwares), one line each:
+- **SPIRAL** from the middle note outward, up and down in turn (C Eb G Bb: Eb G C Bb);
+- **SKIP** the list by a stride prime to its length, every note once a cycle (8 notes: 1 4 7 2 5 8 3 6);
+- **MIRROR** up to the first note an octave over the top, then down, no end twice (C Eb G Bb C' Bb G Eb);
+- **BOUNCE** up and down the list, turning at its ends and on every accent (HITS 0: UPDN);
+- **STAIR** UP, each cycle starting a note later (C Eb G Bb, Eb G Bb C, ...);
+- **CHAOS** a logistic map (r 3.9, nudged by the random register) over the list: no short loop, the same from a seed;
+- **TRIAD** each note's broken triad in the list (C G C', Eb Bb Eb', ...);
+- **SHUFFL** every note once a cycle, in a new order each cycle.
+
+ORD always plays as played. MOD: each hit's value of **SRC** (STEP, NOTE, OCT, ACC, E2, RND)
 times **AMT**, held to the next hit, on **DEST** (TIMB DEC PAN CUT and their mixes T+D T+P D+P T+D+P through the LIFE
 hook, or VEL GATE RATCH OCT on the note). **Tap ARP twice** for HOLD (its LED lit); PROB and ORDER stay stored and
 active. HITS 0 and AMT 0: the ARP of before, bit for bit. Saved with the project ('A' 'P', the last block: older
@@ -2241,6 +2251,11 @@ section (the verse), B the next; the intro and the outro take the first's. Each 
 radio had out in that section (the intro and the outro in two rows); a section that comes back brings ARRANGE's VAR 1 / 2
 on the drums and the lead. The sounds are SOUND's (above), the mix and OTT GEN's for the style's nearest genre; the tempo, swing and key
 the station's (with a SCALE on the part, the part's). The ALIEN part's **RADIO** goes **OFF** after: the song's sampler.
+
+(v1.4.9) **The radio at once**: a station you tune to starts on its next downbeat with its kick, its chord struck and
+its pads in (no silent lead-in, no wait after the choke); the static from the dial's first block; captures from their
+bar's downbeat. Stations are of **version 6** (pads with movement); a capture of before plays as it did. The radio's
+per-block work is in RAM, so a busy station costs less CPU.
 
 (v1.4.3) The stations are of **version 5**: their songs do more, the radio plays it and ALIEN WRITE writes it. A capture
 taken before (version 4 or older) plays exactly as it did, sample for sample.

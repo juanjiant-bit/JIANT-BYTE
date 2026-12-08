@@ -6,7 +6,7 @@
 #define PN_LWAVE6 "SIN\0" "TRI\0" "SAW\0" "SQR\0" "S&H\0" "DRIFT\0"   /* (V10.36) the LFO's own: AUTO PAN keeps five */
 /* (JIANT 0.6.51) the LFO's RATE below 0: in time with the tempo, -1 the slowest (next to the slowest free rate) */
 #define PN_LSYNC "4BAR\0" "2BAR\0" "1BAR\0" "1/2\0" "1/4\0" "1/8D\0" "1/4T\0" "1/8\0" "1/8T\0" "1/16\0" "1/16T\0" "1/32\0" "8BAR\0" "16BAR\0"   /* (bigtext: packed, PNB) */   /* (V10.27: -13 8BAR, -14 16BAR, a tester's) */
-#define PN_AMODE "OFF\0" "UP\0" "DN\0" "UPDN\0" "RND\0" "ORD\0" "REPEAT\0" "DNUP\0" "UP+8\0" "CONV\0" "DIVG\0" "PINKY\0" "THUMB\0" "WALK\0" "CHORD\0" "TRNS\0" "E:3X\0" "E:XOR\0" "E:SQR\0" "E:GRAY\0" "E:TAB\0" "E:GROW\0" "E:JUMP\0" "E:HASH\0" "HARM\0" "INV\0" "STACK\0"   /* (JIANT
+#define PN_AMODE "OFF\0" "UP\0" "DN\0" "UPDN\0" "RND\0" "ORD\0" "REPEAT\0" "DNUP\0" "UP+8\0" "CONV\0" "DIVG\0" "PINKY\0" "THUMB\0" "WALK\0" "CHORD\0" "TRNS\0" "E:3X\0" "E:XOR\0" "E:SQR\0" "E:GRAY\0" "E:TAB\0" "E:GROW\0" "E:JUMP\0" "E:HASH\0" "HARM\0" "INV\0" "STACK\0" "SPIRAL\0" "SKIP\0" "MIRROR\0" "BOUNCE\0" "STAIR\0" "CHAOS\0" "TRIAD\0" "SHUFFL\0"   /* (JIANT
                                                          * BYTE) the step's note an equation of it: seq.c ARP_EQ */
 #define PN_DIV "1/4\0" "1/8\0" "1/16\0" "1/32\0" "8T\0" "16T\0" "1/2\0" "1/1\0" "2BAR\0" "4BAR\0"
 /* (JIANT 0.4) the delay's TIME: N_DIV's ten, then free times past the last division (5 ms .. 1.48 s, exponential;
@@ -135,7 +135,7 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 #define N_AOCT ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u))
 #define N_ASRC ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u + sizeof PN_AOCT - 1u))
 #define N_ADEST ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u + sizeof PN_AOCT - 1u + sizeof PN_ASRC - 1u))
-#define N_AMODE_N 27u                                  /* (v1.5.0: HARM INV STACK, seq.c AM_HARM ..) */
+#define N_AMODE_N 35u                                  /* (v1.5.0: HARM INV STACK, seq.c AM_HARM ..; SPIRAL .. SHUFFL, JIANT FM's) */
 #define N_SCALE_N 16u
 #define N_DTYPE_N 17u
 #define N_RTYPE_N 5u
@@ -1387,11 +1387,12 @@ BTAPP_FN static void arp_put(uint32_t k, int32_t v)
     default: x->seed = (uint8_t)v; break;
     }
 }
-/* (v1.5.0) MODE's knob: the new orders after CHORD, before TRNS and the formulas (their stored numbers appended) */
+/* (v1.5.0) MODE's knob: the new orders after CHORD (HARM INV STACK, then JIANT FM's SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS
+ * TRIAD SHUFFL), before TRNS and the formulas (their stored numbers appended) */
 BTAPP_FN static int32_t amode_turn(int32_t was, int32_t steps)
 {
-    static const uint8_t ORD[N_AMODE_N] BTAPP_RO = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 24, 25, 26, 15, 16, 17, 18, 19,
-                                           20, 21, 22, 23};
+    static const uint8_t ORD[N_AMODE_N] BTAPP_RO = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 24, 25, 26, 27, 28, 29, 30,
+                                           31, 32, 33, 34, 15, 16, 17, 18, 19, 20, 21, 22, 23};
     int32_t i;
     for (i = 0; i < (int32_t)N_AMODE_N - 1 && ORD[i] != was; i++)
         ;

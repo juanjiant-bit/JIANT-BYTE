@@ -6,6 +6,7 @@
  *    below as they were in v1.4.9), every OCT, ORDER, chord of 1..6 notes; ORD plays as played (the one change
  *    documented: ORD with ORDER NOTE played as UP); RND and WALK their own randomness (in the list, WALK a step a hit);
  *  - the euclid E(h, n): h hits a cycle, evenly, ROT turns it; the rests take no note; the accents; HARM INV STACK;
+ *    (JIANT FM V10.8.99's core, as it is) SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS TRIAD SHUFFL;
  *  - MOD: each SRC's value, AMOUNT's sign and size, AMOUNT 0 no change to any event;
  *  - the firmware: the same notes through arp_add / arp_tick (MODE 1..14), the render of ARPs of before (HITS 0, AMT 0)
  *    bit for bit what v1.4.9 rendered (its hashes recorded below, -DARP_OLD prints them on the old tree), MOD on T+D+P
@@ -245,6 +246,75 @@ static int core_harm(void)
     return bad;
 }
 
+/* (v1.5.0, JIANT FM V10.8.99's core) SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS TRIAD SHUFFL: their figures (modes_core.txt),
+ * each mode the same notes from the same seed, every note of the list (in range), notes let go mid-phrase: still a note
+ * a hit, in range, no endless loop */
+static int core_new(void)
+{
+    static const uint8_t CM7[4] = {60, 63, 67, 70}, SIX[6] = {48, 52, 55, 59, 62, 65};   /* C Eb G Bb */
+    int bad = 0, fig = 1, det = 1, safe = 1, shuf = 1;
+    arpc_par_t p;
+    arpc_st_t s;
+    arpc_ev_t e;
+    uint32_t m, i, k;
+    {   /* the figures: SPIRAL Eb G C Bb; SKIP over 8 (OCT 2) 0 3 6 1 4 7 2 5; MIRROR C Eb G Bb C' Bb G Eb; TRIAD C G C'
+         * Eb Bb Eb' G C' G' Bb Eb' Bb'; STAIR C Eb G Bb, Eb G Bb C; BOUNCE (no accents) UPDN */
+        static const uint8_t SP[4] = {63, 67, 60, 70}, SK[8] = {60, 70, 79, 63, 72, 82, 67, 75},
+                             MI[8] = {60, 63, 67, 70, 72, 70, 67, 63}, TR[12] = {60, 67, 72, 63, 70, 75, 67, 72, 79, 70, 75, 82},
+                             STA[8] = {60, 63, 67, 70, 63, 67, 70, 60}, BO[6] = {60, 63, 67, 70, 67, 63};
+        static const struct { uint8_t mode, oct, n; const uint8_t *w; } F[] = {
+            {ARPC_SPIRAL, 1, 4, SP}, {ARPC_SKIP, 2, 8, SK}, {ARPC_MIRROR, 1, 8, MI}, {ARPC_TRIAD, 1, 12, TR},
+            {ARPC_STAIR, 1, 8, STA}, {ARPC_BOUNCE, 1, 6, BO}};
+        for (k = 0; k < NELEM(F); k++) {
+            int ok = 1;
+            p = par0(F[k].mode, F[k].oct, 0);
+            arpc_start(&s, &p, 0);
+            for (i = 0; i < F[k].n; i++) { arpc_step(&s, &p, CM7, 4, 100, &e); ok &= e.n >= 1u && e.note[0] == F[k].w[i]; }
+            if (!ok) printf("  mode %u: its figure differs\n", F[k].mode);
+            fig &= ok;
+        }
+    }
+    for (m = ARPC_SPIRAL; m <= ARPC_SHUFFL; m++) {
+        uint32_t oct, n;
+        for (oct = 1; oct <= 4u; oct++)
+            for (n = 1; n <= 6u; n++) {
+                uint8_t a[64], b[64];
+                p = par0(m, oct, 0);
+                arpc_start(&s, &p, 77);
+                for (i = 0; i < 64u; i++) { arpc_step(&s, &p, SIX, n, 100, &e); a[i] = e.note[0]; }
+                arpc_start(&s, &p, 77);
+                for (i = 0; i < 64u; i++) {
+                    uint32_t r = arpc_step(&s, &p, SIX, n, 100, &e);
+                    b[i] = e.note[0];
+                    for (k = 0; k < e.n; k++) safe &= e.note[k] >= 48u && e.note[k] <= SIX[n - 1u] + 12u * oct;
+                    safe &= r == 1u && e.n >= 1u;
+                }
+                det &= !memcmp(a, b, sizeof a);
+            }
+        p = par0(m, 4, 0);                               /* notes let go mid-phrase: 6, then 3, then 1 */
+        arpc_start(&s, &p, 5);
+        for (i = 0; i < 300u; i++) {
+            uint32_t n = i < 100u ? 6u : i < 200u ? 3u : 1u;
+            safe &= arpc_step(&s, &p, SIX, n, 100, &e) == 1u && e.n >= 1u && e.note[0] >= 48u && e.note[0] <= SIX[n - 1u] + 48u;
+        }
+    }
+    p = par0(ARPC_SHUFFL, 2, 0);                         /* SHUFFL: every note once a cycle (8 over C Eb G Bb, OCT 2) */
+    arpc_start(&s, &p, 9);
+    for (k = 0; k < 6u; k++) {
+        uint32_t seen = 0;
+        for (i = 0; i < 8u; i++) {
+            arpc_step(&s, &p, CM7, 4, 100, &e);
+            seen |= 1u << ((e.note[0] - 60u) % 12u == 0u ? 0u : (e.note[0] - 60u) % 12u == 3u ? 1u : (e.note[0] - 60u) % 12u == 7u ? 2u : 3u) << (e.note[0] >= 72u ? 4u : 0u);
+        }
+        shuf &= seen == 0xFFu;
+    }
+    bad += check("SPIRAL SKIP MIRROR TRIAD STAIR BOUNCE: their figures over C Eb G Bb (JIANT FM V10.8.99's core)", fig);
+    bad += check("  the eight new modes: the same notes from the same seed (OCT 1..4, 1..6 notes)", det);
+    bad += check("  in range, a note every hit, notes let go mid-phrase too (no endless loop)", safe);
+    bad += check("  SHUFFL: every note once a cycle, a new order each", shuf);
+    return bad;
+}
+
 static int core_mod(void)
 {
     int bad = 0, ok = 1, zero = 1, sgn = 1, ev = 1;
@@ -388,6 +458,7 @@ int main(void)
     bad += core_legacy();
     bad += core_euclid();
     bad += core_harm();
+    bad += core_new();
     bad += core_mod();
     {
         int ok = 1;
@@ -465,12 +536,17 @@ int main(void)
         ok = trk[0].ax.steps == 8u && trk[0].ax.hits == 3u;
         trk[0].p[P_AMODE] = AM_CHORD; turn(EN_K1, 1); frames(50);
         ok &= trk[0].p[P_AMODE] == AM_HARM;
+        trk[0].p[P_AMODE] = AM_STACK; turn(EN_K1, 1); frames(50);
+        ok &= trk[0].p[P_AMODE] == AM_SPIRAL;
+        trk[0].p[P_AMODE] = AM_SHUFFL; turn(EN_K1, 1); frames(50);
+        ok &= trk[0].p[P_AMODE] == AM_TRNS;
+        trk[0].p[P_AMODE] = AM_HARM;
         turn(EN_K4, 5); frames(50);
         ok &= trk[0].p[P_AOCT] == 6;                    /* (2 DN) */
         press(B_ARP); frames(600);
         turn(EN_K4, 3); frames(50); turn(EN_K3, 11); frames(50);
         ok &= trk[0].ax.amt > 0 && trk[0].ax.dest == ARPC_D_TDP - 1u;
-        bad += check("the knobs: ARP's HITS STEPS OCT (2 DN), MODE HARM after CHORD; MOD's DEST (T+D+P) AMT", ok);
+        bad += check("the knobs: ARP's HITS STEPS OCT (2 DN), MODE HARM after CHORD, SPIRAL after STACK, TRNS after SHUFFL; MOD's DEST (T+D+P) AMT", ok);
     }
     {   /* the project: 'A' 'P' after 'H' 'C' (the last), the main block as before (an older firmware loads it, stops
          * before the block); back after a load; a project without it (every one of before): the defaults */

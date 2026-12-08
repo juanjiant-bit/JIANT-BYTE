@@ -55,7 +55,14 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
   STEPS, OCT) y **MOD** (RATE, GATE, DEST, AMT); **OCT+ mantenido** en cualquiera de las dos: ROT, SRC, E2, SWG. **HOLD**
   es ahora un gesto: **dos toques del botón ARP** (el LED queda encendido). Modos nuevos **HARM**, **INV** y **STACK**;
   OCT hacia arriba, abajo o al centro. Con HITS 0 y AMT 0 es el ARP de siempre: tus canciones suenan igual. Ver
-  [El ARP](#el-arp-armónico-euclidiano-y-su-mod).
+  [El ARP](#el-arp-armónico-euclidiano-y-su-mod). Y los ocho modos de JIANT FM (el mismo núcleo en los dos firmwares):
+  **SPIRAL**, **SKIP**, **MIRROR**, **BOUNCE**, **STAIR**, **CHAOS**, **TRIAD** y **SHUFFL**.
+- **(v1.4.9) La radio de ALIEN al instante**: una estación que sintonizás arranca en su próximo tiempo fuerte con su
+  bombo, su acorde y sus pads (sin silencio de entrada); la estática desde el primer bloque del dial; las capturas desde
+  el tiempo fuerte de su compás. Estaciones versión 6 (pads con movimiento); una captura de antes suena igual. La radio
+  usa menos CPU. Ver [ALIEN](#42-alien-la-radio-generativa).
+- **SCL › SCENE se quitó** (el modo multitímbrico: una tecla para todas las pistas con rol). Un proyecto guardado con
+  SCENE abre con las pistas tal como estaban. Las **escenas** de las filas del SONG siguen igual.
 
 ## Qué hay de nuevo en la v1.4.8
 
@@ -671,6 +678,9 @@ ALIEN es una radio que se sintoniza. El dial va de **87.5 a 113.0** y cada posic
 
 Con una escala (SCL) las canciones la siguen; con CHR cada canción tiene su tonalidad.
 
+(v1.4.9) Una estación que sintonizás entra **al instante**: en su próximo tiempo fuerte, con el bombo, el acorde y los
+pads, sin una entrada muda; la estática suena desde el primer movimiento del dial.
+
 **Las capturas.** Las 16 teclas blancas son **capturas**: una captura es la canción y su lugar (sección y compás), 128
 bytes, guardada con el proyecto. Apretala y suena desde ahí, siempre igual; soltala y se **corta** en 3 ms (sus envíos y
 las colas de los efectos con ella), como un sample.
@@ -1183,7 +1193,13 @@ sonando al soltar las teclas; el LED del botón queda fijo). En una pista ALIEN 
 - **MODE** (el orden): UP, DN, UPDN, RND, **ORD** (como las tocaste: ocupa el lugar del viejo ORDER), REPEAT, DNUP, UP+8,
   CONV, DIVG, PINKY, THUMB, WALK, CHORD y los nuevos **HARM** (recorre los tonos del acorde; cada pasada empieza un tono
   más arriba: las inversiones suben por OCT), **INV** (las inversiones suben y vuelven) y **STACK** (dos notas por golpe,
-  una tercera de por medio); después TRNS y las fórmulas E:3X … E:HASH (la nota de una ecuación del paso). RND y WALK
+  una tercera de por medio); después los ocho de JIANT FM (el mismo núcleo en los dos firmwares): **SPIRAL** (desde la
+  nota del medio hacia afuera, arriba y abajo por turno: C Eb G Bb da Eb G C Bb), **SKIP** (salta por la lista con un
+  paso primo con su largo: cada nota una vez por ciclo), **MIRROR** (sube hasta la primera nota una octava sobre la de
+  arriba y baja, sin repetir los extremos), **BOUNCE** (sube y baja, girando en los extremos y en cada acento; con HITS 0
+  es UPDN), **STAIR** (UP, cada ciclo empieza una nota más tarde), **CHAOS** (un mapa logístico sobre la lista: sin
+  bucles cortos, el mismo para la misma semilla), **TRIAD** (la tríada quebrada de cada nota en la lista: C G C', Eb Bb
+  Eb', …) y **SHUFFL** (cada nota una vez por ciclo, en otro orden cada ciclo); después TRNS y las fórmulas E:3X … E:HASH (la nota de una ecuación del paso). RND y WALK
   tienen su propio azar repetible: **OCT−** en ARP o MOD (con RND, WALK o SRC RND) da otra semilla.
 - **OCT**: 1 a 4 octavas, **UP** (de abajo hacia arriba, como siempre), **DN** (de arriba hacia abajo) o **CTR** (0, +1,
   −1, +2).
