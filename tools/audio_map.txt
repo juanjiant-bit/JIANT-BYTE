@@ -17,41 +17,43 @@ ain_thru 58 text * ain_fill
 al_advance 184 text memset
 al_again 56 text al_nth
 al_answers 66 text
-al_block 610 text * al_h al_pitch osc_tri sine_i trk_note_off trk_note_on
+al_block 612 hot_text * al_h al_pitch osc_tri sine_i trk_note_off trk_note_on
 al_bpm 86 text
 al_cap 32 text
 al_cap_get 18 text al_cap al_valid
 al_cap_put 84 text al_cap al_sum al_valid memcpy
 al_cat 24 text str_len
 al_cho_render 1004 text
-al_cho_set 274 text al_near pitch_inc
+al_cho_set 294 text al_near pitch_inc
 al_chord 488 text al_hh al_pcd al_sec_prog
 al_compile 210 text ! fvm_compile fvm_prog_init memset str_len
 al_csync 264 text al_cap al_g2p al_p2g al_sum al_valid bt_hw_seg
 al_cv_on 138 text al_wput pitch_inc
-al_cv_run 534 text
+al_cv_run 534 hot_text
 al_dial 1336 text al_gl al_rr al_sig cv_text heat_col og_cos og_line_a og_node og_sin str_cat str_len text_w ux_mix
 al_dkn 136 text
 al_dr_run 1244 text atan_clp isqrt32
 al_draw 1760 c2 al_bpm al_dial al_hh al_sig al_sty_name al_valid clamp cv_frame cv_rect cv_text cv_text_r desc_nm fmt_cat fmt_fix scale_mask str_cat str_cpy str_len ux_mix
-al_drum_hit 434 text al_h al_tpk al_wput
-al_drums 1502 text al_drum_hit al_hh
+al_drum_hit 440 text al_h al_kick_end al_tpk al_wput
+al_drums 1566 text al_drum_hit al_hh
 al_ev1 24 text
 al_fx 454 c2 al_h clamp ott_put
 al_g2p 56 text
 al_gen 3088 c2 al_h al_kind_at al_n al_prog al_r al_rh al_sum clamp memset
 al_gl 622 text al_h og_line_a og_node
 al_h 30 text
+al_has 86 text al_layers al_moment
 al_hh 66 text
 al_kb 656 text al_ev1 clay_kev fx_choke_go key_place rec_note rec_on
-al_kg 36 text
+al_kg 36 hot_text
+al_kick_end 90 text pitch_inc
 al_kind_at 160 text al_h
 al_ladder 188 text scale_mask
 al_layers 118 text al_again al_layers_
 al_layers_ 370 text al_moment
 al_let 52 text al_radio fx_choke_go
 al_lift 232 text al_hh
-al_long 172 text al_kg
+al_long 172 hot_text al_kg
 al_lv 26 text
 al_mod 318 text al_off
 al_moment 106 text al_hh
@@ -64,19 +66,20 @@ al_oct_up 78 text oct_key
 al_off 88 text
 al_p2g 106 c2 clamp
 al_pcd 48 text
-al_pitch 102 text al_semi
+al_pitch 102 hot_text al_semi
 al_play 162 text al_cap al_csync clay_kev memcpy
-al_poll 3506 text al_advance al_bpm al_cap_get al_cap_put al_cat al_compile al_csync al_dkn al_fx al_h al_kind_at al_ladder al_let al_play al_radio al_rec al_rx_prep aw_open bt_hw_seg clay_kev fmt_cat fvm_bank_to fx_choke_open gq_word lofi_slot lofi_sync memcpy memset str_cpy str_len ui_message undo_do undo_mark
+al_poll 3312 text al_bpm al_cap_get al_cap_put al_cat al_compile al_csync al_dkn al_fx al_h al_kind_at al_let al_play al_radio al_rec al_rx_build al_rx_prep al_take aw_open bt_hw_seg clay_kev fmt_cat fvm_bank_to gq_word lofi_slot memcpy memset str_cpy str_len ui_message undo_do undo_mark
 al_prog 254 c2
 al_pv_on 152 text al_wput pitch_inc
-al_pv_run 488 text
+al_pv_run 488 hot_text
 al_r 26 text
 al_radio 60 text al_gen bt_hw_seg memset
-al_rec 156 text al_cap_put al_csync al_sum clay_kev memcpy
-al_render 2156 text * al_hh al_song lofi_run lofi_sync memset
+al_rec 152 text al_cap_put al_csync al_sum clay_kev memcpy
+al_render 2364 text * al_dkn al_hh al_layers al_song al_take lofi_run lofi_sync memset
 al_rh 66 c2
 al_rnd 20 text
 al_rr 70 text og_sin
+al_rx_build 624 text ! al_advance al_bpm al_ladder al_rx_prep al_snap bt_hw_seg memset
 al_rx_prep 1180 c2 ! al_lv clamp gz_get memcpy osc_tri softclip
 al_sec_prog 44 text
 al_semi 188 text al_mq
@@ -84,17 +87,19 @@ al_sg_block 1258 text al_rnd memcpy pitch_inc sine_i
 al_sg_syl 370 text al_wput
 al_sig 204 text al_h og_cos og_line_a og_sin
 al_sn_run 1074 text atan_clp isqrt32
-al_song 2804 text al_advance al_cho_render al_cv_run al_dr_run al_drum_hit al_hh al_long al_pv_run al_sg_block al_sn_run al_step_ev al_talk_next al_walk
-al_step_ev 2808 text al_again al_answers al_cho_set al_chord al_cv_on al_drum_hit al_drums al_hh al_layers al_lift al_moment al_near al_pv_on al_sec_prog al_sg_syl al_step_in al_syl al_unit al_voice_chord fx_choke_go fx_choke_open
+al_snap 138 text al_has
+al_song 2880 text al_advance al_cho_render al_cv_run al_dr_run al_drum_hit al_hh al_long al_pv_run al_sg_block al_sn_run al_step_ev al_talk_next al_walk
+al_step_ev 2882 text al_again al_answers al_cho_set al_chord al_cv_on al_drum_hit al_drums al_hh al_layers al_lift al_moment al_near al_pv_on al_sec_prog al_sg_syl al_step_in al_syl al_unit al_voice_chord fx_choke_go fx_choke_open
 al_step_in 114 text
 al_sty_name 26 text
 al_sum 34 text
 al_syl 396 text al_h
+al_take 160 text fx_choke_open memcpy memset
 al_talk_next 362 text al_hh al_sg_syl al_syl
 al_tpk 60 text pitch_inc
-al_unit 1424 text al_again al_chord al_hh al_layers al_near al_pcd al_step_in
+al_unit 1442 text al_again al_chord al_hh al_layers al_near al_pcd al_step_in
 al_valid 46 text al_sum
-al_voice_chord 214 text
+al_voice_chord 212 text
 al_walk 116 text
 al_word 54 text
 al_wput 48 text
@@ -422,7 +427,7 @@ dly_line_clear 50 text
 dly_lo 1578 text dly_band dly_drive dly_grain dly_grain_adv dly_rd_q hb_dec hb_int
 dly_rate 502 hot_text dly_line_clear
 dly_rd_q 118 hot_text
-dly_rev_set 104 hot_text *
+dly_rev_set 104 hot_text
 dly_wow_adv 220 hot_text
 draw_act_column 86 text act_col act_ready
 draw_column 2358 text card_h card_y chroma_ghosts cv_begin cv_blit cv_keycap cv_rect cv_text_fit cv_text_on djf_cut face_has gauge_draw knob_ball large_kind ly_drawn lz_on name_on roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p
@@ -1169,7 +1174,7 @@ lofi_render 724 hot_text *! lofi_float_render memcpy
 lofi_run 120 hot_text *!
 lofi_slot 42 hot_text
 lofi_spd 228 text spd_q16 umul64
-lofi_sync 78 hot_text
+lofi_sync 78 hot_text *
 lofi_time 356 hot_text *! lofi_sync
 lowest_held 78 text
 lst_chip 206 text cv_clip_text cv_rect cv_rrect str_cat str_cpy str_len
@@ -1879,7 +1884,7 @@ track_defaults 26 text
 track_defaults_steps 108 text chain_busy motion_reset step_clear
 track_desc 468 text ! eng_idx hv_desc lofi_desc memcpy
 track_filter 536 hot_text tf_run
-track_follow_peak 312 text *
+track_follow_peak 312 text
 track_post 202 hot_text fn_drive fn_pm fn_tick part_gain track_filter
 track_select 88 text page_flash
 track_step 48 text

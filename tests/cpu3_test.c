@@ -203,6 +203,34 @@ static uint32_t aw_scene(uint32_t which, int vg)
     if (fvm_audio_compiles != cnt0) { fprintf(stderr, "cpu3: ALIEN %u a formula compiled in the audio\n", which); bad++; }
     return h;
 }
+/* (v1.4.9, the owner: "the ALIEN radio uses a lot of CPU") the radio alone, RADIO ON, the transport running, 400 blocks:
+ * dial -2 (IDM: its steps' events the dearest block of the lines model, tests/cpu_lines_test.py 47e) and -123 (DEEP
+ * AMBIENT TALK: the singer, the choir, the formula voice, a CLOUD reverb: the dearest mean); under 40 % of a core */
+#define NRBLK 400u
+static const int16_t RD[2] = {-2, -123};
+static uint32_t radio_scene(uint32_t which, int vg)
+{
+    uint32_t b, q, k, h = 2166136261u, cnt0 = fvm_audio_compiles;
+    char nm[24];
+    ui_power_on();
+    song.sel = 0; select_engine(ENGI_ALIEN);
+    trk[0].p[P_E0] = RD[which & 1u]; trk[0].p[P_ARATE] = 1; trk[0].p[P_E5] = 0;
+    for (k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
+    song.master_q12 = 4096;
+    for (q = 0; q < 700u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); }
+    transport_req = 1; ui_input();
+    for (b = 0; b < 64u + NRBLK; b++) {
+        snprintf(nm, sizeof nm, "cpu3/%02x/%03u", 0x60u | which, b - 64u);
+        if (vg) CALLGRIND_ZERO_STATS;
+        mix_block(vo, CTL);
+        if (vg && b >= 64u) CALLGRIND_DUMP_STATS_AT(nm);
+        if (b & 1u) main_loop_poll();
+        if (b % 32u == 31u) ui_input();
+        for (q = 0; q < 2u * CTL; q++) h = (h ^ (uint32_t)vo[q]) * 16777619u;
+    }
+    if (fvm_audio_compiles != cnt0) { fprintf(stderr, "cpu3: the radio %u: a formula compiled in the audio\n", which); bad++; }
+    return h;
+}
 static uint32_t scene(uint32_t mask, int vg)             /* the hash of what it played */
 {
     static const uint8_t CH[4][3] = {{48, 55, 60}, {50, 57, 62}, {45, 52, 57}, {43, 50, 55}};
@@ -243,6 +271,7 @@ int main(int argc, char **argv)
                                                          * not: core1_run toggles it either way) */
         for (s = 0; s < NELEM(MASKS); s++) scene(MASKS[s], 1);
         for (s = 0; s < 5u; s++) aw_scene(s, 1);
+        for (s = 0; s < 2u; s++) radio_scene(s, 1);
         return 0;
     }
     for (s = 0; s < NELEM(MASKS); s++) {
@@ -256,6 +285,11 @@ int main(int argc, char **argv)
         for (k = 0; k < NTRK; k++) sounding += trk[k].peak > 0;
         printf("cpu3: ALIEN WRITE %s%s hash %08x, %u parts sounding\n", AW_STY[s & 3u], s >> 2 ? " (RADIO OFF, a capture held)" : " (RADIO ON over it)", h, sounding);
         if (sounding < 3u) bad++;
+    }
+    for (s = 0; s < 2u; s++) {
+        uint32_t h = radio_scene(s, 0);
+        printf("cpu3: the ALIEN radio alone, dial %d, hash %08x, %s\n", RD[s], h, trk[0].peak > 0 ? "sounding" : "SILENT");
+        if (!(trk[0].peak > 0)) bad++;
     }
     printf(bad ? "cpu3: FAILED\n" : "cpu3: the owner's project builds and plays\n");
     return bad != 0;

@@ -5,7 +5,8 @@
  * lackey: each block of the scene between two stores to cl_mark, core 1's work (mc_job) between two to cl_c1, each part
  * (fx.c mix_part_t) between two to cl_part[k], the host's own main loop (engines.c fvm_host_serve) between two to cl_ex.
  *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 a heavy GEN song, RANDOM s125, CLOUD, delay and chorus; 102 .. 105 other
- *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep)
+ *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep;
+ *                                   4xx (v1.4.9) the ALIEN radio alone at dial xx - 128, RADIO ON)
  * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split;
  * (v1.4.5) CL_COSTF=FILE: the same a block (a line each), smoothed as the device does, the split of each block its own */
 #include <stdint.h>
@@ -179,7 +180,20 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
                                                          * one each 11 blocks), outside the blocks the model reads */
     blk = 0;
     mask &= 0xFFFu;
-    if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
+    if (mask >= 0x400u && mask < 0x500u) {               /* (v1.4.9) the ALIEN radio alone: T1 at dial (mask & 255) - 128,
+                                                         * RADIO ON, the transport running (CL_ALKN: its seven knobs) */
+        ui_power_on();
+        ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
+        song.sel = 0; select_engine(ENGI_ALIEN);
+        trk[0].p[P_E0] = (int16_t)((int32_t)(mask & 255u) - 128); trk[0].p[P_ARATE] = 1; trk[0].p[P_E5] = 0;
+        if (getenv("CL_ALKN")) {
+            int v[7], k;
+            if (sscanf(getenv("CL_ALKN"), "%d %d %d %d %d %d %d", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6) == 7)
+                for (k = 0; k < 7; k++) trk[0].p[P_E1 + k] = (int16_t)v[k];
+        }
+        unmute(1u); song.master_q12 = 4096;
+        for (q = 0; q < 700u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); }
+    } else if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
     else if (mask == 0x300u) { project(); unmute(0x0Fu); cpu_pause = 0x3F; }   /* .. asleep: the block without them */
     else if (mask >= 0x100u) {                           /* GEN songs: RANDOM s125 (relief_test.c's; EXPLORE s123 retired),
                                                          * with CLOUD, the delay and the chorus (101); RANDOM s7; genre 7
@@ -206,13 +220,14 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     if (getenv("CL_GATE")) {                             /* (v1.1b7) FX > GATE: the reverb's and the delay's at this value */
         fx_gt[0] = fx_gt[1] = (int16_t)atoi(getenv("CL_GATE"));
     }
-    if (mask < 0x200u) { transport_req = 1; ui_input(); }
+    if (mask < 0x200u || (mask >= 0x400u && mask < 0x500u)) { transport_req = 1; ui_input(); }
 #if FELUCCA_VIS
     if (vis) { nav_go(SEC_HOME, HE_VIS, 0); ui.force = 1; }
 #else
     (void)vis;
 #endif
     for (b = 0; b < 64u + nblk; b++) {
+        if (mask >= 0x400u && b % 32u == 31u) ui_input();   /* (the radio: the main loop's frames) */
         if (mask < 0x100u && b == 0u && (mask & 1u)) trk_note_on(&trk[0], 60, 100);   /* (FUNC's chord held, the kit's */
         if (mask < 0x100u && b % 43u == 0u && (mask & 2u)) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
                                                          * their steps) */
