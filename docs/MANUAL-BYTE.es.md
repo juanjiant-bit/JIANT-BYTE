@@ -49,6 +49,14 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
 
 ---
 
+## Qué hay de nuevo en la v1.5.0
+
+- **El ARP nuevo: armónico y euclidiano**, con un **arpegiador de timbre (MOD)**, en dos páginas: **ARP** (MODE, HITS,
+  STEPS, OCT) y **MOD** (RATE, GATE, DEST, AMT); **OCT+ mantenido** en cualquiera de las dos: ROT, SRC, E2, SWG. **HOLD**
+  es ahora un gesto: **dos toques del botón ARP** (el LED queda encendido). Modos nuevos **HARM**, **INV** y **STACK**;
+  OCT hacia arriba, abajo o al centro. Con HITS 0 y AMT 0 es el ARP de siempre: tus canciones suenan igual. Ver
+  [El ARP](#el-arp-armónico-euclidiano-y-su-mod).
+
 ## Qué hay de nuevo en la v1.4.8
 
 - **IDEAS en HOME**: en HOME, **OCT+ mantenido** (medio segundo) tira una idea nueva en todas las pistas, con sonidos
@@ -240,7 +248,7 @@ Ese es todo el ciclo: **hacer música → guardarla en una parte → encadenar p
 | **LFO** | La sección LFO: LFO → STEP MOD → MATRIX. | Capa **MACRO**: KNOB 1–4 son M1–M4. Mantenido + SELECT: los dados del LFO. |
 | **ENV** | La sección ENV (ENV · ENV DEST · ENV 2). | — |
 | **SCL** | La sección SCL: SCALE → CHORD → SCENE. | Capa **SCL**: las teclas fijan la tónica. |
-| **ARP** | La sección ARP (ARP · ARP 2). | — |
+| **ARP** | La sección ARP: de otra sección, su página; adentro, de ARP a MOD y vuelta. **Dos toques**: HOLD sí / no (el LED fijo mientras está). | — |
 | **GLO** | La sección GLO: MIXER → PUNCH SEQ → SETUP → ENVELOPE. | Capa **GLO**: mutes, solos, tap tempo, **UNDO** (G4). Mantenido + SELECT: el tempo. |
 | **SAVE** | La sección SAVE: TOOLS → PROJECTS → PART SLOTS → USER → PRESETS. | Capa **SAVE**: tocar y guardar partes en vivo; **C5** NAME. |
 | **PLAY** | Arranca y para. | ~0,7 s: **PANIC**, corta todo el sonido. |
@@ -376,7 +384,7 @@ pista de batería, SLICER y CHORUS no con LOAD ECO); la cadena las saltea.
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 |
 | **LFO** | **LFO**: LFO · LFO 2 · LFO DEST — **STEP MOD**: STEP MOD · STEP MOD 2 — **MATRIX**: MATRIX |
 | **SCL** | **SCALE**: SCL — **CHORD**: CHORD — **SCENE**: SCENE |
-| **ARP** | **ARP**: ARP · ARP 2 |
+| **ARP** | **ARP** · **MOD** |
 | **SAVE** | **TOOLS**: TOOLS — **PROJECTS**: PROJECTS — **PART SLOTS**: PART SLOTS — **USER**: USER — **PRESETS**: PRESETS |
 
 Las dos primeras páginas de EDIT llevan el nombre que les da el motor: **FORMULA / MOTION** en MATH y **WAVE / OSC B** en
@@ -473,12 +481,11 @@ WAVE.
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| ARP | MODE | RATE | OCT | GATE |
-| ARP 2 | ARP SWG | PROB | HOLD | ORDER |
+| ARP | MODE | HITS | STEPS | OCT |
+| MOD | RATE | GATE | DEST | AMT |
+| *OCT+ mantenido* | ROT | SRC | E2 | SWG |
 
-Además de los modos de siempre (UP, DN, UPDN, RND, ORD, REPEAT…), **MODE** tiene ocho modos de fórmula, **E:3X, E:XOR,
-E:SQR, E:GRAY, E:TAB, E:GROW, E:JUMP, E:HASH**: la nota siguiente sale de una ecuación del paso (un bytebeat de los
-pasos), así el arpegio dibuja un patrón que casi nunca se repite igual.
+Ver [El ARP](#el-arp-armónico-euclidiano-y-su-mod) en el capítulo del secuenciador.
 
 **SAVE** y **HOME › TIMELINE / ARRANGE / PARTS**: ver [Guardar y cargar](#14-guardar-y-cargar) y
 [ARRANGE](#8-arrange-temas-partes-y-escenas).
@@ -1155,6 +1162,48 @@ siguiente.
 
 **El ARP en la grilla.** Tocando (o en la cuenta), el primer paso de un arpegio espera la grilla de su RATE, y una nota
 de arpegio grabada cae en su paso.
+
+### El ARP armónico euclidiano y su MOD
+
+(v1.5.0) Cada pista tiene un arpegiador que toca las notas que mantenés (y, con SCL › HARMONY encendido, la 7ª y la 9ª
+del acorde del compás) en un **patrón euclidiano**, y que puede mover el **timbre** del sonido golpe a golpe. El botón
+**ARP** abre su página **ARP**; otro toque, **MOD**; **dos toques rápidos** prenden o apagan **HOLD** (las notas quedan
+sonando al soltar las teclas; el LED del botón queda fijo). En una pista ALIEN el botón dice **ALIEN: NO ARP**.
+
+| Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+| --- | --- | --- | --- | --- |
+| **ARP**, qué y cuándo | **MODE** | **HITS** (0 = todos los pasos) | **STEPS** 1–32 | **OCT** 1–4 × UP / DN / CTR |
+| **MOD**, cómo suena | **RATE** | **GATE** | **DEST** | **AMT** −100…100 % |
+| *OCT+ mantenido* (en cualquiera) | **ROT** | **SRC** | **E2** | **SWG** |
+
+- **El ritmo, E(HITS, STEPS)**: HITS golpes repartidos lo más parejo posible en STEPS pasos de RATE (E(5,8): X.X.XX.X);
+  **ROT** gira el patrón. **HITS 0** (o igual a STEPS) es cada paso: el ARP de siempre. **Los silencios no gastan notas**:
+  cada golpe toca la siguiente del orden, así un E(5,8) sobre un Cm7 en dos octavas recorre las ocho notas en ocho
+  golpes (polirritmo 5 contra 8). La mitad de los golpes, repartidos también en euclides, son **acentos** (+16 de
+  velocidad).
+- **MODE** (el orden): UP, DN, UPDN, RND, **ORD** (como las tocaste: ocupa el lugar del viejo ORDER), REPEAT, DNUP, UP+8,
+  CONV, DIVG, PINKY, THUMB, WALK, CHORD y los nuevos **HARM** (recorre los tonos del acorde; cada pasada empieza un tono
+  más arriba: las inversiones suben por OCT), **INV** (las inversiones suben y vuelven) y **STACK** (dos notas por golpe,
+  una tercera de por medio); después TRNS y las fórmulas E:3X … E:HASH (la nota de una ecuación del paso). RND y WALK
+  tienen su propio azar repetible: **OCT−** en ARP o MOD (con RND, WALK o SRC RND) da otra semilla.
+- **OCT**: 1 a 4 octavas, **UP** (de abajo hacia arriba, como siempre), **DN** (de arriba hacia abajo) o **CTR** (0, +1,
+  −1, +2).
+- **MOD, el arpegiador de timbre**: cada golpe calcula un valor de **SRC** por **AMT** y lo sostiene hasta el golpe
+  siguiente. **SRC**: **STEP** (una rampa sobre el patrón, la de fábrica), NOTE (qué tono del acorde), OCT (qué octava),
+  ACC (el acento), **E2** (un segundo euclides de E2 golpes sobre 2 × STEPS) y RND. **DEST**: **TIMB** (WAVE: POS; MATH:
+  VAR; HIVE: su forma; DRUM-W: WT POS), **DEC** (el DECAY del ENV; HIVE y DRUM-W el suyo), **PAN**, **CUT** (el corte del
+  filtro), sus mezclas **T+D, T+P, D+P, T+D+P**, y en la nota misma **VEL**, **GATE**, **RATCH** (golpes x2 / x3 en el
+  paso) y **OCT** (una octava arriba o abajo). **AMT 0** apaga el MOD: el sonido bit a bit como antes. Con **REC** armado
+  el ARP graba sus notas (un ratchet con el RATCH del paso) y, si la pista **ya tiene un lock** en ese destino, graba
+  también los locks del MOD; si no, no crea locks nuevos. El MOD no manda MIDI CC (las notas sí salen por MIDI OUT).
+- **PROB** y **ORDER** siguen guardados y activos (salieron del panel: el raleo se hace con HITS, o con SRC RND en
+  VEL / GATE). Las páginas muestran el anillo del euclides (los acentos más grandes, el paso que suena en amarillo,
+  E(h,n) y ROT al medio), las notas de dos ciclos sobre lo que mantenés (sin teclas, un Cm7) y, en MOD, el valor de
+  cada golpe en TIMBRE, DECAY y PAN (o el destino elegido).
+- **Compatibilidad**: los modos 1–14 son los de siempre, con HITS 0 y AMT 0 tocan las mismas notas y el render es el
+  mismo bit a bit. Lo único distinto: **ORD** toca siempre en el orden tocado (antes, con ORDER NOTE, tocaba como UP), y
+  RND / WALK usan su propio azar. Los ajustes nuevos se guardan con el proyecto (bloque 'A' 'P', al final: un firmware
+  anterior carga el proyecto y lo ignora); un proyecto anterior carga con los valores de fábrica.
 
 ### La cadena de SEQ
 

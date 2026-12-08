@@ -264,7 +264,7 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 | **EDIT** | The EDIT section: from elsewhere the page last shown (one memory for the synths, one each for FM6 and DRUM); inside the next group: **SOUND → TONE → AUTO KNOBS** (FM6: SOUND → TONE → OPERATOR; DRUM: KIT → SOUND → LEVELS → TONE). Always EDIT (0.9.2: clearing a step is SEQ + G5, renaming SAVE + C5). A step held + EDIT still clears that step's locks. | **EDIT** layer: INIT, RECALL, DRUM-X sound mutes, SELECT the sound dice. Held + KNOB 1–4: **MOMENTARY** (the page under, put back when let go). |
 | **GLO** | The GLO section: from elsewhere the page last shown; inside **MIX → COMP → SETUP**, round (at power-on MIXER; V10.37 COMP after MIX; codex/coherence: SETUP holds GLOBAL, SYSTEM and PORTS; V10.7.30 LIVE out, V10.7.32 KEY SPLIT out). | **GLO** layer: mutes, solos, levels, tap tempo, UNDO. |
 | **SAVE** | The SAVE section: from elsewhere the page last shown, and USER or PART SLOTS come with their **SAVE already picked** (SAVE, OCT+, OCT+ as before); inside **TOOLS → PROJECTS → USER → PRESETS → PART SLOTS**, round (V10.7.32: save and load only, the song's pages on HOME; at power-on PROJECTS, TOOLS with CLEAR PROJECT one SELECT left of it). | **SAVE** layer: play/store parts live; C5 NAME. |
-| **ARP** | The ARP section (ARP · ARP 2, one group): from elsewhere the page last shown; inside, back to ARP. A chord held + ARP during step recording still arpeggiates it. | (no layer) |
+| **ARP** | The ARP section (BYTE v1.5.0: ARP · MOD, a tab each): from elsewhere the page last shown; inside, the other page; **tapped twice**, HOLD on / off. A chord held + ARP during step recording still arpeggiates it. | (no layer) |
 | **SEQ** | The SEQ section: from elsewhere the page last shown (at power-on STEP, the piano roll); inside the next group (V10.6): **STEP → PATTERN → EUCLID → PLAYHEADS → STRETCH → STEP COND → LOCKS → TRACK GEN**, round. | **SEQ EDIT** layer (on every SEQ page): the selection, an ACTION on it; G5 CLR STEP. |
 | **PLAY** | Start / stop. Held (~0.7 s): **PANIC**. | — |
 | **REC** | Arms / disarms recording on the selected track. | **REC** layer: CLEAR, CLICK. (V10.7) Held past HOLD and let go with nothing else touched: **UNDO** (again: redo). |
@@ -693,8 +693,19 @@ since 0.6.51: every project opens as it was.
 
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| ARP | MODE | RATE | OCT | GATE |
-| ARP 2 | ARP SWG | PROB | HOLD | ORDER |
+| ARP | MODE | HITS (0 = every step) | STEPS (1–32) | OCT (1–4 × UP / DN / CTR) |
+| MOD | RATE | GATE | DEST | AMT (−100…100 %) |
+| *OCT+ held* (either page) | ROT | SRC | E2 | SWG |
+
+(BYTE v1.5.0) The ARP is a **harmonic euclidean arpeggiator** with a **timbre arpeggiator (MOD)**: HITS hits spread
+evenly over STEPS steps of RATE (ROT turns the pattern); rests take no note (each hit plays the next of the order); half
+the hits are accents. New orders **HARM** (each pass a chord tone higher), **INV** (inversions up and back) and
+**STACK** (two tones a hit); ORD always plays as played. MOD: each hit's value of **SRC** (STEP, NOTE, OCT, ACC, E2, RND)
+times **AMT**, held to the next hit, on **DEST** (TIMB DEC PAN CUT and their mixes T+D T+P D+P T+D+P through the LIFE
+hook, or VEL GATE RATCH OCT on the note). **Tap ARP twice** for HOLD (its LED lit); PROB and ORDER stay stored and
+active. HITS 0 and AMT 0: the ARP of before, bit for bit. Saved with the project ('A' 'P', the last block: older
+firmware loads the project and ignores it); older projects load the defaults. The Spanish BYTE manual
+(MANUAL-BYTE.es.md) has the whole chapter.
 
 **SEQ** (per track)
 
