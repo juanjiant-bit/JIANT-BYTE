@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Stuck notes (hanging voices, missing MIDI OUT note-offs): a key or MIDI note held while the state that made its
- * notes changes (octave, chord, scale, ARP, HOLD, KEY SPLIT, the selected track, a preset or engine load, SCENE's
- * roles and octave), then let go: every voice it started ends and every note sent on gets its note-off. MIDI IN:
+ * notes changes (octave, chord, scale, ARP, HOLD, KEY SPLIT, the selected track, a preset or engine load),
+ * then let go: every voice it started ends and every note sent on gets its note-off. MIDI IN:
  * note-on velocity 0, running status on TRS, CC123 / CC120 / CC64, an engine load under held notes. PANIC (PLAY held):
  * every voice and every MIDI OUT note ends. The real sources (seq.c, midi_control.c, voice.c, the UI) on the host. */
 #define UI_TEST_NO_MAIN 1
@@ -62,8 +62,7 @@ static void reset(uint32_t mo)
     memset(midi_ch, 0, sizeof midi_ch); memset(midi_sel_on, 0, sizeof midi_sel_on);
     memset(midi_owners, 0, sizeof midi_owners); memset(&midi_map, 0, sizeof midi_map);
     memset(split_cfg, 0, sizeof split_cfg); memset(&um, 0, sizeof um);
-    memset(scn_role, 0, sizeof scn_role); memset(scn_pat, 0, sizeof scn_pat); scn_on = 0; scn_keys = 0;
-    memset(scn_sl, 0, sizeof scn_sl); memset(mo_ks, 0, sizeof mo_ks);
+    memset(mo_ks, 0, sizeof mo_ks);
     mi_r = mi_w = 0; midi_in_overflow = 0;
     fm1_in.notes = kb_prev = 0; song.sel = 1; song.octave = 0;
     usb.config = 1; mo_lvl = (uint8_t)mo;
@@ -135,46 +134,6 @@ static int keys_test(void)
         t->p[P_AHOLD] = 1; kdown(7); kup(7); blocks(4); kdown(9); t->p[P_AHOLD] = 0; blocks(2); kup(9);
         snprintf(b, sizeof b, "HOLD on (ARP OFF), a chord, HOLD off with a key held, let go%s", m);
         bad += released(b, 40);
-    }
-    return bad;
-}
-
-/* SCENE: the roles' notes, from the key down, end at its key-up whatever changed */
-static void scene_setup(void)
-{
-    static const uint8_t R[NTRK] = {SC_KEEP, SC_CHORD, SC_KEEP, SC_KEEP, SC_LEAD, SC_BASS};
-    uint32_t i;
-    memcpy(scn_role, R, sizeof scn_role);
-    for (i = 0; i < NTRK; i++)
-        sc_setup(i);
-    scn_on = 1;
-    trk[4].p[P_AMODE] = 0;                              /* (LEAD a plain voice: a chord of its own) */
-    trk[4].p[P_VOICE] = V_POLY;
-    blocks(2);
-}
-static int scene_test(void)
-{
-    int bad = 0;
-    uint32_t mo;
-    for (mo = MO_KEYS; mo <= MO_ALL; mo += MO_ALL - MO_KEYS) {
-        const char *m = mo == MO_ALL ? " (MIDI OUT ALL)" : " (MIDI OUT KEYS)";
-        char b[96];
-#define SCASE(name, change) do { reset(mo); scene_setup(); kdown(7); kdown(14); blocks(20); int s_ = sounded(); change; \
-        blocks(20); kup(7); kup(14); snprintf(b, sizeof b, "SCENE: keys held, %s, let go%s", name, m); \
-        bad += released(b, 60) + check("  (it sounded)", s_); } while (0)
-        SCASE("OCT+", song.octave = 1);
-        SCASE("roles diced", sc_dice());
-        SCASE("a role to KEEP", (scn_role[1] = SC_KEEP, scn_role[4] = SC_KEEP));
-        SCASE("KEEP given a role", (scn_role[2] = SC_CHORD, sc_setup(2)));
-        SCASE("CHORD type and scale", (trk[1].p[P_CHRD] = CD_SEV, trk[1].p[P_SCALE] = 9, trk[4].p[P_CHRD] = CD_SUS4));
-        SCASE("BASS pattern", (scn_pat[5] = 6, sc_setup(5)));
-        SCASE("SCENE off", scn_on = 0);
-        SCASE("KEY SPLIT on", (split_cfg[0] = 1, split_cfg[2] = 2, split_cfg[3] = 3));
-#undef SCASE
-        reset(mo); scene_setup();
-        kdown(7); kdown(19); kup(7); song.octave = 1; kdown(8); kup(19); kup(8);   /* (shared notes, overlapping keys) */
-        snprintf(b, sizeof b, "SCENE: overlapping keys and OCT+ between them%s", m);
-        bad += released(b, 60);
     }
     return bad;
 }
@@ -305,8 +264,7 @@ static int fuzz_test(void)
             case 10: split_cfg[0] = (uint8_t)fz(2); split_cfg[1] = (uint8_t)(8 + fz(10)); split_cfg[2] = (uint8_t)fz(3);
                      split_cfg[3] = (uint8_t)(4 + fz(2)); split_cfg[4] = (uint8_t)fz(2); break;
             case 11: song.sel = (uint8_t)(fz(2) ? 1 : 4); break;
-            case 12: if (!scn_on) scene_setup(); else scn_on = 0; break;
-            case 13: if (scn_on) sc_dice(); break;
+            case 12: case 13: break;                        /* (v1.5.0: SCENE's, retired) */
             case 14: apply_preset_to(&trk[t], fz(4)); break;
             case 15: set_engine_of(&trk[t], fz(2) ? 0 : 2); apply_preset_to(&trk[t], fz(3)); break;
             case 16: transport_req = song.playing ? 2 : 1; break;
@@ -344,7 +302,7 @@ static int fuzz_test(void)
 
 int main(void)
 {
-    int bad = keys_test() + scene_test() + midi_test() + panic_test() + seq_test() + fuzz_test();
+    int bad = keys_test() + midi_test() + panic_test() + seq_test() + fuzz_test();
     printf("%s\n", bad ? "STUCK NOTES TEST FAILED" : "stuck notes tests passed");
     return bad != 0;
 }

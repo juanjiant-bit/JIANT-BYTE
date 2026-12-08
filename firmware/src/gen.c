@@ -41,8 +41,6 @@ static struct {
     uint8_t amt[GP_N];                                  /* 0 OFF .. 100, GA_AUTO the genre's */
     uint8_t complex, swing, human;                      /* 0..100 (swing: GA_AUTO the genre's) */
 } gp = {0, 1, 50, {GA_AUTO, GA_AUTO, GA_AUTO, GA_AUTO, GA_AUTO}, 50, GA_AUTO, 30};
-static uint8_t al_wr_gi;                                /* (v1.4.2) the genre of ALIEN WRITE's last song (+1; 0 none): the
-                                                         * scenes' GEN (gen_track.c sc_gen) */
 #ifdef FELUCCA_WEB_EDITOR
 /* (v1.1b2, web only: felucca_web.c web_gen_cmd 5 and 6) a salt for the parts' streams (gseed: every one but the key's,
  * the plan's, the form's and the mix's, GS_PICK GS_PLAN GS_FORM GS_MIX, so the key, the progression, the rows and the

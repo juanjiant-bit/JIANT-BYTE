@@ -133,7 +133,7 @@ static uint32_t mo_key(const track_t *t)   /* a key's note goes out: not with OF
 {
     return mo_lvl != MO_OFF && !(mo_lvl == MO_ALL && t->p[P_AMODE]);
 }
-/* (stuck notes) the keys' notes sent on (the keys, SCENE): bit n of track i's row, note n went out on its channel and
+/* (stuck notes) the keys' notes sent on (the keys): bit n of track i's row, note n went out on its channel and
  * its note-off not yet. A note let go ends there if it went out, whatever MIDI OUT or the ARP are by then (they were
  * asked again at the key-up: a note-on out with no note-off). (V10.7.33: the keys' LATCH, kb_lt, gone: DRONE holds) */
 static uint32_t mo_ks[NTRK][4] __attribute__((section(".pool"), aligned(4)));
@@ -568,28 +568,10 @@ static void arp_remove(track_t *t, uint32_t note)
 static void rec_note(track_t *t, uint32_t note, uint32_t vel);
 static uint32_t rec_arp;                            /* (JIANT FM V10.8.45) an arp's note recorded: its samples past its step + 1 */
 static void rec_release(track_t *t, uint32_t note);
-/* (V10.25) SCENE (SCL > SCENE, ui_scene.c): the keys play every track given a role at once, from the one key: CHORD the
- * key's chord of the scale (its CHORD type, TRI if off), ARP that chord into the track's arp, BASS the key an octave
- * down, LEAD an octave up; KEEP: the track as it is (its sequence plays on, the keys do not reach it). Armed, REC
- * records every track with a role into its own steps. The roles are the session's (RAM) */
-enum { SC_KEEP, SC_CHORD, SC_ARP, SC_BASS, SC_LEAD, SC_DRUM, SC_N };
-static uint8_t scn_on, scn_role[NTRK];   /* (V10.26: all KEEP until set or diced) */
-/* (V10.6j) BASS and LEAD play a pattern over the key's chord (the track's arp: notes, MODE, RATE (N_DIV), GATE, PROB);
- * the kit's DRUM writes a beat of its own a key (ui_scene.c sc_beat: the main loop, scn_dreq the key + 1) */
-static uint8_t scn_pat[NTRK];
-enum { SC_GEN = 8, SC_NPAT, SC_DGEN = 4 };            /* (V10.6r) DRUM's 5th: GEN, GENE's drums (gen_track.c sc_gen) */                       /* (V10.6m) BASS LEAD's 9th: GEN, the generator's line (ui_scene.c sc_gen) */
-static volatile uint8_t scn_dreq;
-enum { SN_ROOT, SN_R5, SN_ROCT, SN_TRI, SN_R5O, SN_SEV };
-static const uint8_t SC_PAT[2][8][5] = {
-    {{SN_ROOT, 1, 0, 70, 127}, {SN_ROOT, 1, 1, 40, 127}, {SN_ROCT, 1, 1, 50, 127}, {SN_R5, 1, 1, 55, 127},
-     {SN_TRI, 13, 0, 75, 127}, {SN_ROOT, 1, 2, 35, 127}, {SN_R5O, 11, 1, 50, 127}, {SN_ROCT, 4, 2, 45, 112}},
-    {{SN_TRI, 11, 1, 60, 127}, {SN_SEV, 3, 1, 55, 127}, {SN_TRI, 8, 2, 45, 127}, {SN_SEV, 13, 1, 60, 127},
-     {SN_TRI, 1, 0, 80, 90}, {SN_TRI, 12, 2, 40, 127}, {SN_SEV, 9, 1, 55, 127}, {SN_SEV, 4, 2, 45, 100}}};
-static uint32_t scn_keys;                           /* the keys down that play the scene (their key-up too) */
 static int rec_on(const track_t *t)
 {
     uint32_t i = trk_index(t);                       /* (not modulo: the internal parts past NTRK never record) */
-    return (((song.rec >> i) & 1u) || (scn_on && song.rec && i < NTRK && scn_role[i])) && song.playing && !chain.running;
+    return ((song.rec >> i) & 1u) && song.playing && !chain.running;
 }
 
 #include "motion.c"
@@ -1828,101 +1810,7 @@ static void key_off(uint32_t k, track_t *t)
     }
 }
 
-/* (V10.25) SCENE: key k down (on) or up on every track with a role; the notes again from the key at the key-up */
-static uint32_t scn_notes(const track_t *t, uint32_t r, uint32_t root, uint8_t *o, int pk)
-{
-    if (r == SC_BASS || r == SC_LEAD) {                 /* (V10.6j) the pattern's notes: the arp plays them */
-        uint32_t set = SC_PAT[r == SC_LEAD][scn_pat[trk_index(t) % NTRK] & 7u][0], n, i;
-        int32_t b = (int32_t)root - 12;
-        if (set >= SN_TRI && set != SN_R5O) {
-            n = chord_build_mode(t, (uint32_t)clamp(r == SC_LEAD ? (int32_t)root + 12 : b, 0, 127), o,
-                                 (set == SN_SEV ? CD_SEV : CD_TRI) | 0x80u | (pk ? 0x40u : 0u));
-            return n;
-        }
-        o[0] = (uint8_t)clamp(b, 0, 127);
-        n = 1;
-        if (set == SN_R5 || set == SN_R5O) o[n++] = (uint8_t)clamp(b + 7, 0, 127);
-        if (set == SN_ROCT || set == SN_R5O) o[n++] = (uint8_t)clamp(b + 12, 0, 127);
-        for (i = 0; r == SC_LEAD && i < n; i++) o[i] = (uint8_t)clamp(o[i] + 24, 0, 127);
-        return n;
-    }
-    return chord_build_mode(t, root, o, (t->p[P_CHRD] ? (uint32_t)t->p[P_CHRD] : CD_TRI) | 0x80u | (pk ? 0x40u : 0u));
-}
-/* (stuck notes) a SCENE key held: the key + 1 (0: a free slot) and the notes its press started on each track
- * (note + 1, 0 none). Its key-up ends those, not the ones the key would play now (OCT, the roles diced, a chord, a
- * scale, SCENE itself changed while it was held: their notes hung). SC_SL keys at once; one more plays nothing */
-#define SC_SL 8u
-static struct { uint8_t key, n[NTRK][KB_CH]; } scn_sl[SC_SL] __attribute__((section(".pool"), aligned(4)));
-static int scn_held(uint32_t i, uint32_t x)        /* another SCENE key holds note x - 1 on track i */
-{
-    uint32_t s, j;
-    for (s = 0; s < SC_SL; s++)
-        for (j = 0; j < KB_CH; j++)
-            if (scn_sl[s].n[i][j] == x)
-                return 1;
-    return 0;
-}
-static void scene_key(uint32_t k, int on)
-{
-    uint32_t i, j, n, s;
-    uint8_t o[KB_CH + 1];
-    for (s = 0; s < SC_SL && scn_sl[s].key != (on ? 0u : k + 1u); s++)
-        ;
-    if (s == SC_SL)                                  /* (key-up: nothing started; down: SC_SL keys held already) */
-        return;
-    scn_sl[s].key = (uint8_t)(on ? k + 1u : 0u);
-    for (i = 0; !on && i < NTRK; i++) {              /* key-up: what its press started */
-        track_t *t = &trk[i];
-        for (j = 0; j < KB_CH; j++) {
-            uint32_t x = scn_sl[s].n[i][j];
-            scn_sl[s].n[i][j] = 0;
-            if (!x)
-                continue;
-            if (scn_held(i, x) || midi_local_held(t, x - 1u)) {   /* (still held: by the other key's key-up) */
-                if (t->p[P_AMODE] && t->arp_phys)
-                    t->arp_phys--;                      /* (its key-down counted: arp_add) */
-                continue;
-            }
-            input_off(t, x - 1u);
-            mo_koff(i, x - 1u);
-        }
-    }
-    for (i = 0; on && i < trk_live && i < NTRK; i++) {
-        track_t *t = &trk[i];
-        if (drum_track(t)) {                            /* (V10.6j) the kit's DRUM: a beat of its own for the key */
-            if (scn_role[i] == SC_DRUM)
-                scn_dreq = (uint8_t)(k + 1u);
-            continue;
-        }
-        if (!scn_role[i] || scn_role[i] == SC_DRUM || kb_map(t, k) > 127u)   /* (DRUM: a kit's alone; stuck notes: a key
-                                                         * QUANT WHITE silences: none, it was note 255, its key-up lost) */
-            continue;
-        if ((scn_role[i] == SC_BASS || scn_role[i] == SC_LEAD) && scn_pat[i] % SC_NPAT == SC_GEN) {
-            /* (V10.6m) GEN: the key's chord moves the line (the root's interval from the key's, the nearest way; QUANT
-             * SEQ: in scale) */
-            t->trn = (int8_t)(((kb_map(t, k) + 132u - (uint32_t)t->p[P_ROOT]) % 12u + 5u) % 12u - 5);
-            continue;
-        }
-        n = scn_notes(t, scn_role[i], kb_map(t, k), o, 0);
-        if (n > 1u && rec_on(t) && !t->p[P_AMODE])      /* (a chord: into one step, as key_on) */
-            for (j = 0; j < n; j++)
-                rec_note(t, o[j], KB_VEL(k));
-        in_norec = (uint8_t)(n > 1u);
-        for (j = 0; j < n && j < KB_CH; j++) {
-            if (midi_local_held(t, o[j]))
-                continue;
-            scn_sl[s].n[i][j] = (uint8_t)(o[j] + 1u);
-            input_on(t, o[j], KB_VEL(k));
-            if (mo_key(t))
-                mo_kon(i, o[j], KB_VEL(k));
-        }
-        in_norec = 0;
-    }
-}
-
-/* (the keys' block is RAM code: SCENE's call goes through a pointer, out of the direct calls' +-4 MiB reach check;
- * a key event, not every block) */
-static void (*volatile scene_fp)(uint32_t, int) = scene_key;
+/* (the keys' block is RAM code: a key-up's call goes through a pointer, out of the direct calls' +-4 MiB reach check) */
 static void (*volatile key_off_fp)(uint32_t, track_t *) = key_off;   /* (stuck notes: a key-up's, likewise) */
 
 #ifdef FM1_INPUT_LAT
@@ -1998,11 +1886,6 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
             kb_oct[k] = (int8_t)(!song.grid && drum_track(&trk[kb_trk[k]]) ? song.octave + (SPLIT_ON ? split_oct(k >= split_cut(0)) : 0) : 0);   /* split drum octave retained until release */
             if (kb_note[k] == KB_SILENT)
                 continue;
-            if (scn_on && !song.grid && !SPLIT_ON) {           /* (V10.25) SCENE: every track with a role */
-                scn_keys |= 1u << k;
-                scene_fp(k, 1);
-                continue;
-            }
             key_on(k, &trk[kb_trk[k]]);
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
@@ -2015,11 +1898,6 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
             }
             if (kb_note[k] == KB_SILENT) {
                 lv.kb &= ~(1u << k);
-                continue;
-            }
-            if ((scn_keys >> k) & 1u) {           /* (V10.25) a SCENE key: its notes on every role */
-                scn_keys &= ~(1u << k);
-                scene_fp(k, 0);
                 continue;
             }
             key_off_fp(k, &trk[kb_trk[k] % NTRK]);
@@ -3520,7 +3398,7 @@ static int32_t click_beat_now(void)
 }
 
 /* everything that happens between two rendered blocks */
-/* (stuck notes) PANIC (PLAY held, ui_input.c): every voice of every track ends (a short fade), the keys, the SCENE keys, the
+/* (stuck notes) PANIC (PLAY held, ui_input.c): every voice of every track ends (a short fade), the keys, the
  * latched chords, the arps, the punch-in repeats and the MIDI notes held are forgotten (a key or note let go later does
  * nothing), every note sent on ends and CC123 goes out on the tracks' channels (MIDI OUT not OFF); then the MIDI owners
  * are dropped as after a lost note-off (midi_in_overflow, below) */
@@ -3537,10 +3415,8 @@ static void panic_do(void)
             mo_send(0xB0u | trk_midi_ch(i), 123u, 0);
     }
     memset(kb_on, 0, sizeof kb_on);
-    memset(scn_sl, 0, sizeof scn_sl);
     for (i = 0; i < NTRK * 128u; i++)                  /* (the keys' notes sent on: their note-offs) */
         mo_koff(i >> 7, i & 127u);
-    scn_keys = 0;
     midi_in_overflow = 1;
 }
 static __attribute__((noinline)) void panic_block(void)   /* (mo_block, before events_block's panic_req) */

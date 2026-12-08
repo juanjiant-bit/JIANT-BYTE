@@ -27,7 +27,6 @@ static const uint8_t AW_SC[9] BTAPP_RO = {1, 3, 8, 9, 4, 2, 10, 7, 11};   /* AL_
 static const char AW_RN[RL_N][5] BTAPP_RO = {"DRM", "BAS", "CHO", "LEAD", "ARP", "ARP"};   /* (the texture's track: the arp's) */
 static const uint8_t AW_ROLE[5] BTAPP_RO = {RL_DRUM, RL_BASS, RL_PAD, RL_LEAD, RL_TEX};
 static const uint8_t AW_AR[RL_N] BTAPP_RO = {AR_KICK | AR_SNARE | AR_HAT | AR_PERC, AR_BASS, AR_CHORD, AR_LEAD, AR_ARP, AR_ARP};
-static uint8_t al_wr_gi;                                /* the genre of the last write (+1; 0 none): the scenes' GEN */
 /* (v1.4.3, design 4) SOUND ALIEN: the style's own sound a role (drums bass chords lead texture: a nibble each, 0 none), one
  * of 15 the slice's references played (tests/alien_slice.c); a pitched role with none: WAVE on the station's own timbre
  * (its table's formula at its POS: the radio's sound goes on in the tracks); the drums with none: GEN's kit */
@@ -212,8 +211,9 @@ BTAPP_FN static void aw_sound(track_t *t, const al_gen_t *g, uint32_t r)
  * references' laws (DRUM-W's CURVE: SWEEP the one swept sine to ~45 Hz, SNAP, METAL; the kick's lane at the law's end,
  * no CLICK, gabber's DRIVE), their sidechain (CUBE: R a third of a beat; the bass 80 %, the pads 70 %, the lead and the
  * arp 40 % down at each kick); with SOUND ALIEN the ports' stations' bass ref06's XOR3 (its station's own table: the
- * chopped ones' lead OCT3), their pads long and far (slow, the reverb). The brushes' kit and the drumless as before */
-BTAPP_FN static void aw_ports(const al_gen_t *g)
+ * chopped ones' lead OCT3), their pads long and far (slow, the reverb). The brushes' kit and the drumless as before
+ * (v1.5.0: in the second segment, the Bluetooth segment's room; its caller aw_sounds .btapp's, behind bt_hw_seg()) */
+C2_FN static void aw_ports(const al_gen_t *g)
 {
     uint32_t k, law = !(g->fl & AF_NODRUM) && g->kit % 10u != 6u;
     uint8_t c[4] = {0, 0, 0, 0}, kk[2] = {0, 0};
@@ -286,7 +286,6 @@ BTAPP_FN static void aw_sounds(const al_gen_t *g, const uint8_t *to)
     song.g[G_RSIZE] = (int16_t)clamp(40 + g->snd[0] / 2 + src->p[P_E7] / 4, 0, 127);
     if (al_fx_f) al_fx_f(g, aw.tr, 1);                  /* (v1.4.7) the song's FX, as the radio's */
     aw_ports(g);                                        /* (v1.4.7) the references' laws and sidechain */
-    al_wr_gi = (uint8_t)(gs.gi + 1u);
 #if FELUCCA_VIS
     vis_gen_set(gp.seed, gs.gi, gs.energy);             /* (visgen) HOME > VIS: the song's recipe (was GEN's) */
 #endif

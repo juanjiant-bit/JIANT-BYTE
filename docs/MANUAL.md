@@ -142,7 +142,6 @@ Everything since V10.6c, the last public version, in one list; each item links t
   [The keys in V10.6r: EXTENDED](#the-keys-extended-v106r).
 - **GEN** (HOME's generator, GEN until V10.6m) plays the owner's curated genres, CUMBIA, EBM, BAILE FUNK, PHONK, HIP
   HOP (trap, drill, pluggnb, boom bap or lofi), JAZZ at every tempo and TECHNO ROCK (rock or synth 80s) among them.
-  SCL > SCENE's DRUM role can take a kit generated for the genre (**SCENE DRUM GEN**).
 - The **thermal palette** everywhere: every note its own heat, the piano roll coloured by pitch class (V10.6w).
 - **Seven palettes, all JIANT's own** (MENU > DISPLAY > COLOR): **JIANT** (as it was, the default), **SELVA** (greens),
   **CONTRAST** (accessible: pure black and white, lighter greys, no panel tint), **BRASA** (warm), **ABISAL** (cold),
@@ -260,7 +259,7 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 | **ENV** | The ENV section: from elsewhere the page last shown (at power-on ENV); inside, back to ENV (one group: ENV · ENV DEST · ENV 2; V10.7.32: STAGE and TRACKS gone). | (no layer) |
 | **LFO** | The LFO section: from elsewhere the page last shown (at power-on LFO); inside **MOD → LFO → STEP MOD**, round. | **MACRO** layer: KNOB 1–4 are M1–M4. |
 | **FX** | The FX section: from elsewhere the page last shown; inside, the next module: **TRACK → BUSES → DELAY → REVERB → CHORUS → SLICER → MASTER** (MASTER · TAPE · EQ), round (V10.7.32: PUNCH IN on the FX held). | **Punch-in FX** layer; the punch-in lane at the foot; FX + PRESETS its knobs. |
-| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → SCENE** (V10.24). | **SCL** layer: keys set the root. |
+| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → HARMONY** (v1.5.0: SCENE removed). | **SCL** layer: keys set the root. |
 | **EDIT** | The EDIT section: from elsewhere the page last shown (one memory for the synths, one each for FM6 and DRUM); inside the next group: **SOUND → TONE → AUTO KNOBS** (FM6: SOUND → TONE → OPERATOR; DRUM: KIT → SOUND → LEVELS → TONE). Always EDIT (0.9.2: clearing a step is SEQ + G5, renaming SAVE + C5). A step held + EDIT still clears that step's locks. | **EDIT** layer: INIT, RECALL, DRUM-X sound mutes, SELECT the sound dice. Held + KNOB 1–4: **MOMENTARY** (the page under, put back when let go). |
 | **GLO** | The GLO section: from elsewhere the page last shown; inside **MIX → COMP → SETUP**, round (at power-on MIXER; V10.37 COMP after MIX; codex/coherence: SETUP holds GLOBAL, SYSTEM and PORTS; V10.7.30 LIVE out, V10.7.32 KEY SPLIT out). | **GLO** layer: mutes, solos, levels, tap tempo, UNDO. |
 | **SAVE** | The SAVE section: from elsewhere the page last shown, and USER or PART SLOTS come with their **SAVE already picked** (SAVE, OCT+, OCT+ as before); inside **TOOLS → PROJECTS → USER → PRESETS → PART SLOTS**, round (V10.7.32: save and load only, the song's pages on HOME; at power-on PROJECTS, TOOLS with CLEAR PROJECT one SELECT left of it). | **SAVE** layer: play/store parts live; C5 NAME. |
@@ -485,7 +484,7 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).
 | **GLO** | **MIX**: MIXER · SENDS — **COMP**: COMP · COMP 2 — **SETUP**: GLOBAL · SYSTEM · PORTS (V10.7.32: KEY SPLIT gone) | 7 |
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 (V10.7.32: STAGE and TRACKS gone) | 3 |
 | **LFO** | **MOD**: MOD — **LFO**: LFO · LFO DEST — **STEP MOD**: STEP MOD · STEP MOD 2 | 5 |
-| **SCL** | **KEY**: SCL — **CHORD**: CHORD — **SCENE**: SCENE (V10.24) | 3 |
+| **SCL** | **KEY**: SCL — **CHORD**: CHORD — **PROG**: HARMONY | 3 |
 | **ARP** | **ARP**: ARP · ARP 2 | 2 |
 | **SAVE** | (V10.7.32: save and load) **TOOLS**: TOOLS (CLEAR PROJECT first) — **PROJECTS**: PROJECTS — **USER**: USER — **PRESETS**: PRESETS — **PART SLOTS**: PART SLOTS | 5 |
 
@@ -629,7 +628,6 @@ since 0.6.51: every project opens as it was.
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
 | SCL | ROOT | SCALE | KEY SNAP | TRANSP (0.7.6; was TRANS, and SCL 2 held TRANSP alone) |
-| SCENE (V10.24) | SCENE (OFF / ON) | TRACK (T1–T6) | ROLE (KEEP CHORD ARP BASS LEAD DRUM) | CHORD (that track's chord) |
 
 **EDIT** (per track; which pages appear depends on the engine)
 
@@ -2215,7 +2213,7 @@ Hold **SAVE**:
 ### ALIEN WRITE — the radio into the tracks (SHIFT + KEEP, HOME + SELECT)
 
 (v1.4.2) ALIEN is the only song generator: GEN's screen, its pieces, FORM, MY LOOP and RESOUND are retired (GEN's parts
-stay for SEQ + SELECT, TRACK GEN and the scenes). On an ALIEN part hold **SHIFT** and press **KEEP** (or HOME + SELECT
+stay for SEQ + SELECT and TRACK GEN). On an ALIEN part hold **SHIFT** and press **KEEP** (or HOME + SELECT
 with the ALIEN part selected; with none, the card offers **ADD ALIEN RADIO ON T<k>?**, OCT+ makes the selected track
 one). The card:
 
@@ -3049,32 +3047,6 @@ faded): a photo of that screen helps when you report a problem.
   "Felucca" (it remembered the first name it saw); from 0.9.12 it reads the name again. If macOS still shows an old
   name, open Audio MIDI Setup > MIDI Studio with the FM-1 unplugged, delete its old entry, and plug it in again. The
   web editor and the installer also accept a device still named "JIANT", "JIANT FM" or "Felucca".
-
-### SCENE: one key plays the whole band (V10.24)
-
-SCL › **SCENE** (SCL, then SCL again until SCENE, or SELECT). Each track gets a **role**; with **SCENE ON** every key
-you play reaches all the tracks with a role at once, each in its own way, all from that one note and the key (SCL):
-
-| Role | What the key plays on that track |
-| --- | --- |
-| **KEEP** | nothing: the track plays its own sequence (a kit is always KEEP) |
-| **CHORD** | the key's chord of the scale (the track's CHORD type; OFF: a triad); the track's voice becomes POLY |
-| **ARP** | that chord into the track's arp (the arp turns on, UP, if it was off) |
-| **BASS** | the key an octave down |
-| **LEAD** | the key an octave up |
-| **DRUM** | (a kit) the key writes a beat of its own (V10.6j; KNOB 4 STYLE: FOUR, BREAK, HALF, SPARSE, or **GEN**, V10.6r: the kit and beat GEN writes for the last genre, each key BASE, DENSE, BREAK or FILL) |
-
-- **KNOB 1** SCENE OFF / ON, **KNOB 2** the TRACK, **KNOB 3** its ROLE, **KNOB 4** that track's CHORD type; on BASS and
-  LEAD their **PATTERN** over the key's chord (V10.6j; BASS: ROOT PUMP OCTAVE R-5 WALK ROLL BOUNCE ACID; LEAD: HOOK ARC RISE
-  STEPS SPARSE BOUNCE CONVRG RANDOM; V10.6m: **GEN**, a line in the last GEN genre's style), on DRUM its STYLE.
-- At power-on SCENE is OFF and every track KEEP (V10.26). **OCT+** on this page **dices** the roles: each role goes to one
-  track at most, so two tracks never play the same thing and never two play chords (it keeps the polyphony); the kit
-  stays KEEP. **OCT−** sets every track KEEP. Turned ON with no role set, SCENE dices one. Giving a track a role another
-  track has (KNOB 3) sends that other track to KEEP. T5 and T6 need **6 TRACKS** (MENU).
-- **REC** armed and playing: every track with a role records what it played into its own steps (chords into one step,
-  the arp its notes), so one take writes the whole scene; the KEEP tracks are untouched.
-- The page shows the six tracks, their roles and the notes the last key made on each.
-- SCENE and the roles are the session's: they start OFF at power-on.
 
 ### Bluetooth MIDI and PROX (V10.13–V10.20)
 

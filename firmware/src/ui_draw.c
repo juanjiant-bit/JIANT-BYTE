@@ -1036,7 +1036,7 @@ static int clip_tag(char *b)
  * an action page its OCT+ / OCT- (foot_hint); else its picture's (GR_*), HOME's MACROS (250) and LIVE MIX (251), ALIEN WRITE's card (252),
  * LIFE (253), TRACKS (254: GLO's mute and solo keys, as MIXER's; its panel shows the line too),
  * or its section's (100 + SEC_*); none: the breadcrumb. One string, the lines one after another */
-static const uint8_t HELP_K[] = {250, 251, 252, 253, 254, GR_BROWSE, GR_FOCUS, GR_ROLL, GR_COMP, GR_EUCLID, GR_SHAPE, GR_SCENE, GR_PUNCH, GR_TRK, 100u + SEC_EDIT, 100u + SEC_SEQ, 100u + SEC_FX, 100u + SEC_GLO, 100u + SEC_LFO, 100u + SEC_SCL};
+static const uint8_t HELP_K[] = {250, 251, 252, 253, 254, GR_BROWSE, GR_FOCUS, GR_ROLL, GR_COMP, GR_EUCLID, GR_SHAPE, GR_PUNCH, GR_TRK, 100u + SEC_EDIT, 100u + SEC_SEQ, 100u + SEC_FX, 100u + SEC_GLO, 100u + SEC_LFO, 100u + SEC_SCL};
 #define HELP_S_TEXT "HOME+SELECT DICE  HOME+PRESETS BPM\0" \
     "HOME+PRESETS BPM  HOME+SELECT WRITE\0" \
     "OCT+ WRITE  OCT- CANCEL\0" \
@@ -1048,7 +1048,6 @@ static const uint8_t HELP_K[] = {250, 251, 252, 253, 254, GR_BROWSE, GR_FOCUS, G
     "KEYS PICK THE STEP  SEQ+PRESETS STEP\0" \
     "OCT+ NEW  OCT- THE ONE BEFORE\0" \
     "OCT- NUDGE ALL  OCT+ THE STEP\0" \
-    "OCT+ DICE ROLES  OCT- ALL KEEP\0" \
     "KEYS TOGGLE STEPS  BLACK 1-4: ROW\0" \
     "GLO+BLACK KEYS MUTE  GLO+SELECT BPM\0" \
     "EDIT+SELECT DICE  EDIT+PRESETS ENGINE\0" \

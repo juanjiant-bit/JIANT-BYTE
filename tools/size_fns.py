@@ -34,8 +34,8 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               # MASTER pot's boot and poll, FM6's patch store, the kit's names and grids, MOD's names, the PUNCH lane
               "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c",
               # (V10.29) the files added since, and the other engines' main-loop side (as 0.9.7's: what the
-              # interrupts reach keeps -Os): EUCLID, SCENE, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
-              "ui_euclid.c", "ui_scene.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
+              # interrupts reach keeps -Os): EUCLID, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
+              "ui_euclid.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
               "fugue.c", "slicer.c", "voice.c", "eng_lofi.c", "bt.c", "click.c",
               # Whole-song SAVE is main-loop storage work, added after this list.
               # As above, anything reached from an ISR remains at -Os.
@@ -119,9 +119,9 @@ def main(src, dst):
     input_size = {"midi_event", "midi_control", "midi_cc_map", "midi_cc_set", "midi_learned", "midi_route_ch14",
                   # (V10.6z4) live recording: once a note, a release or a step a held note reaches (seq.c), never a sample
                   "rec_note_at", "rec_end", "rec_drum", "rec_hold", "rec_len", "rec_repeats", "cin_keep", "dxo_rec_hold",
-                  # .. and what runs once a transport start / stop, a section or song row, a chord or scene key, a
+                  # .. and what runs once a transport start / stop, a section or song row, a chord key, a
                   # punch-in press, an automation record (the UI's calls, the ISR's few)
-                  "chord_build_mode", "scene_key", "scn_notes", "seq_start", "seq_stop", "motion_capture", "motion_put",
+                  "chord_build_mode", "seq_start", "seq_stop", "motion_capture", "motion_put",
                   "motion_djf_set", "sec_apply", "chain_apply", "midi_nrpn",
                   "perf_press", "perf_switch", "cin_record", "cin_block", "latch_release", "scene_capture",
                   "srec_finish", "srec_add",

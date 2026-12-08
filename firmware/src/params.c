@@ -384,12 +384,10 @@ static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* 
 /* (V10.6) SEQ > EUCLID / MODES' knobs (ui_euclid.c: ids ID_EU0 + EK_*, the views of the selected track's settings) */
 #define ID_EU0 0xF0u
 #define ID_AR0 0x90u                                    /* (v1.5.0) the ARP's new knobs (arp_desc): ID_AR0 + AX_* */
-#define ID_SC0 0xE8u                                    /* (V10.25) SCL > SCENE's four (ui_scene.c sc_desc) */
 #define ID_CL0 0xC0u                                    /* (BYTE) DRONE CLAY's CLAY_NF and its MOD (eng_form.c CL_*, CL_SEL; clay.c clay_desc) */
 _Static_assert(ID_CL0 + CL_KEYS < 0xE0u && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and EQ's");
 static const param_desc_t *clay_page_desc(const track_t *t, uint32_t f, int16_t **valp);   /* (seq.c clay.c) */
 static const param_desc_t *eu_desc(uint32_t k, int16_t **valp);
-static const param_desc_t *sc_desc(uint32_t k, int16_t **valp);   /* (V10.25) ui_scene.c */
 /* N_CHRD: core.h PNE (v1.1b7) */
 /* N_CVOI: core.h PNE (v1.1b7) */
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
@@ -877,7 +875,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SLCR, GR_MOD, GR_PATS_, GR_SONG, GR_TOOLS, GR_CHANCE_, GR_MOTION_, GR_EVENTS, GR_DXSND, GR_MSEQ, GR_SLPIT,
        GR_FMOP_, GR_FMOP2_, GR_FMENV_,
        GR_COMP, GR_EUCLID, GR_MORPH_, GR_DXIMG, GR_FUGUE, GR_SHAPE, GR_PUNCH, GR_BUSES, GR_FOCUS, GR_STAGE,
-       GR_LYRIC_, GR_GCOMP_, GR_LIVE_, GR_SCENE, GR_SONGSAVE, GR_SPLIT, GR_SPLIT2, GR_LYRSTEP_, GR_TRACKGEN, GR_SWARM_, GR_CLAY, GR_HARM };   /* append only */   /* (0.8.5:
+       GR_LYRIC_, GR_GCOMP_, GR_LIVE_, GR_SCENE_, GR_SONGSAVE, GR_SPLIT, GR_SPLIT2, GR_LYRSTEP_, GR_TRACKGEN, GR_SWARM_, GR_CLAY, GR_HARM };   /* append only */   /* (0.8.5:
                                                          * LENTE's EDIT > FOCUS, ENV > STAGE) */   /* (0.6.99) FX > PUNCH: the punch-in lane */   /* (JIANT 0.6.39) SEQ > COMP: the step components (ui_input.c comp_*, ui_graph.c graph_comp) */   /* (JIANT 0.6.10, from Felucca 1.5: FM6's operator pages, ui_fm6op.c) */
 
 /* (V10.7.33) PHRASES and CHANCE out (core.h FELUCCA_PHRASES): a value no page's byte holds, every test of them false */
@@ -1067,8 +1065,6 @@ static const page_t PAGES[] = {
     {"CHORD", FAM_SCL, SC_TRACK, GR_NONE, {P_CHRD, P_CVOI, P_CSTR, 0xFF}},   /* (0.6.81) a key plays a chord (seq.c) */
     {"HARMONY", FAM_SCL, SC_GLOBAL, GR_HARM, {G_HPROG, G_HLEN, G_HEXT, G_HSKIP}},   /* (BYTE, FM V10.7.66) a progression
                                                          * every melodic source follows (seq.c hm_shift; ui_lzpage.c graph_harm) */
-    {"SCENE", FAM_SCL, SC_TRACK, GR_SCENE, {ID_SC0, ID_SC0 + 1u, ID_SC0 + 2u, ID_SC0 + 3u}},   /* (V10.25) the multitimbral
-                                                         * mode: SCENE, TRACK, ROLE, CHORD (ui_scene.c) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     /* (BYTE, the owner: FORM out as an engine) SEQ > DRONE CLAY: ON, the drone's OCT, its PITCH, its RATE; CLAY MOD and
@@ -1454,8 +1450,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return bt_hw_seg() ? arp_desc(id - ID_AR0, valp) : 0;
     }
-    if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */
-        return sc_desc(id - ID_SC0, valp);
     if (id == ID_FM0 + 9u) {                            /* (v1.1b12 speed) MATH's SPEED (fp_kp's; FUNC's other views
                                                          * retired with it, v1.4a1) */
         *valp = &fp_kp[song.sel % NTRK][FK_SPEED];

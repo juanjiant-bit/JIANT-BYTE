@@ -182,9 +182,9 @@ static const nv_t CE_LFO[] = {NV("LFO", 0, 0, 1), NV("LFO 2", 0, 0, 1), NV("LFO 
                                                          * PHASE; V10.7.33, the owner: MOD now MATRIX, last; MSEQ STEP MOD) */
 static const ng_t CG_LFO[] = {{"LFO", 0}, {"STEP MOD", "STEP"}, {"MATRIX", 0}};
 static const nv_t CE_SCL[] = {NV("SCL", "SCALE", 0, 0),   /* (codex/coherence: KEY, its group's name; V10.7.33 SCALE) */
-                               NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1), NV("SCENE", 0, 3, 2)};   /* (V10.25 SCENE;
-                                                         * BYTE, FM V10.7.66: HARMONY, its own tab PROG) */
-static const ng_t CG_SCL[] = {{"SCALE", 0}, {"CHORD", 0}, {"HARMONY", "PROG"}, {"SCENE", 0}};
+                               NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1)};   /* (BYTE, FM V10.7.66: HARMONY,
+                                                         * its own tab PROG; v1.5.0: SCENE out) */
+static const ng_t CG_SCL[] = {{"SCALE", 0}, {"CHORD", 0}, {"HARMONY", "PROG"}};
 static const nv_t CE_ARP[] = {NV("ARP", 0, 0, 2), NV("MOD", 0, 1, 2)};   /* (v1.5.0, the owner: two pages, a tab each: the
                                                          * phrase, then its sound in time; the button goes from one to the other) */
 static const ng_t CG_ARP[] = {{"ARP", 0}, {"MOD", 0}};

@@ -28,7 +28,6 @@ static int32_t graph_ht = 100;
 #include "ui_organic.c"                              /* JIANT FM's organic line art (drawn by code) */
 static uint16_t heat_col(int32_t v);
 static uint16_t note_col(uint32_t n);                /* (V10.6i) ui_lzpage.c: a note's own colour */
-#include "ui_scene.c"                                /* (V10.25) SCL > SCENE: the multitimbral page */
 #include "ui_euclid.c"                               /* (V10.6) SEQ > EUCLID / MODES: the generator, its graph */
 static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* (ui_input.c) */
 static uint16_t heat_col(int32_t v);
@@ -68,7 +67,9 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 /* (BYTE, the owner's LAYERS) the envelope as the last ten notes' stacked back in perspective (each as loud as its
  * velocity, the older fainter, blue), the front one the shape now in the track's colour, A D S R its tags, the level
  * now a yellow node on it */
-static uint8_t adsr_h[10], adsr_ps[NVOICE], adsr_tr = 0xFF;
+static uint8_t adsr_h[10] __attribute__((aligned(4)));   /* (v1.5.0: out of the merged small globals, so the
+                                                         * 12 B arrays merged after them sit 4-aligned; the build checks it) */
+static uint8_t adsr_ps[NVOICE], adsr_tr = 0xFF;
 static void graph_adsr(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -1137,10 +1138,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
         h ^= anim_fr * 2654435761u;
     if (DX_KIT3(pg))                                 /* (0.8.8) KIT 3's colony lives every frame, as KIT's (was still) */
         h ^= anim_fr * 2654435761u;
-    if (pg->graph == GR_SCENE) {                     /* (V10.25) the roles, the track picked, the last key */
-        for (i = 0; i < NTRK; i++) h = (h ^ scn_role[i] ^ (uint32_t)drum_track(&trk[i]) << 4 ^ (uint32_t)trk[i].p[P_CHRD] << 8) * 16777619u;
-        h = (h ^ scn_on ^ (uint32_t)sc_trk << 2 ^ (uint32_t)last_note << 8) * 16777619u;
-    }
     if (pg->graph == GR_EUCLID) {                    /* (V10.6) the pattern, the lane, the key, the step playing */
         h = (h ^ steps_sig(t) ^ (uint32_t)t->p[P_SLEN] << 24) * 16777619u;
         h = (h ^ eu[song.sel % NTRK].lane ^ (uint32_t)eu[song.sel % NTRK].src << 4 ^ (uint32_t)eu[song.sel % NTRK].root << 8 ^
@@ -1808,9 +1805,6 @@ static void draw_graph(void)
             cv_oy = 0;
             graph_home_lz();                             /* (0.8.5: HOME's lens; V10.7.24 MACROS / SCOPE; JIANT 0.5: the system's
                                                           * beings, was the scope) */
-        } else if (pg->graph == GR_SCENE) {              /* (V10.25) SCL > SCENE: the six tracks' roles */
-            cv_oy = 0;
-            graph_scene();
         } else if (pg->graph == GR_PUNCH) {              /* (BYTE) GLO > PUNCH SEQ: the four rows */
             cv_oy = 0;
             graph_psq();

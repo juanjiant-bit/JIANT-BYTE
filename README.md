@@ -141,7 +141,7 @@ chip, IDM and noise. When a song ends the station plays its next one.
   CHELO / TANPURA / ABISMO; a role the style has none for plays WAVE on the station's own timbre, its formula at its
   POS, so the radio's sound goes on in the tracks; GEN: GEN's sounds for the style's genre). OCT+ writes, OCT- cancels;
   GLO + G4 undoes. The mix and OTT are GEN's for the style's genre; the part's RADIO goes OFF (the song's sampler).
-  GEN's parts stay for SEQ + SELECT, TRACK GEN and the scenes.
+  GEN's parts stay for SEQ + SELECT and TRACK GEN.
 - **ALIEN's songs, v1.4.3** (stations of version 5; a capture of before plays exactly as it did): the last chorus a
   whole step up (pop, synth pop, disco, chip, folk: half their songs), call and response (the melody's answers on the
   arp's voice in the verses), a CUT (the whole mix silent the last 2-3 steps of a build, into the drop), a chorus that
@@ -234,7 +234,7 @@ BITS, MIR, SCR, LOOP 3 / 5 / 7, CAOS MAX, LIFE MAX), sixteen steps each; rows ca
   SHIMMER, RESO, CLOUD) and CHORUS (with a MIX from chorus to vibrato), a SLICER, and the master's CLIP, PUNCH, DUCK,
   TAPE and EQ. HOME > LIVE MIX has a DJ FILTER and three more live knobs.
 - **Modulation**: two envelopes, an LFO, a 16-step STEP MOD, a four-slot matrix per track, four macros that can be
-  equations, ARP with formula modes, CHORD and SCENE.
+  equations, ARP with formula modes, CHORD and HARMONY.
 - **MIDI and USB**: USB and TRS MIDI, Bluetooth MIDI, USB audio with stems, a USB-MIDI keyboard on the port (HOST).
 - **The screen**: MENU > DISPLAY > **PANEL** (AUTO, A, B) for the FM-1 units of late 2026, which may carry another
   display panel whose colours look washed out with the usual set-up: AUTO picks B on those units (B is new and has

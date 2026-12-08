@@ -1819,10 +1819,6 @@ sect:
         else *vp = (int16_t)v;
         excite_turn(TSEL, vp, was);
     }
-    if (vp >= sc_v && vp < sc_v + 4) {                  /* (V10.25) SCENE's SCENE TRACK ROLE; (V10.6j) PATTERN STYLE */
-        sc_put((uint32_t)(vp - sc_v), v);
-        return;
-    }
     if (vp >= arp_v && vp <= arp_v + AX_N) {            /* (v1.5.0) the ARP's new knobs */
         arp_put((uint32_t)(vp - arp_v), v);
         if (vp == &arp_v[AX_AMT] && !v != !was_clay)
@@ -2556,7 +2552,7 @@ static int dice_kind(uint32_t c) { return c == CF_DICE_SOUND || c == CF_DICE_SEQ
 static void macro_dice(uint32_t mode);
 static int16_t sl_root = -1, sl_scale, sl_quant;      /* (scale_link: the song's scale) */
 #include "song_dice.c"                             /* (0.6.26) DICE ALL: a song-idea generator */
-#include "gen.c"                                   /* (0.6.91) GEN's parts (SEQ + SELECT, TRACK GEN, the scenes; v1.4.2: its screen gone) */
+#include "gen.c"                                   /* (0.6.91) GEN's parts (SEQ + SELECT, TRACK GEN; v1.4.2: its screen gone) */
 #include "alien_comp.c"                            /* (v1.4a2) ALIEN's composer: GEN's song knowledge, ALIEN's styles */
 #include "alien_write.c"                           /* (v1.4.2) ALIEN WRITE: the radio into the tracks (SHIFT + KEEP) */
 #include "gen_mini.c"                              /* (v1.4.8) HOME's mini generator: OCT+ held an idea, OCT- held the one before */
@@ -2778,7 +2774,6 @@ static void ui_input_frame(void)
     ui_btn_edges |= (uint16_t)pressed;
     math_poll();                                        /* (JIANT BYTE) MATH's USER parts: a new seed -> its formula */
     dw_poll();                                          /* (DRUM-W) a table the kit wants, drawn */
-    sc_beat();                                          /* (V10.6j) SCENE's DRUM: a key's beat into the kit */
     mom_poll();                                         /* (0.9.9-seq2e) MOMENTARY's glide back, its header tag */
     {   /* (JIANT 0.6.5) RESO's PITCH and FOLW live in PRE's and DAMP's slots: into RESO a ROOM's values become theirs
          * (DAMP past FOLW's T6: OFF; PRE past 14: 14), out of it the reverb's own defaults back */
@@ -3138,7 +3133,6 @@ static void ui_input_frame(void)
             } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS: everything as at power-on; */
                 if (!project_clear()) {                 /* (V10.7.22) CLEAR PROJECT, stopped (project.c) */
                     hints_reset();                      /* (0.9.5) the teaching hints start over */
-                    al_wr_gi = 0;                       /* (the scenes' GEN: RANDOM, as at power-on) */
                 }
             } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
                 if (!chain_busy()) {
@@ -3263,13 +3257,6 @@ static void ui_input_frame(void)
                 else
                     pl_close();
                 oct = 0;                                /* (GEN back under it: not its OCT+ / OCT- too) */
-                break;
-            }
-            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_SCENE) {   /* (V10.26) SCENE: OCT+ dices
-                                                         * the roles (each one track's), OCT- all KEEP */
-                if (b == B_OCTUP) sc_dice(); else memset(scn_role, 0, sizeof scn_role);
-                ui_message(b == B_OCTUP ? "SCENE DICED" : "ALL TRACKS KEEP");
-                ui.force = 1;
                 break;
             }
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_SHAPE) {   /* (V10.25) STRETCH: NUDGE's */

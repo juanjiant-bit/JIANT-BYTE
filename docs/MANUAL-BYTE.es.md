@@ -247,7 +247,7 @@ Ese es todo el ciclo: **hacer música → guardarla en una parte → encadenar p
 | **FX** | La sección FX. Adentro, el módulo siguiente. | Capa de **FX punch-in** (ver [Tocar en vivo](#12-tocar-en-vivo)). Mantenido + SELECT: los dados de efectos. |
 | **LFO** | La sección LFO: LFO → STEP MOD → MATRIX. | Capa **MACRO**: KNOB 1–4 son M1–M4. Mantenido + SELECT: los dados del LFO. |
 | **ENV** | La sección ENV (ENV · ENV DEST · ENV 2). | — |
-| **SCL** | La sección SCL: SCALE → CHORD → SCENE. | Capa **SCL**: las teclas fijan la tónica. |
+| **SCL** | La sección SCL: SCALE → CHORD → HARMONY. | Capa **SCL**: las teclas fijan la tónica. |
 | **ARP** | La sección ARP: de otra sección, su página; adentro, de ARP a MOD y vuelta. **Dos toques**: HOLD sí / no (el LED fijo mientras está). | — |
 | **GLO** | La sección GLO: MIXER → PUNCH SEQ → SETUP → ENVELOPE. | Capa **GLO**: mutes, solos, tap tempo, **UNDO** (G4). Mantenido + SELECT: el tempo. |
 | **SAVE** | La sección SAVE: TOOLS → PROJECTS → PART SLOTS → USER → PRESETS. | Capa **SAVE**: tocar y guardar partes en vivo; **C5** NAME. |
@@ -383,7 +383,7 @@ pista de batería, SLICER y CHORUS no con LOAD ECO); la cadena las saltea.
 | **GLO** | **MIXER**: MIXER · BUS SENDS — **PUNCH SEQ**: PUNCH SEQ — **SETUP**: GLOBAL · SYSTEM · PORTS — **ENVELOPE**: GLOBAL ENVELOPE |
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 |
 | **LFO** | **LFO**: LFO · LFO 2 · LFO DEST — **STEP MOD**: STEP MOD · STEP MOD 2 — **MATRIX**: MATRIX |
-| **SCL** | **SCALE**: SCL — **CHORD**: CHORD — **SCENE**: SCENE |
+| **SCL** | **SCALE**: SCL — **CHORD**: CHORD — **PROG**: HARMONY |
 | **ARP** | **ARP** · **MOD** |
 | **SAVE** | **TOOLS**: TOOLS — **PROJECTS**: PROJECTS — **PART SLOTS**: PART SLOTS — **USER**: USER — **PRESETS**: PRESETS |
 
@@ -464,7 +464,6 @@ WAVE.
 | --- | --- | --- | --- | --- |
 | SCL | ROOT | SCALE | KEY SNAP | TRANSP |
 | CHORD | CHORD | VOICING | STRUM | — |
-| SCENE | SCENE (OFF / ON) | TRACK | ROLE | CHORD |
 
 **GLO**
 
@@ -1058,7 +1057,7 @@ sumado); DRONE CLAY también lo tiene como destino.
 
 Hay tres generadores: **ALIEN WRITE**, que escribe en las pistas el tema que toca una parte **ALIEN**, **TRACK GEN**,
 que escribe solo la pista elegida, y (v1.4.8) las **IDEAS** de HOME, un loop al azar en todas las pistas. (v1.4.2: la pantalla GEN, sus piezas, FORM, MY LOOP y RESOUND salieron: ALIEN es el
-único generador de temas. Las partes de GEN siguen en SEQ + SELECT, TRACK GEN y las escenas.)
+único generador de temas. Las partes de GEN siguen en SEQ + SELECT y TRACK GEN.)
 
 ### IDEAS: el generador mínimo de HOME
 
@@ -1396,8 +1395,6 @@ Muteada o parada (en RUN SONG), la pista deja de sonar. DRONE CLAY se guarda con
 - **CHORD**: una tecla toca un acorde (**CHORD**, **VOICING**, **STRUM**). La página lo nombra entero (D MAJ ADD9, C
   MIN7…), muestra sus notas en las teclas con sus intervalos y los acordes de los siete grados, y te dice por qué no suena
   si no puede (una pista DRUM, o una voz que no es POLY).
-- **SCENE**: con **SCENE ON** cada tecla llega a todas las pistas con rol (CHORD, ARP, BASS, LEAD, DRUM), cada una a su
-  manera, desde esa nota y la tonalidad.
 - **HARMONY** (después de CHORD): una **progresión** que siguen, mientras suena, todas las fuentes melódicas: las notas
   del secuenciador (y su ARP), PLAYHEADS, el ARP en vivo, EUCLID melódico y el drone de DRONE CLAY. La batería
   nunca. **KNOB 1 PROG** (OFF o una de 46, las de GEN incluidas, con progresiones de jazz de raíces cromáticas),

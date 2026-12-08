@@ -160,10 +160,9 @@ wave_lfo_lfo_dest eaa551a2bd60f501
 wave_lfo_step_mod fbca662901163e07
 wave_lfo_step_mod_2 fa5cb43f15aedbe3
 wave_lfo_matrix d346037478372dc4
-wave_scl_scale 3d86edcb23edc0b5
-wave_scl_chord 11b54b97e1e4e2db
-wave_scl_harmony 03b2bf99e3ebb6e5
-wave_scl_scene 9ee2c0745679cb44
+wave_scl_scale 200f7b2d75d8a818
+wave_scl_chord 16b659e1e708c232
+wave_scl_harmony e7c4bf8f36157fef
 wave_arp_arp da7af1087820b637
 wave_arp_mod 756e9196c9c44bb9
 wave_save_tools 9d070c059af7ea61
