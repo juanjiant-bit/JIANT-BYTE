@@ -422,7 +422,7 @@ dly_line_clear 50 text
 dly_lo 1578 text dly_band dly_drive dly_grain dly_grain_adv dly_rd_q hb_dec hb_int
 dly_rate 502 hot_text dly_line_clear
 dly_rd_q 118 hot_text
-dly_rev_set 104 hot_text
+dly_rev_set 104 hot_text *
 dly_wow_adv 220 hot_text
 draw_act_column 86 text act_col act_ready
 draw_column 2358 text card_h card_y chroma_ghosts cv_begin cv_blit cv_keycap cv_rect cv_text_fit cv_text_on djf_cut face_has gauge_draw knob_ball large_kind ly_drawn lz_on name_on roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p
@@ -906,7 +906,7 @@ gq_word 60 text
 gr 28 text
 gr_one 94 hot_text
 graph_adsr 1324 text cur_page cv_line_t cv_pset0 cv_rect cv_text cv_text_on heat_col memset param_format str_cat str_len text_w track_desc ux_mix
-graph_arp 2244 bt arp_par arpc_dest_bits arpc_hit arpc_start arpc_step chord_label cv_rect cv_text cv_text_in cv_text_r fmt_int graph_h note_col og_cos og_node og_sin param_format str_cat str_cpy str_nth
+graph_arp 2242 bt arp_par arpc_dest_bits arpc_hit arpc_start arpc_step chord_label cv_rect cv_text cv_text_in cv_text_r fmt_int graph_h note_col og_cos og_node og_sin param_format str_cat str_cpy str_nth
 graph_being_at 192 text being_lines bg_energy bg_excite bg_feat cur_page trk_eng
 graph_chord 1184 bt chord_ivl chord_label chord_peek clamp cv_rect cv_text cv_text_fit drum_track hud_tag memset param_format scale_mask str_cat str_cpy str_len
 graph_clay_lz 1838 text clay_card_st clay_card_text clay_desc clay_keys clay_sh clay_vk cur_page cv_line_t cv_rect cv_text cv_text_on ft_frame ft_v gz_get hud_get hud_put hud_tag hud_tick str_cpy str_len str_nth text_w
@@ -1434,7 +1434,7 @@ page_first 28 text
 page_flash 32 text
 page_flash_draw 414 text cur_page cv_begin cv_blit cv_text cv_text_r draw_crumbs foot_h foot_y lz_on memcpy str_cpy trk_engp tsel_p
 page_go 66 text cursor_set tsel_p
-page_tap 320 text cur_page lock_held motion_clear_locks motion_lock_steps song_busy_say trk_eng tsel_p ui_message
+page_tap 364 text cur_page lock_held motion_clear_locks motion_lock_steps song_busy_say trk_eng tsel_p ui_message
 page_title 410 text cur_page fmt_frac fx_level grid_on kit_grid nav_group_name nav_groups nav_page_name page_visible roll_view str_cat str_cpy str_len str_nth trk_engp tsel_p
 page_visible 692 text dx_pagen trackgen_ok trk_eng trk_engp tsel_p
 palette_from_stored 38 text
@@ -1879,7 +1879,7 @@ track_defaults 26 text
 track_defaults_steps 108 text chain_busy motion_reset step_clear
 track_desc 468 text ! eng_idx hv_desc lofi_desc memcpy
 track_filter 536 hot_text tf_run
-track_follow_peak 312 text
+track_follow_peak 312 text *
 track_post 202 hot_text fn_drive fn_pm fn_tick part_gain track_filter
 track_select 88 text page_flash
 track_step 48 text

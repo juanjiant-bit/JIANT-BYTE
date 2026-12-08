@@ -2607,15 +2607,21 @@ static uint32_t ly_bit(uint32_t l);
  * always EDIT: a step's clear and AUTO LIST's delete are SEQ + G5, a slot's rename SAVE + C5, ui_layer.c). 1: it acted
  * (a step held on STEP + EDIT: its locks go, the step stays) instead of opening a page */
 /* (v1.5.0, the owner) the ARP button tapped twice (the second within 400 ms): the selected part's HOLD on / off (the
- * notes latched; its LED lit while on), the page as the first tap left it */
+ * notes latched; its LED lit while on); on ARP or MOD the page stays, from elsewhere ARP opens */
 static int arp_dbl(void)
 {
     static uint32_t at;
+    static uint8_t pg, was;
     uint32_t now = fm1_ms, d = now - at;
     at = now;
-    if (d > 400u || ui.home || cur_page()->fam != FAM_ARP || trk_eng(TSEL) == ENGI_ALIEN)
+    if (d > 400u || ui.home || cur_page()->fam != FAM_ARP || trk_eng(TSEL) == ENGI_ALIEN) {
+        was = !ui.home && cur_page()->fam == FAM_ARP;   /* (the first tap: the page it turns from, ARP's own) */
+        pg = ui.page;
         return 0;
+    }
     at = now - 1000u;                                   /* (a third tap: a page again) */
+    if (was)
+        ui.page = pg;                                   /* (tapped twice on ARP / MOD: that page still) */
     TSEL->p[P_AHOLD] = (int16_t)!TSEL->p[P_AHOLD];
     ui_message(TSEL->p[P_AHOLD] ? "ARP HOLD ON" : "ARP HOLD OFF");
     ui.force = 1;
