@@ -90,8 +90,8 @@ ext_swarm_edit_swarm 03e2c423a1c133ab
 ext_swarm_edit_swarm_2 17413a44a0466e6d
 ext_swarm_edit_play a4914ad5443b9442
 ext_swarm_edit_more df9b94a92dae93d9
-alien_edit_edit_1 246ddffc504927f3
-alien_edit_edit_2 c76d9c876ac9cd48
+alien_edit_edit_1 4be495f0a5c681cc
+alien_edit_edit_2 4499cfd89469d587
 alien_edit_filter 7189074e34cbb344
 alien_edit_tone 724b700f5c11bcde
 alien_edit_focus 63d6835bda9fe09d
@@ -238,8 +238,8 @@ layer_lfo_macro_map e9ad31cf496f73b1
 layer_lfo_macro_knobs 3edb5247b0d1bdd5
 layer_lfo_macro_state 27dbc36cff869751
 radio_on 5a34564c4c93fe83
-alien_on_radio 4f3926af13563fd1
-alien_on_chop 9b77c6a7c6601e61
+alien_on_radio 0df60c5b94ccb855
+alien_on_chop f23d71711763c70d
 large_home 12c50ec7ff1db79e
 large_drum_edit_1 48877237bf99f5d5
 large_wave_edit_1 946817ad2e45bfab
