@@ -186,6 +186,14 @@ def emit(f):
         out[-1] = out[-1].rstrip(',')
         out.append('    }},')
     open(f, 'w').write('\n'.join(out) + '\n#endif\n')
+def cpu_check():
+    # the static barrier: each song (the 3 references first, then SONGS) in the lines CPU model, radio + a chop,
+    # the governor off (-DXA_NOGOV); tests/cpu_lines_test.py fails any scene 6xx over its 55 % budget on either core
+    import os, subprocess
+    env = dict(os.environ, CL_DEFS='-DXA_NOGOV', CL_WORST='1')
+    scenes = ['6%02x' % k for k in range(3 + len(SONGS))]
+    return subprocess.call([sys.executable, 'tests/cpu_lines_test.py'] + scenes, env=env)
 if __name__ == '__main__':
+    if '--cpu' in sys.argv: sys.exit(cpu_check())
     emit(sys.argv[1] if len(sys.argv) > 1 else 'firmware/src/alien_songs.h')
     print('alien_songs: %d songs' % len(SONGS))
