@@ -128,7 +128,7 @@ static void project(void)
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
     part(0, ENGI_DRUM, 3, 104, "ATK=0 DEC=100 SUS=127 REL=100 REV=24 BLEND=1 FRAMES=0 MORPH=58 WAVE=54 DECAY=38 NOISE=59");
-    part(1, ENGI_ALIEN, 1, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 DIAL=-125");   /* (v1.6.0: the radio B, one knob: DIAL; its
+    part(1, ENGI_RADIO, 1, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 DIAL=-125");   /* (v1.6.0: the radio B, one knob: DIAL; its
                                                          * old knobs CLIMA RAREZA VOCES MUNDO gone with its voices) */
     part(2, ENGI_WAVE, 10, 0, "ATK=0 DEC=60 SUS=100 REL=15 DIST=25 DLY=20 POLY=LEG GLIDE=12 SRC1=ENV2 DEST1=V:POS AMT1=50 SRC2=ENV2 DEST2=T:F.CUT AMT2=40 DEC=76 REL=20 FRAMES=0 VEL=0 CUT=46 RES=100 A=TRISY POS=6 SUB=30");
     {   static const uint8_t ST[8][2] = {{1,60},{3,59},{5,59},{6,62},{9,59},{10,59},{14,64},{16,59}};
@@ -163,7 +163,7 @@ static uint32_t aw_scene(uint32_t which, int vg)
     char nm[24];
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply(); trk_live = NTRK;
-    song.sel = 0; select_engine(ENGI_ALIEN);
+    song.sel = 0; select_engine(ENGI_RADIO);
     (void)rb_make(which & 7u, 3u);
     song.master_q12 = 4096;
     section_load(3); live.cur = 3; live.mode = 0;

@@ -62,7 +62,7 @@ static void radio_part(void)                            /* T1 an ALIEN part, sel
 {
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply(); trk_live = NTRK;
-    song.sel = 0; select_engine(ENGI_ALIEN); frame();
+    song.sel = 0; select_engine(ENGI_RADIO); frame();
     song.master_q12 = 4096;
     run(22);
 }
@@ -108,7 +108,7 @@ int main(void)
             for (uint32_t sd = 0; sd < 32u; sd += 7u) {
                 const rb_sty_t *S = &RB_STY[s];
                 uint32_t n = rb_make(s, sd), sk, dt, lt, bt;
-                okall &= trk[0].eng_req == ENGI_ALIEN && n >= 7u && n == chain_config.count && song.g[G_BPM] >= S->bpm_lo && song.g[G_BPM] <= S->bpm_hi;
+                okall &= trk[0].eng_req == ENGI_RADIO && n >= 7u && n == chain_config.count && song.g[G_BPM] >= S->bpm_lo && song.g[G_BPM] <= S->bpm_hi;
                 dt = gs.trk_of[RL_DRUM]; lt = gs.trk_of[RL_LEAD]; bt = gs.trk_of[RL_BASS];
                 roles &= (S->drum == DM_NONE) == (dt >= NTRK) && bt < NTRK && gs.trk_of[RL_PAD] < NTRK;
                 for (k = 1; k < NTRK; k++) roles &= gs.role[k] < 6u || trk[k].p[P_MUTE];
@@ -156,7 +156,7 @@ int main(void)
         printf("alien: static %.1f dBFS, the station played after %u ms of rest, its first 12 ms %.1f dBFS\n", st, AL_REST, first);
         xcheck(chain.running && chain.row == 0u && first > -30.0, "  the station written once the dial rests, played from its first row, its downbeat whole");
         written = trk_sig(1);
-        xcheck(written != before && trk[0].eng_req == ENGI_ALIEN && al.sty == 3u && al.seed == 7u, "  what plays is what is written: the other tracks the station's, T1 the ALIEN part");
+        xcheck(written != before && trk[0].eng_req == ENGI_RADIO && al.sty == 3u && al.seed == 7u, "  what plays is what is written: the other tracks the station's, T1 the ALIEN part");
         run(2000);
         xcheck(fvm_audio_compiles == 0u, "  never a formula compiled in the audio (the radio's MATH parts made on the main loop)");
         key(black_of(AE_SHIFT) * 0u + wkey(2));       /* (W3: an empty white, the radio on: captured) */

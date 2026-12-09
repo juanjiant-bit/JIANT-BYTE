@@ -89,16 +89,19 @@ static volatile uint8_t al_octh, al_octu;              /* OCT- (1) / OCT+ (2) he
 static uint8_t al_ob[2] = {31u, 31u};                   /* (v141) OCT- OCT+'s matrix bits (ui_input.c puts them: panel.btn) */
 static int al_oct(uint32_t up, int no)                  /* (ui_input.c) OCT pressed: 1 an ALIEN part's (held) */
 {
-    uint8_t h = (uint8_t)(!no && trk[song.sel % NTRK].eng_req == ENGI_ALIEN && !song.grid ? 2u - !up : 0u);
+    uint8_t h = (uint8_t)(!no && (trk[song.sel % NTRK].eng_req == ENGI_RADIO || trk[song.sel % NTRK].eng_req == ENGI_ALIEN) &&
+                          !song.grid ? 2u - !up : 0u);   /* (v1.7.0: ALIEN's captures too) */
     if (h != al_octh) al_octu = 0;
     al_octh = h;
     return al_octh != 0;
 }
 static void al_ev1(uint32_t e) { if (al.evn < 4u) al.ev[al.evn++] = (uint8_t)e; }
+static int xa_kb(uint32_t k, track_t *t, int op);
 static int al_kb(uint32_t k, track_t *t, int op)
 {
     uint32_t tr = song.sel % NTRK, b;
-    if (t != &trk[tr] || t->eng_req != ENGI_ALIEN || song.grid || k >= 27u)
+    if (t->eng_req == ENGI_ALIEN) return xa_kb(k, t, op);   /* (v1.7.0) ALIEN's keys: OCT + a white its captures */
+    if (t != &trk[tr] || t->eng_req != ENGI_RADIO || song.grid || k >= 27u)
         return 0;
     b = AL_BK[k];
     kb_on[k] = (uint8_t)op; kb_sn[k] = 0;
@@ -137,19 +140,19 @@ static void al_from_func(track_t *t)                    /* a MATH WAVE FUNC (a s
 {
     uint32_t k;
     MATH_PUBLISH_LOCK();
-    t->eng_req = ENGI_ALIEN;
+    t->eng_req = ENGI_RADIO;
     t->preset = 0;
-    for (k = 0; k < 8u; k++) t->p[P_E0 + k] = ENG_ALIEN.edit[k].def;
+    for (k = 0; k < 8u; k++) t->p[P_E0 + k] = ENG_RADIO.edit[k].def;
     MATH_PUBLISH_UNLOCK();
 }
-static void al_from_func_p(int16_t *p) { for (uint32_t k = 0; k < 8u; k++) p[P_E0 + k] = ENG_ALIEN.edit[k].def; }
+static void al_from_func_p(int16_t *p) { for (uint32_t k = 0; k < 8u; k++) p[P_E0 + k] = ENG_RADIO.edit[k].def; }
 static __attribute__((noinline)) void al_poll(gq_work_t *w)
 {
     uint32_t tr, i, n;
     (void)w;
     for (tr = 0; tr < NTRK; tr++) {
         track_t *t = &trk[tr];
-        if (t->eng_req != ENGI_ALIEN) { al.ini &= (uint8_t)~(1u << tr); continue; }
+        if (t->eng_req != ENGI_RADIO) { al.ini &= (uint8_t)~(1u << tr); continue; }
         if (!(al.ini >> tr & 1u)) {                     /* (a part newly ALIEN: no captures, its dial where it is) */
             al_caps_clear(tr);
             al.ini |= (uint8_t)(1u << tr);
@@ -162,7 +165,7 @@ static __attribute__((noinline)) void al_poll(gq_work_t *w)
     }
     n = al.evn;
     for (i = 0; i < n && i < 4u; i++)                   /* the keys' events (the selected part's) */
-        if (al_main_f && trk[song.sel % NTRK].eng_req == ENGI_ALIEN) al_main_f(song.sel % NTRK, al.ev[i]);
+        if (al_main_f && trk[song.sel % NTRK].eng_req == ENGI_RADIO) al_main_f(song.sel % NTRK, al.ev[i]);
     al.evn = 0;
     if (al_main_f) al_main_f(al.tr, 0xFFu);
     al_au.want = (uint8_t)(al.pend || al.stat);         /* (the static: up while a station is on its way, STATIC held) */
@@ -198,9 +201,9 @@ static void al_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
 static const preset_t AL_PRESETS[] = {
     {"RADIO", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 30}, 0, TAG(FX), FX(0, 0, 0, 0)},
 };
-static const engine_t ENG_ALIEN = {
+static const engine_t ENG_RADIO = {
     .poly = 1,                                          /* (the static: one voice) */
-    .name = "ALIEN",
+    .name = "RADIO",
     .page_title = {"RADIO", ""},
     .edit = {
         {"DIAL", F_INT, -128, 127, 0, 0},

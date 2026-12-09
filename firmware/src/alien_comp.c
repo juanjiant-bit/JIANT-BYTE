@@ -476,12 +476,12 @@ C2_IN static void rb_clean(void)
     al_cap_t cap[NTRK][AL_NCAP];
     uint32_t k, al = 0;
     for (k = 0; k < NTRK; k++)
-        if (trk[k].eng_req == ENGI_ALIEN) { al |= 1u << k; memcpy(keep[k], trk[k].p, sizeof keep[k]); memcpy(cap[k], al_cap(k, 0), sizeof cap[k]); }
+        if (trk[k].eng_req == ENGI_RADIO) { al |= 1u << k; memcpy(keep[k], trk[k].p, sizeof keep[k]); memcpy(cap[k], al_cap(k, 0), sizeof cap[k]); }
     system_init();
     for (k = 0; k < NTRK; k++)
         if (al >> k & 1u) {
             load_begin(&trk[k], LOAD_SOUND);
-            set_engine_of(&trk[k], ENGI_ALIEN);
+            set_engine_of(&trk[k], ENGI_RADIO);
             memcpy(trk[k].p, keep[k], sizeof keep[k]);
             load_end(&trk[k]);
             memcpy(al_cap(k, 0), cap[k], sizeof cap[k]);
@@ -523,7 +523,7 @@ C2_FN static uint32_t rb_make(uint32_t s, uint32_t seed)
     for (k = 0; k < RL_N; k++) gs.trk_of[k] = NTRK;
     for (k = 0; k < live; k++) {                        /* the roles on the live tracks but the ALIEN parts */
         uint32_t r = RL_N;
-        if (trk[k].eng_req == ENGI_ALIEN) continue;
+        if (trk[k].eng_req == ENGI_RADIO) continue;
         while (j < 5u && r == RL_N) {
             uint32_t c = RO[j++];
             if (c == RL_DRUM ? S->drum != DM_NONE : S->amt[c == RL_BASS ? GP_BASS : c == RL_PAD ? GP_CHORDS : c == RL_LEAD ? GP_LEAD : GP_ARP]) r = c;
@@ -534,7 +534,7 @@ C2_FN static uint32_t rb_make(uint32_t s, uint32_t seed)
     gseed(GS_SOUND);                                    /* the sounds (each track from a clean part), the kit */
     for (k = 0; k < live; k++) {
         track_t *t = &trk[k];
-        if (t->eng_req == ENGI_ALIEN) continue;
+        if (t->eng_req == ENGI_RADIO) continue;
         load_begin(t, LOAD_SOUND | LOAD_PAT);
         motion_clear(t); track_defaults(t); gclear_all(t); lyr_set(k, ""); ott_put(k, 0);
         duck_dp[k] = 0; cru_v[k] = 0; clay[k][CL_ON] = 0; memset(fg_set[k], 0, sizeof fg_set[k]);
@@ -599,7 +599,7 @@ static void al_stop(void)
     if (!(song.playing || chain_busy() || seq_counting())) return;
     for (k = 0; k < NTRK; k++) memcpy(keep[k], al_cap(k, 0), sizeof keep[k]);
     fm1_irq_off(); seq_stop(); transport_req = 0; fm1_irq_on(); song_poll();
-    for (k = 0; k < NTRK; k++) if (trk[k].eng_req == ENGI_ALIEN) memcpy(al_cap(k, 0), keep[k], sizeof keep[k]);
+    for (k = 0; k < NTRK; k++) if (trk[k].eng_req == ENGI_RADIO) memcpy(al_cap(k, 0), keep[k], sizeof keep[k]);
 }
 /* the radio on (a station on its way): the music stopped, UNDO's mark the project as it is, the song a draft (the saved
  * one kept in the flash: RADIO OFF brings it back); 0 refused (said) */
@@ -625,7 +625,7 @@ static void al_off(void)
     for (k = 0; k < NTRK; k++) memcpy(keep[k], al_cap(k, 0), sizeof keep[k]);   /* (UNDO's: the captures of now kept) */
     if (!al.dr && song_draft) (void)song_open(song_cur);
     if (undo_gen == al.ug) (void)undo_do();
-    for (k = 0; k < NTRK; k++) if (trk[k].eng_req == ENGI_ALIEN) memcpy(al_cap(k, 0), keep[k], sizeof keep[k]);
+    for (k = 0; k < NTRK; k++) if (trk[k].eng_req == ENGI_RADIO) memcpy(al_cap(k, 0), keep[k], sizeof keep[k]);
     al.on = 0; al.pend = 0;
     for (k = 0; k < NTRK; k++) al.dial[k] = trk[k].p[P_E0];   /* (the dial as the project has it: not a turn) */
 }
@@ -657,7 +657,7 @@ static void al_main(uint32_t tr, uint32_t ev)
     if (!ev) { al_station(tr, d / AL_NST, d % AL_NST, 0, 0); return; }   /* the dial turned */
     if (ev == 0xFFu) {                                  /* the pass: a station written once the dial rests, played once its
                                                          * formulas and tables are made */
-        if ((al.on || al.pend) && trk[al.tr % NTRK].eng_req != ENGI_ALIEN) {   /* (the field report: "changing the preset
+        if ((al.on || al.pend) && trk[al.tr % NTRK].eng_req != ENGI_RADIO) {   /* (the field report: "changing the preset
                                                          * it's stuck on notes") the ALIEN part made another engine (a preset,
                                                          * the picker, a project): the radio off, its music stopped, every
                                                          * note let go; what it wrote stays (UNDO brings back what was) */
@@ -715,8 +715,8 @@ static const char *(*const al_sty_f)(uint32_t s) = rb_name;
 static void al_home_select(void)
 {
     uint32_t tr = song.sel % NTRK;
-    if (trk[tr].eng_req != ENGI_ALIEN) {
-        set_engine_of(TSEL, ENGI_ALIEN);
+    if (trk[tr].eng_req != ENGI_RADIO) {
+        set_engine_of(TSEL, ENGI_RADIO);
         ui_message("ALIEN: TURN THE DIAL");
     } else al_main(tr, al.on ? AE_KEEP : AE_RADIO);
     ui.force = 1;

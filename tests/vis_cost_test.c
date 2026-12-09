@@ -94,7 +94,7 @@ int main(void)
     for (k = 0; k < 2u; k++) {                          /* (v14j) ALIEN's and HIVE's panels (A2, H2), part 1 playing */
         song.sel = 0;
         nav_go(SEC_EDIT, 0, 0);
-        select_engine(k ? ENGI_HIVE : ENGI_ALIEN);
+        select_engine(k ? ENGI_HIVE : ENGI_RADIO);
         trk[0].p[P_MUTE] = 0;
         for (j = 0; j < 300u; j++) { vframe(0); if (k && j == 20u) trk_note_on(&trk[0], 48, 110); if (k && j == 200u) trk_note_on(&trk[0], 55, 120); }
         n = nav_list(SEC_EDIT, v);

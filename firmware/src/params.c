@@ -80,7 +80,7 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 #define PN_MDST "OFF\0" "PITCH\0" "CUT\0" "SHP\0" "AMP\0" "PAN\0" "DIST\0" "CHO\0" "DLY\0" "REV\0" "L.RATE\0" "L.PIT\0" "E1\0" "E2\0" "E3\0" "E4\0" "E5\0" "E6\0" "E7\0" "E8\0" "CLIP\0" "PNCH\0" "D.TIM\0" "D.FB\0" "D.TON\0" "D.MIX\0" "R.SIZ\0" "R.DMP\0" "C.RAT\0" "C.DEP\0" "F.CUT\0" "LEVEL\0" "LIFE\0" "M1 AMT\0" "M1 DEC\0" "M2 AMT\0" "M2 DEC\0" "M3 AMT\0" "M3 DEC\0" "GAIN\0" "M4 DEC\0" "DENS\0" "SWING\0" "CMPLX\0" "RANGE\0"   /* (funcplay) FUNC's GROOVE */   /* (BYTE 0.17: FORM's modulators, mod.c FORM_XDST) */   /* (0.7.0) the FX buses'
                                                          * globals (DELAY TIME FDBK TONE MIX, REVERB SIZE DAMP, CHORUS RATE
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
-#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "ALIEN\0" "DRUM-F\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
+#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "RADIO\0" "DRUM-F\0" "ALIEN\0"   /* (v1.7.0: 18 RADIO, was ALIEN; 20 ALIEN) (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
                                                          * 0.9.9-snd5 STRING ADD; V10.7.36 WEST, NOISE's 11) */
 #define PN_DKEYMODE "CLASSIC\0" "EXTENDED\0"
 #define PN_TRKS "4\0" "6\0"
@@ -690,7 +690,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
-    if (d == &ENG_ALIEN.edit[0]) {                      /* (v1.4a1) ALIEN's DIAL: 87.5 .. 113.0, its MHz */
+    if (d == &ENG_RADIO.edit[0]) {                      /* (v1.4a1) ALIEN's DIAL: 87.5 .. 113.0, its MHz */
         fmt_fix(val, 875 + (v + 128), 1);
         return;
     }

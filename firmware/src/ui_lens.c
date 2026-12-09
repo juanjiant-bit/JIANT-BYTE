@@ -382,7 +382,7 @@ static void nav_button(uint32_t sec)
 {
     const ch_t *c = nav_ch(sec);
     uint32_t e, g, j, k;
-    if (sec == SEC_ARP && trk_eng(TSEL) == ENGI_ALIEN) {   /* (v1.4.9) ALIEN has no ARP (its slots its captures'):
+    if (sec == SEC_ARP && trk_eng(TSEL) == ENGI_RADIO) {   /* (v1.4.9) ALIEN has no ARP (its slots its captures'):
                                                          * said, not a button that does nothing */
         ui_message("ALIEN: NO ARP");
         return;

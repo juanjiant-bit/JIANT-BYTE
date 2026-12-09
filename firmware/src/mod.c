@@ -460,7 +460,7 @@ static __attribute__((noinline)) void clay_mod(track_t *t, mod_t *mp, int32_t *o
  * shape; MATH's and HIVE's cut), or none (ALIEN, EXT) */
 static uint32_t arp_mod_id(uint32_t e, uint32_t k)
 {
-    if (e == ENGI_ALIEN || e == ENGI_INPUT)
+    if (e == ENGI_RADIO || e == ENGI_ALIEN || e == ENGI_INPUT)
         return 0xFFu;
     if (!k)
         return e == ENGI_WAVE ? P_E1 : e == ENGI_LOFI ? P_E3 : e == ENGI_DRUM ? P_E2 : 0xFFu;
@@ -767,7 +767,7 @@ static int mod_dst_ok(const track_t *t, uint32_t d)     /* (v1.4a1: out of the B
     if (d >= MD_N) return 0;
     if (d == MD_CUT) {
     }
-    if (d == MD_SHP && (e == ENGI_DRUM || e == ENGI_ALIEN)) return 0;   /* (v1.6.0: the radio B, no SHAPE) */
+    if (d == MD_SHP && (e == ENGI_DRUM || e == ENGI_RADIO || e == ENGI_ALIEN)) return 0;   /* (v1.6.0: the radio B, no SHAPE) */
     if (d >= MD_FX1) return 0;                          /* (FUNC's GROOVE, DRUM-F's: retired; a stored route still drives them) */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */
@@ -825,13 +825,13 @@ BTAPP_FN static const char *mod_dst_name_bt(const track_t *t, int32_t v)
     if (v >= MD_X1) return track_desc(t, mod_param((uint32_t)v))->label;
     if (v == MD_CUT) {
         static const uint8_t CUT_ID[NENGINES] = {P_E4, P_FCUT, P_E2, P_FCUT, P_FCUT, P_E0, P_FCUT, P_FCUT,
-                                                P_FCUT, P_FCUT, P_FCUT, P_E2, P_E2, P_FCUT, P_FCUT, P_FCUT, P_FCUT, P_E5, P_FCUT, P_FCUT};   /* (HIVE: BRIGHT; FUNC: the filter's) */
+                                                P_FCUT, P_FCUT, P_FCUT, P_E2, P_E2, P_FCUT, P_FCUT, P_FCUT, P_FCUT, P_E5, P_FCUT, P_FCUT, P_FCUT};   /* (HIVE: BRIGHT; FUNC: the filter's) */
         if (e == ENGI_DRUM) return PN_AT(N_MDST, MD_FCUT);
         return track_desc(t, CUT_ID[e])->label;
     }
     if (v == MD_SHP) {
         static const uint8_t SHP_ID[NENGINES] = {P_MORPH, P_MORPH, P_E2, P_MORPH, P_MORPH, P_E4, P_MORPH, P_E6,
-                                                P_E2, P_MORPH, P_MORPH, P_E1, P_MORPH, P_E1, P_MORPH, P_MORPH, P_E3, P_E1, P_E3, P_E3};   /* (BYTE:
+                                                P_E2, P_MORPH, P_MORPH, P_E1, P_MORPH, P_E1, P_MORPH, P_MORPH, P_E3, P_E1, P_E3, P_E3, P_MORPH};   /* (BYTE:
                                                          * WAVE's 13 POS, eng_wave.c wave_part: SHAPE moves POS; was MIX; HIVE's 17 CROSS) */
         k = e == ENGI_LOFI && t->p[P_E1] >= RW_BYTE ? P_E3 : SHP_ID[e];   /* (FUNC 18, DRUM-F 19: B, as MATH's) */
         return track_desc(t, k)->label;

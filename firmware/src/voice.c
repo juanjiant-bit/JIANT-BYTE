@@ -302,7 +302,7 @@ static __attribute__((noinline)) void fn_pm(uint32_t ti, int32_t *out, uint32_t 
     int16_t *b = comb_buf[ti];
     uint32_t w = comb_w[ti], i, ph = s->clk;
     int32_t dd, y;
-    if (trk[ti].engine == ENGI_HIVE || trk[ti].engine == ENGI_ALIEN) {   /* (BYTE 0.17) the line is HIVE's strings, (v1.4a1)
+    if (trk[ti].engine == ENGI_HIVE || trk[ti].engine == ENGI_RADIO) {   /* (BYTE 0.17) the line is HIVE's strings, (v1.4a1)
                                                          * ALIEN's captures: METAL dry */
         fnb[ti].pmon = 0;
         return;
@@ -480,7 +480,7 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
                                                          * ANALOG, whose own filter returned above but for LP24) */
     tsvf_t c;
     if (FT_IS_COMB(ft)) {
-        if (t->engine == ENGI_HIVE || t->engine == ENGI_ALIEN)   /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c), (v1.4a1)
+        if (t->engine == ENGI_HIVE || t->engine == ENGI_RADIO)   /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c), (v1.4a1)
                                                          * ALIEN's captures (eng_alien.c): */
             return;                                     /* its COMB dry, the strings the comb */
         if (!tf_cmb[ti]) {                              /* (0.6.81) in: its line cleared (the last time's, stale) */
@@ -2598,7 +2598,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 }
 
 /* (waveframes) eng_wave.c's frames: in the part's COMB line (comb_buf) while nothing else plays it (COMB, METAL, HIVE) */
-static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE || trk[tr].engine == ENGI_ALIEN; }
+static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE || trk[tr].engine == ENGI_RADIO; }
 /* .. how far POS can move from base (Q8) this block: the LFO, ENV and the matrix's SHAPE, each at its whole depth (the
  * matrix on POS itself, DRONE CLAY, WSEQ: anywhere); 1 when MIX can move (the matrix or CLAY on it) */
 static int wf_span(const track_t *t, int32_t base, uint32_t full, int32_t *lo, int32_t *hi)

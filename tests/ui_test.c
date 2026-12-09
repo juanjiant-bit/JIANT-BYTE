@@ -296,7 +296,7 @@ static int test_alien_song(int32_t dial, uint32_t roles)
     uint32_t d = (uint32_t)(dial + 128) & 255u;
     (void)roles;
     song.sel = 0;
-    select_engine(ENGI_ALIEN);
+    select_engine(ENGI_RADIO);
     TSEL->p[P_E0] = (int16_t)dial;
     math_poll(); math_poll();
     return (int)al_write_now(0, d / AL_NST, d % AL_NST);

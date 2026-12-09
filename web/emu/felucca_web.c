@@ -620,7 +620,7 @@ EXPORT uint32_t web_alien_write(uint32_t tr, uint32_t scope, uint32_t roles)
 {
     uint32_t d;
     (void)scope; (void)roles;
-    if (tr >= NTRK || trk[tr].eng_req != ENGI_ALIEN || !bt_hw_seg()) return 1;
+    if (tr >= NTRK || trk[tr].eng_req != ENGI_RADIO || !bt_hw_seg()) return 1;
     math_poll();
     d = (uint32_t)(trk[tr].p[P_E0] + 128) & 255u;
     return al_write_now(tr, d / AL_NST, d % AL_NST);
@@ -696,7 +696,7 @@ EXPORT void web_test_ext(uint32_t p)
 EXPORT void web_test_alien(void)
 {
     uint32_t k;
-    host_preset(&trk[0], ENGI_ALIEN, 0);
+    host_preset(&trk[0], ENGI_RADIO, 0);
     trk[0].p[P_MUTE] = 0;
     for (k = 1; k < NTRK; k++)
         trk[k].p[P_MUTE] = 1;

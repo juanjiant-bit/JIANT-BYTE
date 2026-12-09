@@ -83,7 +83,7 @@ int main(void)
         track_t *t = &trk[0];
         uint32_t i, idx, steps = 0, on = 0, ok;
         ui_power_on(); events_block(CTL); events_block(CTL);
-        set_engine_of(t, ENGI_ALIEN); t->engine = t->eng_req; frames(50);
+        set_engine_of(t, ENGI_RADIO); t->engine = t->eng_req; frames(50);
         press(B_ARP); frames(50);
         ok = ui.home && msg_is("ALIEN: NO ARP");
         bad += check("ARP on an ALIEN part: its button says so (no ARP there), not nothing", ok);

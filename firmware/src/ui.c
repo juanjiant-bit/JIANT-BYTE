@@ -728,8 +728,8 @@ static int page_visible(uint32_t i)
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */
-        return te != ENGI_ALIEN;
-    if (PAGES[i].scope == SC_ENGINE && te == ENGI_ALIEN && PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] != P_E0)
+        return te != ENGI_RADIO;
+    if (PAGES[i].scope == SC_ENGINE && te == ENGI_RADIO && PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] != P_E0)
         return 0;                                       /* (v1.6.0) ALIEN's one page: RADIO (the DIAL) */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
@@ -1662,7 +1662,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (ENG_IS_MATH(e) || e == &ENG_DRUM)             /* (V10.6d) MATH: RTRG on, each note the formula from its start */
         t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
-    if (e == &ENG_ALIEN) t->p[P_ARATE] = (int16_t)(ra != 0);
+    if (e == &ENG_RADIO) t->p[P_ARATE] = (int16_t)(ra != 0);
     if (e == &ENG_LOFI) {                               /* (v1.1b11, as JIANT FM V10.8.77) TIME LOCK: the note its pitch, not */
         t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise); (v1.1b12) SPEED 1X */
         fp_kp[trk_index(t)][FK_SPEED] = 0;
@@ -1698,7 +1698,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 static void arp_from_alien(track_t *t, uint32_t was)
 {
     uint32_t i;
-    if (ENGINES[eng_idx(was)] != &ENG_ALIEN || ENGINES[eng_idx(t->eng_req)] == &ENG_ALIEN)
+    if (ENGINES[eng_idx(was)] != &ENG_RADIO || ENGINES[eng_idx(t->eng_req)] == &ENG_RADIO)
         return;
     for (i = P_ARATE; i < P_ARATE + 7u; i++)
         t->p[i] = TP[i].def;
@@ -1724,7 +1724,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
     apply_preset_to(t, 0u);
-    if (e == &ENG_ALIEN) t->p[P_ARATE] = 1;             /* (v1.4.2) a new ALIEN part: RADIO ON */
+    if (e == &ENG_RADIO) t->p[P_ARATE] = 1;             /* (v1.4.2) a new ALIEN part: RADIO ON */
     arp_from_alien(t, was);
     fm1_irq_on();
     load_end(t);

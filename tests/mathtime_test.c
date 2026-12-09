@@ -370,7 +370,7 @@ static void test_page(void)
     track_t *t = TSEL;
     const param_desc_t *d;
     uint32_t i, pg = NPAGES, vis[4] = {0}, e;
-    static const uint32_t ENG4[4] = {ENGI_LOFI, ENGI_WAVE, ENGI_ALIEN, ENGI_DRUM};
+    static const uint32_t ENG4[4] = {ENGI_LOFI, ENGI_WAVE, ENGI_RADIO, ENGI_DRUM};
     quiet_all();
     for (e = 0; e < 4u; e++) {
         set_engine_of(t, ENG4[e]);

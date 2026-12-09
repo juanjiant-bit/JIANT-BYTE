@@ -549,7 +549,7 @@ int main(void)
         static const uint8_t DY[4] = {9, 70, 33, 101}, DK[2] = {44, 90}, DC[4] = {1, 2, 3, 4};
         int n;
         reset();
-        trk[0].engine = trk[0].eng_req = ENGI_ALIEN;
+        trk[0].engine = trk[0].eng_req = ENGI_RADIO;
         al_caps_clear(0);                               /* (v1.6.0: two captures of 4 B, every byte set) */
         al_cap_set(0, 0, 5u, 201u, 7u); al_cap_set(0, 5, 2u, 17u, 3u);
         memcpy(&c0, al_cap(0, 0), 4); memcpy(&c5, al_cap(0, 5), 4);

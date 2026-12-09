@@ -448,7 +448,7 @@ static __attribute__((noinline)) void ui_leds(void)
     }
     if (!ui.layer || FAM_BTN[fam] != layer_btn())
         led_put(nl, panel.btn[FAM_BTN[fam]], 1);
-    if (TSEL->p[P_AHOLD] && TSEL->p[P_AMODE] && trk_eng(TSEL) != ENGI_ALIEN && (!ui.layer || layer_btn() != B_ARP))
+    if (TSEL->p[P_AHOLD] && TSEL->p[P_AMODE] && trk_eng(TSEL) != ENGI_RADIO && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], 1);               /* (v1.5.0) HOLD on: lit, steady */
     else if ((k = arp_led()) != 2u && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : (int)k);   /* (on ARP's page: dark flashes) */
@@ -2609,7 +2609,7 @@ static int arp_dbl(void)
     static uint8_t pg, was;
     uint32_t now = fm1_ms, d = now - at;
     at = now;
-    if (d > 400u || ui.home || cur_page()->fam != FAM_ARP || trk_eng(TSEL) == ENGI_ALIEN) {
+    if (d > 400u || ui.home || cur_page()->fam != FAM_ARP || trk_eng(TSEL) == ENGI_RADIO) {
         was = !ui.home && cur_page()->fam == FAM_ARP;   /* (the first tap: the page it turns from, ARP's own) */
         pg = ui.page;
         return 0;

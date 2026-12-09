@@ -1300,6 +1300,14 @@ static void rec_hold(track_t *t, uint32_t idx, uint32_t len)
     }
     if (idx == t->rh_start)
         return;                                     /* (recorded ahead into the step now starting) */
+    if (t->eng_req == ENGI_ALIEN) {                 /* (v1.7.0) ALIEN's chops: a note held past its step plays its step
+                                                     * whole (its LEN), never a TIE (the v1.5.1 bug: a chop recorded as a
+                                                     * note tied over the bar) */
+        s = &t->step[seq_src(t, t->rh_start)];
+        if (s->time == ST_NOTE) rec_len(t, s, 1, 0);
+        t->rh_n = 0;
+        return;
+    }
     s = &t->step[seq_src(t, idx)];
     t->rh_bak = *s;
     t->rh_last = (uint8_t)seq_src(t, idx);
@@ -3612,4 +3620,5 @@ static void events_block(uint32_t n)
 
 #include "song_play.c"                           /* the song: the ISR's part (song_chain.c) */
 #include "clay.c"                                 /* (BYTE) DRONE CLAY: FORM's composer, a track's sequencer */
-#include "eng_alien.c"                            /* (v1.4a1) ALIEN, the generative radio (FUNC and DRUM-F, funcplay.c, retired into it) */
+#include "eng_alien.c"                            /* (v1.4a1) RADIO (v1.7.0: was ALIEN), the generative radio (FUNC and DRUM-F, funcplay.c, retired into it) */
+#include "alien_smp.c"                            /* (v1.7.0) ALIEN, the formula radio played as a sampler */

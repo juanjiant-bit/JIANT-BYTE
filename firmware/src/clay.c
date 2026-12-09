@@ -368,7 +368,7 @@ static void clay_unpack(const uint8_t *b, clay_t *c)
 static int clay_keys(const track_t *t)
 {
     uint32_t tr = trk_index(t);
-    return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t) && t->eng_req != ENGI_ALIEN;
+    return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t) && t->eng_req != ENGI_RADIO;
 }
 static void clay_kev(uint32_t tr, uint32_t kind, uint32_t a, uint32_t b, uint32_t held)
 {

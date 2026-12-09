@@ -179,6 +179,9 @@ typedef struct {
                                                 * DEST E2 AMT SEED, 0 each its default): 'A' 'P' after 'H' 'C', when one is
                                                 * set (an older firmware stops before it: its ARP as it was; absent, every
                                                 * project of before: the defaults, HITS 0 every step, AMT 0 no MOD) */
+    uint8_t xac[16 * 12];                      /* (v1.7.0) ALIEN's captures (alien_smp.c xa_cap_t, 12 B each): 'A' 'X' 1 and
+                                                * the slots' mask after the 'A' 'L's, when one is held (an older firmware
+                                                * stops before it) */
     uint32_t sum;
 } project_t;
 /* Serialized FUN7 keeps the retained cache's exact extent. Params are biased
@@ -467,7 +470,7 @@ static __attribute__((noinline)) void proj_func_in(project_t *q)
             continue;
         al_from_func_p(d->p);                           /* (v1.4a1) FUNC and DRUM-F retired: the part ALIEN's, its knobs
                                                          * ALIEN's defaults (the rest of the part as it was) */
-        d->engine = ENGI_ALIEN;
+        d->engine = ENGI_RADIO;
         d->preset = 0;
         hit = 1;
     }
@@ -506,7 +509,7 @@ static uint8_t proj_al_live, proj_al_v2;              /* (v2: 2 the 4-byte captu
 static uint32_t proj_al_mark(const project_t *q, uint8_t *b, uint32_t pos)
 {
     uint32_t t;
-    for (t = 0; t < NTRK && q->t[t].engine != ENGI_ALIEN; t++) {}
+    for (t = 0; t < NTRK && q->t[t].engine != ENGI_RADIO; t++) {}
     if (t == NTRK) return pos;
     if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = 0x83u; b[pos + 3u] = 0; b[pos + 4u] = 0; }
     return pos + 5u;
@@ -524,7 +527,7 @@ static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* b
         return pos + proj_al_n;
     }
     for (t = 0; t < NTRK; t++) {
-        if (q->t[t].engine != ENGI_ALIEN || !(m = al_caps_mask(t))) continue;
+        if (q->t[t].engine != ENGI_RADIO || !(m = al_caps_mask(t))) continue;
         if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = (uint8_t)t; b[pos + 3u] = (uint8_t)m; b[pos + 4u] = (uint8_t)(m >> 8); }
         pos += 5u;
         for (k = 0; k < 16u; k++)
@@ -556,7 +559,7 @@ static void proj_al_restore(const project_t *q)        /* the restore: the store
     uint32_t t, k, pos = 0, sz = proj_al_v2 == 2u ? 4u : 128u;
     if (proj_al_live) return;                           /* (captured from the parts: they hold them already) */
     for (t = 0; t < NTRK; t++)
-        if (q->t[t].engine == ENGI_ALIEN) al_caps_clear(t);
+        if (q->t[t].engine == ENGI_RADIO) al_caps_clear(t);
     while (proj_al_at && pos + 5u <= proj_al_n) {
         const uint8_t *a = proj_al_at + pos;
         uint32_t tr = a[2], m = (uint32_t)a[3] | (uint32_t)a[4] << 8;
@@ -564,13 +567,37 @@ static void proj_al_restore(const project_t *q)        /* the restore: the store
         for (k = 0; k < 16u; k++)
             if (m >> k & 1u) {
                 if (pos + sz > proj_al_n) return;
-                if (tr < NTRK && q->t[tr].engine == ENGI_ALIEN) {
+                if (tr < NTRK && q->t[tr].engine == ENGI_RADIO) {
                     if (sz == 4u) al_cap_put(tr, k, proj_al_at + pos);
                     else al_cap_old(tr, k, proj_al_at + pos);
                 }
                 pos += sz;
             }
     }
+}
+/* (v1.7.0) ALIEN's captures: 'A' 'X', the version (1), the slots' mask (2 bytes), each capture (12 B) */
+static uint32_t proj_xa_out(const project_t *q, uint8_t *b, uint32_t pos)
+{
+    uint32_t k, m = 0;
+    for (k = 0; k < 16u; k++) m |= (uint32_t)xa_valid((const xa_cap_t *)(const void *)(q->xac + k * 12u)) << k;
+    if (!m) return pos;
+    if (b) { b[pos] = 'A'; b[pos + 1u] = 'X'; b[pos + 2u] = 1u; b[pos + 3u] = (uint8_t)m; b[pos + 4u] = (uint8_t)(m >> 8); }
+    pos += 5u;
+    for (k = 0; k < 16u; k++)
+        if (m >> k & 1u) { if (b) memcpy(b + pos, q->xac + k * 12u, 12u); pos += 12u; }
+    return pos;
+}
+static uint32_t proj_xa_in(project_t *q, const uint8_t *b, uint32_t pos, uint32_t room)
+{
+    uint32_t k, m, c = 0;
+    if (pos + 5u > room || b[pos] != 'A' || b[pos + 1u] != 'X' || b[pos + 2u] != 1u) return pos;
+    m = (uint32_t)b[pos + 3u] | (uint32_t)b[pos + 4u] << 8;
+    for (k = m; k; k &= k - 1u) c++;
+    if (pos + 5u + c * 12u > room) return pos;
+    pos += 5u;
+    for (k = 0; k < 16u; k++)
+        if (m >> k & 1u) { memcpy(q->xac + k * 12u, b + pos, 12u); pos += 12u; }
+    return pos;
 }
 static int proj_import(project_t *q, const void *b, int n)
 {
@@ -795,7 +822,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
     n = proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY) + 2u;   /* (FM V10.8.89) GLOBAL ENVELOPE's; (v1.4.4) 'H' 'C' */
     n = proj_blk(0, n, 0, q->arp, sizeof q->arp, PB_ANY);   /* (v1.5.0) the ARP's */
-    return proj_al_out(q, 0, n);                        /* (v1.4a1) ALIEN's captures (v1.6.0: the last) */
+    return proj_xa_out(q, 0, proj_al_out(q, 0, n));     /* (v1.4a1) RADIO's captures; (v1.7.0) ALIEN's, the last */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -1034,6 +1061,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * set (an older firmware stops before it) */
     pos = proj_al_out(q, b, pos);                       /* (v1.4a1) ALIEN's captures; (v1.6.0) the last, where a firmware
                                                          * before reads none of them (v1.5.0 read them after 'L' 'F') */
+    pos = proj_xa_out(q, b, pos);                       /* (v1.7.0) ALIEN's (the sampler's) captures, after them */
     if (al_in) {                                        /* (v1.4.2) staged in out: now in place, the stage's rest cleared */
         proj_al_at = b + pos - proj_al_n;
         memset(b + pos, 0, PROJC_PFX_OFF - pos);
@@ -1422,6 +1450,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                 pos = proj_get(q->arp, b, pos + 2u, room, PB('A', 'P'), sizeof q->arp);
                 if (proj_at(b, pos, room, 5u, PB('A', 'L')) && b[pos + 2u] >= 0x82u)
                     pos = proj_al_in(b, pos, room);     /* (v1.6.0) ALIEN's captures, the last */
+                pos = proj_xa_in(q, b, pos, room);      /* (v1.7.0) ALIEN's (the sampler's) captures */
             }
         }
     }
@@ -1628,6 +1657,7 @@ static void project_capture(project_t *p)
     proj_al_live = 1;                                   /* (v1.4a1: ALIEN's captures packed from the parts) */
     uint32_t f = motion_guard();
     memset(p, 0, sizeof *p);
+    memcpy(p->xac, xa_caps, sizeof p->xac);             /* (v1.7.0) ALIEN's (the sampler's) captures */
        /* (snd8) the master's TAPE */
     p->magic = PROJ_MAGIC;
     p->size = sizeof *p;
@@ -2009,6 +2039,7 @@ static int project_restore_runtime(const project_t *input)
         pat_sig[k] = ~steps_sig(t);                     /* a project's steps are the user's */
     }
     proj_al_restore(p);                                 /* (v1.4a1) ALIEN's captures */
+    memcpy(xa_caps, p->xac, sizeof xa_caps);            /* (v1.7.0) ALIEN's (the sampler's) */
     for (k = 0; k < NTRK; k++) al.dial[k] = trk[k].p[P_E0];   /* (v1.6.0) an ALIEN part's DIAL loaded, not turned: no
                                                          * station over the project */
     load_depth--;
@@ -2354,7 +2385,8 @@ static uint32_t autosave_sig(void)
                                                          * live in the parts' COMB lines, not in project_t) */
         uint32_t t;
         for (t = 0; t < NTRK; t++)
-            if (trk[t].eng_req == ENGI_ALIEN) h = as_mix(h, al_cap(t, 0), AL_NCAP * sizeof(al_cap_t));
+            if (trk[t].eng_req == ENGI_RADIO) h = as_mix(h, al_cap(t, 0), AL_NCAP * sizeof(al_cap_t));
+        h = as_mix(h, xa_caps, sizeof xa_caps);         /* (v1.7.0) ALIEN's */
     }
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */
     h = as_mix(h, &bal_v, sizeof bal_v);                /* (V10.7.30) BALANCE, NOISE */

@@ -200,7 +200,7 @@ static void c_home(intptr_t a) { (void)a; base(); g_pre = "home"; }
 static void c_play(intptr_t a) { (void)a; base(); acid(); song.playing = 1; song.rec = 1; frames(400); g_pre = "play"; }
 static const struct { uint32_t e; int32_t e1; const char *nm; } ENGS[] = {
     {ENGI_DRUM, -1, "drum"}, {ENGI_WAVE, -1, "wave"}, {ENGI_LOFI, RW_BYTE, "math_byte"}, {ENGI_LOFI, RW_FLOAT, "math_float"},
-    {ENGI_LOFI, RW_USER, "math_user"}, {ENGI_ALIEN, -1, "alien"}, {ENGI_HIVE, -1, "hive"}, {ENGI_INPUT, -1, "ext"},
+    {ENGI_LOFI, RW_USER, "math_user"}, {ENGI_RADIO, -1, "alien"}, {ENGI_HIVE, -1, "hive"}, {ENGI_INPUT, -1, "ext"},
     {ENGI_INPUT, -2 - AIN_SW, "ext_swarm"}};
 static void c_engine(intptr_t i)
 {
