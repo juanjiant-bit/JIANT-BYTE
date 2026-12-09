@@ -85,8 +85,8 @@ int main(void)
         ui_power_on(); events_block(CTL); events_block(CTL);
         set_engine_of(t, ENGI_RADIO); t->engine = t->eng_req; frames(50);
         press(B_ARP); frames(50);
-        ok = ui.home && msg_is("ALIEN: NO ARP");
-        bad += check("ARP on an ALIEN part: its button says so (no ARP there), not nothing", ok);
+        ok = ui.home && msg_is("RADIO: NO ARP");   /* (v1.7.0: the RADIO, was ALIEN) */
+        bad += check("ARP on a RADIO part: its button says so (no ARP there), not nothing", ok);
         t->p[P_AOCT] = -2; t->p[P_APROB] = 0; t->p[P_AHOLD] = 3; t->p[P_AGATE] = 88; t->p[P_ASWING] = 12;
         set_engine_of(t, ENGI_WAVE);
         for (i = 0; i < 300u; i++) events_block(CTL);
