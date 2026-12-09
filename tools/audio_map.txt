@@ -1990,32 +1990,54 @@ xa_at 100 text xa_form xa_genre xa_mut xa_seed
 xa_atan 66 text
 xa_block 138 text * trk_note_on xa_run
 xa_cap 18 text
-xa_chop 260 text umul64 xa_rate xa_run
-xa_comb 386 text xa_isqrt
+xa_chop 266 text umul64 xa_rate xa_run
 xa_csum 70 text
 xa_done 118 text *
-xa_draw 882 c2 clamp cv_frame cv_rect cv_text cv_text_r fmt_cat fmt_fix str_cat str_cpy str_len xa_cap xa_sec_at xa_valid
+xa_draw 886 c2 clamp cv_frame cv_rect cv_text cv_text_r fmt_cat fmt_fix str_cat str_cpy str_len xa_cap xa_sec_at xa_valid
+xa_ev 46 text
 xa_form 442 text
-xa_genre 84 text
-xa_isqrt 42 text
+xa_genre 86 text
+xa_inc 82 text umul64
 xa_keys 6 text *
-xa_mut 126 text
-xa_note_on 606 text * memcpy umul64 xa_at xa_valid
-xa_oct 42 text umul64
+xa_mut 190 text
+xa_note 88 text
+xa_note_on 650 text * memcpy umul64 xa_at xa_valid
 xa_pb 64 text
-xa_poll 728 text xa_at xa_csum xa_form xa_genre xa_seed xa_valid
-xa_r01 1144 text * mul64 umul64 xa_oct
-xa_r02 4072 text * mul64 umul64 xa_atan xa_comb xa_oct xa_sqrt15 xa_tanh
-xa_r06 2178 text * mul64 umul64 xa_atan xa_oct xa_r6k xa_sq
-xa_r6k 670 text umul64 xa_sqrt15
+xa_play 636 text ! mul64 xa_atan
+xa_poll 730 text xa_at xa_csum xa_form xa_genre xa_seed xa_valid
 xa_rate 86 text umul64
 xa_render 386 text * xa_chop xa_run
-xa_run 356 hot_text ! mul64 xa_rate xa_song
+xa_run 328 hot_text mul64 xa_play xa_rate xa_song
 xa_sec_at 36 text
 xa_seed 56 text xa_genre
+xa_seg 76 text
+xa_sn06k 290 text umul64 xa_ev xa_sqrt15
 xa_song 110 text xa_form xa_mut
 xa_sq 32 text xa_pb
 xa_sqrt15 42 text
 xa_tanh 56 text
+xa_trig 50 text
 xa_valid 48 text xa_csum
 xm_env 66 hot_text
+xv_808 460 text * mul64 xa_ev xa_inc xa_note xa_seg xa_tanh xa_trig
+xv_arp01 384 text * umul64 xa_inc xa_note
+xv_bass01 264 text * umul64 xa_inc xa_note
+xv_bass02 670 text * umul64 xa_inc xa_note xa_tanh
+xv_bass06 678 text * umul64 xa_atan xa_inc xa_note xa_seg
+xv_chords02 570 text * xa_inc xa_note xa_seg xa_tanh
+xv_crackle 166 text *
+xv_ep 646 text * xa_ev xa_inc xa_note xa_seg xa_trig
+xv_hat 606 text * xa_ev xa_seg xa_trig
+xv_hat01 176 text * xa_trig
+xv_kick01 360 text * xa_trig
+xv_kick02 832 text * umul64 xa_ev xa_seg xa_trig
+xv_kick06 492 text * umul64 xa_ev xa_seg xa_sqrt15 xa_trig
+xv_lead06 554 text * mul64 xa_inc xa_note xa_seg xa_sq xa_trig
+xv_mel02 676 text * umul64 xa_inc xa_note xa_seg xa_tanh
+xv_organ 630 text * xa_ev xa_inc xa_note xa_seg xa_trig
+xv_pluck 404 text * xa_ev xa_inc xa_note xa_pb xa_seg xa_trig
+xv_reese 504 text * mul64 xa_inc xa_note xa_pb xa_seg xa_tanh
+xv_snare01 228 text * mul64 xa_trig
+xv_snare02 988 text * umul64 xa_seg xa_sqrt15 xa_trig
+xv_snare06 514 text * xa_seg xa_sn06k xa_trig
+xv_super 434 text * mul64 xa_inc xa_note xa_pb xa_seg

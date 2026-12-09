@@ -39,6 +39,7 @@ static uint32_t xa_dbg;                                 /* (tests: 1 2 4 8 16 32
                                                          * start, no form, 256 no variation, 512 no sidechain) */
 #endif
 #define XQ 8192                                         /* (1.0: Q13) */
+#define XA_SW 56u                                       /* (a song's voices' state words at most: tools/alien_songs.py) */
 
 /* ---- the songs (XA_SONGS below, with their renders) and the bands of the dial */
 #include "alien_songs.h"                                /* (XA_NSG: the curated songs, tools/alien_songs.py) */
@@ -128,7 +129,7 @@ typedef struct {
     int16_t vg[8];                                      /* the roles' gains (Q15: kick snare hat bass lead pad texture), to the
                                                          * section's (no clicks) */
     xa_form_t f;
-    union { uint32_t w[100]; } u;                       /* (the song's voices' states, one after the other) */
+    union { uint32_t w[XA_SW]; } u;                     /* (the song's voices' states, one after the other) */
 } xa_in_t;
 static xa_in_t xa_in[XA_NV + 1u] __attribute__((section(".pool"), aligned(4)));   /* [0] the radio, [1 + voice] */
 static struct {
@@ -330,7 +331,9 @@ typedef struct {                                        /* a voice's block */
 } xa_vc_t;
 static uint32_t xa_ka[2][CTL] __attribute__((section(".pool"), aligned(4)));   /* the kick's age at each sample (the
                                                          * sidechain's; one a core) */
-static int32_t xa_rb[2][XA_NR][CTL] __attribute__((section(".pool"), aligned(4)));   /* the roles' blocks */
+static int32_t xa_rb[2][4][CTL] __attribute__((section(".pool"), aligned(4)));   /* a role's block, then the mix's
+                                                         * three groups: kick and snare (REF06's clp), hat and texture,
+                                                         * the music (its sidechain) */
 #define XT(c, i) ((c)->t0 + (((c)->f0 + (c)->rt * ((i) + 1u)) >> 16))   /* (t at sample i) */
 #define XF(c, i) (((c)->f0 + (c)->rt * ((i) + 1u)) & 0xFFFFu)           /* (.. its fraction) */
 static uint32_t xa_seg(const xa_vc_t *c, uint32_t i)    /* a segment from sample i: to the next 16th, 16 samples at most */
@@ -792,14 +795,13 @@ static void xa_chset(xa_vc_t *c, uint32_t *ci, int32_t *cw, const int32_t *nt)
 }
 static void xv_chords02(xa_vc_t *c)
 {
-    int32_t *f = (int32_t *)&c->w[0], *cw = (int32_t *)&c->w[32];   /* c1 c2 r2 r3; key; ci[27] cw[27] */
-    uint32_t *key = &c->w[4], *ci = &c->w[5], i, e, j, k;
+    int32_t *f = (int32_t *)&c->w[0], cw[27];           /* c1 c2 r2 r3 (the tones' phases and weights: each segment's) */
+    uint32_t ci[27], i, e, j, k;
     for (i = 0; i < c->n; i = e) {
-        uint32_t ti = XT(c, i), kk;
+        uint32_t ti = XT(c, i);
         int32_t nt[3];
         for (k = 0; k < 3u; k++) nt[k] = xa_note(c, ti, k);
-        kk = (uint32_t)(nt[0] + 128) | (uint32_t)(nt[1] + 128) << 8 | (uint32_t)(nt[2] + 128) << 16 | 1u << 24;
-        if (kk != *key) { *key = kk; xa_chset(c, ci, cw, nt); }
+        xa_chset(c, ci, cw, nt);
         e = xa_seg(c, i);
         for (j = i; j < e; j++) {
             uint32_t x = c->s->x + j;
@@ -1040,7 +1042,7 @@ typedef struct { void (*fn)(xa_vc_t *c); uint8_t sz; } xa_voice_t;   /* sz: its 
 static const xa_voice_t XA_VOICES[XV_N] = {
     {0, 0}, {xv_kick06, 3}, {xv_snare06, 5}, {xv_hat, 12}, {xv_lead06, 6}, {xv_bass06, 10}, {xv_arp01, 16},
     {xv_bass01, 4}, {xv_hat01, 2}, {xv_kick01, 3}, {xv_snare01, 2}, {xv_kick02, 3}, {xv_snare02, 5}, {xv_mel02, 4},
-    {xv_bass02, 11}, {xv_808, 4}, {xv_reese, 7}, {xv_pluck, 6}, {xv_crackle, 2}, {xv_chords02, 59}, {xv_ep, 8},
+    {xv_bass02, 11}, {xv_808, 4}, {xv_reese, 7}, {xv_pluck, 6}, {xv_crackle, 2}, {xv_chords02, 4}, {xv_ep, 8},
     {xv_super, 16}, {xv_organ, 8}};
 static const int8_t XA_TRS[8] = {0, 2, -2, 3, -3, 5, -5, 1};
 /* the songs: REF06, REF01, REF02 as tables of the library's voices */
@@ -1080,22 +1082,24 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
 {
     const xa_song_t *g = &XA_SONGS[s->gen % XA_NS];
     uint32_t k, i, off = 0, c = MC_CPU() & 1u;
-    int32_t G[XA_NR], (*b)[CTL] = xa_rb[c];
+    int32_t (*b)[CTL] = xa_rb[c];
     xa_vc_t vc;
+    static const uint8_t GR[XA_NR] = {1, 1, 2, 3, 3, 3, 2};   /* (each role's group) */
     vc.s = s; vc.n = n; vc.rt = rt; vc.t0 = s->t; vc.f0 = s->tf; vc.c = c;
-    for (i = 0; i < n; i++) xa_ka[c][i] = 1u << 24;
+    for (i = 0; i < n; i++) { xa_ka[c][i] = 1u << 24; b[1][i] = b[2][i] = b[3][i] = 0; }
     for (k = 0; k < XA_NR; k++) {
         const xa_role_t *r = &g->r[k];
-        G[k] = 0;
+        int32_t G;
         if (!r->v) continue;
-        vc.r = r; vc.w = s->u.w + off; vc.o = b[k];
+        vc.r = r; vc.w = s->u.w + off; vc.o = b[0];
         XA_VOICES[r->v].fn(&vc);
         off += XA_VOICES[r->v].sz;
-        G[k] = s->vg[k] * r->gain >> 6;
+        G = s->vg[k] * r->gain >> 6;
+        if (G) for (i = 0; i < n; i++) b[GR[k]][i] += (int32_t)(mul64(b[0][i], G) >> 15);
     }
     for (i = 0; i < n; i++) {
         int32_t v, d = 0;
-#define XB(k) (G[k] ? (int32_t)(mul64(b[k][i], G[k]) >> 15) : 0)
+#define XB(k) (b[k][i])
         switch (g->out) {
         case XO_06:                                     /* clp(snare + kick) + hat + (lead + bass) min(A^3 64, 1) */
         {
@@ -1105,20 +1109,20 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
 #ifdef XA_DBG
             if (xa_dbg & 512u) du = XQ;
 #endif
-            v = xa_clp(XB(1) + XB(0)) + XB(2) + ((XB(3) + XB(4) + XB(5)) * du >> 13) + XB(6);
+            v = xa_clp(XB(1)) + XB(2) + (XB(3) * du >> 13);
             v = v + (v >> 1) + (v >> 4);                /* (Q13 to Q15 x .39: the reference at its peak 3.6, + 3 dB) */
             break;
         }
         case XO_01:                                     /* their sum / 1.75, clamped at the formula's +-128 */
-            v = clamp((XB(0) + XB(1) + XB(2) + XB(3) + XB(4) + XB(5) + XB(6)) * 18725 >> 15, -XQ, XQ) * 15 >> 2;
+            v = clamp((XB(1) + XB(2) + XB(3)) * 18725 >> 15, -XQ, XQ) * 15 >> 2;
             break;
         default:                                        /* atan((music) sch + drums) */
         {
-            int32_t sch = xa_sch2(XT(&vc, i), XF(&vc, i)), m = (XB(3) + XB(4) + XB(5)) >> 7;
+            int32_t sch = xa_sch2(XT(&vc, i), XF(&vc, i)), m = XB(3) >> 7;
 #ifdef XA_DBG
             if (xa_dbg & 512u) sch = 32768;
 #endif
-            d = XB(0) + XB(1) + XB(2) + XB(6);
+            d = XB(1) + XB(2);
             v = xa_atan((m * (sch >> 3) >> 12) * 128 + d) * 155 >> 6;
             break;
         }
