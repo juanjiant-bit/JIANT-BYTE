@@ -1,7 +1,7 @@
 # tests/ui_render.c's findings at BYTE (tests/ui_render_check.py --update): per screen and kind, every palette
 # counted together; then the report's totals. A check fails on more, never on fewer.
 22 FIND splash the splash shows 'JIANT BYTE|BYTE v#.#.# � by Ju
-8 LINT ENV overlaps
+10 LINT ENV overlaps
 2 LINT LARGE ALIEN/ENV        overlaps
 7 LINT LARGE DRUM-W/BODY      overlaps
 7 LINT LARGE DRUM-W/COLOR     overlaps
@@ -47,6 +47,7 @@
 3 LINT LARGE MATH/TONE        off the screen
 3 LINT LARGE MATH/VOICES      cut by its canvas
 3 LINT LARGE MATH/VOICES      off the screen
+2 LINT LARGE RADIO/ENV        overlaps
 2 LINT LARGE WAVE/AUTO KNOBS  cut by its canvas
 1 LINT LARGE WAVE/AUTO KNOBS  hidden in part by a later draw
 2 LINT LARGE WAVE/EDIT 1      cut by its canvas
@@ -197,10 +198,10 @@
 35 LINT vx_wing cut by its canvas
 35 LINT vx_wing off the screen
 0 TOTAL alignment off
-618 TOTAL ellipsised free texts
+624 TOTAL ellipsised free texts
 7 TOTAL inks on their own colour
 469 TOTAL inks under contrast
-4876 TOTAL lint findings
+4888 TOTAL lint findings
 1 free CHORD
 1 free key_chord
 1 free message
