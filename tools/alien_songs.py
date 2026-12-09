@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# (v1.7.0) ALIEN's curated songs as data: each song a table of the voice library's roles (alien_smp.c XA_SONGS). This
+# file is their source: notes as MIDI numbers (None: rest), patterns as digit strings. It validates them and writes
+# build/gen/alien_songs.h (the XR_ rows). tools/alien_song.py renders one to a wav (through tests/asmp_test.c).
+import sys, os
+B36 = '0123456789abcdefghijklmnopqrstuvwxyz'
+# each voice: (its C enum, its note 0 as a MIDI note, (a chord voice: three notes a step))
+VOICES = {
+    'kick06': ('XV_KICK06', None, 0), 'snare06': ('XV_SNARE06', None, 0), 'hat': ('XV_HAT', None, 0),
+    'lead06': ('XV_LEAD06', 54, 0), 'bass06': ('XV_BASS06', 18, 0), 'arp01': ('XV_ARP01', 51, 0),
+    'bass01': ('XV_BASS01', 15, 0), 'hat01': ('XV_HAT01', None, 0), 'kick01': ('XV_KICK01', None, 0),
+    'snare01': ('XV_SNARE01', None, 0), 'kick02': ('XV_KICK02', None, 0), 'snare02': ('XV_SNARE02', None, 0),
+    'mel02': ('XV_MEL02', 48, 0), 'bass02': ('XV_BASS02', 12, 0), '808': ('XV_808', 24, 0), 'reese': ('XV_REESE', 24, 0),
+    'pluck': ('XV_PLUCK', 48, 0), 'crackle': ('XV_CRACKLE', None, 0), 'chords02': ('XV_CH02', 24, 1),
+    'ep': ('XV_EP', 48, 1), 'super': ('XV_SUPER', 48, 1), 'organ': ('XV_ORGAN', 48, 1)}
+ROLES = ['kick', 'snare', 'hat', 'bass', 'lead', 'pad', 'tex']
+# the references' own params (the voices tuned exactly: REF06's lead and bass at F#3 / F#0 for the new songs)
+P = {'kick06': (3000, 12, 45, 112), 'snare06': (2000, 100, 80, 160), 'hat06': (882, 0, 8490, 6554), 'hat02': (441, 1, 3623, 10923),
+     'lead06': (17595, 0, 0, 0), 'bass06': (2199, 153, 0, 0), 'kick02': (1000, 70, 50, 80), 'snare02': (2500, 150, 0, 0),
+     'mel02': (12470, 0, 0, 0), 'bass02': (1559, 0, 0, 0)}
+def log2(n):
+    k = n.bit_length() - 1
+    assert 1 << k == n, 'a length or a step: a power of 2 (%d)' % n
+    return k
+def role(voice, pat=None, rp=1, notes=None, rn=1, gain=64, p=(0, 0, 0, 0), nb=0):
+    return dict(voice=voice, pat=pat, rp=rp, notes=notes, rn=rn, gain=gain, p=p, nb=nb)
+def nts(v, notes, nb):
+    if notes is None: return None
+    base, chord = VOICES[v][1], VOICES[v][2]
+    out = ''
+    for st in notes:
+        for n in (st if chord else [st]):
+            if n is None: out += '.'; continue
+            k = n - base - nb
+            assert 0 <= k < 36, 'note %d out of the voice %s range (base %d, nb %d)' % (n, v, base, nb)
+            out += B36[k]
+    return out
+def row(r):
+    if r is None: return '        XR_NONE,'
+    v = r['voice']; e = VOICES[v][0]
+    pat = r['pat']; n = nts(v, r['notes'], r['nb'])
+    lp = len(pat) if pat else 1; ln = len(r['notes']) if r['notes'] else 1
+    if pat: assert all(c in '0123456789.' for c in pat), pat
+    q = lambda s: '"%s"' % s if s else '0'
+    log2(lp); log2(ln)
+    return '        XR_(%s, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d),' % (e, log2(r['rp']), lp, q(pat), log2(r['rn']), ln, q(n), r['nb'], r['gain'], *r['p'])
+def song(name, bpm, roles, out='XO_06', gain=64, bspan=3, trs=0x07):
+    return dict(name=name, bpm=bpm, roles=roles, out=out, gain=gain, bspan=bspan, trs=trs)
+# helpers: a chord of three MIDI notes; a bar of steps
+def ch(a, b, c): return [a, b, c]
+R_ = None
+A = 57; C = 48  # A3, C3
+SONGS = [
+ # the references (REF06 REF01 REF02: their own tables in alien_smp.c, kept first)
+ song('BOOMBP', 90, {
+  'kick': role('kick06', '1000000010100000', 1, p=(2400, 10, 48, 96)),
+  'snare': role('snare06', '0000100000001000', 1, p=(1800, 120, 72, 150), gain=56),
+  'hat': role('hat', '1010101010101210', 1, p=P['hat06'], gain=44),
+  'bass': role('808', '1000000010100000', 1, [33, None, None, None, None, None, None, None, 33, None, 36, None, None, None, None, None,
+                                              29, None, None, None, None, None, None, None, 29, None, 31, None, None, None, None, None], 1, p=(24, 30, 14, 20), gain=50),
+  'lead': role('pluck', '0010001000100010', 1, [None, None, 69, None, None, None, 67, None, None, None, 64, None, None, None, 62, None,
+                                                None, None, 65, None, None, None, 64, None, None, None, 60, None, None, None, 62, None], 1, p=(140, 30, 40, 30), gain=40),
+  'pad': role('ep', '1000000000000000', 4, [ch(57, 60, 64), ch(57, 60, 64), ch(53, 57, 60), ch(55, 59, 62)], 16, p=(28, 6, 0, 0), gain=40),
+  'tex': role('crackle', p=(14, 20, 0, 0), gain=24)}),
+ song('LOFI', 78, {
+  'kick': role('kick02', '1000000100100000', 1, p=(700, 60, 48, 64), gain=48),
+  'snare': role('snare06', '0000100000001000', 1, p=(1500, 130, 64, 140), gain=44),
+  'hat': role('hat01', '1111111111111111', 1, gain=50),
+  'bass': role('reese', None, 1, [41, 41, 41, 41, 45, 45, 43, 43], 4, p=(3, 22, 20, 0), gain=44),
+  'lead': role('pluck', '0000001000000100', 1, [None, None, None, None, None, None, 72, None, None, None, None, None, None, 69, None, None,
+                                                None, None, None, None, None, None, 76, None, None, None, None, None, None, 74, None, None], 1, p=(90, 25, 32, 25), gain=52),
+  'pad': role('ep', '10000000', 2, [ch(57, 60, 64), ch(57, 60, 64), ch(53, 57, 64), ch(55, 59, 62)], 16, p=(18, 5, 0, 0), gain=48),
+  'tex': role('crackle', p=(22, 40, 0, 0), gain=40)}),
+ song('TRAP', 140, {
+  'kick': role('kick06', '1000000000100000', 1, p=(2800, 12, 42, 64), gain=60),
+  'snare': role('snare02', '0000000010000000', 1, p=P['snare02'], gain=64),
+  'hat': role('hat', '1111111111111111111111112121212121212121', 1, p=P['hat06'], gain=40) if False else role('hat', '11111111111111112121111111112222', 1, p=P['hat06'], gain=60),
+  'bass': role('808', '1000000000100000', 1, [33, None, None, None, None, None, None, None, None, None, 33, None, None, None, None, None,
+                                              31, None, None, None, None, None, None, None, None, None, 36, None, None, None, None, None], 1, p=(28, 40, 6, 28), gain=38),
+  'lead': role('lead06', '10100000101000001010000010000000', 2, [69, 69, 72, 69, 67, 67, 64, 64, 69, 69, 72, 72, 71, 71, 67, 67,
+                                                                  69, 69, 72, 69, 67, 67, 64, 64, 65, 65, 64, 64, 62, 62, 60, 60], 2, p=P['lead06'], gain=100),
+  'tex': None}),
+ song('DNB', 172, {
+  'kick': role('kick02', '1000000000100000', 1, p=(1200, 80, 52, 96), gain=56),
+  'snare': role('snare06', '0000100000001000', 1, p=(2200, 160, 88, 200), gain=60),
+  'hat': role('hat', '10101010', 2, p=P['hat02'], gain=56),
+  'bass': role('reese', None, 1, [33, 33, 33, 33, 36, 36, 31, 31], 8, p=(6, 30, 40, 0), gain=56),
+  'pad': role('super', None, 1, [ch(57, 60, 64), ch(57, 60, 64), ch(55, 60, 64), ch(55, 59, 62)], 32, p=(12, 90, 400, 0), gain=26),
+  'lead': None, 'tex': None}),
+ song('JUNGLE', 165, {
+  'kick': role('kick06', '1000000000100100', 1, p=(2600, 12, 46, 96), gain=56),
+  'snare': role('snare06', '0000100001001000', 1, p=(2000, 140, 90, 180), gain=56),
+  'hat': role('hat01', '1011101110111011', 1, gain=40),
+  'bass': role('808', '1000000000000000', 4, [31, 31, 34, 29], 16, p=(18, 30, 4, 16), gain=60),
+  'pad': role('ep', '1000000000000000', 4, [ch(55, 58, 62), ch(55, 58, 62), ch(58, 62, 65), ch(53, 57, 60)], 16, p=(16, 4, 0, 0), gain=40),
+  'lead': None, 'tex': role('crackle', p=(8, 20, 0, 0), gain=20)}),
+ song('DUBSTP', 140, {
+  'kick': role('kick06', '1000000000000000', 1, p=(3000, 12, 42, 80), gain=60),
+  'snare': role('snare06', '0000000010000000', 1, p=(1800, 110, 70, 140), gain=72),
+  'hat': role('hat', '0010001000100010', 1, p=P['hat06'], gain=64),
+  'bass': role('reese', None, 1, [29, 29, 29, 29, 32, 32, 27, 27], 8, p=(8, 40, 60, 1), gain=60),
+  'lead': None, 'pad': None, 'tex': None}),
+ song('UKG', 132, {
+  'kick': role('kick02', '1000000100100000', 1, p=(1000, 70, 50, 72), gain=56),
+  'snare': role('snare02', '0000100000001000', 1, p=P['snare02'], gain=44),
+  'hat': role('hat', '0010011000100110', 1, p=P['hat06'], gain=46),
+  'bass': role('808', '1000001000101000', 1, [33, None, None, None, None, None, 36, None, None, None, 33, None, 40, None, None, None], 1, p=(20, 20, 30, 18), gain=52),
+  'pad': role('organ', '0010000100100000', 1, [ch(57, 60, 64)] * 8 + [ch(55, 59, 62)] * 8, 2, p=(12, 16, 8, 64), gain=40),
+  'lead': None, 'tex': None}),
+ song('HOUSE', 124, {
+  'kick': role('kick06', '1000100010001000', 1, p=(2400, 12, 50, 128), gain=58),
+  'snare': role('snare02', '0000100000001000', 1, p=P['snare02'], gain=40),
+  'hat': role('hat', '0020002000200020', 1, p=P['hat06'], gain=64),
+  'bass': role('bass06', None, 1, [None, None, 33, None, None, None, 33, None, None, None, 36, None, None, None, 33, None], 1, p=P['bass06'], gain=50),
+  'pad': role('organ', '0010001000100010', 1, [ch(57, 60, 64)] * 8 + [ch(57, 62, 65)] * 8, 1, p=(10, 16, 10, 48), gain=28),
+  'lead': None, 'tex': None}),
+ song('TECHNO', 130, {
+  'kick': role('kick06', '1000100010001000', 1, p=(3200, 14, 44, 96), gain=62),
+  'snare': None,
+  'hat': role('hat', '0010001000100010', 1, p=P['hat02'], gain=90),
+  'bass': role('reese', None, 1, [None, 33, 33, 33] * 4, 1, p=(2, 26, 50, 0), gain=44),
+  'lead': role('arp01', None, 1, [57, None, 60, None, 64, None, 57, None, 60, None, 63, None, 57, None, 60, None], 2, gain=64),
+  'pad': None, 'tex': None}),
+ song('ELECTR', 125, {
+  'kick': role('kick02', '1000001000100000', 1, p=(1100, 70, 48, 96), gain=58),
+  'snare': role('snare02', '0000100000001000', 1, p=P['snare02'], gain=44),
+  'hat': role('hat', '1111111111111111', 1, p=P['hat02'], gain=40),
+  'bass': role('bass06', None, 1, [30, None, 30, 30, None, 30, None, 33, 30, None, 30, 30, None, 35, None, 33], 1, p=P['bass06'], gain=52),
+  'lead': role('lead06', '1001001010010010', 1, [66, None, None, 69, None, None, 66, None, 73, None, None, 71, None, None, 69, None], 1, p=P['lead06'], gain=40),
+  'pad': None, 'tex': None}, gain=80),
+ song('SYNTHW', 100, {
+  'kick': role('kick06', '1000000010000000', 1, p=(2600, 12, 46, 112), gain=56),
+  'snare': role('snare06', '0000100000001000', 1, p=(1600, 140, 60, 120), gain=42),
+  'hat': role('hat', '1010101010101010', 1, p=P['hat02'], gain=20),
+  'bass': role('pluck', '1111111111111111', 1, [33] * 16 + [29] * 16 + [31] * 16 + [28] * 16, 1, p=(40, 8, 160, 20), nb=-24, gain=60),
+  'pad': role('super', None, 1, [ch(57, 60, 64), ch(53, 57, 60), ch(55, 59, 62), ch(52, 55, 59)], 16, p=(14, 160, 200, 0), gain=40),
+  'lead': role('lead06', '10000000100010001000000010001000', 2, [69, 69, 72, 72, 71, 71, 67, 67, 69, 69, 64, 64, 67, 67, 66, 66,
+                                                                  69, 69, 72, 72, 74, 74, 76, 76, 72, 72, 71, 71, 67, 67, 69, 69], 2, p=P['lead06'], gain=40),
+  'tex': None}),
+ song('CITYPP', 112, {
+  'kick': role('kick02', '1000000010100000', 1, p=(900, 60, 52, 80), gain=52),
+  'snare': role('snare06', '0000100000001000', 1, p=(1700, 150, 70, 140), gain=36),
+  'hat': role('hat01', '1111111111111111', 1, gain=32),
+  'bass': role('pluck', '1001001010010010', 1, [38, None, None, 50, None, None, 38, None, 43, None, None, 55, None, None, 43, None,
+                                                40, None, None, 52, None, None, 40, None, 45, None, None, 57, None, None, 45, None], 1, p=(50, 10, 90, 30), nb=-24, gain=56),
+  'pad': role('ep', '1000000010000000', 1, [ch(62, 65, 69)] * 8 + [ch(60, 64, 67)] * 8 + [ch(64, 67, 71)] * 8 + [ch(57, 62, 65)] * 8, 1, p=(22, 5, 0, 0), gain=28),
+  'lead': role('pluck', '0000101000001010', 1, [None, None, None, None, 74, None, 76, None, None, None, None, None, 77, None, 76, None,
+                                                None, None, None, None, 72, None, 74, None, None, None, None, None, 76, None, 74, None], 1, p=(180, 40, 40, 20), gain=22),
+  'tex': None}),
+ song('IDM', 120, {
+  'kick': role('kick01', '1001', 1, gain=60),
+  'snare': role('snare01', '0110', 2, gain=60),
+  'hat': role('hat01', '1101101101101101', 1, gain=56),
+  'bass': role('bass02', None, 1, [36, 36, 39, 34], 16, p=P['bass02'], gain=60),
+  'lead': role('mel02', None, 1, [55, 60, 63, 62, 55, 67, 63, 58, 55, 60, 63, 65, 55, 67, 70, 62], 2, p=P['mel02'], gain=56),
+  'pad': role('chords02', None, 1, [ch(31, 24, 27), ch(31, 24, 27), ch(29, 24, 31), ch(32, 24, 27)], 8, gain=56),
+  'tex': None}, out='XO_02', gain=40),
+ song('BRKCOR', 180, {
+  'kick': role('kick06', '1000001000101001', 1, p=(3000, 12, 44, 64), gain=60),
+  'snare': role('snare06', '0000100100001101', 1, p=(2400, 160, 90, 200), gain=56),
+  'hat': role('hat01', '1111111111111111', 1, gain=60),
+  'bass': role('reese', None, 1, [28, 28, 31, 26], 16, p=(10, 50, 50, 0), gain=48),
+  'lead': role('arp01', None, 1, [64, 67, 71, 74, 64, 67, 72, 76, 62, 65, 69, 72, 60, 64, 67, 71], 1, gain=40),
+  'pad': None, 'tex': None}, out='XO_01', gain=36),
+ song('AMBDUB', 76, {
+  'kick': role('kick02', '1000000000000000', 1, p=(600, 50, 44, 48), gain=46),
+  'snare': role('snare06', '0000000010000000', 1, p=(1200, 160, 48, 100), gain=36),
+  'hat': role('hat', '0000001000000010', 1, p=P['hat06'], gain=28),
+  'bass': role('808', '10000000', 2, [33, None, None, None, 31, None, 36, None], 2, p=(16, 30, 3, 12), gain=48),
+  'pad': role('super', None, 1, [ch(57, 60, 64), ch(53, 57, 64), ch(55, 60, 64), ch(52, 55, 60)], 32, p=(16, 70, 900, 0), gain=44),
+  'lead': role('mel02', None, 1, [69, None, None, None, 72, None, None, None, 76, None, None, None, 74, None, None, None], 4, p=P['mel02'], gain=40),
+  'tex': role('crackle', p=(4, 30, 0, 0), gain=26)}),
+]
+def emit(f):
+    out = ['/* (generated by tools/alien_songs.py: the curated songs after the references; do not edit) */', '#ifndef XA_SONG_ROWS', '#define XA_NSG %du' % len(SONGS), '#else']
+    for sg in SONGS:
+        out.append('    {"%s", %d, %d, 0x%02Xu, %s, %d, {0, 0, 0}, {' % (sg['name'], sg['bpm'], sg['bspan'], sg['trs'], sg['out'], sg['gain']))
+        for r in ROLES: out.append(row(sg['roles'].get(r)))
+        out[-1] = out[-1].rstrip(',')
+        out.append('    }},')
+    open(f, 'w').write('\n'.join(out) + '\n#endif\n')
+if __name__ == '__main__':
+    emit(sys.argv[1] if len(sys.argv) > 1 else 'firmware/src/alien_songs.h')
+    print('alien_songs: %d songs' % len(SONGS))

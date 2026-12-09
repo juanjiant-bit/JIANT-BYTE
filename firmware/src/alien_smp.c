@@ -41,11 +41,14 @@ static uint32_t xa_dbg;                                 /* (tests: 1 2 4 8 16 32
 #define XQ 8192                                         /* (1.0: Q13) */
 
 /* ---- the songs (XA_SONGS below, with their renders) and the bands of the dial */
-#define XA_NS 3u
-static const char *const XA_GNAME[XA_NS] = {"REF06", "REF01", "REF02"};
+#include "alien_songs.h"                                /* (XA_NSG: the curated songs, tools/alien_songs.py) */
+#define XA_NS (3u + XA_NSG)                             /* (the songs: XA_SONGS, the three references first) */
+#define XA_GNAME_OF(g) (XA_SONGS[(g) % XA_NS].name)
 /* the BANDs: OFF (the radio silent, the chops still play), ALL (every song in turn), and six bands of the songs */
 static const char *const XA_BNAME[8] = {"OFF", "ALL", "CHILL", "DUSTY", "BREAKS", "CLUB", "RETRO", "GLITCH"};
-static const uint8_t XA_BAND[6][4] = {{0, 255}, {0, 1, 255}, {1, 255}, {1, 2, 255}, {2, 0, 255}, {2, 255}};
+static const uint8_t XA_BAND[6][6] = {{4, 17, 14, 0, 3, 255}, {3, 4, 5, 0, 255}, {6, 7, 16, 15, 1, 255},   /* (CHILL DUSTY
+                                                         * BREAKS CLUB RETRO GLITCH: XA_SONGS' rows) */
+                                      {10, 9, 11, 12, 2, 255}, {13, 14, 12, 1, 255}, {15, 16, 8, 2, 255}};
 static uint32_t xa_h(uint32_t x) { x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; return x ^ (x >> 16); }
 /* a station (band 1 .. 7, dial 0 .. 255): its song and its 32-bit seed */
 static uint32_t xa_genre(uint32_t band, uint32_t dial)
@@ -111,18 +114,6 @@ static uint32_t xa_sec_at(const xa_form_t *f, uint32_t bar, uint32_t *sb)   /* t
 
 
 /* ---- a voice's state: the radio's (one, the playing ALIEN part's) and each chop's; a song's own in its union */
-typedef struct {                                        /* REF06 (xa_r06): ref06's own variables, its names */
-    uint32_t pa, pb, p0, p1, p2, p3;                    /* phases: kick (a) snare (b) lead (g0) bass (g1 g2 g3) */
-    uint32_t A, B, C, F;                                /* ages (samples): kick snare hat lead */
-    int32_t sx, sy, h1, h2, h3, f1, b1, b2, b3, fl, fr; /* the filters (Q13) */
-    uint32_t li, bi;                                    /* the lead's and the bass's phase a sample (their 16th's notes) */
-    uint32_t q6[6];                                     /* the hat's squares: floor(2 n x / 88200) (its parity: bit 31) */
-    uint8_t ev, init, e16, rsv;                         /* the triggers' last levels (U W V G), set up, the notes' 16th */
-} xa_r6_t;
-typedef struct {                                        /* REF01 (xa_r01): its arp's notes' phases a sample, cached */
-    uint32_t an[4], ai[4][3];                           /* each echo's note (+ 1) and its three saws' phase a sample */
-    uint32_t bn, bi[3];                                 /* the bass's */
-} xa_r1_t;
 typedef struct {
     uint32_t t, tf, x;                                  /* the song's place (a 16th 4096), its fraction (Q16), the samples */
     uint32_t rem;                                       /* a chop: what is left of it (t), 0 the radio's */
@@ -134,10 +125,10 @@ typedef struct {
     int8_t tr;                                          /* .. its key (semitones) */
     uint8_t wait, rsv[2];                               /* wait: a chop's first block, another going out in it */
     int32_t ratio;                                      /* the pitch (Q16) */
-    int16_t vg[6];                                      /* the voices' gains (Q15: kick snare hat bass lead pad), to the
+    int16_t vg[8];                                      /* the roles' gains (Q15: kick snare hat bass lead pad texture), to the
                                                          * section's (no clicks) */
     xa_form_t f;
-    union { xa_r6_t r6; xa_r1_t r1; uint32_t w[92]; } u;   /* (the song's own: xa_r2_t the largest) */
+    union { uint32_t w[100]; } u;                       /* (the song's voices' states, one after the other) */
 } xa_in_t;
 static xa_in_t xa_in[XA_NV + 1u] __attribute__((section(".pool"), aligned(4)));   /* [0] the radio, [1 + voice] */
 static struct {
@@ -233,10 +224,11 @@ static const uint16_t XA_CBRS[65] = {
     717, 728, 738, 749, 758, 768, 777, 787, 795, 804, 813, 821, 829, 837, 845, 853, 861, 868, 876, 883, 890, 897,
     904, 911, 917, 924, 930, 937, 943, 949, 956, 962, 968, 974, 979, 985, 991, 997, 1002, 1008, 1013, 1019, 1024};
 static const uint32_t XA_SEMI[12] = {65536, 69433, 73562, 77936, 82570, 87480, 92682, 98193, 104032, 110218, 116772, 123715};
-static uint32_t xa_oct(uint32_t base, int32_t n)        /* base 2^(n / 12) (n >= 0): a note's phase a sample */
+static uint32_t xa_oct(uint32_t base, int32_t n)        /* base 2^(n / 12): a note's phase a sample */
 {
-    n = n < 0 ? 0 : n;
-    return (uint32_t)(umul64(base, XA_SEMI[n % 12]) >> 16) << (n / 12);
+    int32_t o = n >= 0 ? n / 12 : -((11 - n) / 12);   /* (its octave, below 0 too) */
+    uint32_t f = (uint32_t)(umul64(base, XA_SEMI[n - o * 12]) >> 16);
+    return o >= 0 ? f << o : f >> -o;
 }
 static int32_t xa_atan(int32_t y)                       /* atan(y) (Q13 in and out) */
 {
@@ -283,244 +275,6 @@ static int32_t xa_sq(uint32_t q, uint32_t dt)           /* (j 2 & 1): a phase's 
 }
 static uint32_t xa_noise(uint32_t x) { x *= 0x9E3779B1u; x ^= x >> 15; x *= 0x85EBCA77u; return x ^ (x >> 13); }
 
-/* ---- REF06 ("DEFINITIVA", the owner's: 87 BPM): its notes (lsq bsq ltq), its triggers ('1000' '0121' '00001000' and
- * the gate D), its voices: the kick's sweep 3000 / (1 + 1200 A) + 45, the snare's noise less its resonant low pass and
- * its tone, the hat's six squares and noise through its band pass and high shelf, the lead's phase bits (polyBLEP)
- * with their decays and the DC out, the bass's three phases, the XOR of the first, its resonant low pass on the 16th,
- * the pulses, the half sine, atan; the kick's sidechain on lead and bass. Its 48 kHz filters set for 44.1 kHz. Its
- * envelopes (and the kick's and snare's sweeps) at a control rate, every 16 samples, between them a line */
-static const uint8_t XA_R6L[64] = {10, 10, 10, 10, 17, 10, 10, 15, 15, 8, 8, 13, 13, 6, 6, 5, 5, 5, 5, 5, 17, 10, 10, 15, 15, 8, 8, 13, 13, 18, 17, 10, 10, 10, 10, 10, 17, 10, 10, 15, 15, 8, 8, 13, 13, 6, 6, 5, 5, 5, 5, 5, 17, 8, 8, 10, 10, 10, 10, 10, 10, 10, 10, 10};   /* lsq */
-static const uint8_t XA_R6B[64] = {10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8, 3, 3, 3, 3, 3, 3, 3, 3, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8};   /* bsq */
-static const uint32_t XA_R6G[2] = {3937446576u, 11578032u};   /* ltq, a bit an 8th */
-typedef struct { int32_t ka, ki, sa, st, si, he, e1, e2, du; } xa_r6k_t;   /* (the control values: kick amp, phase a
-                                                         * sample; snare noise, tone, phase; hat; lead decays; sidechain) */
-static void xa_r6k(const xa_r6_t *r, int32_t ratio, uint32_t d, uint32_t E, xa_r6k_t *c)   /* (at the ages + d) */
-{
-    uint32_t A = r->A + d, B = r->B + d, C = r->C + d, F = r->F + d, hz, k;
-    int32_t e;
-    c->ka = c->ki = c->sa = c->st = c->si = 0;
-    if (A < FS / 7u) {                                  /* (sin(2 pi a) e(A, 7, .5) 1.2, its Hz 3000 / (1 + 1200 A) + 45) */
-        c->ka = xa_sqrt15(XE(A, 7.0)) * 39322 >> 15;
-        hz = 338688000u / (441u + 12u * A) + 45u * 256u;   /* (Q8) */
-        c->ki = (int32_t)(umul64(hz * 380u + (hz * 111u >> 8), (uint32_t)ratio) >> 16);
-    }
-    if (B < FS / 5u) {                                  /* ((c - x) (e(B,40,3) / 3 + e(B,5,2) min(15 B, 1)^1.5) 2, sin(2 pi b)
-                                                         * e(B,10,2) 1.7, its Hz 2000 e(B,50,6) + 200 e(B,25,2) + 100) */
-        int32_t e40 = XE(B, 40.0), e5 = XE(B, 5.0), e50 = XE(B, 50.0), e25 = XE(B, 25.0), e10 = XE(B, 10.0);
-        int32_t m = B >= FS / 15u ? 32768 : (int32_t)(B * 15u * 32768u / FS);
-        e40 = (e40 * e40 >> 15) * e40 >> 15;
-        m = m * xa_sqrt15(m) >> 15;
-        c->sa = sdiv3(e40) + ((e5 * e5 >> 15) * m >> 15);
-        c->st = (e10 * e10 >> 15) * 55706 >> 15;
-        e50 = e50 * e50 >> 15; e50 = (e50 * e50 >> 15) * e50 >> 15;
-        hz = ((uint32_t)(2000 * e50 + 200 * (e25 * e25 >> 15)) >> 7) + 100u * 256u;
-        c->si = (int32_t)(umul64(hz * 380u + (hz * 111u >> 8), (uint32_t)ratio) >> 16);
-    }
-    k = "\1\1\2\1"[E & 3u];                             /* (the hat: (..) 2 e(C, 5 / k, 6) .37 k) */
-    e = k == 1u ? XE(C, 5.0) : XE(C, 2.5);
-    e = e * e >> 15; e = (e * e >> 15) * e >> 15;
-    c->he = e * (int32_t)(k * 24248u) >> 15;
-    c->e1 = (int32_t)(18063360u / (2205u + (F < (1u << 24) ? F : 1u << 24)));   /* (1 / (1 + 20 F), 1 / (2 + 15 F)) */
-    c->e2 = (int32_t)(361267200u / (88200u + 15u * (F < (1u << 24) ? F : 1u << 24)));
-    c->du = A >= FS / 4u ? XQ : (int32_t)(A * 4u * XQ / FS);   /* (min(A^3 64, 1)) */
-    c->du = (c->du * c->du >> 13) * c->du >> 13;
-}
-static void xa_r6t(xa_in_t *s, uint32_t t)              /* the triggers at t: a rising level resets an age (and a phase) */
-{
-    xa_r6_t *r = &s->u.r6;
-    uint32_t E = t >> 12, D = !((t >> 11) & 1u), U = (E & 3u) == 0u && D, W = D ? "\0\1\2\1"[E & 3u] : 0u;
-    uint32_t hm = s->var & 3u ? (s->var & 3u) == 1u ? 0x0Eu : (s->var & 3u) == 2u ? 0x0Au : 0x0Eu : 0x0Eu;
-    uint32_t V = (E & 7u) == 4u && D, Gt = !(E & 1u) && (XA_R6G[(E >> 6) & 1u] >> ((E >> 1) & 31u) & 1u), ev;
-    if (!(hm >> (E & 3u) & 1u)) W = 0;                  /* (the hat's family: 0121, or 0101) */
-    ev = U | W << 1 | V << 3 | Gt << 4;
-    if (U > (r->ev & 1u)) r->A = r->pa = 0;
-    if (W > (r->ev >> 1 & 3u)) r->C = 0;
-    if (V > (r->ev >> 3 & 1u)) r->B = r->pb = 0;
-    if (Gt > (r->ev >> 4 & 1u)) r->F = r->p0 = 0;
-    r->ev = (uint8_t)ev;
-    if ((uint8_t)E != r->e16 || !r->li) {               /* (the 16th's notes: o(lsq) / 2, o(bsq) / 16) */
-        r->e16 = (uint8_t)E;
-        r->li = (uint32_t)(umul64(xa_oct(18455699u, (int32_t)XA_R6L[(E >> 1) & 63u] + s->tr), (uint32_t)s->ratio) >> 16);
-        r->bi = (uint32_t)(umul64(xa_oct(2306962u, (int32_t)XA_R6B[E & 63u] + s->tr), (uint32_t)s->ratio) >> 16);
-    }
-}
-static __attribute__((noinline)) void xa_r06(xa_in_t *s, int32_t *o, uint32_t n, uint32_t rt)
-{
-    xa_r6_t *r = &s->u.r6;
-    uint32_t i, j, tb, t0 = s->t, f0 = s->tf;
-    int32_t gk = s->vg[0], gs = s->vg[1], gh = s->vg[2], gb = s->vg[3], gl = s->vg[4];
-    xa_r6k_t c, c1;
-    if (!r->init) { r->A = r->B = r->C = r->F = 1u << 24; r->init = 1; r->ev = 0; r->li = 0; }
-    {                                                   /* (the half 16th that begins in this block: its sample) */
-        uint32_t d = ((((t0 >> 11) + 1u) << 11) - t0) << 16;
-        d -= f0;
-        tb = rt ? (d + rt - 1u) / rt - 1u : n;
-    }
-    for (i = 0; i < n; ) {
-        uint32_t ti = t0 + ((f0 + rt * (i + 1u)) >> 16), e = i + 16u < n ? i + 16u : n, len, Iq = ti & 4095u;
-        int32_t fb, zb, ib, d[9], *pc = &c.ka, *p1 = &c1.ka, vb, lv;
-        if (!i || i == tb) xa_r6t(s, ti);
-        if (tb > i && tb < e) e = tb;
-        len = e - i;
-        xa_r6k(r, s->ratio, 0, ti >> 12, &c);
-        xa_r6k(r, s->ratio, len, ti >> 12, &c1);
-        for (j = 0; j < 9u; j++) d[j] = len == 16u ? (p1[j] - pc[j]) >> 4 : (p1[j] - pc[j]) / (int32_t)len;
-        fb = (int32_t)(12782182u / (4096u + 11u * Iq));   /* (the bass's f .7 / (1 + 11 I) at 48 kHz, q .67) */
-        zb = 2744 + (int32_t)(2744u * 4096u / (uint32_t)(4096 - fb));
-        ib = (int32_t)(16777216u / (4096u + Iq));       /* (1 / (1 + I)) */
-        vb = (int32_t)(Iq * 13107u >> 15);              /* (I .2: the pulses' width) */
-        lv = (int32_t)(mul64((int32_t)(r->li >> 2), (sine_i((s->x + i) * 139500u) * 819 >> 16)) >> 13);   /* (1 + sin(9 T) / 80) */
-        for (; i < e; i++) {
-            uint32_t x = s->x + i, k, inc = r->li + (uint32_t)lv;
-            int32_t ns, kk = 0, sn = 0, n6, hh, pr, ld = 0, bl = 0, br = 0, ba, v;
-            ns = (int32_t)xa_noise(x) >> 18;            /* (c: the noise) */
-            r->sx += 892 * (ns - r->sx + (4666 * (r->sx - r->sy) >> 12)) >> 12;   /* (f .2, q .5) */
-            r->sy += 892 * (r->sx - r->sy) >> 12;
-            if (c.ka) { kk = (sine_i(r->pa) >> 2) * c.ka >> 15; r->pa += (uint32_t)c.ki; }
-            if (c.sa | c.st) {
-                sn = ((ns - r->sx) * (c.sa >> 2) >> 12) + ((sine_i(r->pb) >> 2) * c.st >> 15);
-                r->pb += (uint32_t)c.si;
-            }
-            pr = xa_clp((sn * gs >> 15) + (kk * gk >> 15));
-            for (n6 = -3, k = 0; k < 6u; k++) {         /* (the hat: (n T & 1) - .5 at 800 540 523 370 304 205, exact) */
-                static const uint16_t N2[6] = {1600, 1080, 1046, 740, 608, 410};
-                uint32_t q = r->q6[k] + N2[k];
-                if ((q & 0x7FFFFFFFu) >= 88200u) q = (q - 88200u) ^ 0x80000000u;
-                r->q6[k] = q; n6 += (int32_t)(q >> 31);
-            }
-            n6 = n6 * (XQ / 2) + (ns * 6554 >> 15);
-            r->h1 += 2007 * (n6 - r->h1 + (8490 * (r->h1 - r->h2) >> 12)) >> 12;   /* (f 6880 pi / FS, q .7) */
-            r->h2 += 2007 * (r->h1 - r->h2) >> 12;
-            r->h3 += 5628 * (n6 - r->h3) >> 12;         /* (f 21000 pi at 48 kHz: its shelf's shape kept closest) */
-            hh = (n6 - r->h3 + ((r->h1 - r->h2) * 6554 >> 15)) * (c.he >> 2) >> 13;
-            pr += (hh + (hh * 13107 >> 15)) * gh >> 15;   /* (x 1.4) */
-            if (gl) {                                   /* (the lead: its phase's bits, their decays, the DC out) */
-                int32_t h = (xa_sq(r->p0, inc) * c.e1 + xa_sq(r->p0 << 1, inc << 1) * c.e2 + (xa_sq(r->p0 << 2, inc << 2) * c.e2 >> 1)) >> 13;
-                h = h * 19661 >> 15;                    /* (x .6) */
-                r->f1 += 355 * (h - r->f1) >> 12;       /* (.08 at 48 kHz) */
-                ld = (h - r->f1) * gl >> 15;
-            }
-            r->p0 += inc;
-            if (gb) {                                   /* (the bass: ((g1 - .75) % 1 256 ^ 153) / 384, its filters) */
-                int32_t t2 = (int32_t)(r->p2 >> 19) * 2 - XQ, t3 = (int32_t)(r->p3 >> 19) * 2 - XQ, cc;
-                v = (int32_t)(r->p1 >> 8) - (192 << 16);
-                v = v < 0 ? -((-v) >> 16) : v >> 16;
-                ba = sdiv3((v ^ 153) * 64);
-                r->b1 += fb * (ba - r->b1 + (zb * (r->b1 - r->b2) >> 12)) >> 12;
-                r->b2 += fb * (r->b1 - r->b2) >> 12;
-                r->b3 += 444 * (ba - r->b3) >> 12;      /* (.1) */
-                t2 = t2 < 0 ? -t2 : t2; t3 = t3 < 0 ? -t3 : t3;
-                r->fl += fb * ((t2 > vb ? vb : vb - XQ) - r->fl) >> 12;   /* (pw(2, I .2)) */
-                r->fr += fb * ((t3 > vb ? vb : vb - XQ) - r->fr) >> 12;
-                ba = (ba - r->b3 + r->b1) * ib >> 12;
-                cc = (sine_i(r->p1 >> 1) >> 2) - XQ / 2;   /* (sin(g1 pi) - .5) */
-                bl = xa_clp(2 * cc + ba + ((r->fl * 22938 >> 15) * ib >> 12));
-                br = xa_clp(2 * cc + ba + ((r->fr * 22938 >> 15) * ib >> 12));
-                bl = (bl + br) * 3 >> 3;                /* (x .75, the mean of its two sides) */
-                bl = bl * gb >> 15;
-            }
-            r->p1 += r->bi;
-            {
-                uint32_t j2 = (t0 + ((f0 + rt * (i + 1u)) >> 16)) >> 12 & 2u ? 2u : 1u;   /* (the others an octave up
-                                                         * every other 8th) */
-                r->p2 += (uint32_t)(umul64(r->bi, 64225u) >> 16) * j2;   /* (.98) */
-                r->p3 += (uint32_t)(umul64(r->bi, 66847u) >> 16) * j2;   /* (1.02) */
-            }
-#ifdef XA_DBG
-            if (xa_dbg & 512u) c.du = XQ;               /* (tests: no sidechain, as the reference's voices alone) */
-#endif
-            v = pr + ((ld + bl) * c.du >> 13);
-            o[i] = v + (v >> 1) + (v >> 4);             /* (Q13 to Q15 x .39: the reference at its peak 3.6, + 3 dB) */
-            for (j = 0; j < 9u; j++) pc[j] += d[j];
-        }
-        r->A = r->A + len < (1u << 24) ? r->A + len : 1u << 24;
-        r->B = r->B + len < (1u << 24) ? r->B + len : 1u << 24;
-        r->C = r->C + len < (1u << 24) ? r->C + len : 1u << 24;
-        r->F = r->F + len < (1u << 24) ? r->F + len : 1u << 24;
-    }
-}
-
-/* ---- REF01 (the owner's first, 127 BPM): its arp '6DIK6DIL6DIK4BGI29EG29EG29EG4BGI' (two saws, one detuned +-0.5 %
- * left and right) and its three echoes 3 8ths apart, its bass 'IILLBBEG' (an octave up detuned, its pump), the hat
- * random^4, the kick sin(6 cbrt(r)), the glitch snare (t sin(t >> 2) & 32), clamped; all of the song's place (r: a
- * 16th 8192), no state but the notes' cached phases: a chop renders it again exactly */
-static const uint8_t XA_R1A[32] = {6, 13, 18, 20, 6, 13, 18, 21, 6, 13, 18, 20, 4, 11, 16, 18, 2, 9, 14, 16, 2, 9, 14, 16, 2, 9, 14, 16, 4, 11, 16, 18};
-static const uint8_t XA_R1E[4] = {128, 64, 43, 32};   /* (the echoes: / 1 2 3 4, Q7) */
-static const uint8_t XA_R1B[8] = {18, 18, 21, 21, 11, 11, 14, 16};
-static int32_t xa_saw(uint32_t ph) { return (int32_t)(ph >> 20) - 2048; }   /* (t f % 64 - 32: Q13 of the formula's 128) */
-static __attribute__((noinline)) void xa_r01(xa_in_t *s, int32_t *o, uint32_t n, uint32_t rt)
-{
-    xa_r1_t *q = &s->u.r1;
-    uint32_t i, k, t0 = s->t, f0 = s->tf;
-    int32_t gk = s->vg[0], gs = s->vg[1], gh = s->vg[2], gb = s->vg[3], gl = s->vg[4];
-    for (i = 0; i < n; i++) {
-        uint32_t fr = f0 + rt * (i + 1u), ti = t0 + (fr >> 16), r = (ti * 2u + (fr >> 15 & 1u)) & 0xFFFFFu, rf = ti * 2u, x = s->x + i;
-        uint32_t rq = (r << 8 | (fr >> 7 & 255u)) & 0xFFFFFFFu;   /* (r, Q8) */
-        int32_t L = 0, R = 0, b, a1, a2, w;
-        for (k = 0; k < 4u && gl; k++) {               /* (w(r) + w(r - d) / 2 + w(r - 2 d) / 3 + w(r - 3 d) / 4) */
-            uint32_t rr = (r - k * 24576u) & 0xFFFFFu, nt, am;
-            int32_t e1, eL, eR;
-            if (rf <= k * 24576u) break;
-            nt = XA_R1A[(rr >> 14) & 31u] + 1u;
-            if (q->an[k] != nt) {
-                uint32_t f = (uint32_t)(umul64(xa_oct(15046994u, (int32_t)nt - 1 + s->tr), (uint32_t)s->ratio) >> 16);
-                q->an[k] = nt; q->ai[k][0] = f;
-                q->ai[k][1] = (uint32_t)(umul64(f, 65210u) >> 16);   /* (/ 1.005) */
-                q->ai[k][2] = (uint32_t)(umul64(f, 65865u) >> 16);   /* (/ .995) */
-            }
-            am = (rr & 16383u) << 1;                    /* (1 - r / l % 1 [.75, 1][1 & r >> 19]) */
-            am = 32768u - (rr >> 19 & 1u ? am : am * 3u >> 2);
-            e1 = xa_saw(x * q->ai[k][0]); eL = xa_saw(x * q->ai[k][1]); eR = xa_saw(x * q->ai[k][2]);
-            w = (int32_t)((am * 21845u >> 15) * XA_R1E[k] >> 7);   /* (/ 1.5, / (k + 1)) */
-            L += (e1 + eL) * w >> 15; R += (e1 + eR) * w >> 15;
-        }
-        L = L * gl >> 15; R = R * gl >> 15;
-        if (gb) {                                       /* (- (b(8) + b(4 / j)) (r / l % 2) (1 - r % u / 1E4)) */
-            uint32_t nt = XA_R1B[(r >> 16) & 7u] + 1u;
-            int32_t am = (int32_t)((r & 32767u) * (32768u - ((r & 8191u) * 3355u >> 10)) >> 15), b8;
-            if (q->bn != nt) {
-                uint32_t f = (uint32_t)(umul64(xa_oct(15046994u, (int32_t)nt - 1 + s->tr), (uint32_t)s->ratio) >> 16);
-                q->bn = nt; q->bi[0] = f >> 3;
-                q->bi[1] = (uint32_t)(umul64(f, 65864u) >> 18);   /* (j / 4: 1.005, .995) */
-                q->bi[2] = (uint32_t)(umul64(f, 65208u) >> 18);
-            }
-            b8 = xa_saw(x * q->bi[0]);
-            a1 = (b8 + xa_saw(x * q->bi[1])) * am >> 14; a2 = (b8 + xa_saw(x * q->bi[2])) * am >> 14;
-            L -= a1 * gb >> 15; R -= a2 * gb >> 15;
-        }
-        b = 0;
-        if (gh && !((s->var & 3u) == 3u && (r & 8192u))) {   /* ((48 random - 24) (1 - r / u % 1)^4; a play's
-                                                         * family: on the 8ths only) */
-            int32_t e = (int32_t)(8192u - (r & 8191u)) << 2;
-            e = e * e >> 15; e = e * e >> 15;
-            b += ((((int32_t)(xa_noise(x) >> 16) * 3 >> 3) - 1536 * 8) >> 3) * e >> 15;
-            b = b * gh >> 15;
-        }
-        if (gk && !(r & 16384u)) {                      /* (100 sin(6 cbrt(r % l)) (1 - r / l % 1)) */
-            uint32_t rr = rq & 0x3FFFFFu, cb;
-            if (rr < (64u << 8)) { uint32_t i2 = rr >> 8; cb = XA_CBRS[i2] + ((XA_CBRS[i2 + 1u] - XA_CBRS[i2]) * (rr & 255u) >> 8); }
-            else { uint32_t i2 = rr >> 14; cb = XA_CBRT[i2] + ((XA_CBRT[i2 + 1u] - XA_CBRT[i2]) * (rr >> 6 & 255u) >> 8); }
-            b += ((sine_i(cb * 16020890u) * 6400 >> 15) * (int32_t)(16384u - (r & 16383u)) >> 14) * gk >> 15;
-        }
-        if (gs && (r & 32768u)) {                       /* (((t sin(t >> 2) & 32) - 16) (1 - r / l / 2 % 1)^2) */
-            int32_t p = (int32_t)(mul64((int32_t)x, sine_i((x >> 2) * 683565276u)) >> 15), e = (int32_t)(32768u - (r & 32767u));
-            e = e * e >> 15;
-            b += ((((p & 32) - 16) * 64) * e >> 15) * gs >> 15;
-        }
-        L = clamp((L + b) * 18725 >> 15, -XQ, XQ);      /* (/ 1.75, the clamp at +-128) */
-        R = clamp((R + b) * 18725 >> 15, -XQ, XQ);
-        o[i] = (L + R) * 15 >> 3;                       /* (their mean, Q13 to Q15 x .94) */
-    }
-}
-
-
-/* ---- REF02 ("non-existence" by troubleshoot, 120 BPM): its melody (melArr, the crushed saw, its own three echoes, its
- * resonant low pass), its chords (two sine and seven saw chords of three notes, detuned), its bass (two saws through a
- * low pass swept at 1 kHz), its kick (tan(sin), 1000 Hz down), hat (six squares and noise, band pass and shelf), snare
- * (noise through its low pass and a falling tone), the sidechain on the odd 8ths, each part's tanh and EQ, atan over it
- * all. Its feedback delays (12 lines of up to 27648 samples) are not kept: the melody's are its echoes again, each tap
- * of the two combs a note of the melody later and softer (the comb's impulse response); the chords' and the bass's are
- * each oscillator's steady gain through them (a comb on a held note: a gain of its frequency) */
 static const uint16_t XA_SQRT[65] = {
     0, 4096, 5792, 7094, 8192, 9159, 10033, 10837, 11585, 12288, 12952, 13584, 14189, 14768, 15325, 15863, 16384,
     16888, 17377, 17854, 18317, 18770, 19211, 19643, 20066, 20479, 20885, 21283, 21673, 22057, 22434, 22805, 23170,
@@ -531,22 +285,6 @@ static const uint32_t XA_R2C[9][3] = {                  /* the chords: o, o / 2,
     {3191205, 6382409, 6414321}, {3195572, 6391144, 6423099}, {6381163, 12762327, 12826138}, {6398649, 12797299, 12861285},
     {6334179, 12668359, 12731701}, {6444057, 12888114, 12952554}, {12754858, 25509715, 25637264},
     {12870354, 25740709, 25869412}, {12789789, 25579577, 25707475}};
-static const uint8_t XA_R2N[7] = {7, 8, 12, 15, 17, 19, 22};   /* the melody's notes */
-static const uint8_t XA_R2M[8] = {2, 3, 2, 4, 2, 5, 2, 6};      /* melArr's odd steps: 12 15 12 17 12 19 12 22 */
-typedef struct {
-    uint32_t k, s;                                      /* the kick's and the snare's phases */
-    uint32_t Ki, Hi, Sn;                                /* ages (samples) */
-    int32_t m1, m2, c1, c2, b1, b2, h1, h2, h3, s1, s2, r[6];   /* the filters (Q13; r: the parts' EQs, Q6 units) */
-    uint32_t q6[6];
-    uint32_t ckey, ci[27];                              /* the chord's notes (+ 1), its oscillators' phases a sample */
-    int32_t cw[27];                                     /* .. their weights (x 3 or 4, x .025, the combs' gain; Q15) */
-    uint32_t bkey, bi[2];                               /* the bass's note (+ 1), its two saws */
-    int32_t bw[2], bf[2];                               /* .. their weights, their fundamentals' (Q13) */
-    uint8_t ev, init, rsv[2];
-} xa_r2_t;
-/* a held tone through ref02's part: |1 + H| (the dry and the wet, its two combs of feedback g, D1 then D2 samples, H = 1
- * / ((1 - g e^-jwD1) (1 - g e^-jwD2))), the two pans' mean: of the note, tabled (tools: scratchpad a7v2; a chop's pitch
- * not in it) */
 static const uint16_t XA_R2G[6][13] = {   /* (the sine chords' tones, notes 0 .. 12: |1 + H| through the combs, Q12) */
     {6492, 6395, 6262, 25736, 5798, 6285, 8063, 9750, 6247, 9019, 6858, 7976, 5464},
     {5464, 8357, 9708, 17012, 11229, 7822, 6125, 36690, 5418, 6150, 9438, 6863, 7613},
@@ -557,220 +295,838 @@ static const uint16_t XA_R2G[6][13] = {   /* (the sine chords' tones, notes 0 ..
 static const uint16_t XA_R2GB[2][15] = {   /* (the bass's fundamentals, notes 0 .. 14) */
     {6807, 9974, 7953, 8057, 10804, 7162, 6093, 9258, 9638, 11273, 8786, 7210, 7049, 14100, 7197},
     {7191, 14031, 7129, 6010, 8532, 7305, 7254, 9140, 8596, 9018, 6577, 8962, 6362, 14544, 8655}};
-static void xa_r2chord(xa_in_t *s, xa_r2_t *q, uint32_t r1, uint32_t r3)
+enum { XV_NONE, XV_KICK06, XV_SNARE06, XV_HAT, XV_LEAD06, XV_BASS06, XV_ARP01, XV_BASS01, XV_HAT01, XV_KICK01, XV_SNARE01,
+       XV_KICK02, XV_SNARE02, XV_MEL02, XV_BASS02, XV_808, XV_REESE, XV_PLUCK, XV_CRACKLE, XV_CH, XV_CH02 = XV_CH, XV_EP,
+       XV_SUPER, XV_ORGAN, XV_N };   /* (from XV_CH: three notes a step) */
+/* ---- the VOICE LIBRARY: the owner's references' voices, ported faithfully (fixed point, the full rate, their own
+ * arithmetic), each with its parameters; a SONG is a table of them (XA_SONGS): its tempo, its keys, its output stage,
+ * and per role (kick snare hat bass lead pad texture) a voice, its parameters, its trigger pattern (digits, a step
+ * 2^rp 16ths) and its notes (base36 semitones, a step 2^rn 16ths; '.' none). A voice renders its role's block (Q13)
+ * from the song's place; the song's output stage mixes them (REF06's: clp of the kick and snare, the hat, the
+ * sidechained lead and bass; REF01's: their sum clamped; REF02's: atan of the music under its sidechain and the drums) */
+#define XA_NR 7u                                        /* roles: kick snare hat bass lead pad texture */
+typedef struct {
+    uint8_t v, rp, rn, gain;                            /* the voice (XV_*), the pattern's and the notes' step (log2 of
+                                                         * 16ths), the gain (64: 1) */
+    int8_t nb;                                          /* the notes' base (semitones) */
+    uint8_t lp, ln, rsv;                                /* the pattern's and the notes' length (steps, a power of 2) */
+    const char *pat, *nts;
+    int16_t p[4];                                       /* the voice's parameters */
+} xa_role_t;
+typedef struct {
+    const char *name;
+    uint8_t bpm, bspan, trs, out;                       /* tempo, a play's +-, its keys (a mask of XA_TRS), the output
+                                                         * stage (XO_*) */
+    uint8_t gain, rsv[3];                               /* the output's gain (64: 1) */
+    xa_role_t r[XA_NR];
+} xa_song_t;
+enum { XO_06, XO_01, XO_02 };
+typedef struct {                                        /* a voice's block */
+    xa_in_t *s;
+    const xa_role_t *r;
+    uint32_t *w;                                        /* its state (words of the voice's union) */
+    int32_t *o;                                         /* its output (Q13) */
+    uint32_t n, rt, t0, f0, c;                          /* samples, the clock, the core */
+} xa_vc_t;
+static uint32_t xa_ka[2][CTL] __attribute__((section(".pool"), aligned(4)));   /* the kick's age at each sample (the
+                                                         * sidechain's; one a core) */
+static int32_t xa_rb[2][XA_NR][CTL] __attribute__((section(".pool"), aligned(4)));   /* the roles' blocks */
+#define XT(c, i) ((c)->t0 + (((c)->f0 + (c)->rt * ((i) + 1u)) >> 16))   /* (t at sample i) */
+#define XF(c, i) (((c)->f0 + (c)->rt * ((i) + 1u)) & 0xFFFFu)           /* (.. its fraction) */
+static uint32_t xa_seg(const xa_vc_t *c, uint32_t i)    /* a segment from sample i: to the next 16th, 16 samples at most */
+{
+    uint32_t ti = XT(c, i), e = c->n;
+    if (c->rt) e = i + (((((((ti >> 12) + 1u) << 12) - ti) << 16) - XF(c, i)) + c->rt - 1u) / c->rt;
+    if (e > i + 16u) e = i + 16u;
+    return e < c->n ? (e > i ? e : i + 1u) : c->n;
+}
+#define XI(c, ...) do { if (!(c)->s->x) { uint32_t *z_[] = {__VA_ARGS__}, k_; for (k_ = 0; k_ < NELEM(z_); k_++) *z_[k_] = k_ ? 1u << 24 : ~0u; } } while (0)   /* (the first block: the
+                                                         * step not yet seen (the first), the ages long ago (the rest)) */
+static uint32_t xa_trig(const xa_vc_t *c, uint32_t ti, uint32_t *last)   /* the role's pattern at t: its level (1 .. 9)
+                                                         * when its step begins there */
+{
+    uint32_t st = (ti >> 12) >> c->r->rp, d;
+    if (st == *last || !c->r->pat) return 0;
+    *last = st;
+    d = (uint8_t)c->r->pat[st & (c->r->lp - 1u)];
+    return d >= '1' && d <= '9' ? d - '0' : 0u;
+}
+static int32_t xa_note(const xa_vc_t *c, uint32_t ti, uint32_t k)   /* the role's note at t (its k-th of a step), -128 none */
+{
+    uint32_t d;
+    if (!c->r->nts) return -128;
+    d = (uint8_t)c->r->nts[((((ti >> 12) >> c->r->rn) & (c->r->ln - 1u)) * (c->r->v >= XV_CH ? 3u : 1u) + k)];
+    if (d == '.') return -128;
+    return (int32_t)(d <= '9' ? d - '0' : d >= 'a' ? d - 'a' + 10u : d - 'A' + 10u) + c->r->nb + c->s->tr;
+}
+static uint32_t xa_inc(const xa_vc_t *c, uint32_t base, int32_t n)   /* a note's phase a sample, the chop's pitch on it */
+{
+    return (uint32_t)(umul64(xa_oct(base, n), (uint32_t)c->s->ratio) >> 16);
+}
+static int32_t xa_ev(uint32_t age, uint32_t bq4)        /* e(a, b)'s line, 1 - min(a b, 1) (Q15): a in samples, b x 16 */
+{
+    uint32_t d;
+    if (!bq4 || age >= FS * 16u / bq4) return 0;
+    d = age * (bq4 * 12176u >> 10) >> 8;
+    return d >= 32768u ? 0 : 32768 - (int32_t)d;
+}
+#define XS(a) ((a) < (1u << 24) ? (a) : 1u << 24)
+static uint32_t xa_hz2inc(uint32_t hzq8, int32_t ratio) { return (uint32_t)(umul64(hzq8 * 380u + (hzq8 * 111u >> 8), (uint32_t)ratio) >> 16); }
+
+/* -- REF06's: the kick, a sine swept p0 / (1 + p1 x 100 A) + p2 Hz, its line e(A, p3 / 16)^.5 x 1.2 (p0 3000, p1 12, p2 45,
+ * p3 112); its age for the sidechain */
+static void xv_kick06(xa_vc_t *c)
+{
+    uint32_t *pa = &c->w[0], *A = &c->w[1], *last = &c->w[2], i, e, j;
+    const int16_t *p = c->r->p;
+    XI(c, last, A);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), lv = xa_trig(c, ti, last), a1;
+        int32_t ka, kb, ki, kj, k2;
+        if (lv) *A = *pa = 0;
+        e = xa_seg(c, i); a1 = *A + (e - i);
+        ka = xa_sqrt15(xa_ev(*A, (uint32_t)p[3])) * 39322 >> 15; kb = xa_sqrt15(xa_ev(a1, (uint32_t)p[3])) * 39322 >> 15;
+        ki = (int32_t)xa_hz2inc((uint32_t)p[0] * 112896u / (441u + (uint32_t)p[1] * *A) + (uint32_t)p[2] * 256u, c->s->ratio);
+        kj = (int32_t)xa_hz2inc((uint32_t)p[0] * 112896u / (441u + (uint32_t)p[1] * a1) + (uint32_t)p[2] * 256u, c->s->ratio);
+        k2 = (int32_t)(e - i);
+        kb = (kb - ka) / k2; kj = (kj - ki) / k2;      /* (the lines' steps) */
+        for (j = 0; i + j < e; j++, ka += kb, ki += kj) {
+            c->o[i + j] = ka ? (sine_i(*pa) >> 2) * ka >> 15 : 0;
+            *pa += (uint32_t)ki;
+            xa_ka[c->c][i + j] = *A + j;
+        }
+        *A = XS(a1);
+    }
+}
+/* -- REF06's: the snare, the noise less its resonant low pass, (e(B,40)^3 / 3 + e(B,p2/16)^2 min(15 B, 1)^1.5) 2, and a
+ * tone swept p0 e(B,50)^6 + 200 e(B,25)^2 + p1 Hz, e(B,p3/16)^2 1.7 (p0 2000, p1 100, p2 80, p3 160) */
+static void xa_sn06k(const int16_t *p, uint32_t a, int32_t ratio, int32_t *k)   /* (its noise and tone lines, its
+                                                         * phase a sample, at the age a) */
+{
+    k[0] = k[1] = k[2] = 0;
+    if (a < FS / 5u) {
+        int32_t e40 = xa_ev(a, 640u), e5 = xa_ev(a, (uint32_t)p[2]), e50 = xa_ev(a, 800u), e25 = xa_ev(a, 400u), e10 = xa_ev(a, (uint32_t)p[3]);
+        int32_t m = a >= FS / 15u ? 32768 : (int32_t)(a * 15u * 32768u / FS);
+        e40 = (e40 * e40 >> 15) * e40 >> 15;
+        m = m * xa_sqrt15(m) >> 15;
+        k[0] = sdiv3(e40) + ((e5 * e5 >> 15) * m >> 15);
+        k[1] = (e10 * e10 >> 15) * 55706 >> 15;
+        e50 = e50 * e50 >> 15; e50 = (e50 * e50 >> 15) * e50 >> 15;
+        k[2] = (int32_t)xa_hz2inc(((uint32_t)((int32_t)p[0] * e50 + 200 * (e25 * e25 >> 15)) >> 7) + (uint32_t)p[1] * 256u, ratio);
+    }
+}
+static void xv_snare06(xa_vc_t *c)
+{
+    uint32_t *pb = &c->w[0], *B = &c->w[1], *last = &c->w[4], i, e, j, m;
+    int32_t *sx = (int32_t *)&c->w[2], *sy = (int32_t *)&c->w[3];
+    XI(c, last, B);
+    for (i = 0; i < c->n; i = e) {
+        int32_t k0[3], k1[3], kl;
+        if (xa_trig(c, XT(c, i), last)) *B = *pb = 0;
+        e = xa_seg(c, i); kl = (int32_t)(e - i);
+        xa_sn06k(c->r->p, *B, c->s->ratio, k0); xa_sn06k(c->r->p, *B + (e - i), c->s->ratio, k1);
+        for (m = 0; m < 3u; m++) k1[m] = (k1[m] - k0[m]) / kl;
+        for (j = i; j < e; j++) {
+            int32_t ns = (int32_t)xa_noise(c->s->x + j) >> 18;
+            *sx += 892 * (ns - *sx + (4666 * (*sx - *sy) >> 12)) >> 12;   /* (f .2, q .5) */
+            *sy += 892 * (*sx - *sy) >> 12;
+            c->o[j] = (k0[0] | k0[1]) ? ((ns - *sx) * (k0[0] >> 2) >> 12) + ((sine_i(*pb) >> 2) * k0[1] >> 15) : 0;
+            *pb += (uint32_t)k0[2];
+            for (m = 0; m < 3u; m++) k0[m] += k1[m];
+        }
+        *B = XS(*B + (e - i));
+    }
+}
+/* -- REF06's and REF02's: the hat, six squares (n T & 1: 800 540 523 370 304 205, over p0: 88200 their half, 44100 at
+ * them) and the noise / p3, its band pass (z p2) and high shelf; p1 0: e(C, 5 / k)^6 .37 k 2 1.4 (the level k its
+ * pattern's); 1: e(C,6)^2 before, 1.5 e(C,8)^2 and REF02's sidechain after */
+static const uint16_t XA_HN[6] = {1600, 1080, 1046, 740, 608, 410};
+static int32_t xa_sch2(uint32_t ti, uint32_t fr)        /* REF02's sidechain: ([T % 1, 1][1 & T])^2 (Q15) */
+{
+    uint32_t F = ((ti & 8191u) << 3 | fr >> 13) & 0xFFFFu;
+    return (ti >> 13) & 1u ? 32768 : (int32_t)(F * F >> 17);
+}
+static void xv_hat(xa_vc_t *c)
+{
+    uint32_t *C = &c->w[0], *q6 = &c->w[4], *last = &c->w[10], *lev = &c->w[11], i, e, j, k;
+    int32_t *h = (int32_t *)&c->w[1];
+    const int16_t *p = c->r->p;
+    uint32_t den = (uint32_t)p[0] * 100u;
+    XI(c, last, C);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), lv = xa_trig(c, ti, last);
+        int32_t e0, e1, d2;
+        if (lv) { *C = 0; *lev = lv; }
+        e = xa_seg(c, i);
+        if (!p[1]) {
+            uint32_t kk = *lev ? *lev : 1u;
+            e0 = xa_ev(*C, 80u / kk); e0 = e0 * e0 >> 15; e0 = (e0 * e0 >> 15) * e0 >> 15;
+            e0 = e0 * (int32_t)(kk * 24248u) >> 15;      /* (.37 k 2) */
+            e0 += e0 * 13107 >> 15;                      /* (x 1.4) */
+            e1 = e0;
+        } else {
+            int32_t a = xa_ev(*C, 96u), b = xa_ev(*C, 128u);
+            e0 = a * a >> 15;                            /* (before the filters) */
+            e1 = (b * b >> 15) * 3 >> 1;                 /* (after them) */
+        }
+        d2 = e1;
+        for (j = i; j < e; j++) {
+            int32_t ns = (int32_t)xa_noise(c->s->x + j) >> 18, n6, v;
+            for (n6 = -3, k = 0; k < 6u; k++) {
+                uint32_t q = q6[k] + XA_HN[k];
+                if ((q & 0x7FFFFFFFu) >= den) q = (q - den) ^ 0x80000000u;
+                q6[k] = q; n6 += (int32_t)(q >> 31);
+            }
+            n6 = n6 * (XQ / 2) + (ns * p[3] >> 15);
+            if (p[1]) n6 = n6 * (e0 >> 2) >> 13;
+            h[0] += 2007 * (n6 - h[0] + (p[2] * (h[0] - h[1]) >> 12)) >> 12;   /* (f 6880 pi / FS) */
+            h[1] += 2007 * (h[0] - h[1]) >> 12;
+            h[2] += 5628 * (n6 - h[2]) >> 12;           /* (f 21000 pi at 48 kHz) */
+            v = n6 - h[2] + ((h[0] - h[1]) * 6554 >> 15);
+            v = v * (d2 >> 2) >> 13;
+            if (p[1]) v = v * (xa_sch2(XT(c, j), XF(c, j)) >> 3) >> 12;
+            c->o[j] = v;
+        }
+        *C = XS(*C + (e - i));
+    }
+}
+/* -- REF06's: the lead, o(n) / 2 (p0: o(0)'s phase a sample, 18455699), its vibrato 1 + sin(9 T) / 80; the bits of its
+ * phase (polyBLEP), 1 / (1 + 20 F), 1 / (2 + 15 F), the DC out; the pattern its gate */
+static void xv_lead06(xa_vc_t *c)
+{
+    uint32_t *p0 = &c->w[0], *F = &c->w[1], *li = &c->w[3], *last = &c->w[4], *nst = &c->w[5], i, e, j;
+    int32_t *f1 = (int32_t *)&c->w[2];
+    XI(c, last, F);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), f0, f1a, ns = (ti >> 12) >> c->r->rn;
+        int32_t a1, a2, b1, b2, lv, k2;
+        if (xa_trig(c, ti, last)) *F = *p0 = 0;
+        if (ns + 1u != *nst || !*li) { int32_t nt = xa_note(c, ti, 0); *nst = ns + 1u; *li = nt < -64 ? 0u : xa_inc(c, (uint32_t)c->r->p[0] << 10, nt); }
+        e = xa_seg(c, i); k2 = (int32_t)(e - i);
+        f0 = *F; f1a = *F + (e - i);
+        a1 = (int32_t)(18063360u / (2205u + f0)); a2 = (int32_t)(18063360u / (2205u + f1a));
+        b1 = (int32_t)(361267200u / (88200u + 15u * f0)); b2 = (int32_t)(361267200u / (88200u + 15u * f1a));
+        lv = (int32_t)(mul64((int32_t)(*li >> 2), (sine_i((c->s->x + i) * 139500u) * 819 >> 16)) >> 13);
+        a2 = (a2 - a1) / k2; b2 = (b2 - b1) / k2;
+        for (j = 0; i + j < e; j++, a1 += a2, b1 += b2) {
+            uint32_t inc = *li + (uint32_t)lv;
+            int32_t ea = a1, eb = b1, hh;
+            hh = (xa_sq(*p0, inc) * ea + xa_sq(*p0 << 1, inc << 1) * eb + (xa_sq(*p0 << 2, inc << 2) * eb >> 1)) >> 13;
+            hh = hh * 19661 >> 15;
+            *f1 += 355 * (hh - *f1) >> 12;
+            c->o[i + j] = *li ? hh - *f1 : 0;
+            *p0 += inc;
+        }
+        *F = XS(f1a);
+    }
+}
+/* -- REF06's: the bass, o(n) / 16 (p0 x 1024: o(0)'s), three phases (+-2 %, the other two an octave up every other 8th),
+ * ((g1 - .75) % 1 256 ^ p1) / 384 through its resonant low pass on the 16th (.7 / (1 + 11 I)), the pulses, the half sine,
+ * atan; .75 the mean of its two sides */
+static void xv_bass06(xa_vc_t *c)
+{
+    uint32_t *ph = &c->w[0], *bi = &c->w[8], *nst = &c->w[9], i, e, j;
+    int32_t *f = (int32_t *)&c->w[3];                   /* b1 b2 b3 fl fr */
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), Iq = ti & 4095u, ns = ti >> 12;
+        int32_t fb, zb, ib, vb;
+        if (ns + 1u != *nst) { int32_t nt = xa_note(c, ti, 0); *nst = ns + 1u; *bi = nt < -64 ? 0u : xa_inc(c, (uint32_t)c->r->p[0] << 10, nt); }
+        e = xa_seg(c, i);
+        fb = (int32_t)(12782182u / (4096u + 11u * Iq));
+        zb = 2744 + (int32_t)(2744u * 4096u / (uint32_t)(4096 - fb));
+        ib = (int32_t)(16777216u / (4096u + Iq));
+        vb = (int32_t)(Iq * 13107u >> 15);
+        for (j = i; j < e; j++) {
+            uint32_t j2 = XT(c, j) >> 12 & 2u ? 2u : 1u;
+            int32_t t2 = (int32_t)(ph[1] >> 19) * 2 - XQ, t3 = (int32_t)(ph[2] >> 19) * 2 - XQ, v, ba, cc, bl, br;
+            v = (int32_t)(ph[0] >> 8) - (192 << 16);
+            v = v < 0 ? -((-v) >> 16) : v >> 16;
+            ba = sdiv3((v ^ c->r->p[1]) * 64);
+            f[0] += fb * (ba - f[0] + (zb * (f[0] - f[1]) >> 12)) >> 12;
+            f[1] += fb * (f[0] - f[1]) >> 12;
+            f[2] += 444 * (ba - f[2]) >> 12;
+            t2 = t2 < 0 ? -t2 : t2; t3 = t3 < 0 ? -t3 : t3;
+            f[3] += fb * ((t2 > vb ? vb : vb - XQ) - f[3]) >> 12;
+            f[4] += fb * ((t3 > vb ? vb : vb - XQ) - f[4]) >> 12;
+            ba = (ba - f[2] + f[0]) * ib >> 12;
+            cc = (sine_i(ph[0] >> 1) >> 2) - XQ / 2;
+            bl = xa_clp(2 * cc + ba + ((f[3] * 22938 >> 15) * ib >> 12));
+            br = xa_clp(2 * cc + ba + ((f[4] * 22938 >> 15) * ib >> 12));
+            c->o[j] = *bi ? (bl + br) * 3 >> 3 : 0;
+            ph[0] += *bi;
+            ph[1] += (uint32_t)(umul64(*bi, 64225u) >> 16) * j2;
+            ph[2] += (uint32_t)(umul64(*bi, 66847u) >> 16) * j2;
+        }
+    }
+}
+/* -- REF01's: all of the song's place (r: a 16th 8192); the arp, two saws (one +-0.5 % the sides' mean) / 1.5, its line
+ * over the step (depth .75, 1 every other 4 bars), p0 echoes p1 16ths apart / 1 2 3 4 (4, 6); the bass, a saw / 8 and
+ * one an octave up detuned, its pump (r / l % 2) (1 - r % u / 1E4), subtracted; the hat (48 random - 24) (1 - r / u %
+ * 1)^4; the kick 100 sin(6 cbrt(r % l)) (1 - r / l % 1); the snare (t sin(t >> 2) & 32) - 16 over a beat */
+static const uint8_t XA_R1E[4] = {128, 64, 43, 32};
+static int32_t xa_saw(uint32_t ph) { return (int32_t)(ph >> 20) - 2048; }
+#define XR(c, i) ((XT(c, i) * 2u + (XF(c, i) >> 15)) & 0xFFFFFu)   /* (r at sample i) */
+static void xv_arp01(xa_vc_t *c)
+{
+    uint32_t i, k, *an = &c->w[0], *ai = &c->w[4];
+    for (i = 0; i < c->n; i++) {
+        uint32_t ti = XT(c, i), r = XR(c, i), rf = ti * 2u, x = c->s->x + i;
+        int32_t L = 0, R = 0;
+        for (k = 0; k < (uint32_t)c->r->p[0] && k < 4u; k++) {
+            uint32_t d = k * (uint32_t)c->r->p[1] * 8192u, rr = (r - d) & 0xFFFFFu, am, ntk;
+            int32_t e1, eL, eR, w, nt;
+            if (rf <= d) break;
+            nt = xa_note(c, ((rr >> 1) & ~4095u) | 0u, 0);   /* (the note of the echo's place) */
+            ntk = (uint32_t)(nt + 128);
+            if (an[k] != ntk) {
+                uint32_t f = xa_inc(c, 15046994u, nt);
+                an[k] = ntk; ai[k * 3u] = f;
+                ai[k * 3u + 1u] = (uint32_t)(umul64(f, 65210u) >> 16);
+                ai[k * 3u + 2u] = (uint32_t)(umul64(f, 65865u) >> 16);
+            }
+            if (nt < -64) continue;
+            am = (rr & 16383u) << 1;
+            am = 32768u - (rr >> 19 & 1u ? am : am * 3u >> 2);
+            e1 = xa_saw(x * ai[k * 3u]); eL = xa_saw(x * ai[k * 3u + 1u]); eR = xa_saw(x * ai[k * 3u + 2u]);
+            w = (int32_t)((am * 21845u >> 15) * XA_R1E[k] >> 7);
+            L += (e1 + eL) * w >> 15; R += (e1 + eR) * w >> 15;
+        }
+        c->o[i] = (L + R) >> 1;
+    }
+}
+static void xv_bass01(xa_vc_t *c)
+{
+    uint32_t i, *bn = &c->w[0], *bi = &c->w[1];
+    for (i = 0; i < c->n; i++) {
+        uint32_t r = XR(c, i), x = c->s->x + i, ntk;
+        int32_t nt = xa_note(c, XT(c, i), 0), am, b8;
+        ntk = (uint32_t)(nt + 128);
+        if (*bn != ntk) {
+            uint32_t f = xa_inc(c, 15046994u, nt);
+            *bn = ntk; bi[0] = f >> 3;
+            bi[1] = (uint32_t)(umul64(f, 65864u) >> 18);
+            bi[2] = (uint32_t)(umul64(f, 65208u) >> 18);
+        }
+        if (nt < -64) { c->o[i] = 0; continue; }
+        am = (int32_t)((r & 32767u) * (32768u - ((r & 8191u) * 3355u >> 10)) >> 15);
+        b8 = xa_saw(x * bi[0]);
+        c->o[i] = -((((b8 + xa_saw(x * bi[1])) * am >> 14) + ((b8 + xa_saw(x * bi[2])) * am >> 14)) >> 1);
+    }
+}
+static void xv_hat01(xa_vc_t *c)
+{
+    uint32_t i, *last = &c->w[0], *on = &c->w[1];
+    XI(c, last);
+    for (i = 0; i < c->n; i++) {
+        uint32_t ti = XT(c, i), r = XR(c, i);
+        int32_t e;
+        if ((ti >> 12 >> c->r->rp) != *last) *on = xa_trig(c, ti, last) != 0u;
+        e = (int32_t)(8192u - (r & 8191u)) << 2;
+        e = e * e >> 15; e = e * e >> 15;
+        c->o[i] = *on ? (((((int32_t)(xa_noise(c->s->x + i) >> 16) * 3 >> 3) - 1536 * 8) >> 3) * e >> 15) : 0;
+    }
+}
+static void xv_kick01(xa_vc_t *c)
+{
+    uint32_t i, *last = &c->w[0], *on = &c->w[1], *A = &c->w[2];
+    XI(c, last, A);
+    for (i = 0; i < c->n; i++) {
+        uint32_t ti = XT(c, i), r = XR(c, i), rq = ((r << 8) | (XF(c, i) >> 7 & 255u)) & 0x3FFFFFu, cb;
+        if ((ti >> 12 >> c->r->rp) != *last) { uint32_t l = xa_trig(c, ti, last); *on = l != 0u; if (l) *A = 0; }
+        xa_ka[c->c][i] = *A; *A = XS(*A + 1u);
+        if (!*on) { c->o[i] = 0; continue; }
+        if (rq < (64u << 8)) { uint32_t i2 = rq >> 8; cb = XA_CBRS[i2] + ((XA_CBRS[i2 + 1u] - XA_CBRS[i2]) * (rq & 255u) >> 8); }
+        else { uint32_t i2 = rq >> 14; cb = XA_CBRT[i2] + ((XA_CBRT[i2 + 1u] - XA_CBRT[i2]) * (rq >> 6 & 255u) >> 8); }
+        c->o[i] = (sine_i(cb * 16020890u) * 6400 >> 15) * (int32_t)(16384u - (r & 16383u)) >> 14;
+    }
+}
+static void xv_snare01(xa_vc_t *c)
+{
+    uint32_t i, *last = &c->w[0], *on = &c->w[1];
+    XI(c, last);
+    for (i = 0; i < c->n; i++) {
+        uint32_t ti = XT(c, i), r = XR(c, i), x = c->s->x + i;
+        int32_t p, e;
+        if ((ti >> 12 >> c->r->rp) != *last) { *on = xa_trig(c, ti, last) != 0u; }
+        if (!*on) { c->o[i] = 0; continue; }
+        p = (int32_t)(mul64((int32_t)x, sine_i((x >> 2) * 683565276u)) >> 15);
+        e = (int32_t)(32768u - (r & 32767u)); e = e * e >> 15;
+        c->o[i] = (((p & 32) - 16) * 64) * e >> 15;
+    }
+}
+/* -- REF02's: the kick, tan(sin) (its two sides' mean, sin and cos), p0 e(K,60)^6 + p1 e(K,25)^2 + p2 Hz, 1.7 e(K,
+ * p3 / 16)^2, a click of noise .15 e(K,6)^2 (p0 1000, p1 70, p2 50, p3 80); its age for the sidechain */
+static void xv_kick02(xa_vc_t *c)
+{
+    uint32_t *k = &c->w[0], *A = &c->w[1], *last = &c->w[2], i, e, j;
+    const int16_t *p = c->r->p;
+    XI(c, last, A);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), a0, a1;
+        int32_t x0, x1, y0, y1, kc0, kc1, ka, kn, k2;
+        if (xa_trig(c, ti, last)) *A = 0;
+        e = xa_seg(c, i); a0 = *A; a1 = *A + (e - i); k2 = (int32_t)(e - i);
+        x0 = xa_ev(a0, 960u); x1 = xa_ev(a1, 960u); y0 = xa_ev(a0, 400u); y1 = xa_ev(a1, 400u);
+        x0 = x0 * x0 >> 15; x0 = (x0 * x0 >> 15) * x0 >> 15; x1 = x1 * x1 >> 15; x1 = (x1 * x1 >> 15) * x1 >> 15;
+        kc0 = (int32_t)xa_hz2inc(((uint32_t)(p[0] * x0 + p[1] * (y0 * y0 >> 15)) >> 7) + (uint32_t)p[2] * 256u, c->s->ratio);
+        kc1 = (int32_t)xa_hz2inc(((uint32_t)(p[0] * x1 + p[1] * (y1 * y1 >> 15)) >> 7) + (uint32_t)p[2] * 256u, c->s->ratio);
+        kc1 = (kc1 - kc0) / k2;
+        x0 = xa_ev(a0, (uint32_t)p[3]); ka = (x0 * x0 >> 15) * 55706 >> 15;
+        x0 = xa_ev(a0, 96u); kn = (x0 * x0 >> 15) * 4915 >> 15;
+        for (j = i; j < e; j++, kc0 += kc1) {
+            int32_t v = 0;
+            if (a0 < FS) {
+                int32_t a = sine_i(*k) >> 2, cc = sine_i(*k + 0x40000000u) >> 2, a2 = a * a >> 13, c2 = cc * cc >> 13;
+                a = a + (a * a2 / 3 >> 13) + ((a * a2 >> 13) * a2 * 2 / 15 >> 13);   /* (tan: y + y^3 / 3 + 2 y^5 / 15) */
+                cc = cc + (cc * c2 / 3 >> 13) + ((cc * c2 >> 13) * c2 * 2 / 15 >> 13);
+                v = (((a + cc) >> 1) * ka >> 15) + (((int32_t)xa_noise(c->s->x + j) >> 19) * kn >> 15);
+            }
+            c->o[j] = v;
+            *k += (uint32_t)kc0;
+            xa_ka[c->c][j] = a0 + (j - i);
+        }
+        *A = XS(a1);
+    }
+}
+/* -- REF02's: the snare, (s1 - s2 + (n - s2) .2) (e(S,30)^4 / 2 + e(S,3)^2.25 min(15 S, 1)^1.5) + its tone, sin and cos,
+ * e(S,5)^2, x 2; the tone p0 e(S,50)^6 + 100 e(S,25)^2 + p1 Hz (p0 2500, p1 150) */
+static void xv_snare02(xa_vc_t *c)
+{
+    uint32_t *sp = &c->w[0], *S = &c->w[1], *last = &c->w[4], i, e, j;
+    int32_t *s1 = (int32_t *)&c->w[2], *s2 = (int32_t *)&c->w[3];
+    const int16_t *p = c->r->p;
+    XI(c, last, S);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), a0, a1;
+        int32_t x0, x1, y0, y1, sc0, sc1, sa, st, k2;
+        if (xa_trig(c, ti, last)) *S = 0;
+        e = xa_seg(c, i); a0 = *S; a1 = *S + (e - i); k2 = (int32_t)(e - i);
+        x0 = xa_ev(a0, 800u); x1 = xa_ev(a1, 800u); y0 = xa_ev(a0, 400u); y1 = xa_ev(a1, 400u);
+        x0 = x0 * x0 >> 15; x0 = (x0 * x0 >> 15) * x0 >> 15; x1 = x1 * x1 >> 15; x1 = (x1 * x1 >> 15) * x1 >> 15;
+        sc0 = (int32_t)xa_hz2inc(((uint32_t)(p[0] * x0 + 100 * (y0 * y0 >> 15)) >> 7) + (uint32_t)p[1] * 256u, c->s->ratio);
+        sc1 = (int32_t)xa_hz2inc(((uint32_t)(p[0] * x1 + 100 * (y1 * y1 >> 15)) >> 7) + (uint32_t)p[1] * 256u, c->s->ratio);
+        sc1 = (sc1 - sc0) / k2;
+        {
+            int32_t e30 = xa_ev(a0, 480u), e3 = xa_ev(a0, 48u), m = a0 >= FS / 15u ? 32768 : (int32_t)(a0 * 15u * 32768u / FS);
+            e30 = e30 * e30 >> 15; e30 = e30 * e30 >> 15;
+            e3 = (e3 * e3 >> 15) * xa_sqrt15(xa_sqrt15(e3)) >> 15;
+            m = m * xa_sqrt15(m) >> 15;
+            sa = (e30 >> 1) + (e3 * m >> 15);
+            x0 = xa_ev(a0, 80u); st = x0 * x0 >> 15;
+        }
+        for (j = i; j < e; j++, sc0 += sc1) {
+            int32_t ns = (int32_t)xa_noise(c->s->x + j) >> 18, v = 0;
+            *s1 += 892 * (ns - *s1 + (1867 * (*s1 - *s2) >> 12)) >> 12;   /* (f .2, q .2) */
+            *s2 += 892 * (*s1 - *s2) >> 12;
+            if (a0 < FS) {
+                v = (*s1 - *s2 + ((ns - *s2) * 6554 >> 15)) * (sa >> 2) >> 13;
+                v += ((sine_i(*sp) + sine_i(*sp + 0x40000000u)) >> 3) * st >> 15;
+                v *= 2;
+            }
+            c->o[j] = v;
+            *sp += (uint32_t)sc0;
+        }
+        *S = XS(a1);
+    }
+}
+/* -- REF02's: the melody, its crushed saw (bsaw(n, 16, 256): o(0)'s phase p0 x 1024) on each note sounding, the note's
+ * amplitude its echoes (1 .6 .5 .4 at 0 1.5 3 6 8ths) and its two combs' taps (.75^(a + b), a 6528 + b 26112 samples,
+ * a < 5, b < 4) sqrt(1 - T % 1) each, its resonant low pass (f .7), tanh, its EQ; out in Q13 of the formula's units x 64 */
+static const uint32_t XA_MEQ[4] = {0, 98304, 196608, 393216};
+static const uint16_t XA_MEW[4] = {39322, 23593, 19661, 15729};
+static void xv_mel02(xa_vc_t *c)
+{
+    int32_t *f = (int32_t *)&c->w[0];                   /* m1 m2 r0 r1 */
+    uint32_t i, e, j, k;
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), Tq = ti << 3 | (XF(c, i) >> 13 & 7u), D1 = (uint32_t)(umul64(c->rt, 47984u) >> 16), D2 = (uint32_t)(umul64(c->rt, 191930u) >> 16), a, b, nn = 0;
+        int32_t nv[8], na[8];
+        uint32_t ni[8];
+        e = xa_seg(c, i);
+        for (k = 0; k < 4u; k++)
+            for (a = 0; a < 5u; a++)
+                for (b = 0; b < 4u; b++) {
+                    uint32_t dq = XA_MEQ[k] + a * D1 + b * D2, Tp, sq, m;
+                    int32_t w = XA_MEW[k], nt;
+                    if (dq >= Tq) continue;
+                    if (a | b) w = (w * 5 / 12) * (int32_t)XA_R2P[a + b] >> 15;
+                    Tp = Tq - dq;
+                    nt = xa_note(c, Tp >> 3, 0);
+                    if (nt < -64) continue;
+                    sq = (65535u - (Tp & 0xFFFFu)) >> 10;
+                    w = w * (int32_t)(XA_SQRT[sq] + ((XA_SQRT[sq + 1u < 65u ? sq + 1u : 64u] - XA_SQRT[sq]) * (int32_t)((65535u - (Tp & 0xFFFFu)) & 1023u) >> 10)) >> 15;
+                    for (m = 0; m < nn && nv[m] != nt; m++) {}
+                    if (m == nn) { if (nn == 8u) continue; nv[nn] = nt; na[nn] = 0; ni[nn++] = xa_inc(c, (uint32_t)c->r->p[0] << 10, nt); }
+                    na[m] += w;
+                }
+        for (j = i; j < e; j++) {
+            uint32_t x = c->s->x + j;
+            int32_t me = 0, w;
+            for (k = 0; k < nn; k++) {
+                int32_t ph = (int32_t)(x * ni[k] - 0x80000000u), kk = (ph >> 16) * 8074 >> 10;
+                kk = (kk + ((kk >> 31) & 65535)) >> 16;
+                me += na[k] * (kk * 1088) >> 15;
+            }
+            f[0] += 2867 * (me - f[0] + (8466 * (f[0] - f[1]) >> 12)) >> 12;
+            f[1] += 2867 * (f[0] - f[1]) >> 12;
+            w = (f[1] * 201 >> 14) * 9 >> 4;
+            w = xa_tanh(w * 3217 >> 10) >> 2;
+            w = (w * 25736 >> 14) >> 2;
+            f[2] += 444 * (w - f[2]) >> 12; f[3] += 2170 * (w - f[3]) >> 12;
+            w = w + ((f[3] + w - f[2]) * 18725 >> 15);
+            c->o[j] = clamp(w + (w >> 2), -127 * 64, 128 * 64) * 128;
+        }
+    }
+}
+/* -- REF02's: the chords, nine chords of three notes (the step's three: o, o / 2, o / 2.01's), two of sines (x 2) and
+ * seven of saws, .025, each tone's gain through the part's combs, their resonant low pass (f .6), tanh, the EQ */
+static void xa_chset(xa_vc_t *c, uint32_t *ci, int32_t *cw, const int32_t *nt)
 {
     uint32_t k, b;
-    q->ckey = r1 << 8 | r3 | 1u << 16 | (uint32_t)(uint8_t)s->tr << 20;
     for (k = 0; k < 9u; k++)
         for (b = 0; b < 3u; b++) {
-            uint32_t n = b == 0u ? r1 : b == 1u ? 0u : r3, inc = (uint32_t)(umul64(xa_oct(XA_R2C[k][b], (int32_t)n + s->tr), (uint32_t)s->ratio) >> 16);
-            int32_t w = (b ? 4 : 3) * (k < 2u ? 2 : 1) * 819;   /* (x 3 or 4, the sine chords x 2, x .025: Q15) */
-            q->ci[k * 3u + b] = inc;
-            q->cw[k * 3u + b] = w * (k < 2u ? XA_R2G[k * 3u + b][clamp((int32_t)n + s->tr, 0, 12)] : 11726) >> 12;   /* ((ch + wet) .5: a sine its own
-                                                         * gain through the combs, a saw's harmonics their mean, 2.86) */
+            int32_t w = (b ? 4 : 3) * (k < 2u ? 2 : 1) * 819, n = nt[b];
+            ci[k * 3u + b] = n < -64 ? 0u : xa_inc(c, XA_R2C[k][b], n);
+            cw[k * 3u + b] = n < -64 ? 0 : w * (k < 2u ? XA_R2G[k * 3u + b][clamp(n, 0, 12)] : 11726) >> 12;
         }
 }
-static __attribute__((noinline)) void xa_r02(xa_in_t *s, int32_t *o, uint32_t n, uint32_t rt)
+static void xv_chords02(xa_vc_t *c)
 {
-    xa_r2_t *q = (xa_r2_t *)(void *)s->u.w;
-    uint32_t i, j, t0 = s->t, f0 = s->tf;
-    int32_t gk = s->vg[0], gs = s->vg[1], gh = s->vg[2], gb = s->vg[3], gl = s->vg[4], gp = s->vg[5];
-    if (!q->init) { q->Ki = q->Hi = q->Sn = 1u << 24; q->init = 1; }
-    for (i = 0; i < n; ) {
-        uint32_t fr = f0 + rt * (i + 1u), ti = t0 + (fr >> 16), Tq = ti << 3 | (fr >> 13 & 7u), e = i + 16u < n ? i + 16u : n, len;
-        int32_t A[7], mi[7], ka, kc0, kc1, kn, sa, st, sc0, sc1, he0, he1, d;
-        uint32_t T = Tq >> 16;
-        /* the triggers ('1010' the kick on the beats, '1010' x 2 the hat on the 8ths, '0010' the snare), by the 16th */
-        {
-            uint32_t S16 = ti >> 12, K = !(T & 1u), H = !(S16 & 1u), Sn = (T & 3u) == 2u, ev = K | H << 1 | Sn << 2;
-            if (K > (q->ev & 1u)) q->Ki = 0;
-            if (H > (q->ev >> 1 & 1u)) q->Hi = 0;
-            if (Sn > (q->ev >> 2 & 1u)) q->Sn = 0;
-            q->ev = (uint8_t)ev;
-        }
-        {                                               /* (the segment: to the next 16th, 16 samples at most) */
-            uint32_t dd = (((ti >> 12) + 1u) << 12) - ti, tb = rt ? (((dd << 16) - (fr & 0xFFFFu)) + rt - 1u) / rt + i : n;
-            if (tb > i && tb < e) e = tb;
-        }
-        len = e - i;
-        /* the chords' and the bass's notes: [7 8][1 & T / 16] [3 3 5 7][3 & T / 4], [12 8][1 & T / 16] */
-        {
-            uint32_t r1 = (T >> 4 & 1u) ? 8u : 7u, r3 = "\3\3\5\7"[(T >> 2) & 3u], bn = (T >> 4 & 1u) ? 8u : 12u;
-            if (q->ckey != (r1 << 8 | r3 | 1u << 16 | (uint32_t)(uint8_t)s->tr << 20)) xa_r2chord(s, q, r1, r3);
-            if (q->bkey != ((bn + 1u) | (uint32_t)(uint8_t)s->tr << 8)) {
-                uint32_t inc0 = (uint32_t)(umul64(xa_oct(1596226u, (int32_t)bn + s->tr), (uint32_t)s->ratio) >> 16), b;
-                q->bkey = (bn + 1u) | (uint32_t)(uint8_t)s->tr << 8;
-                q->bi[0] = inc0; q->bi[1] = (uint32_t)(umul64(inc0, 131200u) >> 16);   /* (/ 2048, / 1023.4) */
-                for (b = 0; b < 2u; b++)                /* (/ 4, (ba + wet) .5: the harmonics their mean gain, 2.19, its
-                                                         * fundamental its own) */
-                    q->bf[b] = 2048 * (XA_R2GB[b][clamp((int32_t)bn + s->tr, 0, 14)] - 8954) >> 12;
-                q->bw[0] = q->bw[1] = 2048 * 8954 >> 12;
+    int32_t *f = (int32_t *)&c->w[0], *cw = (int32_t *)&c->w[32];   /* c1 c2 r2 r3; key; ci[27] cw[27] */
+    uint32_t *key = &c->w[4], *ci = &c->w[5], i, e, j, k;
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), kk;
+        int32_t nt[3];
+        for (k = 0; k < 3u; k++) nt[k] = xa_note(c, ti, k);
+        kk = (uint32_t)(nt[0] + 128) | (uint32_t)(nt[1] + 128) << 8 | (uint32_t)(nt[2] + 128) << 16 | 1u << 24;
+        if (kk != *key) { *key = kk; xa_chset(c, ci, cw, nt); }
+        e = xa_seg(c, i);
+        for (j = i; j < e; j++) {
+            uint32_t x = c->s->x + j;
+            int32_t ch = 0, w;
+            for (k = 0; k < 27u; k++) {
+                uint32_t ph = x * ci[k];
+                ch += (k < 6u ? sine_i(ph) >> 4 : ((int32_t)(ph - 0x80000000u) >> 19) * 8579 >> 13) * cw[k] >> 15;
             }
+            f[0] += 2675 * (ch - f[0] + (6361 * (f[0] - f[1]) >> 12)) >> 12;
+            f[1] += 2675 * (f[0] - f[1]) >> 12;
+            w = f[1] * 201 >> 14;
+            w = xa_tanh(w * 25736 >> 14) >> 2;
+            w = (w * 25736 >> 14) >> 2;
+            f[2] += 444 * (w - f[2]) >> 12; f[3] += 2170 * (w - f[3]) >> 12;
+            w = w + f[3] - f[2];
+            c->o[j] = clamp(w + (w >> 2), -127 * 64, 128 * 64) * 128;
         }
-        /* the melody: each note's amplitude, its echoes (1, .6 at 1.5 8ths, .5 at 3, .4 at 6) and the combs' taps (the two
-         * pans' delays' mean: .75^(i + j) at i 6528 + j 26112 samples, i < 5, j < 4), sqrt(1 - T % 1) each */
-        for (j = 0; j < 7u; j++) A[j] = 0;
-        if (gl) {
-            static const uint32_t EQ[4] = {0, 98304, 196608, 393216};
-            static const uint16_t EW[4] = {39322, 23593, 19661, 15729};   /* (1 .6 .5 .4, x 1.2: .7 dry + .5 wet, Q15) */
-            uint32_t D1 = (uint32_t)(umul64(rt, 47984u) >> 16), D2 = (uint32_t)(umul64(rt, 191930u) >> 16), a, b, k;
-            for (k = 0; k < 4u; k++)
-                for (a = 0; a < 5u; a++)
-                    for (b = 0; b < 4u; b++) {
-                        uint32_t dq = EQ[k] + a * D1 + b * D2, Tp, ix, p, sq;
-                        int32_t w = EW[k];
-                        if (dq >= Tq) continue;
-                        if (a | b) { uint32_t m = a + b; w = (w * 5 / 12) * (int32_t)XA_R2P[m] >> 15; }   /* (.5 / 1.2 .75^(a + b)) */
-                        Tp = Tq - dq; ix = (Tp >> 16) & 15u;
-                        p = ix & 1u ? XA_R2M[ix >> 1] : (Tp >> 20 & 1u);
-                        sq = (65535u - (Tp & 0xFFFFu)) >> 10;
-                        A[p] += w * (int32_t)(XA_SQRT[sq] + ((XA_SQRT[sq + 1u < 65u ? sq + 1u : 64u] - XA_SQRT[sq]) * (int32_t)((65535u - (Tp & 0xFFFFu)) & 1023u) >> 10)) >> 15;
-                    }
+    }
+}
+/* -- REF02's: the bass, two saws (/ 2048, / 1023.4 of o: p0 x 1024 the first's phase) / 4, the harmonics' mean gain
+ * through the combs, each fundamental its own, a low pass swept 256 times an 8th (((1 - T 256 % 1)^2) .2), tanh, its EQ */
+static void xv_bass02(xa_vc_t *c)
+{
+    int32_t *f = (int32_t *)&c->w[0], *bf = (int32_t *)&c->w[7];   /* b1 b2 r4 r5; key; bi[2] bf[2] */
+    uint32_t *key = &c->w[4], *bi = &c->w[5], i, j;
+    for (i = 0; i < c->n; i++) {
+        uint32_t ti = XT(c, i), x = c->s->x + i, p0, p1;
+        int32_t nt = xa_note(c, ti, 0), b, fq, z, w;
+        if ((uint32_t)(nt + 129) != *key) {
+            *key = (uint32_t)(nt + 129);
+            bi[0] = nt < -64 ? 0u : xa_inc(c, (uint32_t)c->r->p[0] << 10, nt); bi[1] = (uint32_t)(umul64(bi[0], 131200u) >> 16);
+            for (j = 0; j < 2u; j++) bf[j] = 2048 * (XA_R2GB[j][clamp(nt, 0, 14)] - 8954) >> 12;
         }
-        /* the drums' envelopes, at the segment's two ends */
-        {
-            uint32_t a0 = q->Ki, a1 = q->Ki + len;
-            int32_t x0 = XE(a0, 60.0), x1 = XE(a1, 60.0), y0 = XE(a0, 25.0), y1 = XE(a1, 25.0);
-            x0 = x0 * x0 >> 15; x0 = (x0 * x0 >> 15) * x0 >> 15; x1 = x1 * x1 >> 15; x1 = (x1 * x1 >> 15) * x1 >> 15;
-            kc0 = (int32_t)((uint32_t)(1000 * x0 + 70 * (y0 * y0 >> 15)) >> 7) + 50 * 256;   /* (Hz, Q8) */
-            kc1 = (int32_t)((uint32_t)(1000 * x1 + 70 * (y1 * y1 >> 15)) >> 7) + 50 * 256;
-            x0 = XE(a0, 5.0); ka = (x0 * x0 >> 15) * 55706 >> 15;   /* (1.7 e(Ki, 5, 2)) */
-            x0 = XE(a0, 6.0); kn = (x0 * x0 >> 15) * 4915 >> 15;    /* (.15 e(Ki, 6, 2)) */
-            a0 = q->Sn; a1 = q->Sn + len;
-            x0 = XE(a0, 50.0); x1 = XE(a1, 50.0); y0 = XE(a0, 25.0); y1 = XE(a1, 25.0);
-            x0 = x0 * x0 >> 15; x0 = (x0 * x0 >> 15) * x0 >> 15; x1 = x1 * x1 >> 15; x1 = (x1 * x1 >> 15) * x1 >> 15;
-            sc0 = (int32_t)((uint32_t)(2500 * x0 + 100 * (y0 * y0 >> 15)) >> 7) + 150 * 256;
-            sc1 = (int32_t)((uint32_t)(2500 * x1 + 100 * (y1 * y1 >> 15)) >> 7) + 150 * 256;
-            {
-                int32_t e30 = XE(a0, 30.0), e3 = XE(a0, 3.0), m = a0 >= FS / 15u ? 32768 : (int32_t)(a0 * 15u * 32768u / FS);
-                e30 = e30 * e30 >> 15; e30 = e30 * e30 >> 15;
-                e3 = (e3 * e3 >> 15) * xa_sqrt15(xa_sqrt15(e3)) >> 15;   /* (^2.25) */
-                m = m * xa_sqrt15(m) >> 15;
-                sa = (e30 >> 1) + (e3 * m >> 15);
-                x0 = XE(a0, 5.0); st = x0 * x0 >> 15;
+        p0 = x * bi[0]; p1 = x * bi[1];
+        b = ((((int32_t)(p0 - 0x80000000u) >> 19) * 4477 >> 13) + (((int32_t)(p1 - 0x80000000u) >> 19) * 4477 >> 13)
+             - ((sine_i(p0) >> 2) * 2608 >> 13) * bf[0] / 8192 - ((sine_i(p1) >> 2) * 2608 >> 13) * bf[1] / 8192) * 8579 >> 13;
+        if (!bi[0]) b = 0;
+        fq = (int32_t)((65535u - ((ti & 31u) << 11 | XF(c, i) >> 5)) >> 4);
+        fq = (fq * fq >> 12) * 892 >> 12;
+        z = 1638 + (2867 * (4096 + fq + (fq * fq >> 12) + ((fq * fq >> 12) * fq >> 12)) >> 12);
+        f[0] += fq * (b - f[0] + (z * (f[0] - f[1]) >> 12)) >> 12;
+        f[1] += fq * (f[0] - f[1]) >> 12;
+        w = f[1] * 201 >> 14;
+        w = xa_tanh(w * 25736 >> 14) >> 2;
+        w = (w * 25736 >> 14) >> 1;
+        f[2] += 444 * (w - f[2]) >> 12; f[3] += 2170 * (w - f[3]) >> 12;
+        w = w + ((w + (f[3] * 901 >> 13) - f[2]) << 1);
+        c->o[i] = clamp(w + (w >> 2), -127 * 64, 128 * 64) * 128;
+    }
+}
+/* ---- new voices, in the references' manner (their filters, saturation, lines; band-limited saws: polyBLEP) */
+static int32_t xa_sawb(uint32_t ph, uint32_t dt) { return ((int32_t)(ph >> 19) - 4096) * 2 - 2 * xa_pb(ph, dt); }   /* (a
+                                                         * saw, +-1 Q13, its wrap band-limited) */
+static void xa_lp2(int32_t *y, int32_t x, int32_t f, int32_t z)   /* the references' resonant low pass (f, its feedback z: Q12) */
+{
+    y[0] += f * (x - y[0] + (z * (y[0] - y[1]) >> 12)) >> 12;
+    y[1] += f * (y[0] - y[1]) >> 12;
+}
+static int32_t xa_lpz(int32_t f, int32_t q) { return q + (int32_t)((uint32_t)q * 4096u / (uint32_t)(4096 - (f > 4000 ? 4000 : f))); }   /* (z = q + q / (1 - f)) */
+/* -- the 808: a sine from p0 / 16 times its note down to it over p1 ms, its line e(A, p2 / 16)^2, tanh(p3 / 16 x) (a
+ * note each trigger; note 0 C1: phase p.. 3110 x 1024) */
+static void xv_808(xa_vc_t *c)
+{
+    uint32_t *ph = &c->w[0], *A = &c->w[1], *last = &c->w[2], *inc = &c->w[3], i, e, j;
+    const int16_t *p = c->r->p;
+    XI(c, last, A);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), a1;
+        int32_t a0, ae, sw0, sw1, k2;
+        if (xa_trig(c, ti, last)) { int32_t nt = xa_note(c, ti, 0); *A = 0; *ph = 0x40000000u; *inc = nt < -64 ? 0u : xa_inc(c, 3110u << 10, nt); }
+        e = xa_seg(c, i); a1 = *A + (e - i); k2 = (int32_t)(e - i);
+        a0 = xa_ev(*A, (uint32_t)p[2]); ae = xa_ev(a1, (uint32_t)p[2]); a0 = a0 * a0 >> 15; ae = ae * ae >> 15;
+        sw0 = xa_ev(*A, 16000u / (uint32_t)(p[1] ? p[1] : 1)); sw1 = xa_ev(a1, 16000u / (uint32_t)(p[1] ? p[1] : 1));   /* (its sweep's line) */
+        sw0 = sw0 * sw0 >> 15; sw1 = sw1 * sw1 >> 15;
+        ae = (ae - a0) / k2; sw1 = (sw1 - sw0) / k2;
+        for (j = i; j < e; j++, a0 += ae, sw0 += sw1) {
+            uint32_t f = *inc + (uint32_t)(mul64((int32_t)(*inc >> 4), (int32_t)(p[0] - 16) * sw0) >> 15);
+            int32_t v = (sine_i(*ph) >> 2) * a0 >> 15;
+            c->o[j] = *inc ? xa_tanh(v * p[3] >> 4) : 0;
+            *ph += f;
+        }
+        *A = XS(a1);
+    }
+}
+/* -- the reese / wobble: three saws (+-p0 / 1000 detuned), their resonant low pass at p1 Hz x 16 (q p2 / 100), swept by a
+ * sine every 2^p3 16ths when p3 > 0 (the wobble: half its cutoff to twice), held notes; note 0 C1 */
+static void xv_reese(xa_vc_t *c)
+{
+    uint32_t *ph = &c->w[0], *inc = &c->w[3], *nst = &c->w[4], i, e, j, k;
+    int32_t *y = (int32_t *)&c->w[5];
+    const int16_t *p = c->r->p;
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), ns = (ti >> 12) >> c->r->rn, dt[3];
+        int32_t f, z, fc = p[1] * 16;
+        if (ns + 1u != *nst) { int32_t nt = xa_note(c, ti, 0); *nst = ns + 1u; *inc = nt < -64 ? 0u : xa_inc(c, 3110u << 10, nt); }
+        e = xa_seg(c, i);
+        if (p[3] > 0) {                                 /* (the wobble: x 2^(sin), its phase the song's place) */
+            int32_t lf = sine_i((ti << (20 - p[3])) - 0x40000000u);   /* (from its trough) */
+            fc = (int32_t)(mul64(fc, 46341 + (lf * 23170 >> 15) * 1) >> 15);   /* (0.71 .. 2.1 x) */
+        }
+        f = (int32_t)((uint32_t)fc * 4096u / 7019u);    /* (f = 2 pi fc / FS, Q12) */
+        f = f > 3900 ? 3900 : f;
+        z = xa_lpz(f, p[2] * 4096 / 100);
+        dt[0] = *inc; dt[1] = (uint32_t)(mul64((int32_t)(*inc >> 1), 32768 + p[0] * 33) >> 14); dt[2] = (uint32_t)(mul64((int32_t)(*inc >> 1), 32768 - p[0] * 33) >> 14);
+        for (j = i; j < e; j++) {
+            int32_t x = 0;
+            for (k = 0; k < 3u; k++) { x += xa_sawb(ph[k], dt[k]); ph[k] += dt[k]; }
+            xa_lp2(y, *inc ? x * 21845 >> 15 : 0, f, z);
+            c->o[j] = xa_tanh(y[1]);
+        }
+    }
+}
+/* -- the electric piano: each of the step's three notes (a chord) FM, sin(p + I sin(p)) its index p0 / 16 falling with
+ * its line, a tine at 14 x over 30 ms; its line e(A, p1 / 16)^2; triggered by the pattern; note 0 C3 */
+static void xv_ep(xa_vc_t *c)
+{
+    uint32_t *ph = &c->w[0], *A = &c->w[3], *last = &c->w[4], *inc = &c->w[5], i, e, j, k;
+    const int16_t *p = c->r->p;
+    XI(c, last, A);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), a1;
+        int32_t a0, ae, t0, te, k2;
+        if (xa_trig(c, ti, last)) { *A = 0; for (k = 0; k < 3u; k++) { int32_t nt = xa_note(c, ti, k); inc[k] = nt < -64 ? 0u : xa_inc(c, 12441u << 10, nt); ph[k] = 0; } }
+        e = xa_seg(c, i); a1 = *A + (e - i); k2 = (int32_t)(e - i);
+        a0 = xa_ev(*A, (uint32_t)p[1]); ae = xa_ev(a1, (uint32_t)p[1]); a0 = a0 * a0 >> 15; ae = (ae * ae >> 15);
+        t0 = xa_ev(*A, 533u); te = xa_ev(a1, 533u); t0 = t0 * t0 >> 15; te = te * te >> 15;
+        ae = (ae - a0) / k2; te = (te - t0) / k2;
+        for (j = i; j < e; j++, a0 += ae, t0 += te) {
+            int32_t v = 0, I = p[0] * a0 >> 11;         /* (the index p0 / 16 rad as it falls: Q4 of p0) */
+            for (k = 0; k < 3u; k++) if (inc[k]) {
+                int32_t m = sine_i(ph[k]);
+                v += (sine_i(ph[k] + (uint32_t)(m * I * 81)) >> 2) + ((sine_i(ph[k] * 14u) >> 4) * t0 >> 15);
+                ph[k] += inc[k];
             }
-            x0 = XE(q->Hi, 6.0); x1 = XE(q->Hi, 8.0);
-            he0 = (x0 * x0 >> 15) * (x1 * x1 >> 15) >> 15;   /* (e(Hi, 6, 2) e(Hi, 8, 2)) */
-            x0 = XE(q->Hi + len, 6.0); x1 = XE(q->Hi + len, 8.0);
-            he1 = (x0 * x0 >> 15) * (x1 * x1 >> 15) >> 15;
+            c->o[j] = (v * a0 >> 15) * 10923 >> 15;
         }
-        for (j = 0; j < 7u; j++) if (A[j]) mi[j] = (int32_t)(umul64(xa_oct(12769805u, (int32_t)XA_R2N[j] + s->tr), (uint32_t)s->ratio) >> 16);
-        kc0 = (int32_t)(mul64(kc0, s->ratio) >> 16); kc1 = (int32_t)(mul64(kc1, s->ratio) >> 16);
-        sc0 = (int32_t)(mul64(sc0, s->ratio) >> 16); sc1 = (int32_t)(mul64(sc1, s->ratio) >> 16);
-        d = len == 16u ? 4 : 0;
-        for (j = 0; i < e; i++, j++) {
-            uint32_t x = s->x + i, Fq = ((s->t + ((f0 + rt * (i + 1u)) >> 16)) << 3 | ((f0 + rt * (i + 1u)) >> 13 & 7u)) & 0xFFFFu, k;
-            int32_t ns = (int32_t)xa_noise(x) >> 18, mus = 0, dr = 0, v, sch, w, kc, sc, he;
-            sch = (Tq >> 16) & 1u ? 32768 : (int32_t)(Fq * Fq >> 17);   /* ([T % 1, 1][1 & T])^2 */
+        *A = XS(a1);
+    }
+}
+/* -- the pluck: a band-limited saw through the resonant low pass, its cutoff from p0 x 16 Hz falling to p1 x 16 over its
+ * line e(A, p2 / 16)^2 (q p3 / 100), its amplitude the same line; a note each trigger; note 0 C3 */
+static void xv_pluck(xa_vc_t *c)
+{
+    uint32_t *ph = &c->w[0], *A = &c->w[1], *last = &c->w[2], *inc = &c->w[3], i, e, j;
+    int32_t *y = (int32_t *)&c->w[4];
+    const int16_t *p = c->r->p;
+    XI(c, last, A);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), a1;
+        int32_t a0, ae, f, z, k2;
+        if (xa_trig(c, ti, last)) { int32_t nt = xa_note(c, ti, 0); *A = 0; *inc = nt < -64 ? 0u : xa_inc(c, 12441u << 10, nt); }
+        e = xa_seg(c, i); a1 = *A + (e - i); k2 = (int32_t)(e - i);
+        a0 = xa_ev(*A, (uint32_t)p[2]); ae = xa_ev(a1, (uint32_t)p[2]); a0 = a0 * a0 >> 15; ae = ae * ae >> 15;
+        f = (int32_t)((uint32_t)(p[1] * 16 + ((p[0] - p[1]) * 16 * (a0 >> 3) >> 12)) * 4096u / 7019u);
+        f = f > 3900 ? 3900 : f;
+        z = xa_lpz(f, p[3] * 4096 / 100);
+        ae = (ae - a0) / k2;
+        for (j = i; j < e; j++, a0 += ae) {
+            xa_lp2(y, *inc ? xa_sawb(*ph, *inc) : 0, f, z);
+            *ph += *inc;
+            c->o[j] = y[1] * a0 >> 15;
+        }
+        *A = XS(a1);
+    }
+}
+/* -- the supersaw pad: the step's three notes, three band-limited saws each (+-p0 / 1000), their low pass at p1 x 16 Hz,
+ * in over p2 ms (held while the step's notes hold) */
+static void xv_super(xa_vc_t *c)
+{
+    uint32_t *ph = &c->w[0], *inc = &c->w[9], *key = &c->w[12], *A = &c->w[13], i, e, j, k;
+    int32_t *y = (int32_t *)&c->w[14];
+    const int16_t *p = c->r->p;
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), kk = 1u << 24;
+        int32_t nt[3], f, at;
+        for (k = 0; k < 3u; k++) { nt[k] = xa_note(c, ti, k); kk ^= (uint32_t)(nt[k] + 128) << (k * 8u); }
+        if (kk != *key) { *key = kk; *A = 0; for (k = 0; k < 3u; k++) inc[k] = nt[k] < -64 ? 0u : xa_inc(c, 12441u << 10, nt[k]); }
+        e = xa_seg(c, i);
+        f = (int32_t)((uint32_t)(p[1] * 16) * 4096u / 7019u); f = f > 3900 ? 3900 : f;
+        at = *A >= (uint32_t)p[2] * 44u ? 32767 : (int32_t)(*A * 32767u / ((uint32_t)p[2] * 44u + 1u));
+        for (j = i; j < e; j++) {
+            int32_t x = 0;
+            for (k = 0; k < 9u; k++) {
+                uint32_t d = inc[k / 3u], dk = k % 3u == 0u ? d : (uint32_t)(mul64((int32_t)(d >> 1), 32768 + (k % 3u == 1u ? p[0] : -p[0]) * 33) >> 14);
+                if (!d) continue;
+                x += xa_sawb(ph[k], dk); ph[k] += dk;
+            }
+            y[0] += f * ((x * 5461 >> 15) - y[0]) >> 12; y[1] += f * (y[0] - y[1]) >> 12;
+            c->o[j] = y[1] * at >> 15;
+        }
+        *A = XS(*A + (e - i));
+    }
+}
+/* -- the organ: the step's three notes, drawbars 1 2 3 (16' 8' 5 1/3': p0, p1, p2 x 1/16), a click, its stab's line
+ * e(A, p3 / 16) (0: held); triggered by the pattern; note 0 C3 */
+static void xv_organ(xa_vc_t *c)
+{
+    uint32_t *ph = &c->w[0], *A = &c->w[3], *last = &c->w[4], *inc = &c->w[5], i, e, j, k;
+    const int16_t *p = c->r->p;
+    XI(c, last, A);
+    for (i = 0; i < c->n; i = e) {
+        uint32_t ti = XT(c, i), a1;
+        int32_t a0, ae, k2;
+        if (xa_trig(c, ti, last)) { *A = 0; for (k = 0; k < 3u; k++) { int32_t nt = xa_note(c, ti, k); inc[k] = nt < -64 ? 0u : xa_inc(c, 12441u << 10, nt); } }
+        e = xa_seg(c, i); a1 = *A + (e - i); k2 = (int32_t)(e - i);
+        a0 = p[3] ? xa_ev(*A, (uint32_t)p[3]) : 32767; ae = p[3] ? xa_ev(a1, (uint32_t)p[3]) : 32767;
+        ae = (ae - a0) / k2;
+        for (j = i; j < e; j++, a0 += ae) {
+            int32_t v = 0;
+            for (k = 0; k < 3u; k++) if (inc[k]) {
+                v += ((sine_i(ph[k]) >> 2) * p[0] + (sine_i(ph[k] * 2u) >> 2) * p[1] + (sine_i(ph[k] * 3u) >> 2) * p[2]) >> 4;
+                ph[k] += inc[k];
+            }
+            if (*A + (j - i) < 88u) v += ((int32_t)xa_noise(c->s->x + j) >> 20) * (int32_t)(88u - (*A + (j - i))) >> 6;   /* (the key's click, 2 ms) */
+            c->o[j] = (v * 10923 >> 15) * a0 >> 15;
+        }
+        *A = XS(a1);
+    }
+}
+/* -- the vinyl's crackle: sparse clicks (p0 a second), their size random, and a hiss (p1 / 64 of the clicks') band-passed */
+static void xv_crackle(xa_vc_t *c)
+{
+    int32_t *y = (int32_t *)&c->w[0];
+    uint32_t i;
+    const int16_t *p = c->r->p;
+    uint32_t th = (uint32_t)p[0] * 65536u / FS;
+    for (i = 0; i < c->n; i++) {
+        uint32_t h = xa_noise((c->s->x + i) * 7919u + 13u);
+        int32_t v = (int32_t)xa_noise(c->s->x + i) >> 21, k = 0;
+        if ((h & 0xFFFFu) < th) k = ((int32_t)(h >> 16) - 32768) >> 1;   /* (a click) */
+        y[0] += 1200 * (v * p[1] / 64 + k - y[0]) >> 12;    /* (its band: ~2 kHz low pass) */
+        y[1] += 300 * (y[0] - y[1]) >> 12;
+        c->o[i] = y[0] - y[1];
+    }
+}
+/* ---- the voices' table and the output stages */
+typedef struct { void (*fn)(xa_vc_t *c); uint8_t sz; } xa_voice_t;   /* sz: its state's words */
+static const xa_voice_t XA_VOICES[XV_N] = {
+    {0, 0}, {xv_kick06, 3}, {xv_snare06, 5}, {xv_hat, 12}, {xv_lead06, 6}, {xv_bass06, 10}, {xv_arp01, 16},
+    {xv_bass01, 4}, {xv_hat01, 2}, {xv_kick01, 3}, {xv_snare01, 2}, {xv_kick02, 3}, {xv_snare02, 5}, {xv_mel02, 4},
+    {xv_bass02, 11}, {xv_808, 4}, {xv_reese, 7}, {xv_pluck, 6}, {xv_crackle, 2}, {xv_chords02, 59}, {xv_ep, 8},
+    {xv_super, 16}, {xv_organ, 8}};
+static const int8_t XA_TRS[8] = {0, 2, -2, 3, -3, 5, -5, 1};
+/* the songs: REF06, REF01, REF02 as tables of the library's voices */
+#define XR_(v, rp, lp, pat, rn, ln, nts, nb, g, a, b, c2, d) {v, rp, rn, g, nb, lp, ln, 0, pat, nts, {a, b, c2, d}}
+#define XR_NONE {0, 0, 0, 0, 0, 1, 1, 0, 0, 0, {0, 0, 0, 0}}
+static const xa_song_t XA_SONGS[] = {
+    {"REF06", 87, 3, 0x1Fu, XO_06, 64, {0, 0, 0}, {
+        XR_(XV_KICK06, 0, 4, "1000", 0, 1, 0, 0, 64, 3000, 12, 45, 112),
+        XR_(XV_SNARE06, 0, 8, "00001000", 0, 1, 0, 0, 64, 2000, 100, 80, 160),
+        XR_(XV_HAT, 0, 4, "0121", 0, 1, 0, 0, 64, 882, 0, 8490, 6554),
+        XR_(XV_BASS06, 0, 1, 0, 0, 64, "aaaaaaaaaaaaaaa6666666666668888833333333555555556666666666688888", 0, 64, 2253, 153, 0, 0),
+        XR_(XV_LEAD06, 1, 64, "0000110101010101000011010101011100001101010101010000110100000000", 1, 64,
+            "aaaahaaff88dd6655555haaff88ddihaaaaahaaff88dd6655555h88aaaaaaaaa", 0, 64, 18023, 0, 0, 0),
+        XR_NONE, XR_NONE}},
+    {"REF01", 127, 4, 0x07u, XO_01, 64, {0, 0, 0}, {
+        XR_(XV_KICK01, 1, 2, "10", 0, 1, 0, 0, 64, 0, 0, 0, 0),
+        XR_(XV_SNARE01, 2, 2, "01", 0, 1, 0, 0, 64, 0, 0, 0, 0),
+        XR_(XV_HAT01, 0, 1, "1", 0, 1, 0, 0, 64, 0, 0, 0, 0),
+        XR_(XV_BASS01, 0, 1, 0, 3, 8, "IILLBBEG", 0, 64, 0, 0, 0, 0),
+        XR_(XV_ARP01, 0, 1, 0, 1, 32, "6DIK6DIL6DIK4BGI29EG29EG29EG4BGI", 0, 64, 4, 3, 0, 0),
+        XR_NONE, XR_NONE}},
+    {"REF02", 120, 4, 0x07u, XO_02, 64, {0, 0, 0}, {
+        XR_(XV_KICK02, 1, 2, "10", 0, 1, 0, 0, 64, 1000, 70, 50, 80),
+        XR_(XV_SNARE02, 1, 4, "0010", 0, 1, 0, 0, 64, 2500, 150, 0, 0),
+        XR_(XV_HAT, 1, 1, "1", 0, 1, 0, 0, 90, 441, 1, 3623, 10923),
+        XR_(XV_BASS02, 0, 1, 0, 5, 2, "c8", 0, 64, 1559, 0, 0, 0),
+        XR_(XV_MEL02, 0, 1, 0, 1, 32, "7c7f7c7h7c7j7c7m8c8f8c8h8c8j8c8m", 0, 64, 12470, 0, 0, 0),
+        XR_(XV_CH02, 0, 1, 0, 3, 8, "703703705707803803805807", 0, 64, 0, 0, 0, 0),
+        XR_NONE}},
+#define XA_SONG_ROWS
+#include "alien_songs.h"
+};
+#define XA_NS2 (sizeof XA_SONGS / sizeof XA_SONGS[0])
+_Static_assert(XA_NS2 == XA_NS, "XA_NS: the songs' count");
+/* the song's block: each role's voice, then its output stage (gains: the section's fade x the role's) */
+static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n, uint32_t rt)
+{
+    const xa_song_t *g = &XA_SONGS[s->gen % XA_NS];
+    uint32_t k, i, off = 0, c = MC_CPU() & 1u;
+    int32_t G[XA_NR], (*b)[CTL] = xa_rb[c];
+    xa_vc_t vc;
+    vc.s = s; vc.n = n; vc.rt = rt; vc.t0 = s->t; vc.f0 = s->tf; vc.c = c;
+    for (i = 0; i < n; i++) xa_ka[c][i] = 1u << 24;
+    for (k = 0; k < XA_NR; k++) {
+        const xa_role_t *r = &g->r[k];
+        G[k] = 0;
+        if (!r->v) continue;
+        vc.r = r; vc.w = s->u.w + off; vc.o = b[k];
+        XA_VOICES[r->v].fn(&vc);
+        off += XA_VOICES[r->v].sz;
+        G[k] = s->vg[k] * r->gain >> 6;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t v, d = 0;
+#define XB(k) (G[k] ? (int32_t)(mul64(b[k][i], G[k]) >> 15) : 0)
+        switch (g->out) {
+        case XO_06:                                     /* clp(snare + kick) + hat + (lead + bass) min(A^3 64, 1) */
+        {
+            uint32_t A = xa_ka[c][i];
+            int32_t du = A >= FS / 4u ? XQ : (int32_t)(A * 4u * XQ / FS);
+            du = (du * du >> 13) * du >> 13;
+#ifdef XA_DBG
+            if (xa_dbg & 512u) du = XQ;
+#endif
+            v = xa_clp(XB(1) + XB(0)) + XB(2) + ((XB(3) + XB(4) + XB(5)) * du >> 13) + XB(6);
+            v = v + (v >> 1) + (v >> 4);                /* (Q13 to Q15 x .39: the reference at its peak 3.6, + 3 dB) */
+            break;
+        }
+        case XO_01:                                     /* their sum / 1.75, clamped at the formula's +-128 */
+            v = clamp((XB(0) + XB(1) + XB(2) + XB(3) + XB(4) + XB(5) + XB(6)) * 18725 >> 15, -XQ, XQ) * 15 >> 2;
+            break;
+        default:                                        /* atan((music) sch + drums) */
+        {
+            int32_t sch = xa_sch2(XT(&vc, i), XF(&vc, i)), m = (XB(3) + XB(4) + XB(5)) >> 7;
 #ifdef XA_DBG
             if (xa_dbg & 512u) sch = 32768;
 #endif
-            if (gl) {                                   /* (the melody: bsaw(melArr[15 & T], 16, 256), its filter) */
-                int32_t me = 0, kk;
-                for (k = 0; k < 7u; k++) if (A[k]) {
-                    int32_t ph = (int32_t)(x * (uint32_t)mi[k] - 0x80000000u);
-                    kk = (ph >> 16) * 8074 >> 10;
-                    kk = (kk + ((kk >> 31) & 65535)) >> 16;   /* (trunc(saw / 17 128)) */
-                    me += A[k] * (kk * 1088) >> 15;
-                }
-                q->m1 += 2867 * (me - q->m1 + (8466 * (q->m1 - q->m2) >> 12)) >> 12;   /* (f .7, q .4 + .5 / (1 - f)) */
-                q->m2 += 2867 * (q->m1 - q->m2) >> 12;
-                w = (q->m2 * 201 >> 14) * 9 >> 4;           /* (tanh(m2 .5 / 128 pi) 72: Q6; its argument under .05, tanh
-                                                         * its slope) */
-                w = xa_tanh(w * 3217 >> 10) >> 2;           /* (tanh((me .7 + wet .5) / 128 pi) 32: the weights in A) */
-                w = (w * 25736 >> 14) >> 2;                 /* (x = tanh(x .5 / 128 pi) 32: its slope) */
-                q->r[0] += 444 * (w - q->r[0]) >> 12; q->r[1] += 2170 * (w - q->r[1]) >> 12;
-                w = w + ((q->r[1] + w - q->r[0]) * 18725 >> 15);
-                mus += clamp(w + (w >> 2), -127 * 64, 128 * 64) * gl >> 15;
-            }
-            if (gp) {                                   /* (the chords: 27 tones, their filter, cho, its EQ) */
-                int32_t ch = 0;
-                for (k = 0; k < 27u; k++) {
-                    uint32_t ph = x * q->ci[k];
-                    int32_t wv = k < 6u ? sine_i(ph) >> 4 : ((int32_t)(ph - 0x80000000u) >> 19) * 8579 >> 13;   /* (sine / 4;
-                                                         * atan(tan) / 3: (phase - .5) pi / 3, Q13) */
-                    ch += wv * q->cw[k] >> 15;
-                }
-                q->c1 += 2675 * (ch - q->c1 + (6361 * (q->c1 - q->c2) >> 12)) >> 12;   /* (f .6 at 48 kHz, q) */
-                q->c2 += 2675 * (q->c1 - q->c2) >> 12;
-                w = q->c2 * 201 >> 14;                      /* (tanh(c2 .5 / 128 pi) 128: Q6, its slope) */
-                w = xa_tanh(w * 25736 >> 14) >> 2;          /* (tanh(ch .5 / 128 pi) 32) */
-                w = (w * 25736 >> 14) >> 2;
-                q->r[2] += 444 * (w - q->r[2]) >> 12; q->r[3] += 2170 * (w - q->r[3]) >> 12;
-                w = w + q->r[3] - q->r[2];
-                mus += clamp(w + (w >> 2), -127 * 64, 128 * 64) * gp >> 15;
-            }
-            if (gb) {                                   /* (the bass: its filter swept 256 times an 8th) */
-                uint32_t p0 = x * q->bi[0], p1 = x * q->bi[1];
-                int32_t b = ((((int32_t)(p0 - 0x80000000u) >> 19) * q->bw[0] >> 13) + (((int32_t)(p1 - 0x80000000u) >> 19) * q->bw[1] >> 13)
-                             - ((sine_i(p0) >> 2) * 2608 >> 13) * q->bf[0] / 8192 - ((sine_i(p1) >> 2) * 2608 >> 13) * q->bf[1] / 8192) * 8579 >> 13;
-                int32_t f = (int32_t)((65535u - (((t0 + ((f0 + rt * (i + 1u)) >> 16)) & 31u) << 11 | ((f0 + rt * (i + 1u)) & 0xFFFFu) >> 5)) >> 4), z;   /* (1 - T 256 % 1, Q12) */
-                f = (f * f >> 12) * 892 >> 12;          /* (^2 .2, at 44.1) */
-                z = 1638 + (2867 * (4096 + f + (f * f >> 12) + ((f * f >> 12) * f >> 12)) >> 12);   /* (.4 + .7 / (1 - f)) */
-                q->b1 += f * (b - q->b1 + (z * (q->b1 - q->b2) >> 12)) >> 12;
-                q->b2 += f * (q->b1 - q->b2) >> 12;
-                w = q->b2 * 201 >> 14;                      /* (tanh(b2 .5 / 128 pi) 128, its slope) */
-                w = xa_tanh(w * 25736 >> 14) >> 2;          /* (tanh(ba .5 / 128 pi) 32) */
-                w = (w * 25736 >> 14) >> 1;                 /* (x = tanh(x .5 / 128 pi) 64, its slope) */
-                q->r[4] += 444 * (w - q->r[4]) >> 12; q->r[5] += 2170 * (w - q->r[5]) >> 12;
-                w = w + ((w + (q->r[5] * 901 >> 13) - q->r[4]) << 1);
-                mus += clamp(w + (w >> 2), -127 * 64, 128 * 64) * gb >> 15;
-            }
-            /* the drums (Q13 units) */
-            kc = kc0 + ((kc1 - kc0) * (int32_t)j >> d) / (d ? 1 : (int32_t)len);
-            sc = sc0 + ((sc1 - sc0) * (int32_t)j >> d) / (d ? 1 : (int32_t)len);
-            he = he0 + ((he1 - he0) * (int32_t)j >> d) / (d ? 1 : (int32_t)len);
-            if (gk && q->Ki < FS) {                     /* (tan(sin(2 pi k)) 1.7 e(Ki,5,2), its two sides' mean) */
-                int32_t a = sine_i(q->k) >> 2, c = sine_i(q->k + 0x40000000u) >> 2, a2 = a * a >> 13, c2 = c * c >> 13;
-                a = a + (a * a2 / 3 >> 13) + ((a * a2 >> 13) * a2 * 2 / 15 >> 13);   /* (tan: y + y^3 / 3 + 2 y^5 / 15) */
-                c = c + (c * c2 / 3 >> 13) + ((c * c2 >> 13) * c2 * 2 / 15 >> 13);
-                dr += (((a + c) >> 1) * ka >> 15) + ((ns >> 1) * kn >> 15);
-                dr = dr * gk >> 15;
-            }
-            q->k += (uint32_t)(kc * 380 + (kc * 111 >> 8));
-            for (v = -3, k = 0; k < 6u; k++) {          /* (the hat: (n T 2 & 1) - .5, exact) */
-                static const uint16_t N2[6] = {1600, 1080, 1046, 740, 608, 410};
-                uint32_t qq = q->q6[k] + N2[k];
-                if ((qq & 0x7FFFFFFFu) >= 44100u) qq = (qq - 44100u) ^ 0x80000000u;
-                q->q6[k] = qq; v += (int32_t)(qq >> 31);
-            }
-            if (gh) {
-                v = (v * (XQ / 2) + (ns * 2731 >> 13)) * (he >> 2) >> 13;   /* (+ (2 random - 1) / 3, e(Hi,6,2)) */
-                q->h1 += 2007 * (v - q->h1 + (3623 * (q->h1 - q->h2) >> 12)) >> 12;   /* (f 6880 pi / FS, q .1) */
-                q->h2 += 2007 * (q->h1 - q->h2) >> 12;
-                q->h3 += 5628 * (v - q->h3) >> 12;
-                v = (v - q->h3 + ((q->h1 - q->h2) * 6554 >> 15)) * 3 >> 1;   /* (x 1.5, e(Hi,8,2) in he) */
-                dr += (v * (sch >> 3) >> 12) * gh >> 15;
-            }
-            q->s1 += 892 * (ns - q->s1 + (1867 * (q->s1 - q->s2) >> 12)) >> 12;   /* (f .2, q .2) */
-            q->s2 += 892 * (q->s1 - q->s2) >> 12;
-            if (gs && q->Sn < FS) {
-                int32_t a = (q->s1 - q->s2 + ((ns - q->s2) * 6554 >> 15)) * (sa >> 2) >> 13;
-                a += ((sine_i(q->s) + sine_i(q->s + 0x40000000u)) >> 3) * st >> 15;   /* (sin and cos: their mean) */
-                dr += (a * 2) * gs >> 15;
-            }
-            q->s += (uint32_t)(sc * 380 + (sc * 111 >> 8));
-            /* out: atan((mel + chords + bass) sch + drums) */
-            v = xa_atan((mus * (sch >> 3) >> 12) * 128 + dr);
-            o[i] = v * 155 >> 6;                        /* (pi / 2 to 0.95 of the full scale) */
+            d = XB(0) + XB(1) + XB(2) + XB(6);
+            v = xa_atan((m * (sch >> 3) >> 12) * 128 + d) * 155 >> 6;
+            break;
         }
-        q->Ki = q->Ki + len < (1u << 24) ? q->Ki + len : 1u << 24;
-        q->Hi = q->Hi + len < (1u << 24) ? q->Hi + len : 1u << 24;
-        q->Sn = q->Sn + len < (1u << 24) ? q->Sn + len : 1u << 24;
+        }
+        o[i] = g->gain == 64 ? v : v * g->gain >> 6;
+#undef XB
     }
 }
-_Static_assert(sizeof(xa_r2_t) <= sizeof(((xa_in_t *)0)->u), "REF02's state in the voice");
-typedef struct {
-    void (*render)(xa_in_t *s, int32_t *o, uint32_t n, uint32_t rt);
-    uint8_t bpm, bspan, trs;                            /* its tempo, +- what a play may move it, its keys (a mask of
-                                                         * XA_TRS) */
-} xa_song_t;
-static const int8_t XA_TRS[8] = {0, 2, -2, 3, -3, 5, -5, 1};
-static const xa_song_t XA_SONGS[XA_NS] = {
-    {xa_r06, 87, 3, 0x1Fu},                             /* REF06: 84 .. 90, its key 0 +-2 +-3 */
-    {xa_r01, 127, 4, 0x07u},                            /* REF01: 123 .. 131, 0 +-2 */
-    {xa_r02, 120, 4, 0x07u},                            /* REF02: 116 .. 124, 0 +-2 */
-};
 /* a play's safe variation (its sid): its key, its tempo, its pattern of the song's family */
 static void xa_mut(xa_in_t *s)
 {
@@ -809,8 +1165,8 @@ static void xa_at(xa_in_t *s, uint32_t band, uint32_t dial, uint32_t sid, uint32
 }
 
 /* ---- the render: n (<= CTL) samples of voice s into o (Q15): its section's voices, its song's render, its clock */
-static const uint8_t XA_SMASK[10] = {0x34, 0x2F, 0x3F, 0x38, 0x36, 0x3F, 0x3C, 0x34, 0x00, 0x30};   /* (the voices a
-                                                         * section plays: 0 kick 1 snare 2 hat 3 bass 4 lead 5 pad) */
+static const uint8_t XA_SMASK[10] = {0x74, 0x6F, 0x7F, 0x78, 0x76, 0x7F, 0x7C, 0x74, 0x00, 0x70};   /* (the roles a
+                                                         * section plays: 0 kick 1 snare 2 hat 3 bass 4 lead 5 pad 6 texture) */
 static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
 {
     uint32_t rt = xa_rate(s->bpm, s->ratio), sb, ty, m, k, i;
@@ -829,14 +1185,14 @@ static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
         int32_t lv = (s->f.fx == 1u || s->f.fx == 2u) && (s->t >> 16) < 2u ? (int32_t)((s->t >> 1) & 0xFFFFu) + ((s->t >> 16) ? 32768 : 0) : 65536;
         m = XA_SMASK[ty % 10u];
 #ifdef XA_DBG
-        if (xa_dbg & 128u) m = 0x3Fu;
+        if (xa_dbg & 128u) m = 0x7Fu;
         m &= ~xa_dbg;
 #endif
-        for (k = 0; k < 6u; k++) {                      /* (each voice to its section's: 6 ms) */
+        for (k = 0; k < XA_NR; k++) {                   /* (each role to its section's: 6 ms) */
             int32_t d = ((m >> k & 1u) ? 32767 : 0) - s->vg[k];
             s->vg[k] = (int16_t)(s->vg[k] + (d > 4096 ? 4096 : d < -4096 ? -4096 : d));
         }
-        XA_SONGS[s->gen % XA_NS].render(s, o, n, rt);
+        xa_play(s, o, n, rt);
         if (lv != 65536) for (i = 0; i < n; i++) o[i] = (int32_t)(mul64(o[i], lv) >> 16);
     }
     s->tf += rt * n; s->t += s->tf >> 16; s->tf &= 0xFFFFu;
