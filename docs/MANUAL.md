@@ -36,6 +36,8 @@ public version) or earlier: [What's new in this version](#whats-new-in-this-vers
 
 ## What's new in this version
 
+- **v1.7.0**: **ALIEN**, a formula radio played as a sampler (engine 20, see [Dice and UNDO](#8-dice-and-undo)); the composer radio is now named **RADIO** (engine 18, was ALIEN).
+
 Everything since V10.6c, the last public version, in one list; each item links to its place in the manual.
 
 **LIFE: the voices alive, the tracks moving each other (V10.7.34)**
@@ -218,9 +220,9 @@ files.
 
 ### Your first song (5 minutes)
 
-1. Put a track on **ALIEN** (EDIT + PRESETS) and turn the **DIAL**: the radio writes the station into the other tracks
+1. Put a track on **RADIO** (EDIT + PRESETS) and turn the **DIAL**: the radio writes the station into the other tracks
    (drums, bass, chords, the melody) with its sections, rows, tempo and sounds, and plays it. When you like it, press
-   **KEEP** (an ALIEN black key): it is your song.
+   **KEEP** (an RADIO black key): it is your song.
 2. Not your thing? Keep turning. To go back to what was there before: **SHIFT + NEXT** (RADIO OFF).
 3. Like it? **Stop** (PLAY), then press **SAVE** (it opens PROJECTS) and turn **SELECT** three detents right
    (past USER and PRESETS): **PART SLOTS**, the project's four parts, SAVE's last page. Turn **KNOB 4** to the right so its card says **OCT+**, then press
@@ -243,7 +245,7 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 
 | Control | What it does |
 | --- | --- |
-| **SELECT** (encoder) | Alone (0.9.2): **walks the section's pages**, one page a detent, as one chain, stopping at its first and last page (no levels, no zoom; see [How navigation works](#how-navigation-works-six-rules-092)). In the MENU: its rows, all four tabs in one chain. With a button held: **HOME** + SELECT **ALIEN's KEEP**, **EDIT / SEQ / LFO / FX** + SELECT that part's **dice**, **GLO** + SELECT the **tempo**, **ENV / SCL / ARP / SAVE** + SELECT walk that section's chain from wherever you are. |
+| **SELECT** (encoder) | Alone (0.9.2): **walks the section's pages**, one page a detent, as one chain, stopping at its first and last page (no levels, no zoom; see [How navigation works](#how-navigation-works-six-rules-092)). In the MENU: its rows, all four tabs in one chain. With a button held: **HOME** + SELECT **RADIO's KEEP**, **EDIT / SEQ / LFO / FX** + SELECT that part's **dice**, **GLO** + SELECT the **tempo**, **ENV / SCL / ARP / SAVE** + SELECT walk that section's chain from wherever you are. |
 | **ALGORITHM** (encoder) | Selects the track from any page: T1–T6 (T1–T4 with TRACKS 4). The track is always ALGORITHM's (0.9.2: PRESETS no longer picks it on ENV, LFO, CHORD, ARP). In the MENU: the next / previous tab. With a layer held: its view, MAP ↔ KNOBS ↔ STATE. |
 | **PRESETS** (encoder) | **Always sounds, through a list** (V10.7.33): its first turn opens the list over any page (nothing loads), PRESETS scrolls it, OCT+ loads the sound picked, OCT− or a few seconds untouched close it; KNOB 1 the track, KNOB 2 the next engine, KNOB 3 FACTORY / USER / FAVORITE, KNOB 4 the type; REC a favourite (see "Easy to understand (V10.7.33)" above). In the MENU it does nothing; with a button held: **EDIT** the first sound of the next / previous engine (V10.7), **SEQ** the step (its number large), **HOME** the tempo. It never changes page, track, module or row. |
 | **KNOB 1–4** | The four cards (columns) on screen. A page that picks something picks it with **KNOB 1** (the step, the bar, the slot, the stage, the operator, the kit's sound, the row). With a layer held, the layer's own knobs. Turning fast sweeps the whole range, slowly fine-tunes (MENU › CONTROL › KNOB ACCEL turns this off). In the MENU: KNOB n the setting on card n. |
@@ -284,7 +286,7 @@ layer's shortcuts; on the DRUM grid they are steps and lanes; on the NAME screen
 | **SEQ** held + **REC** | **CLEAR ALL SEQUENCES?** — all six tracks' steps and automation, and the punch-in lane. |
 | **REC** held + **FX / EDIT / ENV / LFO / SCL / ARP / GLO** | Clears that part's automation on the selected track (GLO: the level and pan automation of all tracks; FX: also the punch-in lane). No dialog. |
 | **SAVE** held + **OCT+** / **OCT−** | Store the music into the section playing / recall that section as stored. |
-| **HOME** held + **SELECT** | On an ALIEN part: the radio's **KEEP** (see [8](#8-dice-and-undo)). |
+| **HOME** held + **SELECT** | On an RADIO part: the radio's **KEEP** (see [8](#8-dice-and-undo)). |
 | **EDIT / SEQ / LFO / FX** held + **SELECT** | The dice: the sound / the sequence / the LFO / the effects (see [8](#8-dice-and-undo)). |
 | **ENV / SCL / ARP / SAVE** held + **SELECT** | Into that section and along its chain, as SELECT inside it. (0.9.2: a button held + **PRESETS** no longer walks pages.) |
 | **EDIT** held + **PRESETS** | (V10.7) The first sound of the next / previous **engine** (its name on screen), instead of every preset one by one. Not while a momentary tweak (EDIT held + a knob turned) is in progress. |
@@ -444,7 +446,7 @@ knobs, their pictures and every function are the same, only the way between them
    bar after bar; the new **SEQ › BAR** page: KNOB 1 the bar.
 5. **Hold = the layer.** Holding a button opens its layer of shortcuts, as before (past the HOLD time, MENU > HOLD,
    0.4 s by default: the keys and knobs change function while you hold it, a map shows what each key does; a key or a
-   knob opens it at once; let go and you are back). Held + SELECT: **HOME** ALIEN's KEEP, **EDIT / SEQ / LFO / FX** their dice,
+   knob opens it at once; let go and you are back). Held + SELECT: **HOME** RADIO's KEEP, **EDIT / SEQ / LFO / FX** their dice,
    **GLO** the tempo, **ENV / SCL / ARP / SAVE** walk their chain. (Held + PRESETS no longer walks pages: rule 3; V10.7:
    EDIT held + PRESETS jumps engine to engine.)
 6. **The screen says where you are.** On top, the tabs are the section's **groups**, the one you are on lit and a dot
@@ -455,7 +457,7 @@ knobs, their pictures and every function are the same, only the way between them
   SEQ opens on STEP, ENV on ENV, LFO on LFO, the others on their first page.
 - **SCL and ARP are two sections** (until 0.9.1 one lens): SCL is KEY · CHORD, ARP is ARP · ARP 2 (one group: an ARP
   tap inside goes back to ARP).
-- **GEN's pages are gone** (v1.4.2): ALIEN is the only song generator (v1.6.0: the radio writes the tracks itself).
+- **GEN's pages are gone** (v1.4.2): RADIO is the only song generator (v1.6.0: the radio writes the tracks itself).
 - **SAVE from outside** comes back to the SAVE page you left; **USER** and **PART SLOTS** come with their SAVE already
   picked, so SAVE, OCT+, OCT+ still stores the sound (or the part).
 - **EDIT is always EDIT**: clearing a step went to the SEQ layer (**SEQ + G5**, CLR STEP; on LOCKS it deletes the
@@ -2215,9 +2217,23 @@ Hold **SAVE**:
 
 ## 8. Dice and UNDO
 
-### ALIEN — the radio that composes (v1.6.0)
+### ALIEN — a formula radio you sample (v1.7.0)
 
-ALIEN has no voices of its own: tune its **DIAL** (87.5 .. 113.0, 256 stations: eight styles of 32 — AMBIENT, DUB
+ALIEN plays a **synthetic radio made of formulas** (MATH's machine, the owner's reference formulas ported element by
+element) inside its own part, and you play it **like a sampler**. Page **RADIO**: **DIAL** (the station: a genre and a
+seed; its songs always new, never repeated over RADIO ONs), **BAND** (OFF, ALL, CHILL, DUSTY, BREAKS, CLUB, RETRO, GLITCH;
+18 genres from ambient to gabber, related ones side by side), **LEN** (a capture's length: a beat, 1, 2, 4 bars),
+**MODE** (GATE / 1SHOT). Page **CHOP**: **SLOT**, **SLICES** (1, 4, 8 on consecutive whites; PITCH: the slot on every
+key from C3), **PITCH**, **LEVEL**. **OCT+ held + a white** captures what plays (12 B: no audio, it renders bit for bit
+from its place); a white plays it as a voice that never touches the transport, the song or the other tracks; the same
+white again chokes it (under 1 ms). **REC** writes the chops as notes, never a TIE. The tempo is the project's.
+
+
+### RADIO — the radio that composes (v1.6.0; named ALIEN until v1.7.0)
+
+An old project's ALIEN part loads as RADIO, as before.
+
+RADIO has no voices of its own: tune its **DIAL** (87.5 .. 113.0, 256 stations: eight styles of 32 — AMBIENT, DUB
 TECHNO, DEEP HOUSE, TECHNO, GABBER, BREAKCORE, IDM, HIP HOP, neighbours alike) and the radio **writes the other tracks**
 (sounds, mix, FX, four 4-bar sections: intro, groove, break, drop, and 7 .. 11 song rows) and plays them through the
 system's engines. What plays is exactly what is written. The music stops, the radio's static plays, the station is
@@ -2226,10 +2242,10 @@ written once the dial rests and starts from its first row. **KEEP** keeps it (yo
 The 16 whites are **captures** (style, seed, row: 4 bytes, saved with the project): an empty one tapped while the
 radio plays captures the station, a full one writes and plays it again; OCT+ held + white records, OCT− held (or
 SHIFT) + white erases. Blacks: SEEK < / > (the style before / after), STATIC (held), NEXT (the next station), KEEP,
-UNDO, SHIFT. ALIEN WRITE and the old ALIEN voices (singer, choirs, DJ, formula voice) are gone; a capture of v1.4 ..
+UNDO, SHIFT. ALIEN WRITE and the old RADIO voices (singer, choirs, DJ, formula voice) are gone; a capture of v1.4 ..
 v1.5.0 loads as the nearest style with its seed.
 The tracks it writes are ordinary tracks: mute one and it stays muted while the rows go by, edit its sound and steps as
-usual. The whites are not notes: REC records nothing for them. Changing the ALIEN part's engine (a preset, the picker)
+usual. The whites are not notes: REC records nothing for them. Changing the RADIO part's engine (a preset, the picker)
 or opening another project turns the radio off, stops its music and lets every note go (what it wrote stays: UNDO).
 
 ### Sound dice (EDIT + SELECT)
