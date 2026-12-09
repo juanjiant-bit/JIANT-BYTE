@@ -173,7 +173,7 @@ SONGS = [
   'tex': role('crackle', p=(4, 30, 0, 0), gain=26)}),
 ]
 SIZES = {'kick06': 3, 'snare06': 5, 'hat': 12, 'lead06': 6, 'bass06': 10, 'arp01': 16, 'bass01': 4, 'hat01': 2, 'kick01': 3,
-         'snare01': 2, 'kick02': 3, 'snare02': 5, 'mel02': 4, 'bass02': 11, '808': 4, 'reese': 7, 'pluck': 6, 'crackle': 2,
+         'snare01': 2, 'kick02': 3, 'snare02': 5, 'mel02': 13, 'bass02': 11, '808': 4, 'reese': 7, 'pluck': 6, 'crackle': 2,
          'chords02': 4, 'ep': 8, 'super': 16, 'organ': 8}   # (alien_smp.c XA_VOICES' state words)
 def emit(f):
     for sg in SONGS:

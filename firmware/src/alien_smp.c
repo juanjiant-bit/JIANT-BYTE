@@ -123,8 +123,12 @@ typedef struct {
     uint8_t gen, band, dial, slot, on, fade;            /* gen: the song (XA_SONGS); fade: a chop going, blocks left */
     uint16_t lvl;                                       /* a chop's level (its capture's LEVEL x the velocity, Q15) */
     uint8_t bpm, var;                                   /* this play's tempo and its pattern (xa_mut) */
+    uint8_t vt, rsv4[3];                                /* the roles it should play now (the section's and the governor's) */
     int8_t tr;                                          /* .. its key (semitones) */
-    uint8_t wait, rsv[2];                               /* wait: a chop's first block, another going out in it */
+    uint8_t wait, skp;                                  /* wait: a chop's first block, another going out in it; skp: the
+                                                         * roles not rendered (silent, or the governor's) */
+    uint8_t rsv2[2];
+    int16_t last, rsv3;                                 /* a chop's last sample (the overload guard fades it out) */
     int32_t ratio;                                      /* the pitch (Q16) */
     int16_t vg[8];                                      /* the roles' gains (Q15: kick snare hat bass lead pad texture), to the
                                                          * section's (no clicks) */
@@ -143,6 +147,9 @@ static struct {
     volatile uint8_t ready;                             /* (set by the main loop: the radio may sound) */
     uint8_t took[27];                                   /* (the keys OCT took: their release too) */
     uint8_t epw;                                        /* the EPOCH to be saved (settings_poll) */
+    uint8_t gov, gwait;                                 /* the governor's level (0 .. 3), blocks before it may step again */
+    uint16_t ghold;                                     /* .. blocks below XG_DN */
+    uint32_t gld;                                       /* .. the load it saw (ticks) */
     uint32_t ep;                                        /* the radio's EPOCH */
     int16_t pk[3];                                      /* the CHOP page as last seen (SLICES PITCH LEVEL) */
 } xa __attribute__((section(".pool"), aligned(4), used));   /* (used: kept whole, not split into its fields) */
@@ -337,6 +344,7 @@ typedef struct {                                        /* a voice's block */
     uint32_t *w;                                        /* its state (words of the voice's union) */
     int32_t *o;                                         /* its output (Q13) */
     uint32_t n, rt, t0, f0, c;                          /* samples, the clock, the core */
+    uint32_t fresh;                                     /* (the role back after a silence: its step not a new hit) */
 } xa_vc_t;
 static uint32_t xa_ka[2][CTL] __attribute__((section(".pool"), aligned(4)));   /* the kick's age at each sample (the
                                                          * sidechain's; one a core) */
@@ -352,7 +360,7 @@ static uint32_t xa_seg(const xa_vc_t *c, uint32_t i)    /* a segment from sample
     if (e > i + 16u) e = i + 16u;
     return e < c->n ? (e > i ? e : i + 1u) : c->n;
 }
-#define XI(c, ...) do { if (!(c)->s->x) { uint32_t *z_[] = {__VA_ARGS__}, k_; for (k_ = 0; k_ < NELEM(z_); k_++) *z_[k_] = k_ ? 1u << 24 : ~0u; } } while (0)   /* (the first block: the
+#define XI(c, ...) do { if (!(c)->s->x || (c)->fresh) { uint32_t *z_[] = {__VA_ARGS__}, k_; for (k_ = 0; k_ < NELEM(z_); k_++) *z_[k_] = k_ ? 1u << 24 : (c)->s->x ? ((c)->t0 >> 12) >> (c)->r->rp : ~0u; } } while (0)   /* (the first block: the
                                                          * step not yet seen (the first), the ages long ago (the rest)) */
 static uint32_t xa_trig(const xa_vc_t *c, uint32_t ti, uint32_t *last)   /* the role's pattern at t: its level (1 .. 9)
                                                          * when its step begins there */
@@ -692,7 +700,7 @@ static void xv_kick02(xa_vc_t *c)
         x0 = xa_ev(a0, 96u); kn = (x0 * x0 >> 15) * 4915 >> 15;
         for (j = i; j < e; j++, kc0 += kc1) {
             int32_t v = 0;
-            if (a0 < FS) {
+            if (a0 < FS && (ka | kn)) {   /* (silent past its lines: not computed, 0 as it was) */
                 int32_t a = xa_sin(*k) >> 2, cc = xa_sin(*k + 0x40000000u) >> 2, a2 = a * a >> 13, c2 = cc * cc >> 13;
                 a = a + (sdiv3(a * a2) >> 13) + (xa_sdiv15((a * a2 >> 13) * a2 * 2) >> 13);   /* (tan: y + y^3 / 3 + 2 y^5 /
                                                          * 15; the constants' divisions as products, exact) */
@@ -736,7 +744,7 @@ static void xv_snare02(xa_vc_t *c)
             int32_t ns = (int32_t)xa_noise(c->s->x + j) >> 18, v = 0;
             *s1 += 892 * (ns - *s1 + (1867 * (*s1 - *s2) >> 12)) >> 12;   /* (f .2, q .2) */
             *s2 += 892 * (*s1 - *s2) >> 12;
-            if (a0 < FS) {
+            if (a0 < FS && (sa | st)) {   /* (the same) */
                 v = (*s1 - *s2 + ((ns - *s2) * 6554 >> 15)) * (sa >> 2) >> 13;
                 v += ((xa_sin(*sp) + xa_sin(*sp + 0x40000000u)) >> 3) * st >> 15;
                 v *= 2;
@@ -751,11 +759,21 @@ static void xv_snare02(xa_vc_t *c)
  * amplitude its echoes (1 .6 .5 .4 at 0 1.5 3 6 8ths) and its two combs' taps (.75^(a + b), a 6528 + b 26112 samples,
  * a < 5, b < 4) sqrt(1 - T % 1) each, its resonant low pass (f .7), tanh, its EQ; out in Q13 of the formula's units x 64 */
 static const uint32_t XA_MEQ[4] = {0, 98304, 196608, 393216};
+static const uint16_t XA_MTW[80] = {39322, 12288, 9216, 6912, 12288, 9216, 6912, 5184, 9216, 6912, 5184, 3888, 6912, 5184, 3888, 2916, 5184, 3888, 2916, 2187, 23593, 7372, 5529, 4147, 7372, 5529, 4147, 3110, 5529, 4147, 3110, 2332, 4147, 3110, 2332, 1749, 3110, 2332, 1749, 1312, 19661, 6144, 4608, 3456, 6144, 4608, 3456, 2592, 4608, 3456, 2592, 1944, 3456, 2592, 1944, 1458, 2592, 1944, 1458, 1093, 15729, 4914, 3686, 2764, 4914, 3686, 2764, 2073, 3686, 2764, 2073, 1555, 2764, 2073, 1555, 1166, 2073, 1555, 1166, 874};   /* (each tap's weight: XA_MEW[k], x 5 / 12 .75^(a + b)
+                                                         * past the dry) */
 static const uint16_t XA_MEW[4] = {39322, 23593, 19661, 15729};
 static void xv_mel02(xa_vc_t *c)
 {
-    int32_t *f = (int32_t *)&c->w[0];                   /* m1 m2 r0 r1 */
+    int32_t *f = (int32_t *)&c->w[0];                   /* m1 m2 r0 r1; [4 .. 11] its notes decoded (32, a byte each, -128
+                                                         * none), [12] for which key (+ 1) */
     uint32_t i, e, j, k;
+    if (c->w[12] != (uint32_t)(uint8_t)c->s->tr + 1u) {   /* (the notes decoded, once a key) */
+        c->w[12] = (uint32_t)(uint8_t)c->s->tr + 1u;
+        for (k = 0; k < 32u; k++) {
+            int32_t nt = k < c->r->ln ? xa_note(c, (k << c->r->rn) << 12, 0) : -128;
+            c->w[4 + k / 4u] = (c->w[4 + k / 4u] & ~(255u << (k % 4u * 8u))) | (uint32_t)(uint8_t)nt << (k % 4u * 8u);
+        }
+    }
     for (i = 0; i < c->n; i = e) {
         uint32_t ti = XT(c, i), Tq = ti << 3 | (XF(c, i) >> 13 & 7u), D1 = (uint32_t)(umul64(c->rt, 47984u) >> 16), D2 = (uint32_t)(umul64(c->rt, 191930u) >> 16), a, b, nn = 0;
         int32_t nv[8], na[8];
@@ -765,12 +783,10 @@ static void xv_mel02(xa_vc_t *c)
             for (a = 0; a < 5u; a++)
                 for (b = 0; b < 4u; b++) {
                     uint32_t dq = XA_MEQ[k] + a * D1 + b * D2, Tp, sq, m;
-                    int32_t w = XA_MEW[k], nt;
+                    int32_t w = XA_MTW[(k * 5u + a) * 4u + b], nt;
                     if (dq >= Tq) continue;
-                    if (a | b) w = (int32_t)(umul64((uint32_t)w * 5u, 2796203u) >> 25) * (int32_t)XA_R2P[a + b] >> 15;   /* (w 5 / 12,
-                                                         * exact) */
                     Tp = Tq - dq;
-                    nt = xa_note(c, Tp >> 3, 0);
+                    nt = (int32_t)(int8_t)(c->w[4 + (((((Tp >> 3) >> 12) >> c->r->rn) & (c->r->ln - 1u)) >> 2)] >> (((((Tp >> 3) >> 12) >> c->r->rn) & 3u) * 8u));
                     if (nt < -64) continue;
                     sq = (65535u - (Tp & 0xFFFFu)) >> 10;
                     w = w * (int32_t)(XA_SQRT[sq] + ((XA_SQRT[sq + 1u < 65u ? sq + 1u : 64u] - XA_SQRT[sq]) * (int32_t)((65535u - (Tp & 0xFFFFu)) & 1023u) >> 10)) >> 15;
@@ -1066,7 +1082,7 @@ static void xv_crackle(xa_vc_t *c)
 typedef struct { void (*fn)(xa_vc_t *c); uint8_t sz; } xa_voice_t;   /* sz: its state's words */
 static const xa_voice_t XA_VOICES[XV_N] = {
     {0, 0}, {xv_kick06, 3}, {xv_snare06, 5}, {xv_hat, 12}, {xv_lead06, 6}, {xv_bass06, 10}, {xv_arp01, 16},
-    {xv_bass01, 4}, {xv_hat01, 2}, {xv_kick01, 3}, {xv_snare01, 2}, {xv_kick02, 3}, {xv_snare02, 5}, {xv_mel02, 4},
+    {xv_bass01, 4}, {xv_hat01, 2}, {xv_kick01, 3}, {xv_snare01, 2}, {xv_kick02, 3}, {xv_snare02, 5}, {xv_mel02, 13},
     {xv_bass02, 11}, {xv_808, 4}, {xv_reese, 7}, {xv_pluck, 6}, {xv_crackle, 2}, {xv_chords02, 4}, {xv_ep, 8},
     {xv_super, 16}, {xv_organ, 8}};
 static const int8_t XA_TRS[8] = {0, 2, -2, 3, -3, 5, -5, 1};
@@ -1102,6 +1118,45 @@ static const xa_song_t XA_SONGS[] = {
 };
 #define XA_NS2 (sizeof XA_SONGS / sizeof XA_SONGS[0])
 _Static_assert(XA_NS2 == XA_NS, "XA_NS: the songs' count");
+/* ---- the GOVERNOR (the owner: "CPU must never glitch"): ALIEN's own load (its part's block, measured: fx.c mc_tk, in
+ * TIMER4 ticks; the host has no clock: the voices' cost a block, XA_VCOST, stands in, and is the floor on the FM-1 too)
+ * smoothed; above XG_UP of a block a level up (at most one each 16 blocks), below XG_DN for XG_HOLD blocks a level down.
+ * Each level takes roles out, each one faded (the sections' 6 ms): 1 a chop's pad and texture, 2 the radio's texture
+ * and a chop's lead, 3 the radio's pad, a chop its drums and bass alone. Past XG_HARD a chop goes at once, its last
+ * sample faded over the block, never the block's deadline missed */
+#define XG_BLK (CTL * 24000000u / FS)                   /* (a block in TIMER4 ticks) */
+#define XG_UP (XG_BLK * 30u / 100u)
+#define XG_DN (XG_BLK * 20u / 100u)
+#define XG_HARD (XG_BLK * 45u / 100u)
+#define XG_HOLD 200u
+static const uint8_t XA_GOVR[4] = {0x7F, 0x7F, 0x3F, 0x1F}, XA_GOVC[4] = {0x7F, 0x1F, 0x0F, 0x0B};
+static const uint16_t XA_VCOST[XV_N] = {             /* (a voice's block, TIMER4 ticks: its host time scaled to the lines
+                                                         * model's, scratchpad a7v2; the estimate's floor) */
+    0, 1285, 769, 1674, 679, 2165, 1123, 218, 709, 346, 734, 1012, 2105, 2993, 2357, 1503, 470, 696, 329, 2788, 3501, 2003, 2686};
+#ifdef XA_DBG
+static uint32_t xa_gtest;                               /* (tests: a load in ticks in place of the measured one) */
+#endif
+static uint32_t xa_cost(const xa_in_t *s)               /* the voices' cost of a song's render as its roles stand */
+{
+    const xa_song_t *g = &XA_SONGS[s->gen % XA_NS];
+    uint32_t k, c = 0;
+    for (k = 0; k < XA_NR; k++) if (g->r[k].v && !(s->skp >> k & 1u)) c += XA_VCOST[g->r[k].v];
+    return c;
+}
+static void xa_govern(uint32_t tr)                      /* (each block of the ALIEN part, xa_block) */
+{
+    uint32_t k, ld = mc_tk[tr % NTRK], est = xa_in[0].on ? xa_cost(&xa_in[0]) : 0u;
+    for (k = 1; k <= XA_NV; k++) if (xa_in[k].on && xa_in[k].slot < 16u) est += xa_cost(&xa_in[k]);
+    ld = ld > est ? ld : est;
+#ifdef XA_DBG
+    if (xa_gtest) ld = xa_gtest;
+#endif
+    xa.gld = ld;
+    if (xa.gwait) xa.gwait--;
+    if (ld > XG_UP && xa.gov < 3u && !xa.gwait) { xa.gov++; xa.gwait = 16; xa.ghold = 0; }
+    else if (ld < XG_DN && xa.gov) { if (++xa.ghold >= XG_HOLD) { xa.gov--; xa.ghold = 0; xa.gwait = 16; } }
+    else xa.ghold = 0;
+}
 /* the song's block: each role's voice, then its output stage (gains: the section's fade x the role's) */
 static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n, uint32_t rt)
 {
@@ -1117,8 +1172,11 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
         int32_t G;
         if (!r->v) continue;
         vc.r = r; vc.w = s->u.w + off; vc.o = b[0];
-        XA_VOICES[r->v].fn(&vc);
         off += XA_VOICES[r->v].sz;
+        if (!s->vg[k] && !(s->vt >> k & 1u)) { s->skp |= (uint8_t)(1u << k); continue; }   /* (silent and staying so: not
+                                                         * rendered) */
+        vc.fresh = s->skp >> k & 1u; s->skp &= (uint8_t)~(1u << k);
+        XA_VOICES[r->v].fn(&vc);
         G = s->vg[k] * r->gain >> 6;
         if (G) for (i = 0; i < n; i++) b[GR[k]][i] += (b[0][i] >> 15) * G + ((b[0][i] & 0x7FFF) * G >> 15);   /* (x G, Q15:
                                                          * two 32-bit products) */
@@ -1197,6 +1255,8 @@ static void xa_at(xa_in_t *s, uint32_t band, uint32_t dial, uint32_t sid, uint32
 /* ---- the render: n (<= CTL) samples of voice s into o (Q15): its section's voices, its song's render, its clock */
 static const uint8_t XA_SMASK[10] = {0x74, 0x6F, 0x7F, 0x78, 0x76, 0x7F, 0x7C, 0x74, 0x00, 0x70};   /* (the roles a
                                                          * section plays: 0 kick 1 snare 2 hat 3 bass 4 lead 5 pad 6 texture) */
+static xa_in_t xa_gh __attribute__((section(".pool"), aligned(4)));   /* a chop cut by its own voice's next hit: its
+                                                         * last 0.7 ms (the choke's fade) */
 static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
 {
     uint32_t rt = xa_rate(s->bpm, s->ratio), sb, ty, m, k, i;
@@ -1218,6 +1278,9 @@ static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
         if (xa_dbg & 128u) m = 0x7Fu;
         m &= ~xa_dbg;
 #endif
+        if (s == &xa_in[0]) m &= XA_GOVR[xa.gov & 3u];  /* (the governor's: the radio's, a chop's) */
+        else if ((s > &xa_in[0] && s <= &xa_in[XA_NV]) || s == &xa_gh) m &= XA_GOVC[xa.gov & 3u];
+        s->vt = (uint8_t)m;
         for (k = 0; k < XA_NR; k++) {                   /* (each role to its section's: 6 ms) */
             int32_t d = ((m >> k & 1u) ? 32767 : 0) - s->vg[k];
             s->vg[k] = (int16_t)(s->vg[k] + (d > 4096 ? 4096 : d < -4096 ? -4096 : d));
@@ -1236,6 +1299,7 @@ static void xa_block(track_t *t)
 {
     uint32_t k, any = 0, tr = (uint32_t)(t - trk) % NTRK;
     if (tr != xa.tr) return;
+    xa_govern(tr);
     if (xa.rdue && xa.band)                             /* (no voice rendered it last block: its clock on) */
         xa_run(&xa_in[0], 0, CTL);
     xa.rdue = (uint8_t)(xa.band && xa_in[0].on && !t->p[P_MUTE]);
@@ -1261,8 +1325,6 @@ static uint32_t xa_map(const track_t *t, uint32_t note, uint32_t *slice, uint32_
     return w < 16u ? w : 0xFFu;
 }
 static const uint32_t XA_LENT[4] = {16384u, 65536u, 131072u, 262144u};   /* LEN: a beat, 1 2 4 bars (t) */
-static xa_in_t xa_gh __attribute__((section(".pool"), aligned(4)));   /* a chop cut by its own voice's next hit: its
-                                                         * last 0.7 ms (the choke's fade) */
 static void xa_note_on(track_t *t, voice_t *v)
 {
     static const uint16_t SR[12] = {0, 3896, 8026, 12400, 17034, 21944, 27146, 32657, 38496, 44682, 51236, 58179};
@@ -1302,13 +1364,19 @@ static void xa_chop(xa_in_t *s, int gate, int32_t *out, uint32_t n, const vmod_t
     uint32_t i, tn = (uint32_t)(umul64(xa_rate(s->bpm, s->ratio), n) >> 16), x0 = s->x;
     if (!s->on || n > CTL) return;
     if (s->wait) { s->wait = 0; return; }
+    if (xa.gld > XG_HARD && s != &xa_gh) {              /* (overload: the chop out now, its last sample faded, nothing
+                                                         * rendered) */
+        for (i = 0; i < n; i++) out[i] += voice_amp(s->last * (int32_t)(n - i) / (int32_t)n, m, i);
+        s->on = 0;
+        return;
+    }
     if ((!gate || s->rem <= tn) && !s->fade) s->fade = 1;
     xa_run(s, b, n);
     s->rem = s->rem > tn ? s->rem - tn : 0u;
     for (i = 0; i < n; i++) {
         int32_t g = s->fade ? 32767 * (int32_t)(n - i) / (int32_t)n : x0 + i < 128u ? (int32_t)(x0 + i) << 8 : 32767;   /* (in over
                                                          * 3 ms: a song's DC, its bass's, no click) */
-        out[i] += voice_amp(mulq15(mulq15(b[i], (int32_t)s->lvl), g), m, i);
+        out[i] += voice_amp(s->last = (int16_t)clamp(mulq15(mulq15(b[i], (int32_t)s->lvl), g), -32768, 32767), m, i);
     }
     if (s->fade && !--s->fade) s->on = 0;
 }
