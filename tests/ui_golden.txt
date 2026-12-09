@@ -238,8 +238,8 @@ layer_lfo_macro_map e9ad31cf496f73b1
 layer_lfo_macro_knobs 3edb5247b0d1bdd5
 layer_lfo_macro_state 27dbc36cff869751
 radio_on 5a34564c4c93fe83
-alien_on_radio 227da64268d6f441
-alien_on_chop 80554774d90292c1
+alien_on_radio 80bc70ba557e2d61
+alien_on_chop 713248ca5f1bae81
 large_home 12c50ec7ff1db79e
 large_drum_edit_1 48877237bf99f5d5
 large_wave_edit_1 946817ad2e45bfab
