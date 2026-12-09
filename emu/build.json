@@ -1,6 +1,6 @@
 {
   "product": "JIANT /B1T3",
-  "commit": "a8b7e9b264efb8c6a0875dbc539fb31e0f0e83a3",
-  "wasm_size": 1361980,
-  "wasm_sha256": "51c42846ad8abd5f3394219734605f9921e5d449609ea4c0fd2c5e1dcb7c9e21"
+  "commit": "0a7eec53f553f11cdb29ac26677958ba8c7c15cb",
+  "wasm_size": 1362828,
+  "wasm_sha256": "a01f7be059f0470da84fc25ed10c8541fa2da3d5664df07959eb7a2da1941761"
 }
