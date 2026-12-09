@@ -12,7 +12,7 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     const xa_in_t *r = &xa_in[0];
     if (w < 120 || h < 90) return;
     if (on) {
-        str_cpy(s, XA_GNAME[r->gen % XA_NG], sizeof s);   /* the station: its genre and its number on the dial */
+        str_cpy(s, XA_GNAME[r->gen % (XA_NG + 1u)], sizeof s);   /* the station: its genre and its number on the dial */
         str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->dial + 1);
     } else str_cpy(s, "RADIO OFF", sizeof s);
     cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, s, on ? T_THEME : T_MID);

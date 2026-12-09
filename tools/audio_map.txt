@@ -343,7 +343,7 @@ dly_line_clear 50 text
 dly_lo 1578 text dly_band dly_drive dly_grain dly_grain_adv dly_rd_q hb_dec hb_int
 dly_rate 502 hot_text dly_line_clear
 dly_rd_q 118 hot_text
-dly_rev_set 104 hot_text *
+dly_rev_set 104 hot_text
 dly_wow_adv 218 hot_text
 draw_act_column 86 text act_col act_ready
 draw_column 2358 text card_h card_y chroma_ghosts cv_begin cv_blit cv_keycap cv_rect cv_text_fit cv_text_on djf_cut face_has gauge_draw knob_ball large_kind ly_drawn lz_on name_on roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p
@@ -1546,7 +1546,7 @@ roll_note 266 text str_cpy
 roll_text 448 text cv_text_on lz_on str_cpy text_w
 roll_view 22 text
 room_block 292 text * gfx_val
-room_clock 62 text room_block
+room_clock 62 text * room_block
 room_zero 58 text !
 row_copy 188 text memset
 row_src 60 text
@@ -1986,27 +1986,34 @@ wt_uframe 268 text *
 wt_uread 520 text *
 wt_used 132 text eng_idx
 wt_valid 150 c2 st_crc32_add
+xa_air 480 text mul64 umul64
 xa_at 310 text xa_form xa_genre xa_rate xa_seed xa_step
 xa_block 138 text * trk_note_on xa_run
 xa_cap 18 text
-xa_chop 218 hot_text umul64 xa_rate xa_run
+xa_chop 218 text umul64 xa_rate xa_run
+xa_clp 108 text
 xa_csum 70 text
 xa_deg 70 text
 xa_done 118 text *
 xa_draw 882 c2 clamp cv_frame cv_rect cv_text cv_text_r fmt_cat fmt_fix str_cat str_cpy str_len xa_cap xa_sec_at xa_valid
-xa_env 68 text
+xa_env 130 text
+xa_env6 130 text
 xa_form 442 text
-xa_genre 74 text
+xa_genre 86 text
 xa_hz 56 text umul64
 xa_keys 6 text *
-xa_note_on 606 text * memcpy umul64 xa_at xa_valid
+xa_note_on 608 text * memcpy umul64 xa_at xa_valid
 xa_pat 64 text
-xa_poll 970 text fvm_compile memcpy str_nth xa_at xa_csum xa_form xa_genre xa_seed xa_valid
+xa_pb 64 text
+xa_poll 1004 text fvm_compile memcpy str_nth xa_at xa_csum xa_form xa_genre xa_seed xa_valid
+xa_r06 2448 text mul64 umul64 xa_clp xa_r6sq xa_rate xa_sqrt15
+xa_r6sq 32 text xa_pb
 xa_rate 102 text umul64
-xa_render 378 hot_text * xa_chop xa_run
-xa_run 1748 hot_text fvm_run mul64 umul64 xa_env xa_rate xa_step
+xa_render 378 text * xa_chop xa_run
+xa_run 2342 hot_text fvm_run mul64 umul64 xa_air xa_env xa_env6 xa_r06 xa_rate xa_step
 xa_sec_at 36 text
 xa_seed 56 text xa_genre
-xa_step 1310 text xa_deg xa_hz xa_pat
+xa_sqrt15 42 text
+xa_step 1238 text xa_deg xa_hz xa_pat
 xa_valid 48 text xa_csum
 xm_env 66 hot_text

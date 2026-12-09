@@ -74,6 +74,8 @@ int main(int argc, char **argv)
     if (argc >= 5 && !strcmp(argv[1], "render")) {
         alien_part();
         if (argc >= 6) song.g[G_BPM] = (int16_t)atoi(argv[5]);
+        if (getenv("XA_SENDS")) { trk[0].p[P_CHOR] = (int16_t)atoi(getenv("XA_SENDS")) >> 16; trk[0].p[P_DLY] = (int16_t)(atoi(getenv("XA_SENDS")) >> 8 & 255); trk[0].p[P_REV] = (int16_t)(atoi(getenv("XA_SENDS")) & 255); }
+        printf("sends CHOR %d DLY %d REV %d DIST %d FCUT %d\n", trk[0].p[P_CHOR], trk[0].p[P_DLY], trk[0].p[P_REV], trk[0].p[P_DIST], trk[0].p[P_FCUT]);
         tune(atoi(argv[2]), atoi(argv[3]));
         run_f = fopen(argv[4], "wb");
         run((uint32_t)(atoi(argc >= 7 ? argv[6] : "30") * FS / CTL));
@@ -111,6 +113,7 @@ int main(int argc, char **argv)
         alien_part();
         printf("FCUT %d FTYPE %d FRES %d DIST %d\n", trk[0].p[P_FCUT], trk[0].p[P_FTYPE], trk[0].p[P_FRES], trk[0].p[P_DIST]);
         if (getenv("XA_MUTE")) xa_dbg = (uint32_t)atoi(getenv("XA_MUTE"));
+        if (getenv("XA_BPM")) song.g[G_BPM] = (int16_t)atoi(getenv("XA_BPM"));
         xa_at(&sv, 1, argc > 3 ? (uint32_t)atoi(argv[3]) : 12u, 12345, 0, 65536);
         for (k = 0; k < 44100u * (getenv("XA_SECS") ? (uint32_t)atoi(getenv("XA_SECS")) : 30u) / 32u; k++) {
             xa_run(&sv, b, 32);
@@ -133,9 +136,9 @@ int main(int argc, char **argv)
     {
         uint32_t ok = 1;
         uint32_t tot = 0;
-        for (k = 0; k < XA_NT; k++) { printf("asmp: template %u: %u instructions, %u states\n", k, xa_prg[k].n, xa_prg[k].nstate); ok &= xa_prg[k].n > 4u && xa_prg[k].nstate <= 4u; tot += xa_prg[k].n; }
+        for (k = 0; k < XA_NT; k++) { printf("asmp: template %u: %u instructions, %u states\n", k, xa_prg[k].n, xa_prg[k].nstate); ok &= xa_prg[k].n > 4u && xa_prg[k].nstate <= xa_stn(XA_TE(k)); tot += xa_prg[k].n; }
         printf("asmp: %u instructions in all\n", tot);
-        xcheck(xa.ready && ok, "the twelve element templates compiled on the main loop (their states in the voice)");
+        xcheck(xa.ready && ok, "the ten element templates compiled on the main loop (their states in the voice)");
     }
     /* the radio: every genre sounds (the templates alone, no part, no effects) */
     {
@@ -212,7 +215,7 @@ int main(int argc, char **argv)
             uint32_t hh = 2166136261u;
             key_down(white(0)); run(1); key_up(white(0));
             for (k = 0; k < 200u; k++) { fx_stems = 1; mix_block(o, CTL); fx_stems = 0; hh = fnv(hh, stem_buf[0], CTL * sizeof stem_buf[0][0]); host_ticks += CTL * 24000000u / FS; }
-            run(200);
+            run(3000);                                  /* (the first at its end: no choke's tail in the second) */
             if (w) h2 = hh; else h1 = hh;
         }
         xcheck(h1 == h2 && h1 != fnv(2166136261u, o, 0), "a capture played twice: the same samples, bit for bit (no audio kept, the formulas)");

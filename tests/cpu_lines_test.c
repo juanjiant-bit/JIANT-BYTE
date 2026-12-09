@@ -195,6 +195,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
                                                          * sounding over it (ONE-SHOT, 4 bars, retriggered), beside the
                                                          * owner's project's T2 DRUM-W, T3 WAVE, T4 MATH with their steps */
         uint32_t sd = getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) : 0u, d = ((mask & 7u) * 2u + sd) % XA_NG + 18u * (sd % 14u);
+        if (getenv("CL_XA_DIAL")) d = (uint32_t)atoi(getenv("CL_XA_DIAL"));   /* (v3: 255, REF06) */
         uint32_t b0 = bad;
         project(); bad = b0;                             /* (T1's old RADIO knobs: ALIEN's in its place; T2's kit struck as
                                                          * in the owner's project's scene, 0f, below) */
@@ -239,7 +240,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     for (b = 0; b < 64u + nblk; b++) {
         if (mask >= 0x500u && b % 32u == 31u) ui_input();   /* (the radio: the main loop's frames) */
         if (mask < 0x100u && b == 0u && (mask & 1u)) trk_note_on(&trk[0], 60, 100);   /* (FUNC's chord held, the kit's */
-        if (mask >= 0x600u && mask < 0x608u && b % 120u == 0u)   /* (v1.7.0) ALIEN's three chops, each retriggered */
+        if (mask >= 0x600u && mask < 0x608u && b % 120u == 0u && !getenv("CL_XA_NOCHOP"))   /* (v1.7.0) ALIEN's three chops, each retriggered */
             for (q = 0; q < 3u; q++) { trk_note_off(&trk[0], 41u + q * 2u); trk_note_on(&trk[0], 41u + q * 2u, 100); }
         if (((mask < 0x100u && (mask & 2u)) || (mask >= 0x600u && mask < 0x608u)) && b % 43u == 0u) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
                                                          * their steps) */
