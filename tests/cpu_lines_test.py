@@ -31,7 +31,7 @@ LIMIT = {"101": 0.60, **{f"50{k}": 0.60 for k in range(8)}, **{f"60{k}": 0.60 fo
 NBLK = int(os.environ.get("CL_NBLK", "200"))   # (v1.4.5: 200 blocks, 0.29 s; 16 saw none of the song's pad)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAMDATA = {"SINE_Q", "ENGINES", "ENG_LIVE", "MOT_24", "LOFI_FDCY", "DIV_DEN", "DLY_REV_SET", "TRACK_FOLLOW", "PF_BK", "ID", "U",
-           "XA_GEN", "XA_MASK", "XA_SMASK", "XA_C0", "XA_SCALE", "XA_PROG"}   # (v1.7.0: ALIEN's, alien_smp.c RAM_RO)
+           "XA_ATAN"}   # (v1.7.0: ALIEN's, alien_smp.c RAM_RO)
 HOSTMAP = {"mix_part": "mix_part_m0", "mix_part_m": "mix_part_m0", "fx_run": "fx_run0", "events_block": "mix_block"}
 NAMES = {"101": "GEN s125 + CLOUD, delay, chorus", "102": "GEN RANDOM s7", "103": "GEN genre 7 s42",
          "104": "GEN HIP HOP s2024", "105": "GEN RANDOM s999", "0f": "the owner's project, 4 parts",

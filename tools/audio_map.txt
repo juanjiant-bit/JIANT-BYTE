@@ -1546,7 +1546,7 @@ roll_note 266 text str_cpy
 roll_text 448 text cv_text_on lz_on str_cpy text_w
 roll_view 22 text
 room_block 292 text * gfx_val
-room_clock 62 text * room_block
+room_clock 62 text room_block
 room_zero 58 text !
 row_copy 188 text memset
 row_src 60 text
@@ -1986,34 +1986,36 @@ wt_uframe 268 text *
 wt_uread 520 text *
 wt_used 132 text eng_idx
 wt_valid 150 c2 st_crc32_add
-xa_air 480 text mul64 umul64
-xa_at 310 text xa_form xa_genre xa_rate xa_seed xa_step
+xa_at 100 text xa_form xa_genre xa_mut xa_seed
+xa_atan 66 text
 xa_block 138 text * trk_note_on xa_run
 xa_cap 18 text
-xa_chop 218 text umul64 xa_rate xa_run
-xa_clp 108 text
+xa_chop 260 text umul64 xa_rate xa_run
+xa_comb 386 text xa_isqrt
 xa_csum 70 text
-xa_deg 70 text
 xa_done 118 text *
 xa_draw 882 c2 clamp cv_frame cv_rect cv_text cv_text_r fmt_cat fmt_fix str_cat str_cpy str_len xa_cap xa_sec_at xa_valid
-xa_env 130 text
-xa_env6 130 text
 xa_form 442 text
-xa_genre 86 text
-xa_hz 56 text umul64
+xa_genre 84 text
+xa_isqrt 42 text
 xa_keys 6 text *
-xa_note_on 608 text * memcpy umul64 xa_at xa_valid
-xa_pat 64 text
+xa_mut 126 text
+xa_note_on 606 text * memcpy umul64 xa_at xa_valid
+xa_oct 42 text umul64
 xa_pb 64 text
-xa_poll 1004 text fvm_compile memcpy str_nth xa_at xa_csum xa_form xa_genre xa_seed xa_valid
-xa_r06 2448 text mul64 umul64 xa_clp xa_r6sq xa_rate xa_sqrt15
-xa_r6sq 32 text xa_pb
-xa_rate 102 text umul64
-xa_render 378 text * xa_chop xa_run
-xa_run 2342 hot_text fvm_run mul64 umul64 xa_air xa_env xa_env6 xa_r06 xa_rate xa_step
+xa_poll 728 text xa_at xa_csum xa_form xa_genre xa_seed xa_valid
+xa_r01 1144 text * mul64 umul64 xa_oct
+xa_r02 4072 text * mul64 umul64 xa_atan xa_comb xa_oct xa_sqrt15 xa_tanh
+xa_r06 2178 text * mul64 umul64 xa_atan xa_oct xa_r6k xa_sq
+xa_r6k 670 text umul64 xa_sqrt15
+xa_rate 86 text umul64
+xa_render 386 text * xa_chop xa_run
+xa_run 356 hot_text ! mul64 xa_rate xa_song
 xa_sec_at 36 text
 xa_seed 56 text xa_genre
+xa_song 110 text xa_form xa_mut
+xa_sq 32 text xa_pb
 xa_sqrt15 42 text
-xa_step 1238 text xa_deg xa_hz xa_pat
+xa_tanh 56 text
 xa_valid 48 text xa_csum
 xm_env 66 hot_text

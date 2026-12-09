@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (v1.7.0) ALIEN, the formula radio played as a sampler (alien_smp.c):
- *   - its four templates compiled on the main loop (never in the audio), each within the machine's 64 instructions;
- *   - the radio sounds on every genre; twenty stations in a row span eight genres or more, twenty songs six forms or
- *     more; a thousand songs over the epochs all different; a song's form 3 .. 8 sections (and its transition);
+ *   - the radio sounds on every song (none clips); a station's plays vary only what is safe (key, tempo, pattern),
+ *     twenty of them six forms or more; a thousand over the epochs all different; a form 3 .. 8 sections;
  *   - a capture (OCT+ held + a white) re-rendered bit for bit, again and again;
  *   - a chop never touches the transport, the song, the chain, the other tracks or the radio's place;
  *   - the same slot again chokes the one before without a click; GATE lets go at key-off, ONE-SHOT plays on;
@@ -72,6 +71,7 @@ int main(int argc, char **argv)
     uint32_t k, i;
     (void)wnote;
     if (argc >= 5 && !strcmp(argv[1], "render")) {
+        if (getenv("XA_MUTE")) xa_dbg = (uint32_t)atoi(getenv("XA_MUTE"));
         alien_part();
         if (argc >= 6) song.g[G_BPM] = (int16_t)atoi(argv[5]);
         if (getenv("XA_SENDS")) { trk[0].p[P_CHOR] = (int16_t)atoi(getenv("XA_SENDS")) >> 16; trk[0].p[P_DLY] = (int16_t)(atoi(getenv("XA_SENDS")) >> 8 & 255); trk[0].p[P_REV] = (int16_t)(atoi(getenv("XA_SENDS")) & 255); }
@@ -114,46 +114,32 @@ int main(int argc, char **argv)
         printf("FCUT %d FTYPE %d FRES %d DIST %d\n", trk[0].p[P_FCUT], trk[0].p[P_FTYPE], trk[0].p[P_FRES], trk[0].p[P_DIST]);
         if (getenv("XA_MUTE")) xa_dbg = (uint32_t)atoi(getenv("XA_MUTE"));
         if (getenv("XA_BPM")) song.g[G_BPM] = (int16_t)atoi(getenv("XA_BPM"));
-        xa_at(&sv, 1, argc > 3 ? (uint32_t)atoi(argv[3]) : 12u, 12345, 0, 65536);
+        xa_at(&sv, 1, argc > 3 ? (uint32_t)atoi(argv[3]) : 12u, getenv("XA_SID") ? (uint32_t)atoi(getenv("XA_SID")) : 12345u, 0, 65536);
         for (k = 0; k < 44100u * (getenv("XA_SECS") ? (uint32_t)atoi(getenv("XA_SECS")) : 30u) / 32u; k++) {
             xa_run(&sv, b, 32);
             for (i = 0; i < 32u; i++) { int16_t v = (int16_t)clamp(b[i], -32768, 32767); fwrite(&v, 2, 1, f); fwrite(&v, 2, 1, f); }
-            if (k % 1500u == 0u) printf("%s bar %u ages %u %u %u g %d %d %d %d %d %d\n", XA_SNAME[sv.f.ty[xa_sec_at(&sv.f, sv.t >> 16, &i)]], sv.t >> 16, sv.x - sv.hx[0], sv.x - sv.hx[1], sv.x - sv.hx[2], sv.g[0], sv.g[1], sv.g[2], sv.g[3], sv.g[4], sv.g[5]);
+            if (k % 1500u == 0u) printf("%s bar %u song %s tr %d bpm %u var %u\n", XA_SNAME[sv.f.ty[xa_sec_at(&sv.f, sv.t >> 16, &i)]], sv.t >> 16, XA_GNAME[sv.gen], sv.tr, sv.bpm, sv.var);
         }
         fclose(f);
         return 0;
     }
-    if (argc >= 2 && !strcmp(argv[1], "cc")) {
-        static gq_work_t w; fvm_err_t er;
-        for (k = 0; k < XA_NT; k++) {
-            const char *tx = str_nth(XA_TPL, k);
-            uint32_t n = (uint32_t)strlen(tx), rc = fvm_compile(&w.cc, FVM_FULL(&w.pg), tx, n, &er);
-            printf("template %u: rc %u at %u (%.20s) n %u states %u depth %u\n", k, rc, er.pos, tx + er.pos, w.pg.p.n, w.pg.p.nstate, w.pg.p.depth);
-        }
-        return 0;
-    }
     alien_part();
-    {
-        uint32_t ok = 1;
-        uint32_t tot = 0;
-        for (k = 0; k < XA_NT; k++) { printf("asmp: template %u: %u instructions, %u states\n", k, xa_prg[k].n, xa_prg[k].nstate); ok &= xa_prg[k].n > 4u && xa_prg[k].nstate <= xa_stn(XA_TE(k)); tot += xa_prg[k].n; }
-        printf("asmp: %u instructions in all\n", tot);
-        xcheck(xa.ready && ok, "the ten element templates compiled on the main loop (their states in the voice)");
-    }
-    /* the radio: every genre sounds (the templates alone, no part, no effects) */
+    xcheck(xa.ready, "the radio ready on the main loop (no formula compiled in the audio)");
+    /* the radio: every song sounds (no part, no effects), its plays' variations too */
     {
         uint32_t g, ok = 1;
         static xa_in_t sv;
         int32_t b[32];
-        for (g = 0; g < XA_NG; g++) {
+        for (g = 0; g < XA_NS * 4u; g++) {
             double e = 0;
-            xa_at(&sv, 1, g, 777u + g, 2u << 16, 65536);
-            for (k = 0; k < 44100u * 6u / 32u; k++) { xa_run(&sv, b, 32); for (i = 0; i < 32u; i++) e += (double)b[i] * b[i]; }
+            int32_t pk = 0;
+            xa_at(&sv, 1, g, 777u + g * 31u, 2u << 16, 65536);
+            for (k = 0; k < 44100u * 6u / 32u; k++) { xa_run(&sv, b, 32); for (i = 0; i < 32u; i++) { e += (double)b[i] * b[i]; pk = b[i] > pk ? b[i] : -b[i] > pk ? -b[i] : pk; } }
             e = sqrt(e / (44100.0 * 6.0)) / 32768.0;
-            printf("asmp: genre %-7s rms %.3f\n", XA_GNAME[g], e);
-            ok &= e > 0.01 && e < 0.7;
+            printf("asmp: song %-6s key %+d bpm %u var %3u: rms %.3f peak %.2f\n", XA_GNAME[sv.gen], sv.tr, sv.bpm, sv.var, e, pk / 32768.0);
+            ok &= e > 0.01 && e < 0.5 && pk < 32767;
         }
-        xcheck(ok, "the radio: every genre sounds, none clips");
+        xcheck(ok, "the radio: every song sounds, in every variation, none clips");
     }
     /* variety: twenty stations in a row (BAND ALL) eight genres or more, a band's its own; twenty songs of a station six
      * forms or more, 3 .. 8 sections each; a thousand songs over the epochs, each its own */
@@ -162,17 +148,17 @@ int main(int argc, char **argv)
         static uint32_t sg[1000];
         xa_form_t f;
         for (d = 40; d < 60u; d++) seen |= 1u << xa_genre(1, d);
-        for (k = 0; k < XA_NG; k++) ng += seen >> k & 1u;
-        for (d = 0; d < 40u; d++) { uint32_t gg = xa_genre(5, d); b2 &= gg == 11u || gg == 12u || gg == 16u || gg == 17u || gg == 15u; }
-        printf("asmp: twenty stations in a row: %u genres\n", ng);
-        xcheck(ng >= 8u, "twenty stations in a row (BAND ALL): eight genres or more");
-        xcheck(b2, "BAND CLUB: its stations its genres alone");
+        for (k = 0; k < XA_NS; k++) ng += seen >> k & 1u;
+        for (d = 0; d < 40u; d++) { uint32_t gg = xa_genre(7, d); b2 &= gg == 2u; }
+        printf("asmp: twenty stations in a row: %u songs\n", ng);
+        xcheck(ng == XA_NS, "twenty stations in a row (BAND ALL): every song");
+        xcheck(b2, "BAND GLITCH: its stations its songs alone");
         {
             uint32_t sd = xa_seed(1, 12), sid = xa_h(sd ^ 5u);
             for (k = 0; k < 20u; k++, sid = xa_next(sid)) {
                 uint32_t h = 2166136261u, n;
-                xa_form(&f, sd, sid, XA_GEN[xa_genre(1, 12)].bpm);
-                okn &= f.n >= 3u && f.n <= 10u && f.bars * 240u / XA_GEN[xa_genre(1, 12)].bpm >= 45u && f.bars * 240u / XA_GEN[xa_genre(1, 12)].bpm <= 300u;
+                xa_form(&f, sd, sid, XA_SONGS[xa_genre(1, 12)].bpm);
+                okn &= f.n >= 3u && f.n <= 10u && f.bars * 240u / XA_SONGS[xa_genre(1, 12)].bpm >= 45u && f.bars * 240u / XA_SONGS[xa_genre(1, 12)].bpm <= 300u;
                 for (n = 0; n < f.n; n++) if (f.ty[n] < XS_STATIC) h = (h ^ f.ty[n]) * 16777619u;
                 for (n = 0; n < nf && sigs[n] != h; n++) {}
                 if (n == nf) sigs[nf++] = h;
@@ -183,11 +169,11 @@ int main(int argc, char **argv)
         for (k = 0; k < 1000u; k++) {                   /* (ten epochs, a hundred songs each: RADIO ON ten times) */
             uint32_t sd = xa_seed(1, 12), sid = xa_h(sd ^ xa_h((k / 100u) * 0x9E3779B1u + 140u)), n;
             for (n = 0; n < k % 100u; n++) sid = xa_next(sid);
-            xa_form(&f, sd, sid, XA_GEN[xa_genre(1, 12)].bpm);
+            xa_form(&f, sd, sid, XA_SONGS[xa_genre(1, 12)].bpm);
             sg[k] = xa_h(sid ^ f.key * 7u ^ f.prog * 131u ^ f.bars * 977u);
             for (n = 0; n < k; n++) dup += sg[n] == sg[k];
         }
-        xcheck(!dup, "a thousand songs over ten RADIO ONs: no two the same (template, constants)");
+        xcheck(!dup, "a thousand plays over ten RADIO ONs: no two the same (their identity, their form)");
     }
     /* the sampler */
     {
@@ -251,6 +237,7 @@ int main(int argc, char **argv)
                     fx_stems = 1; mix_block(o, CTL); fx_stems = 0; host_ticks += CTL * 24000000u / FS;
                     for (i = 0; i < CTL; i++) {
                         d = stem_buf[0][i] - last; d = d < 0 ? -d : d; last = stem_buf[0][i];
+                        if (!k && !b2 && !i) d = 0;             /* (the first sample: nothing before it measured) */
                         if (b2 < 2u) jr = d > jr ? d : jr; else jm = d > jm ? d : jm;
                     }
                     if (!b2) key_up(white(0));

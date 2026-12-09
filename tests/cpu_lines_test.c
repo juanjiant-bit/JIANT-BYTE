@@ -194,7 +194,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
                                                          * (seed CL_RB_SEED: another station of it, x 18), three chops
                                                          * sounding over it (ONE-SHOT, 4 bars, retriggered), beside the
                                                          * owner's project's T2 DRUM-W, T3 WAVE, T4 MATH with their steps */
-        uint32_t sd = getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) : 0u, d = ((mask & 7u) * 2u + sd) % XA_NG + 18u * (sd % 14u);
+        uint32_t sd = getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) : 0u, d = ((mask & 7u) + sd) % 256u;   /* (a station: its song dial % XA_NS) */
         if (getenv("CL_XA_DIAL")) d = (uint32_t)atoi(getenv("CL_XA_DIAL"));   /* (v3: 255, REF06) */
         uint32_t b0 = bad;
         project(); bad = b0;                             /* (T1's old RADIO knobs: ALIEN's in its place; T2's kit struck as
