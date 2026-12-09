@@ -200,8 +200,8 @@ static void c_home(intptr_t a) { (void)a; base(); g_pre = "home"; }
 static void c_play(intptr_t a) { (void)a; base(); acid(); song.playing = 1; song.rec = 1; frames(400); g_pre = "play"; }
 static const struct { uint32_t e; int32_t e1; const char *nm; } ENGS[] = {
     {ENGI_DRUM, -1, "drum"}, {ENGI_WAVE, -1, "wave"}, {ENGI_LOFI, RW_BYTE, "math_byte"}, {ENGI_LOFI, RW_FLOAT, "math_float"},
-    {ENGI_LOFI, RW_USER, "math_user"}, {ENGI_RADIO, -1, "alien"}, {ENGI_HIVE, -1, "hive"}, {ENGI_INPUT, -1, "ext"},
-    {ENGI_INPUT, -2 - AIN_SW, "ext_swarm"}};
+    {ENGI_LOFI, RW_USER, "math_user"}, {ENGI_RADIO, -1, "radio"}, {ENGI_HIVE, -1, "hive"}, {ENGI_INPUT, -1, "ext"},
+    {ENGI_INPUT, -2 - AIN_SW, "ext_swarm"}, {ENGI_ALIEN, -1, "alien"}};
 static void c_engine(intptr_t i)
 {
     base();
@@ -311,7 +311,23 @@ static void cards(intptr_t a)
 /* (v1.4.2) ALIEN WRITE's card, over HOME, on the ALIEN track */
 /* (v1.6.0) the ALIEN radio B on: a station written and playing (its panel, the dial, the section) */
 static void s_aw(intptr_t a) { (void)a; trk[song.sel].p[P_E0] = -128 + 5 * 32 + 3; frames(600); nav_go(SEC_EDIT, 0, 1); frames(40); }
-static void aw_shots(intptr_t a) { (void)a; shot("alien_radio_on", s_aw, 0); }
+static void aw_shots(intptr_t a) { (void)a; shot("radio_on", s_aw, 0); }
+/* (v1.7.0) ALIEN on a station, three captures, one playing: its RADIO page and its CHOP page */
+static void s_xa(intptr_t pg)
+{
+    uint32_t k;
+    track_t *t = &trk[song.sel];
+    int32_t o[CTL * 2];
+    t->p[P_E1] = 5; t->p[P_E0] = -128 + 1;
+    for (k = 0; k < 900u; k++) { mix_block(o, CTL); if (k % 11u == 0u) frame(); }
+    for (k = 0; k < 3u; k++) { uint32_t j; xa_capture(song.sel, k * 2u); for (j = 0; j < 200u; j++) mix_block(o, CTL); }
+    t->p[P_E4] = 3; t->p[P_E3] = 1; frames(4);
+    trk_note_on(t, 41u, 100); for (k = 0; k < 40u; k++) mix_block(o, CTL);
+    nav_go(SEC_EDIT, 0, 1); frames(20);
+    go_title(pg ? "EDIT 2" : "EDIT 1");
+    frames(20);
+}
+static void xa_shots(intptr_t a) { (void)a; shot("alien_on_radio", s_xa, 0); shot("alien_on_chop", s_xa, 1); }
 
 /* MENU > LARGE */
 static void c_large(intptr_t a) { (void)a; base(); acid(); ui_prefs |= PREF_LARGE; g_pre = "large"; }
@@ -368,7 +384,8 @@ int main(int argc, char **argv)
     context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
-    context(c_engine, 5, aw_shots, 0);         /* (v1.6.0) the ALIEN radio on (ENGS[5]: ALIEN) */
+    context(c_engine, 5, aw_shots, 0);         /* (v1.6.0) the RADIO on (ENGS[5]: RADIO, was ALIEN) */
+    context(c_engine, 9, xa_shots, 0);         /* (v1.7.0) ALIEN on: a station, its captures (ENGS[9]: ALIEN) */
     /* MENU > LARGE */
     context(c_large, 0, large_shots, 0);
     /* the eight palettes */

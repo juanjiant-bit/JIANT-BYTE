@@ -511,7 +511,8 @@ C2_FN static void vx_input(const track_t *t, const int32_t *A, int32_t en_home)
 }
 
 
-#include "eng_alien_ui.c"                       /* (v1.4a1) ALIEN's panel */
+#include "eng_alien_ui.c"                       /* (v1.4a1) RADIO's panel (v1.7.0: was ALIEN's) */
+#include "alien_smp_ui.c"                       /* (v1.7.0) ALIEN's panel */
 /* (v1.4.4: the creatures' table gone with HIVE's, now in the second segment as INPUT's and ALIEN's) */
 static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t en_home)
 {
@@ -527,6 +528,11 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
         if (!bt_hw_seg())
             return 0;
         al_draw(t, A);
+    }
+    else if (e == &ENG_ALIEN) {                         /* (v1.7.0) ALIEN's radio and pads (alien_smp_ui.c, the second segment) */
+        if (!bt_hw_seg())
+            return 0;
+        xa_draw(t, A);
     }
     else if (e == &ENG_HIVE) {                          /* (v1.4.4) the body's modes (the second segment) */
         if (!bt_hw_seg())

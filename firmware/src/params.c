@@ -690,7 +690,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
-    if (d == &ENG_RADIO.edit[0]) {                      /* (v1.4a1) ALIEN's DIAL: 87.5 .. 113.0, its MHz */
+    if (d == &ENG_RADIO.edit[0] || d == &ENG_ALIEN.edit[0]) {   /* (v1.4a1) RADIO's DIAL (v1.7.0: ALIEN's too): 87.5 .. 113.0, its MHz */
         fmt_fix(val, 875 + (v + 128), 1);
         return;
     }

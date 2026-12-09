@@ -728,7 +728,7 @@ static int page_visible(uint32_t i)
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */
-        return te != ENGI_RADIO;
+        return te != ENGI_RADIO && te != ENGI_ALIEN;   /* (v1.7.0: nor ALIEN, its keys its chops) */
     if (PAGES[i].scope == SC_ENGINE && te == ENGI_RADIO && PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] != P_E0)
         return 0;                                       /* (v1.6.0) ALIEN's one page: RADIO (the DIAL) */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
