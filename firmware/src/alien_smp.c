@@ -793,15 +793,23 @@ static void xa_chset(xa_vc_t *c, uint32_t *ci, int32_t *cw, const int32_t *nt)
             cw[k * 3u + b] = n < -64 ? 0 : w * (k < 2u ? XA_R2G[k * 3u + b][clamp(n, 0, 12)] : 11726) >> 12;
         }
 }
+static struct { uint32_t key, rt; uint32_t ci[27]; int32_t cw[27]; } xa_chc[2] __attribute__((section(".pool"), aligned(4)));
 static void xv_chords02(xa_vc_t *c)
 {
-    int32_t *f = (int32_t *)&c->w[0], cw[27];           /* c1 c2 r2 r3 (the tones' phases and weights: each segment's) */
-    uint32_t ci[27], i, e, j, k;
+    int32_t *f = (int32_t *)&c->w[0], *cw;              /* c1 c2 r2 r3 (the tones' phases and weights: a set of xa_chc) */
+    uint32_t *ci, i, e, j, k;
     for (i = 0; i < c->n; i = e) {
-        uint32_t ti = XT(c, i);
+        uint32_t ti = XT(c, i), key, m;
         int32_t nt[3];
         for (k = 0; k < 3u; k++) nt[k] = xa_note(c, ti, k);
-        xa_chset(c, ci, cw, nt);
+        key = (uint32_t)(nt[0] + 128) | (uint32_t)(nt[1] + 128) << 8 | (uint32_t)(nt[2] + 128) << 16 | 1u << 24;
+        m = xa_chc[0].key == key && xa_chc[0].rt == (uint32_t)c->s->ratio ? 0u : xa_chc[1].key == key && xa_chc[1].rt == (uint32_t)c->s->ratio ? 1u : 2u;
+        if (m == 2u) {                                  /* (a new set: in the radio's for the radio, else the other) */
+            m = c->s != &xa_in[0];
+            xa_chc[m].key = key; xa_chc[m].rt = (uint32_t)c->s->ratio;
+            xa_chset(c, xa_chc[m].ci, xa_chc[m].cw, nt);
+        }
+        ci = xa_chc[m].ci; cw = xa_chc[m].cw;
         e = xa_seg(c, i);
         for (j = i; j < e; j++) {
             uint32_t x = c->s->x + j;
@@ -1095,7 +1103,8 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
         XA_VOICES[r->v].fn(&vc);
         off += XA_VOICES[r->v].sz;
         G = s->vg[k] * r->gain >> 6;
-        if (G) for (i = 0; i < n; i++) b[GR[k]][i] += (int32_t)(mul64(b[0][i], G) >> 15);
+        if (G) for (i = 0; i < n; i++) b[GR[k]][i] += (b[0][i] >> 15) * G + ((b[0][i] & 0x7FFF) * G >> 15);   /* (x G, Q15:
+                                                         * two 32-bit products) */
     }
     for (i = 0; i < n; i++) {
         int32_t v, d = 0;
