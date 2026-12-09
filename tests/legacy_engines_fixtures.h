@@ -123,12 +123,14 @@ static const uint8_t LEG_FUNC_FIXTURE[3840] = {
     96,112,108,0,74,112,118,24,30,40,66,14,54,36,60,76,20,74,27,63,10,14,16,46,70,24,20,30,60,22,64,0,
     44,34,6,68,0,54,46,28,0,0,4,0,0,0,0,0,79,76,68,32,69,78,71,73,78,69,83,0,17,200,24,47,
 };
-#define LEG_NCASES (3u * 20u + 3u)                 /* (NENGINES 20) x PROJECT USER ENGINE, then FUNC PROGRAM FIXTURE */
+#define LEG_NCASES (3u * NENGINES + 3u)            /* (NENGINES: 20 until v1.7.0, 21 since: ALIEN appended) x PROJECT USER ENGINE, then FUNC PROGRAM FIXTURE */
 /* v1.4.3 (1d3e2704)'s results of tests/legacy_engines_test.c (LEGACY_PRINT=1 there); (v1.4.6) but for engine 17's ENGINE
  * case: HIVE asked for is the new HIVE, the body (hive2), its own defaults (0x351D6B36 in v1.4.3); its PROJECT and USER
  * cases unchanged (hv_convert runs on the device, after bt_hw_seg); (v1.6.0) engine 18 (ALIEN, FUNC's number) and 19 (FUNC's
  * alias, ALIEN): the radio B's one knob, DIAL (its old knobs' defaults 0); a MATH WAVE FUNC part (ALIEN), the fixture's
  * FUNC part: the same; PROGRAM CHANGE: ALIEN's one preset (RADIO; 8 before), the list 7 shorter */
+/* (v1.7.0) engine 20 ALIEN's three cases added (engines 0 .. 19 as before); PROGRAM CHANGE 0..127: the programs past the
+ * last sound (they wrap) one further, ALIEN's sound appended to the order (the ones before keep their numbers) */
 static const uint32_t LEG_GOLD[LEG_NCASES] = {
     0x8B2638F6u, 0xD20D50F3u, 0x80055EC6u, 0x05488638u, 0x80055EC6u, 0x80055EC6u,
     0x9D1EC43Eu, 0xD20D50F3u, 0x80055EC6u, 0xE1219DE7u, 0x837F710Eu, 0xFBB66DC4u,
@@ -140,5 +142,5 @@ static const uint32_t LEG_GOLD[LEG_NCASES] = {
     0x26DA8D3Du, 0x837F710Eu, 0xFBB66DC4u, 0x87736550u, 0x1224A385u, 0xBF876C5Eu,
     0x288AD3E9u, 0x80055EC6u, 0x80055EC6u, 0xDFDAC96Au, 0x14EFB27Fu, 0x7204990Bu,
     0xFD99F39Cu, 0x180C7EB4u, 0xC2F9F917u, 0x2FB1EAC0u, 0x180C7EB4u, 0xC2F9F917u,
-    0x2FB1EAC0u, 0x807532EBu, 0x29E431FCu,
+    0x2CD13545u, 0x94890D5Bu, 0xDDF25584u, 0x2FB1EAC0u, 0x7CD11EE3u, 0x29E431FCu,
 };

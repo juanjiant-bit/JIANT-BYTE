@@ -7,6 +7,7 @@
  *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 a heavy GEN song, RANDOM s125, CLOUD, delay and chorus; 102 .. 105 other
  *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep;
  *                                   50s (v1.6.0) the ALIEN radio B's style s, its drop looped)
+ *                                   60s (v1.7.0) ALIEN's formula radio, three chops, the owner's project
  * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split;
  * (v1.4.5) CL_COSTF=FILE: the same a block (a line each), smoothed as the device does, the split of each block its own */
 #include <stdint.h>
@@ -189,6 +190,19 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
         (void)rb_make(mask & 7u, getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) % 32u : 3u);
         section_load(3); live.mode = 0; song.master_q12 = 4096;
         for (q = 0; q < 64u; q++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
+    } else if (mask >= 0x600u && mask < 0x608u) {        /* (v1.7.0) ALIEN: T1 the formula radio on genre (mask & 7) x 2 +
+                                                         * (seed CL_RB_SEED: another station of it, x 18), three chops
+                                                         * sounding over it (ONE-SHOT, 4 bars, retriggered), beside the
+                                                         * owner's project's T2 DRUM-W, T3 WAVE, T4 MATH with their steps */
+        uint32_t sd = getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) : 0u, d = ((mask & 7u) * 2u + sd) % XA_NG + 18u * (sd % 14u);
+        uint32_t b0 = bad;
+        project(); bad = b0;                             /* (T1's old RADIO knobs: ALIEN's in its place; T2's kit struck as
+                                                         * in the owner's project's scene, 0f, below) */
+        part(0, ENGI_ALIEN, 1, "");
+        trk[0].p[P_E1] = 1; trk[0].p[P_E0] = (int16_t)((int32_t)(d % 256u) - 128); trk[0].p[P_E2] = 3; trk[0].p[P_E3] = 1;
+        song.sel = 0; unmute(0x0Fu);
+        for (q = 0; q < 400u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); if (q == 100u || q == 200u || q == 300u) xa_capture(0, q / 100u - 1u); }
+        if (getenv("CL_XA_OFF")) trk[0].p[P_MUTE] = 1;   /* (the project alone: ALIEN's part muted, its radio and chops off) */
     } else if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
     else if (mask == 0x300u) { project(); unmute(0x0Fu); cpu_pause = 0x3F; }   /* .. asleep: the block without them */
     else if (mask >= 0x100u) {                           /* GEN songs: RANDOM s125 (relief_test.c's; EXPLORE s123 retired),
@@ -216,7 +230,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     if (getenv("CL_GATE")) {                             /* (v1.1b7) FX > GATE: the reverb's and the delay's at this value */
         fx_gt[0] = fx_gt[1] = (int16_t)atoi(getenv("CL_GATE"));
     }
-    if (mask < 0x200u || (mask >= 0x500u && mask < 0x508u)) { transport_req = 1; ui_input(); }
+    if (mask < 0x200u || (mask >= 0x500u && mask < 0x508u) || (mask >= 0x600u && mask < 0x608u)) { transport_req = 1; ui_input(); }
 #if FELUCCA_VIS
     if (vis) { nav_go(SEC_HOME, HE_VIS, 0); ui.force = 1; }
 #else
@@ -225,7 +239,9 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     for (b = 0; b < 64u + nblk; b++) {
         if (mask >= 0x500u && b % 32u == 31u) ui_input();   /* (the radio: the main loop's frames) */
         if (mask < 0x100u && b == 0u && (mask & 1u)) trk_note_on(&trk[0], 60, 100);   /* (FUNC's chord held, the kit's */
-        if (mask < 0x100u && b % 43u == 0u && (mask & 2u)) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
+        if (mask >= 0x600u && mask < 0x608u && b % 120u == 0u)   /* (v1.7.0) ALIEN's three chops, each retriggered */
+            for (q = 0; q < 3u; q++) { trk_note_off(&trk[0], 41u + q * 2u); trk_note_on(&trk[0], 41u + q * 2u, 100); }
+        if (((mask < 0x100u && (mask & 2u)) || (mask >= 0x600u && mask < 0x608u)) && b % 43u == 0u) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
                                                          * their steps) */
         move();
         cost_in(b);

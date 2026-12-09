@@ -56,12 +56,13 @@ typedef struct {
     uint8_t sc;                                         /* sidechain depth (0 .. 15) << 4 | hat length (x 8 ms) */
     uint8_t xm;                                         /* the bass's XOR (ref06's 153) */
 } xa_gen_t;
-static const uint16_t XA_MASK[] = {
+/* (the tables a step reads in RAM, RAM_RO: their flash lines not read in the audio at each step) */
+static const uint16_t XA_MASK[] RAM_RO(xa_mask) __attribute__((aligned(4))) = {
     0x0000, 0x1111, 0x0481, 0x0401, 0x0C05, 0x1449, 0x0881, 0x0441, 0x0105,   /* 0 none 1 four 2 boom 3 half 4 amen-k 5 footwork
                                                          * 6 trap 7 electro 8 citypop */
     0x1010, 0x0100, 0x9290, 0x1410, 0x5010,             /* 9 back 10 halftime 11 amen-s 12 jungle 13 footwork clap */
     0x5555, 0xFFFF, 0x4444, 0xDDDD, 0x0101};            /* 14 eighths 15 sixteenths 16 offbeats 17 shuffle 18 one-drop */
-static const xa_gen_t XA_GEN[XA_NG] = {
+static const xa_gen_t XA_GEN[XA_NG] RAM_RO(xa_gen) __attribute__((aligned(4))) = {
     /* bpm fl                    km    sm    hm    tpl   bass lead harm  khz ksw kdec sdec shz sc    xm */
     {76, XF_NODR | XF_HALF | XF_FAR, 0, 0, 0,     0x21, 4, 5, 0x21, 45, 40, 80, 30, 90, 0x06, 101},  /* AMBNT */
     {74, XF_HALF | XF_SW8,       18, 18, 14,      0x00, 3, 4, 0x10, 52, 90, 70, 40, 100, 0x24, 153}, /* DUB */
@@ -106,7 +107,7 @@ enum { XS_INTRO, XS_VERSE, XS_HOOK, XS_BREAK, XS_BUILD, XS_DROP, XS_BRIDGE, XS_O
 static const char *const XA_SNAME[10] = {"INTRO", "VERSE", "HOOK", "BREAK", "BUILD", "DROP", "BRIDGE", "OUTRO",
                                          "STATIC", "INTER"};
 /* the elements a section plays (bits: 0 kick 1 snare 2 hat 3 bass 4 lead 5 pad) */
-static const uint8_t XA_SMASK[10] = {0x24, 0x0F, 0x3F, 0x30, 0x16, 0x1F, 0x38, 0x25, 0x00, 0x20};
+static const uint8_t XA_SMASK[10] RAM_RO(xa_smask) __attribute__((aligned(4))) = {0x24, 0x0F, 0x3F, 0x30, 0x16, 0x1F, 0x38, 0x25, 0x00, 0x20};
 /* the grammar: after each section, four ways on (drawn by the song's seed) */
 static const uint8_t XA_NEXT[8][4] = {{1, 1, 2, 4}, {2, 2, 1, 3}, {1, 3, 6, 4}, {4, 1, 2, 6}, {5, 5, 5, 2},
                                       {3, 2, 6, 1}, {2, 4, 1, 5}, {7, 7, 7, 7}};
@@ -121,7 +122,7 @@ typedef struct {
  * of a run hash(station, the radio's EPOCH), each next one hash(the one before); the EPOCH (settings, 32 bits) one up
  * at each power-on and each RADIO ON. The station keeps its character (its genre, its key's home), the songs are new */
 static uint32_t xa_next(uint32_t sid) { return xa_h(sid + 0x6D2B79F5u); }
-static void xa_form(xa_form_t *f, uint32_t seed, uint32_t sid)
+static void xa_form(xa_form_t *f, uint32_t seed, uint32_t sid, uint32_t bpm)
 {
     uint32_t h = xa_h(seed ^ sid), n, k, ty, tgt, b = 0;
     memset(f, 0, sizeof *f);
@@ -129,7 +130,7 @@ static void xa_form(xa_form_t *f, uint32_t seed, uint32_t sid)
                                                          * key, now and then a 4th or a 5th up) */
     f->prog = (uint8_t)(h >> 4 & 7u);
     f->fx = (uint8_t)(xa_h(h + 9u) % 5u);               /* 0 cut 1 fade 2 overlap 3 static 4 interlude */
-    tgt = 16u + (h >> 8) % 48u;                         /* (16 .. 64 bars: 1 .. 4 minutes at the genres' tempi) */
+    tgt = (60u + (h >> 8) % 180u) * bpm / 240u;         /* (1 .. 4 minutes at the genre's tempo, in bars) */
     n = 0;
     if (f->fx == 3u || f->fx == 4u) { f->ty[n] = (uint8_t)(f->fx == 3u ? XS_STATIC : XS_INTER); f->len[n++] = (uint8_t)(f->fx == 3u ? 1u : 2u); }
     ty = (h >> 12) % 4u ? XS_INTRO : XS_VERSE;
@@ -159,32 +160,37 @@ static uint32_t xa_sec_at(const xa_form_t *f, uint32_t bar, uint32_t *sb)   /* t
  * drums: a b c the kick's, snare's, hat's hit (x: the voice's samples), v d s their decays, A B C their levels, freq the
  * kick's Hz, D its sweep, n the snare's tone; music: freq the bass's Hz, d its XOR, b its low pass, A its level; D the
  * lead's Hz, a its note's start, v its decay, B its level; p the pad's root, c its third (Q16), C its level */
-static const char XA_TPL[4][300] = {
-    /* drums 0, club (ref06): the swept sine (45 + 3000 / (1 + 1200 t) Hz), the snare's noise less its low pass and its
-     * tone, the hat two squares ring-modulated and noise through a high pass. An envelope: (1024 - age x rate / 64),
-     * times its level (x 64) */
-    "sat(sin(ph(freq+D/(1.0+(x-a)*0.0272)))*((1024-min((x-a)*v>>6,1024))*A)"
-    "+(hp(rnd(fix(x)),0.55)+sin(ph(fix(n)))*0.5)*((1024-min((x-b)*d>>6,1024))*B)"
-    "+hp(rnd(fix(x))+sqr(ph(587.0))*sqr(ph(845.0))*0.3,0.7)*((1024-min((x-c)*s>>6,1024))*C))",
-    /* drums 1, glitch (ref01, ref02): the kick driven into the clip, the snare a bytebeat glitch and noise, the hat
-     * downsampled noise */
-    "clip(sin(ph(freq+D/(1.0+(x-a)*0.008)))*((1024-min((x-a)*v>>6,1024))*A)*3.0"
-    "+(fix((x-b)*((x-b)>>7)&40)*0.03-0.6+rnd(fix(x))*0.5)*((1024-min((x-b)*d>>6,1024))*B)"
-    "+hp(rnd(fix(x>>1)),0.8)*((1024-min((x-c)*s>>6,1024))*C))",
-    /* music 0 (ref06): the XOR3 bass (two phases, the shaper (phase x 256) ^ 153, a sub, the low pass), the lead the
-     * bits of its phase (squares in octaves) decaying, the far pad its root, third and 9th */
-    "sat(lp((fix(int(ph(freq)*256.0)^d)-128.0)*0.005+(fix(int(ph(freq*1.02)*256.0)^d)-128.0)*0.004+sin(ph(freq*0.5))*0.5,b*0.0000153)*A"
-    "+(fix(int(ph(D)*8.0)^5)*0.25-0.875)*((1024-min((x-a)*v>>6,1024))*B)"
-    "+(sin(ph(p))+sin(ph(p*(c*0.0000153)))+sin(ph(p*2.245)))*C)",
-    /* music 1 (ref03, ref01): the drone (a sine and its octave a little off), the strings (three saws through a low
-     * pass), the arp two saws +-0.5 % decaying */
-    "sat((sin(ph(freq))+sin(ph(freq*2.003))*0.4)*A"
-    "+lp(saw(ph(p))+saw(ph(p*1.0045))+saw(ph(p*(c*0.0000153))),b*0.0000153)*C"
-    "+(saw(ph(D*1.005))+saw(ph(D*0.995)))*((1024-min((x-a)*v>>6,1024))*B))",
-};
-static fvm_prog_t xa_prg[4] __attribute__((section(".pool"), aligned(4)));
-static fvm_ins_t xa_ins[4][FVM_MAXINS] __attribute__((section(".pool"), aligned(4)));
-static volatile uint8_t xa_ready;                        /* the templates compiled (the main loop's, once) */
+/* (the templates run at a quarter of the rate, 11 kHz, a radio's band: x a voice's samples, four a step; their Hz four
+ * times, ph's turns a step; their one-pole filters set for it; xa_run back to the rate by interpolation). One program an element, so that an element
+ * silent (its hit decayed, its level 0) costs nothing: XA_NT of them, the station's set three drums and three music */
+#define XA_NT 12u
+static const char XA_TPL[] =
+    /* drums 0, club (ref06): the swept sine (45 + 3000 / (1 + 1200 t) Hz); the snare's noise less its low pass and its
+     * tone; the hat two squares ring-modulated and noise through a high pass. t: the age of the element's hit (x, the
+     * samples), T: its envelope, linear to 0, times its level (xa_env: the host's, a step's arrays) */
+    "sat(sin(ph(freq+D/(1.0+t*0.0272)))*T)\0"
+    "(hp(rnd(fix(x)),0.96)+sin(ph(fix(n)))*0.5)*T\0"
+    "hp(rnd(fix(x))+sqr(ph(2348.0))*sqr(ph(3380.0))*0.3,0.99)*T\0"
+    /* drums 1, glitch (ref01, ref02): the kick driven into the clip, the snare crushed noise (3 levels) and a tone, the
+     * hat noise high-passed */
+    "clip(sin(ph(freq+D/(1.0+t*0.008)))*T*3.0)\0"
+    "(fix(int(rnd(fix(x))*3.0))*0.3+sin(ph(fix(n)))*0.5)*T\0"
+    "hp(rnd(fix(x)),0.99)*T\0"
+    /* music 0 (ref06): the XOR3 bass (two phases, the shaper (phase x 256) ^ 153, a sub, the low pass); the lead the
+     * bits of its phase (squares in octaves) decaying; the far pad its root, third and 9th */
+    "sat(lp((fix(int(ph(freq)*256.0)^d)-128.0)*0.005+(fix(int(ph(freq*1.02)*256.0)^d)-128.0)*0.004+sin(ph(freq*0.5))*0.5,b*0.0000153)*A)\0"
+    "(fix(int(ph(D)*8.0)^5)*0.25-0.875)*T\0"
+    "(sin(ph(p))+sin(ph(p*(c*0.0000153)))+sin(ph(p*2.245)))*C\0"
+    /* music 1 (ref03, ref01): the drone (a sine and its octave a little off); the arp two saws +-0.5 % decaying (their
+     * tops off); the strings (two saws through a low pass) */
+    "(sin(ph(freq))+sin(ph(freq*2.003))*0.4)*A\0"
+    "lp(saw(ph(D*1.005))+saw(ph(D*0.995)),0.51)*T\0"
+    "lp(saw(ph(p))+saw(ph(p*(c*0.0000153))),b*0.0000153)*C*1.4";
+static const uint8_t XA_ST0[7] = {0, 1, 3, 8, 12, 15, 18};   /* each element's states in a voice's st[] (kick snare hat
+                                                         * bass lead pad: 1 2 3 4 3 3 at most) */
+static uint32_t xa_stn(uint32_t e) { return (uint32_t)(XA_ST0[e + 1u] - XA_ST0[e]) - (e == 2u ? 2u : 0u); }   /* (its room) */
+static fvm_prog_t xa_prg[XA_NT] __attribute__((section(".pool"), aligned(4)));
+static fvm_ins_t xa_ins[256] __attribute__((section(".pool"), aligned(4)));   /* (all of them, one after the other) */
 
 /* ---- a voice's state: the radio's (one, the playing ALIEN part's) and each chop's */
 typedef struct {
@@ -197,11 +203,12 @@ typedef struct {
     int16_t g[6];                                       /* the levels: kick snare hat (at their hits), bass lead pad */
     int16_t gt[3];                                      /* bass lead pad: where they go */
     uint8_t lastev, rsv;
-    uint16_t lvl, rsv2;                                 /* a chop's level (its capture's LEVEL x the velocity, Q15) */
+    uint16_t lvl, rsv2;
+    int32_t yp, yq;                                     /* the last half-rate and quarter-rate samples (the interpolation's) */                                 /* a chop's level (its capture's LEVEL x the velocity, Q15) */
     int32_t ratio;                                      /* the pitch (Q16) */
     uint32_t fq[4];                                     /* bass lead pad's Hz (FIX), the pad's third (Q16) */
     xa_form_t f;
-    int32_t st[16];                                     /* the templates' states: drums 0 .. 7, music 8 .. 15 */
+    int32_t st[18];                                     /* the elements' states (XA_ST0) */
 } xa_in_t;
 static xa_in_t xa_in[XA_NV + 1u] __attribute__((section(".pool"), aligned(4)));   /* [0] the radio, [1 + voice] */
 static struct {
@@ -211,9 +218,11 @@ static struct {
     uint16_t play;                                      /* slots sounding (the screen) */
     int32_t nz, nlp, lvl;                               /* the static's noise */
     int8_t wav[32];                                     /* the radio's output, a sample a block (the screen) */
-    uint8_t wi, psl, boot, rsv;
+    uint8_t wi, psl, boot, ghv;                         /* ghv: the choke's tail's voice + 1 (xa_gh) */
+    volatile uint8_t ready;                             /* the templates compiled (the main loop's, once) */
+    uint8_t took[27];                                   /* (the keys OCT took: their release too) */
     int16_t pk[3];                                      /* the CHOP page as last seen (SLICES PITCH LEVEL) */
-} xa __attribute__((section(".pool"), aligned(4)));
+} xa __attribute__((section(".pool"), aligned(4), used));   /* (used: kept whole, not split into its fields) */
 
 static xa_cap_t *xa_cap(uint32_t tr, uint32_t k) { (void)tr; return &xa_caps[k % XA_NCAP]; }
 static uint32_t xa_csum(const xa_cap_t *c) { return (xa_h(c->sid) + c->dial * 7u + c->bl * 13u + c->bar * 5u + c->sv * 11u + 1u) & 255u; }
@@ -236,7 +245,7 @@ static uint32_t xa_rate(uint32_t gen, int32_t ratio)
     r = bpm * 103883u >> 8;                             /* (t a sample, Q16: 4 x 4096 x bpm / 60 / 44100) */
     return (uint32_t)(umul64(r, (uint32_t)ratio) >> 16);
 }
-static const uint32_t XA_C0[12] = {1071618, 1135340, 1202851, 1274376, 1350154, 1430439, 1515497, 1605613, 1701088,
+static const uint32_t XA_C0[12] RAM_RO(xa_c0) __attribute__((aligned(4))) = {1071618, 1135340, 1202851, 1274376, 1350154, 1430439, 1515497, 1605613, 1701088,
                                    1802240, 1909407, 2022946};   /* (C0 .. B0 in Hz, Q16) */
 static uint32_t xa_hz(int32_t m, int32_t ratio)         /* a MIDI note's Hz (FIX), the chop's pitch on it */
 {
@@ -245,9 +254,9 @@ static uint32_t xa_hz(int32_t m, int32_t ratio)         /* a MIDI note's Hz (FIX
     f = XA_C0[m % 12] << (m / 12 - 1);
     return (uint32_t)(umul64(f, (uint32_t)ratio) >> 16);
 }
-static const uint8_t XA_SCALE[5][7] = {{0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 11},
+static const uint8_t XA_SCALE[5][7] RAM_RO(xa_scale) __attribute__((aligned(4))) = {{0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 11},
                                        {0, 1, 3, 5, 7, 8, 10}, {0, 3, 5, 7, 10, 12, 15}};
-static const uint8_t XA_PROG[8][4] = {{0, 5, 3, 4}, {0, 3, 4, 0}, {0, 5, 2, 6}, {1, 4, 0, 5}, {0, 0, 3, 3}, {0, 6, 5, 6},
+static const uint8_t XA_PROG[8][4] RAM_RO(xa_prog) __attribute__((aligned(4))) = {{0, 5, 3, 4}, {0, 3, 4, 0}, {0, 5, 2, 6}, {1, 4, 0, 5}, {0, 0, 3, 3}, {0, 6, 5, 6},
                                       {0, 2, 5, 4}, {0, 3, 0, 4}};
 static int32_t xa_deg(const xa_gen_t *g, uint32_t key, int32_t d)   /* a scale degree's semitones over the key */
 {
@@ -277,7 +286,7 @@ static void xa_step(xa_in_t *s, uint32_t st, uint32_t ex, uint32_t half)
     if (ty == XS_DROP || ty == XS_HOOK) m |= (uint32_t)(g->lead != 0) << 4;
     if (half) {                                         /* (the 32nd between: rolls and doubled hats) */
         if ((m & 4u) && ((g->fl & XF_ROLL) && (h >> 12) % 4u == 0u || (g->fl & XF_DBL))) {
-            s->hx[2] = ex; s->g[2] = (int16_t)(9000 + (h >> 20) % 6000u);
+            s->hx[2] = ex; s->g[2] = (int16_t)(4000 + (h >> 20) % 3000u);
         }
         return;
     }
@@ -288,14 +297,14 @@ static void xa_step(xa_in_t *s, uint32_t st, uint32_t ex, uint32_t half)
                      (fill && p >= 12u && (h >> 9) % 3u == 0u)))
         { s->hx[1] = ex; s->g[1] = (int16_t)(dens == 2u ? 12000 + (int32_t)(p * 1000u) : 22000 + (int32_t)(h >> 20 & 4095u)); }
     if ((m & 4u) && xa_pat(g->hm, p, hb >> 16) && (h >> 13) % 9u)
-        { s->hx[2] = ex; s->g[2] = (int16_t)((p & 2u ? 15000 : 9000) + (int32_t)(h >> 24) * 30); }
+        { s->hx[2] = ex; s->g[2] = (int16_t)((p & 2u ? 7500 : 4500) + (int32_t)(h >> 24) * 15); }
     /* the harmony: the bar's chord, the song's key (and its change) */
     key = s->f.key + (s->f.kc && k >= s->f.kcs ? s->f.kc : 0u);
     deg = XA_PROG[s->f.prog % 8u][(bar >> ((g->fl & XF_HALF) ? 1u : 0u)) & 3u];
     root = xa_deg(g, key, (int32_t)deg);
     s->fq[2] = xa_hz(48 + root + ((g->fl & XF_FAR) ? 12 : 0), s->ratio);
     s->fq[3] = (g->harm & 15u) == 1u ? 82570u : (g->harm & 15u) == 2u ? 87427u : 77935u;   /* (the third: 1.26 1.334 1.189) */
-    s->gt[2] = (int16_t)((m & 32u) ? ((g->fl & XF_NODR) ? 7000 : 4500) : 0);
+    s->gt[2] = (int16_t)((m & 32u) ? ((g->fl & XF_NODR) ? 5500 : 2600) : 0);
     /* the bass */
     if (m & 8u) {
         uint32_t on = 0;
@@ -323,7 +332,7 @@ static void xa_step(xa_in_t *s, uint32_t st, uint32_t ex, uint32_t half)
         case 2: on = !(p & 1u); d = (int32_t)"\0\2\4\6\7\6\4\2"[(p >> 1) & 7u]; break;
         case 3: on = ((p + (hb >> 3 & 7u)) * 5u) % 16u < 5u; d = (int32_t)((h >> 5) % 7u); break;
         case 4: on = (p & 3u) == 2u && (h >> 6) % 3u; d = (int32_t)((h >> 7) % 3u) * 2; break;
-        default: on = ((p + 3u) * 3u) % 16u < 3u; d = 7 + (int32_t)((h >> 5) % 5u); break;
+        default: on = ((p + 3u) * 3u) % 16u < 3u; d = (int32_t)((h >> 5) % 7u); break;
         }
         if (on) {
             s->fq[1] = xa_hz(72 + xa_deg(g, key, (int32_t)deg + d) - (g->lead == 4u ? 12 : 0), s->ratio);
@@ -339,7 +348,7 @@ static void xa_song(xa_in_t *s)
         s->t -= (uint32_t)s->f.bars << 16;
         s->song = (uint16_t)(s->song + 1u);
         s->sid = xa_next(s->sid);
-        xa_form(&s->f, s->seed, s->sid);
+        xa_form(&s->f, s->seed, s->sid, XA_GEN[s->gen % XA_NG].bpm);
     }
 }
 /* a voice set at a station's song, bar and step; the hits before it looked up (its first block's tails) */
@@ -350,7 +359,7 @@ static void xa_at(xa_in_t *s, uint32_t band, uint32_t dial, uint32_t sid, uint32
     s->band = (uint8_t)band; s->dial = (uint8_t)dial;
     s->gen = (uint8_t)xa_genre(band, dial); s->seed = xa_seed(band, dial);
     s->sid = sid; s->t = t; s->ratio = ratio; s->on = 1;
-    xa_form(&s->f, s->seed, sid);
+    xa_form(&s->f, s->seed, sid, XA_GEN[s->gen % XA_NG].bpm);
     xa_song(s);
     r = xa_rate(s->gen, ratio);
     for (k = 0; k < 4u; k++) s->hx[k] = 0x80000000u;
@@ -369,16 +378,30 @@ static uint32_t xa_dk(uint32_t ms, int32_t ratio)     /* a decay of ms: 65536 / 
     return (uint32_t)(umul64(65536u / (n ? n : 1u), (uint32_t)ratio) >> 16) + 1u;
 }
 /* ---- the render: n (<= FVM_BLK) samples of voice s into o (Q15), its clock and events first */
-static int32_t xa_xb[2][FVM_BLK] __attribute__((section(".pool"), aligned(4)));   /* x a sample (one a core) */
+static int32_t xa_xq[2][FVM_BLK / 2u] __attribute__((section(".pool"), aligned(4)));   /* x a step (a quarter of the rate;
+                                                         * one a core) */
 static uint32_t xa_db[2][2][FVM_BLK] __attribute__((section(".pool"), aligned(4)));
 #ifdef XA_DBG
 static uint32_t xa_dbg;
 #endif
+static int32_t xa_tb[2][FVM_BLK / 2u] __attribute__((section(".pool"), aligned(4)));   /* an element's age (t) */
+static int32_t xa_eb[2][FVM_BLK / 2u] __attribute__((section(".pool"), aligned(4)));   /* .. its envelope (T, FIX) */
+/* an element's age (from its hit) and envelope (1 - age x rate / 65536, to 0, times its level, FIX) a step of four */
+static void xa_env(uint32_t c, uint32_t age, uint32_t rt, uint32_t lvl, uint32_t k)
+{
+    uint32_t i;
+    for (i = 0; i < k; i++, age += 4u) {
+        uint32_t a = age > 65535u ? 65535u : age, d = a * rt;
+        xa_tb[c][i] = (int32_t)a;
+        xa_eb[c][i] = d >= 65536u ? 0 : (int32_t)((lvl >> 2) * ((65536u - d) >> 2) >> 12);
+    }
+}
 static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
 {
     const xa_gen_t *g = &XA_GEN[s->gen % XA_NG];
     uint32_t r = xa_rate(s->gen, s->ratio), t1 = s->t + (uint32_t)((s->tf + r * n) >> 16), i, e, c = MC_CPU() & 1u;
-    uint32_t sb, ty, duck = 65536u, sc = g->sc >> 4;
+    uint32_t sb, ty, duck = 65536u, sc = g->sc >> 4, m, mq;
+    int32_t oq[FVM_BLK / 2u];
     /* the events in [t, t1): each 32nd (the swing: an odd 16th's late) */
     for (e = (s->t >> 11) + 1u; (e << 11) <= t1 + 2048u && e; e++) {
         uint32_t st = e >> 1, te = e << 11, sw = (g->fl & XF_SW16) ? 1100u : (g->fl & XF_SW8) && (st & 2u) ? 1400u : 0u;
@@ -402,62 +425,83 @@ static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
         duck = 65536u - (65536u - q) * sc / 16u;
     }
     if (!o) { s->x += n; return; }
-    if (ty == XS_STATIC || !xa_ready) {                 /* (between songs: the dial's static) */
+    if (ty == XS_STATIC || !xa.ready) {                 /* (between songs: the dial's static) */
         for (i = 0; i < n; i++) {
             xa.nz = xa.nz * 1664525 + 1013904223;
             xa.nlp += ((xa.nz >> 17) - xa.nlp) >> 2;
-            o[i] = xa_ready ? xa.nlp >> 1 : 0;
+            o[i] = xa.ready ? xa.nlp >> 1 : 0;
         }
         s->x += n;
         return;
     }
     for (i = 0; i < 4u; i++) if (s->x - s->hx[i] > 65535u) s->hx[i] = s->x - 65535u;   /* (an old hit: its age held) */
-    for (i = 0; i < n; i++) xa_xb[c][i] = (int32_t)(s->x + i);
+    m = (n + 1u) / 2u;                                  /* (at half the rate: m steps of two samples; a quarter: mq of four) */
+    mq = (n + 3u) / 4u;
+    for (i = 0; i < mq; i++) xa_xq[c][i] = (int32_t)(s->x + 4u * i);
     {
         fvm_env_t en;
         fvm_scratch_t *sk = &lofi_work[c].s;
-        uint32_t dt = g->tpl >> 4, mt = 2u + (g->tpl & 1u);
+        uint32_t dt = g->tpl >> 4, mt = g->tpl & 1u, on, e;
         int32_t lv = (s->f.fx == 1u || s->f.fx == 2u) && (s->t >> 16) < 2u ? (int32_t)((s->t >> 1) & 0xFFFFu) + ((s->t >> 16) ? 32768 : 0) : 65536;
         memset(&en, 0, sizeof en);
-        en.arr[FA_X] = (const uint32_t *)xa_xb[c];
-        for (i = 0; i < n; i++) o[i] = 0;
-        if (dt < 2u) {                                  /* the drums */
-            en.u[FU_A] = s->hx[0]; en.u[FU_B] = s->hx[1]; en.u[FU_C] = s->hx[2];
-            en.u[FU_VEL] = xa_dk(g->kdec * 4u, s->ratio);   /* (the decays: 65536 / their samples) */
-            en.u[FU_D] = xa_dk(g->sdec * 4u, s->ratio);
-            en.u[FU_STEP] = xa_dk((g->sc & 15u) * 8u + 8u + (s->g[2] > 14000 ? 120u : 0u), s->ratio);   /* (accented: open) */
-            en.u[FU_AF] = (uint32_t)s->g[0] >> 9; en.u[FU_BF] = (uint32_t)s->g[1] >> 9; en.u[FU_CF] = (uint32_t)s->g[2] >> 9;
-            if (g->tpl >> 4 == 1u) en.u[FU_AF] = en.u[FU_AF] * 3u / 4u;
-            en.u[FU_HZ] = (uint32_t)(umul64((uint32_t)g->khz << 16, (uint32_t)s->ratio) >> 16);
-            en.u[FU_DF] = (uint32_t)g->ksw << 20;
-            en.u[FU_NOTE] = (uint32_t)g->shz * 2u;
+        for (i = 0; i < m; i++) o[i] = 0;
+        for (i = 0; i < mq; i++) oq[i] = 0;
+        /* the drums: each element's age and envelope (xa_env), its uniforms */
+        en.u[FU_HZ] = (uint32_t)(umul64((uint32_t)g->khz << 18, (uint32_t)s->ratio) >> 16);   /* (Hz x 4: a quarter of the rate) */
+        en.u[FU_DF] = (uint32_t)g->ksw << 22;
+        en.u[FU_NOTE] = (uint32_t)g->shz * 8u;
+        en.arr[FA_X] = (const uint32_t *)xa_xq[c];
+        en.arr[FA_T] = (const uint32_t *)xa_tb[c];
+        en.arr[FA_TS] = (const uint32_t *)xa_eb[c];
+        for (e = 0; e < 3u && dt < 2u; e++) {
+            uint32_t lvl = (uint32_t)s->g[e] * 2u * (dt == 1u && !e ? 3u : 4u) / 4u;
+            uint32_t rt = xa_dk(e == 0u ? g->kdec * 4u : e == 1u ? g->sdec * 4u : (g->sc & 15u) * 8u + 8u + (s->g[2] > 7000 ? 120u : 0u), s->ratio);
 #ifdef XA_DBG
-            if (xa_dbg & 16u) en.u[FU_AF] = 0;
-            if (xa_dbg & 32u) en.u[FU_BF] = 0;
-            if (xa_dbg & 64u) en.u[FU_CF] = 0;
+            if (xa_dbg >> (4u + e) & 1u) lvl = 0;
 #endif
-            en.state = s->st;
-            fvm_run(&xa_prg[dt], &en, sk, n, xa_db[c][0]);
-            for (i = 0; i < n; i++) o[i] = fvm_sample(FT_FIX, xa_db[c][0][i]);
+            if (!lvl || (s->x - s->hx[e]) * rt >= 65536u + 2048u) continue;   /* (silent: not run) */
+            xa_env(c, s->x - s->hx[e], rt, lvl, mq);
+            en.state = s->st + XA_ST0[e];
+            fvm_run(&xa_prg[dt * 3u + e], &en, sk, mq, xa_db[c][1]);
+            for (i = 0; i < mq; i++) oq[i] += fvm_sample(FT_FIX, xa_db[c][1][i]);
         }
-        en.u[FU_HZ] = s->fq[0]; en.u[FU_D] = g->xm; en.u[FU_B] = (g->bass == 5u ? 3000u + (uint32_t)(sine_i(s->t << 13) + 32768) / 4u : 5000u);
+        /* the music's */
+        en.u[FU_HZ] = s->fq[0] * 4u; en.u[FU_D] = g->xm; en.u[FU_B] = (g->bass == 5u ? 12000u + (uint32_t)(sine_i(s->t << 13) + 32768) : 20000u);
         en.u[FU_AF] = (uint32_t)((uint32_t)s->g[3] * 2u * (duck >> 4) >> 12);
-        en.u[FU_DF] = s->fq[1]; en.u[FU_A] = s->hx[3]; en.u[FU_VEL] = xa_dk(g->lead == 5u ? 900u : 220u, s->ratio);
-        en.u[FU_BF] = (uint32_t)((uint32_t)s->g[4] * (duck >> 4) >> 21);
-        en.u[FU_BEAT] = s->fq[2]; en.u[FU_C] = s->fq[3];
+        en.u[FU_DF] = s->fq[1] * 4u;
+        en.u[FU_BF] = (uint32_t)((uint32_t)s->g[4] * 2u * (duck >> 4) >> 12);   /* (the lead's level, its envelope's) */
+        en.u[FU_BEAT] = s->fq[2] * 4u; en.u[FU_C] = s->fq[3];
         en.u[FU_CF] = (uint32_t)((uint32_t)s->g[5] * 2u * (duck >> 4) >> 12);
 #ifdef XA_DBG
         if (xa_dbg & 1u) en.u[FU_AF] = 0;
         if (xa_dbg & 2u) en.u[FU_BF] = 0;
         if (xa_dbg & 4u) en.u[FU_CF] = 0;
-        if (xa_dbg & 8u) for (i = 0; i < n; i++) o[i] = 0;
+        if (xa_dbg & 8u) for (i = 0; i < m; i++) o[i] = 0;
 #endif
-        en.state = s->st + 8;
-        fvm_run(&xa_prg[mt], &en, sk, n, xa_db[c][1]);
-        for (i = 0; i < n; i++) {
-            int32_t y = o[i] + fvm_sample(FT_FIX, xa_db[c][1][i]);
+        on = (uint32_t)(en.u[FU_AF] != 0) | (uint32_t)(en.u[FU_BF] && (s->x - s->hx[3]) * xa_dk(g->lead == 5u ? 900u : 220u, s->ratio) < 65536u + 2048u) << 1 |
+             (uint32_t)(en.u[FU_CF] != 0) << 2;
+        if (on & 2u) xa_env(c, s->x - s->hx[3], xa_dk(g->lead == 5u ? 900u : 220u, s->ratio), en.u[FU_BF], mq);
+        for (e = 0; e < 3u; e++)
+            if (on >> e & 1u) {
+                en.state = s->st + XA_ST0[3u + e];
+                fvm_run(&xa_prg[6u + mt * 3u + e], &en, sk, mq, xa_db[c][1]);
+                for (i = 0; i < mq; i++) oq[i] += fvm_sample(FT_FIX, xa_db[c][1][i]);
+            }
+        for (i = 0; i < mq; i++) {                      /* (the quarter's to the half's: each step and the midpoint) */
+            if (2u * i < m) o[2u * i] += (s->yq + oq[i]) >> 1;
+            if (2u * i + 1u < m) o[2u * i + 1u] += oq[i];
+            s->yq = oq[i];
+        }
+        for (i = m; i--; ) {                            /* (back to the rate: each step and the midpoint before it) */
+            int32_t y = o[i];
             if (g->fl & XF_CRUSH) y &= ~511;
-            o[i] = (int32_t)(mul64(y, lv) >> 16);
+            xa_db[c][0][i] = (uint32_t)(int32_t)(mul64(y, lv) >> 16);
+        }
+        for (i = 0; i < m; i++) {
+            int32_t y = (int32_t)xa_db[c][0][i];
+            if (2u * i < n) o[2u * i] = (s->yp + y) >> 1;
+            if (2u * i + 1u < n) o[2u * i + 1u] = y;
+            s->yp = y;
         }
     }
     s->x += n;
@@ -497,7 +541,6 @@ static uint32_t xa_map(const track_t *t, uint32_t note, uint32_t *slice, uint32_
 static const uint32_t XA_LENT[4] = {16384u, 65536u, 131072u, 262144u};   /* LEN: a beat, 1 2 4 bars (t) */
 static xa_in_t xa_gh __attribute__((section(".pool"), aligned(4)));   /* a chop cut by its own voice's next hit: its
                                                          * last 0.7 ms (the choke's fade) */
-static uint8_t xa_ghv;                                  /* (its voice + 1; 0 none) */
 static void xa_note_on(track_t *t, voice_t *v)
 {
     static const uint16_t SR[12] = {0, 3896, 8026, 12400, 17034, 21944, 27146, 32657, 38496, 44682, 51236, 58179};
@@ -506,7 +549,7 @@ static void xa_note_on(track_t *t, voice_t *v)
     xa_in_t *s = &xa_in[vi];
     const xa_cap_t *c;
     v->ph[0] = v->ph[1] = 0;
-    if (s->on && s->slot < 16u) { xa_gh = *s; xa_gh.fade = 1; xa_ghv = (uint8_t)vi; }   /* (retriggered: the one before
+    if (s->on && s->slot < 16u) { xa_gh = *s; xa_gh.fade = 1; xa.ghv = (uint8_t)vi; }   /* (retriggered: the one before
                                                          * fades out beside the new one) */
     memset(s, 0, sizeof *s);
     if (xa.rkey && v->note == XA_KNOTE) { s->slot = 0xFEu; return; }   /* (the keeper: the radio's) */
@@ -530,34 +573,31 @@ static void xa_note_on(track_t *t, voice_t *v)
 /* a chop's n samples into out: in over its first 0.7 ms, out over 0.7 ms when it goes (GATE let go, its end, a choke) */
 static void xa_chop(xa_in_t *s, int gate, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    int32_t b[FVM_BLK];
-    uint32_t i, j, rt = xa_rate(s->gen, s->ratio);
-    for (j = 0; j < n && s->on; j += FVM_BLK) {
-        uint32_t k = n - j < FVM_BLK ? n - j : FVM_BLK, tn = (uint32_t)(umul64(rt, k) >> 16), in = !s->x;
-        if (!gate || s->rem <= tn) s->fade = 1;
-        xa_run(s, b, k);
-        s->rem = s->rem > tn ? s->rem - tn : 0u;
-        for (i = 0; i < k; i++) {
-            int32_t g = s->fade ? 32767 * (int32_t)(k - i) / (int32_t)k : in ? 32767 * (int32_t)i / (int32_t)k : 32767;
-            out[j + i] += voice_amp(mulq15(mulq15(b[i], (int32_t)s->lvl), g), m, j + i);
-        }
-        if (s->fade) s->on = 0;
+    int32_t b[CTL];
+    uint32_t i, tn = (uint32_t)(umul64(xa_rate(s->gen, s->ratio), n) >> 16), in = !s->x;
+    if (!s->on || n > CTL) return;
+    if (!gate || s->rem <= tn) s->fade = 1;
+    xa_run(s, b, n);
+    s->rem = s->rem > tn ? s->rem - tn : 0u;
+    for (i = 0; i < n; i++) {
+        int32_t g = s->fade ? 32767 * (int32_t)(n - i) / (int32_t)n : in ? 32767 * (int32_t)i / (int32_t)n : 32767;
+        out[i] += voice_amp(mulq15(mulq15(b[i], (int32_t)s->lvl), g), m, i);
     }
+    if (s->fade) s->on = 0;
 }
 static void xa_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    int32_t b[FVM_BLK];
-    uint32_t i, j, vi = xa_vi(t, v);
+    int32_t b[CTL];
+    uint32_t i, vi = xa_vi(t, v);
     xa_in_t *s = &xa_in[vi];
     if (!xa_live(t) || n > CTL) return;
     if (xa.rdue && n == CTL) {                          /* the radio, once a block, in the first voice whole */
         xa.rdue = 0;
-        for (j = 0; j < n; j += FVM_BLK) {
-            uint32_t k = n - j < FVM_BLK ? n - j : FVM_BLK;
-            xa_run(&xa_in[0], b, k);
-            for (i = 0; i < k; i++) out[j + i] += (b[i] * (VOICE_FS >> 6)) >> 9;
-        }
-        xa.wav[xa.wi++ & 31u] = (int8_t)(b[0] >> 8);
+        int32_t pk = 0;
+        xa_run(&xa_in[0], b, n);
+        for (i = 0; i < n; i++) { out[i] += (b[i] * (VOICE_FS >> 6)) >> 9; pk = b[i] > pk ? b[i] : -b[i] > pk ? -b[i] : pk; }
+        if (!(xa_in[0].x & 1023u)) xa.wi++;            /* (the screen: the peak of each 23 ms) */
+        if (pk >> 8 > xa.wav[xa.wi & 31u] || !(xa_in[0].x & 1023u)) xa.wav[xa.wi & 31u] = (int8_t)(pk >> 8 > 127 ? 127 : pk >> 8);
         if (xa.tune) {                                  /* (tuning: the static over it) */
             xa.tune--;
             for (i = 0; i < n; i++) {
@@ -566,7 +606,7 @@ static void xa_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             }
         }
     }
-    if (xa_ghv == vi) { xa_chop(&xa_gh, 0, out, n, m); xa_ghv = 0; }
+    if (xa.ghv == vi) { xa_chop(&xa_gh, 0, out, n, m); xa.ghv = 0; }
     if (s->slot > 15u || !s->on) return;
     if (s->fade) { xa_chop(s, 0, out, n, m); return; }
     xa_chop(s, v->gate || t->p[P_E3], out, n, m);       /* (GATE: let go, out; ONE-SHOT: to its end) */
@@ -597,16 +637,15 @@ static void xa_capture(uint32_t tr, uint32_t k)
 static int xa_kb(uint32_t k, track_t *t, int op)
 {
     uint32_t tr = song.sel % NTRK;
-    static uint8_t took[27];
     if (t != &trk[tr] || t->eng_req != ENGI_ALIEN || song.grid || k >= 27u) return 0;
-    if (!op) { if (took[k]) { took[k] = 0; kb_on[k] = 0; return 1; } return 0; }
+    if (!op) { if (xa.took[k]) { xa.took[k] = 0; kb_on[k] = 0; return 1; } return 0; }
     if (!al_octh) {
         uint32_t o = (fm1_in.buttons >> al_ob[0] & 1u) | (fm1_in.buttons >> al_ob[1] & 1u) << 1;
         if (o == 1u || o == 2u) al_octh = (uint8_t)o;
     }
     if (!al_octh || key_black(k)) return 0;
     al_octu = 1;
-    took[k] = 1; kb_on[k] = 1;
+    xa.took[k] = 1; kb_on[k] = 1;
     if (al_octh == 2u) xa_capture(tr, key_place(k));
     else memset(xa_cap(tr, key_place(k)), 0, sizeof(xa_cap_t));
     return 1;
@@ -620,17 +659,20 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
     uint32_t tr, k, f = 0xFFu;
     for (tr = 0; tr < NTRK; tr++) if (trk[tr].eng_req == ENGI_ALIEN && trk[tr].engine == ENGI_ALIEN) { f = tr; break; }
     if (f == 0xFFu) { xa.tr = 0xFFu; return; }
-    if (!xa_ready) {
-        for (k = 0; k < 4u; k++) {
+    if (!xa.ready) {
+        uint32_t at = 0;
+        for (k = 0; k < XA_NT; k++) {
+            const char *tx = str_nth(XA_TPL, k);
             uint32_t n = 0;
-            while (XA_TPL[k][n]) n++;
-            if (fvm_compile(&w->cc, FVM_FULL(&w->pg), XA_TPL[k], n, 0) || w->pg.p.nstate > 8u) return;
+            while (tx[n]) n++;
+            if (fvm_compile(&w->cc, FVM_FULL(&w->pg), tx, n, 0) || w->pg.p.nstate > xa_stn(k < 6u ? k % 3u : 3u + k % 3u) || at + w->pg.p.n > NELEM(xa_ins)) return;
             MATH_PUBLISH_LOCK();
-            memcpy(xa_ins[k], w->pg.ins, w->pg.p.n * sizeof xa_ins[k][0]);
-            xa_prg[k] = w->pg.p; xa_prg[k].ins = xa_ins[k]; xa_prg[k].cap = FVM_MAXINS;
+            memcpy(xa_ins + at, w->pg.ins, w->pg.p.n * sizeof xa_ins[0]);
+            xa_prg[k] = w->pg.p; xa_prg[k].ins = xa_ins + at; xa_prg[k].cap = (uint8_t)w->pg.p.n;
             MATH_PUBLISH_UNLOCK();
+            at += w->pg.p.n;
         }
-        xa_ready = 1;
+        xa.ready = 1;
     }
     {
         track_t *t = &trk[f];
@@ -646,7 +688,7 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
                 xa.boot = 1;
             }
             so = xa_h(sd ^ xa_h(xa_epoch() * 0x9E3779B1u + (uint32_t)dial));
-            xa_form(&fm, sd, so);
+            xa_form(&fm, sd, so, XA_GEN[xa_genre((uint32_t)band, (uint32_t)dial)].bpm);
             MATH_PUBLISH_LOCK();
             xa.tr = (uint8_t)f; xa.dial = (int16_t)dial; xa.band = (int16_t)band;
             if (band) xa_at(&xa_in[0], (uint32_t)band, (uint32_t)dial, so, (xa_h(so) % (fm.bars / 2u + 1u)) << 16, 65536);
@@ -671,7 +713,7 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
 }
 
 static const char *const XA_N_LEN[] = {"BEAT", "1 BAR", "2 BAR", "4 BAR", 0};
-static const char *const XA_N_MODE[] = {"GATE", "1-SHOT", 0};
+static const char *const XA_N_MODE[] = {"GATE", "1SHOT", 0};
 static const char *const XA_N_SL[] = {"1", "4", "8", "PITCH", 0};
 static const preset_t XA_PRESETS[] = {
     {"ALIEN", {0, 1, 1, 1, 1, 0, 0, 110}, {0, 0, 127, 10}, 0, TAG(FX), FX(0, 0, 20, 30)},

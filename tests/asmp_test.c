@@ -81,13 +81,38 @@ int main(int argc, char **argv)
         printf("asmp: rendered band %s dial %s gen %s\n", argv[2], argv[3], XA_GNAME[xa_in[0].gen]);
         return 0;
     }
+    if (argc >= 3 && !strcmp(argv[1], "seqdemo")) {     /* (the sampling demo) the radio heard, four captures, then a
+                                                         * 4-bar sequence of their chops (slices too) over T2's beat */
+        static const uint8_t BT[16] = {36, 0, 42, 0, 38, 0, 42, 36, 0, 36, 42, 0, 38, 0, 42, 46};
+        static const uint8_t SQ[64] = {41,0,0,0, 43,0,41,0, 0,0,45,0, 43,0,0,0,  41,0,0,0, 43,0,41,0, 47,47,45,0, 43,0,47,0,
+                                       41,0,0,0, 43,0,41,0, 0,0,45,0, 43,0,0,0,  45,0,45,0, 47,0,41,43, 41,0,45,0, 47,47,47,47};
+        track_t *t = &trk[0], *d = &trk[1];
+        run_f = fopen(argv[2], "wb");
+        alien_part();
+        tune(argc > 3 ? atoi(argv[3]) : 4, argc > 4 ? atoi(argv[4]) : 2);
+        run(10u * FS / CTL);                            /* (the radio, ten seconds) */
+        t->p[P_E2] = 0;                                 /* (LEN a beat) */
+        for (k = 0; k < 4u; k++) { xa_capture(0, k); run(FS / CTL); }
+        t->p[P_E1] = 0; t->p[P_E3] = 1; run(FS / CTL / 4u);   /* (RADIO OFF: the chops alone, ONE-SHOT) */
+        d->p[P_MUTE] = 0;
+        for (k = 0; k < NSTEP; k++) { step_clear(&t->step[k]); step_clear(&d->step[k]); }
+        for (k = 0; k < 64u; k++) {
+            if (SQ[k]) { t->step[k].time = ST_NOTE; t->step[k].n = 1; t->step[k].note[0] = (uint8_t)(SQ[k] + 0u); t->step[k].vel = 100; }
+            if (BT[k % 16u]) { d->step[k].time = ST_NOTE; d->step[k].n = 1; d->step[k].note[0] = BT[k % 16u]; d->step[k].vel = 100; }
+        }
+        t->p[P_SLEN] = 64; d->p[P_SLEN] = 64;
+        seq_start(); run(xa_bps() * 64u * 3u); seq_stop(); run(FS / CTL);
+        fclose(run_f);
+        printf("asmp: sampling demo, genre %s\n", XA_GNAME[xa_in[0].gen]);
+        return 0;
+    }
     if (argc >= 3 && !strcmp(argv[1], "direct")) {      /* (a voice's own render, no part, no FX: the templates alone) */
         static xa_in_t sv; int32_t b[32]; FILE *f = fopen(argv[2], "wb");
         alien_part();
         printf("FCUT %d FTYPE %d FRES %d DIST %d\n", trk[0].p[P_FCUT], trk[0].p[P_FTYPE], trk[0].p[P_FRES], trk[0].p[P_DIST]);
         if (getenv("XA_MUTE")) xa_dbg = (uint32_t)atoi(getenv("XA_MUTE"));
         xa_at(&sv, 1, argc > 3 ? (uint32_t)atoi(argv[3]) : 12u, 12345, 0, 65536);
-        for (k = 0; k < 44100u * 30u / 32u; k++) {
+        for (k = 0; k < 44100u * (getenv("XA_SECS") ? (uint32_t)atoi(getenv("XA_SECS")) : 30u) / 32u; k++) {
             xa_run(&sv, b, 32);
             for (i = 0; i < 32u; i++) { int16_t v = (int16_t)clamp(b[i], -32768, 32767); fwrite(&v, 2, 1, f); fwrite(&v, 2, 1, f); }
             if (k % 1500u == 0u) printf("%s bar %u ages %u %u %u g %d %d %d %d %d %d\n", XA_SNAME[sv.f.ty[xa_sec_at(&sv.f, sv.t >> 16, &i)]], sv.t >> 16, sv.x - sv.hx[0], sv.x - sv.hx[1], sv.x - sv.hx[2], sv.g[0], sv.g[1], sv.g[2], sv.g[3], sv.g[4], sv.g[5]);
@@ -97,17 +122,20 @@ int main(int argc, char **argv)
     }
     if (argc >= 2 && !strcmp(argv[1], "cc")) {
         static gq_work_t w; fvm_err_t er;
-        for (k = 0; k < 4u; k++) {
-            uint32_t n = (uint32_t)strlen(XA_TPL[k]), rc = fvm_compile(&w.cc, FVM_FULL(&w.pg), XA_TPL[k], n, &er);
-            printf("template %u: rc %u at %u (%.20s) n %u states %u depth %u\n", k, rc, er.pos, XA_TPL[k] + er.pos, w.pg.p.n, w.pg.p.nstate, w.pg.p.depth);
+        for (k = 0; k < XA_NT; k++) {
+            const char *tx = str_nth(XA_TPL, k);
+            uint32_t n = (uint32_t)strlen(tx), rc = fvm_compile(&w.cc, FVM_FULL(&w.pg), tx, n, &er);
+            printf("template %u: rc %u at %u (%.20s) n %u states %u depth %u\n", k, rc, er.pos, tx + er.pos, w.pg.p.n, w.pg.p.nstate, w.pg.p.depth);
         }
         return 0;
     }
     alien_part();
     {
         uint32_t ok = 1;
-        for (k = 0; k < 4u; k++) { printf("asmp: template %u: %u instructions, %u states\n", k, xa_prg[k].n, xa_prg[k].nstate); ok &= xa_prg[k].n > 8u && xa_prg[k].n <= FVM_MAXINS; }
-        xcheck(xa_ready && ok, "the four templates compiled on the main loop, within the machine's 64 instructions");
+        uint32_t tot = 0;
+        for (k = 0; k < XA_NT; k++) { printf("asmp: template %u: %u instructions, %u states\n", k, xa_prg[k].n, xa_prg[k].nstate); ok &= xa_prg[k].n > 4u && xa_prg[k].nstate <= 4u; tot += xa_prg[k].n; }
+        printf("asmp: %u instructions in all\n", tot);
+        xcheck(xa.ready && ok, "the twelve element templates compiled on the main loop (their states in the voice)");
     }
     /* the radio: every genre sounds (the templates alone, no part, no effects) */
     {
@@ -140,19 +168,19 @@ int main(int argc, char **argv)
             uint32_t sd = xa_seed(1, 12), sid = xa_h(sd ^ 5u);
             for (k = 0; k < 20u; k++, sid = xa_next(sid)) {
                 uint32_t h = 2166136261u, n;
-                xa_form(&f, sd, sid);
-                okn &= f.n >= 3u && f.n <= 10u;
+                xa_form(&f, sd, sid, XA_GEN[xa_genre(1, 12)].bpm);
+                okn &= f.n >= 3u && f.n <= 10u && f.bars * 240u / XA_GEN[xa_genre(1, 12)].bpm >= 45u && f.bars * 240u / XA_GEN[xa_genre(1, 12)].bpm <= 300u;
                 for (n = 0; n < f.n; n++) if (f.ty[n] < XS_STATIC) h = (h ^ f.ty[n]) * 16777619u;
                 for (n = 0; n < nf && sigs[n] != h; n++) {}
                 if (n == nf) sigs[nf++] = h;
             }
         }
         printf("asmp: twenty songs: %u forms\n", nf);
-        xcheck(nf >= 6u && okn, "twenty songs of a station: six forms or more, 3 .. 8 sections (and the transition)");
+        xcheck(nf >= 6u && okn, "twenty songs of a station: six forms or more, 3 .. 8 sections (and the transition), about 1 .. 4 minutes");
         for (k = 0; k < 1000u; k++) {                   /* (ten epochs, a hundred songs each: RADIO ON ten times) */
             uint32_t sd = xa_seed(1, 12), sid = xa_h(sd ^ xa_h((k / 100u) * 0x9E3779B1u + 140u)), n;
             for (n = 0; n < k % 100u; n++) sid = xa_next(sid);
-            xa_form(&f, sd, sid);
+            xa_form(&f, sd, sid, XA_GEN[xa_genre(1, 12)].bpm);
             sg[k] = xa_h(sid ^ f.key * 7u ^ f.prog * 131u ^ f.bars * 977u);
             for (n = 0; n < k; n++) dup += sg[n] == sg[k];
         }

@@ -369,7 +369,7 @@ static dx_lane_t dx_kit[8] __attribute__((section(".data.dx_kit")));            
  * nibble LAYER, a second oscillator (a triangle) at sqrt 2 of the pitch (the most out of tune with it there is) frequency-modulated
  * by the first, more as it goes up (1..15: a metal edge .. a clang with no note: the sound melts into the rhythm and
  * stays out of the harmony); high nibble FEEDBK, the sound's own oscillator fed back (on top of TONE's, the kit's) */
-static uint8_t dx_lay[8] __attribute__((section(".data.dx_lay")));                                /* (V10.6o: no initializer; the power-on and a project set it: the
+static uint8_t dx_lay[8] __attribute__((section(".data.dx_lay"), aligned(4)));                                /* (V10.6o: no initializer; the power-on and a project set it: the
                                                           * factory kit's, DX_LAY_DEF) */
 /* (v1.2b2, flash) DRUM-X's formula lanes (JIANT BYTE phase 4: dx_form, dx_text, dx_fmod), silent since DRUM-W, gone: a
  * project's 'D' 'F' 'D' 'Q' 'D' 'U' blocks are skipped on loading and written as zeros (project.c); their RAM back (1 KB of the

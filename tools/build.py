@@ -285,7 +285,11 @@ HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reac
     "fvm_run",
     "mul64", "umul64", "mul64_sh15",
     "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
-    "dw_snare")                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    "dw_snare",                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    # (v1.7.0) ALIEN's every block (alien_smp.c): its run (clock, the templates' uniforms, the half rate's
+    # interpolation), the radio's and a chop's render (a step's events, xa_step, the clock's rate and the per-block
+    # pass, xa_block, in the flash: the room, 2 KiB kept)
+    "xa_run", "xa_render", "xa_chop")
     # (v1.4.9 .. v1.5.0: the ALIEN radio's voices here; v1.6.0: gone, the radio writes the tracks)
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
 # two sines a block): their room for the GRAIN delay's constants held in fx_buses (fx.c grk_set, gr_one)

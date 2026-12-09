@@ -22,7 +22,7 @@ the FM-1 measures them; v1.4.5: block by block, smoothed as fx.c does, CL_COSTF)
 import bisect, collections, json, os, re, subprocess, sys, tempfile
 
 K_US, RHO, MHZ, BLOCK = 1.25, 0.77, 360.0, 64 / 44100 * 1e6
-LIMIT = {"101": 0.60, **{f"50{k}": 0.60 for k in range(8)}}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
+LIMIT = {"101": 0.60, **{f"50{k}": 0.60 for k in range(8)}, **{f"60{k}": 0.60 for k in range(8)}}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
                                 # the owner's 70 % a core reached) (v1.4.5: 60 % over 200 blocks, 101 reads 55 / 55 %;
                                 # v1.4.4 read 88 % on core 0 there: its 4-voice WAVE pad with LIFE from block 175, the
                                 # chord's LIFE captures in one block and the pad beside core 0's own work)
@@ -30,14 +30,16 @@ LIMIT = {"101": 0.60, **{f"50{k}": 0.60 for k in range(8)}}   # (devcpu3: a guar
                                 # writes it, its drop looped (every part in), 400 blocks: 60 % a core (the owner's rule)
 NBLK = int(os.environ.get("CL_NBLK", "200"))   # (v1.4.5: 200 blocks, 0.29 s; 16 saw none of the song's pad)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAMDATA = {"SINE_Q", "ENGINES", "ENG_LIVE", "MOT_24", "LOFI_FDCY", "DIV_DEN", "DLY_REV_SET", "TRACK_FOLLOW", "PF_BK", "ID", "U"}
+RAMDATA = {"SINE_Q", "ENGINES", "ENG_LIVE", "MOT_24", "LOFI_FDCY", "DIV_DEN", "DLY_REV_SET", "TRACK_FOLLOW", "PF_BK", "ID", "U",
+           "XA_GEN", "XA_MASK", "XA_SMASK", "XA_C0", "XA_SCALE", "XA_PROG"}   # (v1.7.0: ALIEN's, alien_smp.c RAM_RO)
 HOSTMAP = {"mix_part": "mix_part_m0", "mix_part_m": "mix_part_m0", "fx_run": "fx_run0", "events_block": "mix_block"}
 NAMES = {"101": "GEN s125 + CLOUD, delay, chorus", "102": "GEN RANDOM s7", "103": "GEN genre 7 s42",
          "104": "GEN HIP HOP s2024", "105": "GEN RANDOM s999", "0f": "the owner's project, 4 parts",
          "200": "  its parts idle", "300": "  its parts asleep",
          "1101": "  101 with HOME > VIS on the screen",
          **{f"50{k}": "radio B " + n for k, n in enumerate(("AMBIENT", "DUB TECHNO", "DEEP HOUSE", "TECHNO", "GABBER",
-                                                             "BREAKCORE", "IDM", "HIP HOP"))}}
+                                                             "BREAKCORE", "IDM", "HIP HOP"))},
+         **{f"60{k}": "ALIEN radio + 3 chops, genre " + str(2 * k) for k in range(8)}}
 RB_NBLK = 400                                    # (v1.6.0) the radio's scenes: 400 blocks at least
 
 
@@ -59,7 +61,7 @@ def build(out):
 
 
 def run(exe, lk, scene, prefix, cost, costf=None):
-    nblk = str(max(NBLK, RB_NBLK) if scene.startswith("50") else NBLK)
+    nblk = str(max(NBLK, RB_NBLK) if scene.startswith("50") or scene.startswith("60") else NBLK)
     nm = {p[2]: p[0] for p in (ln.split() for ln in sh("nm", exe).stdout.splitlines()) if len(p) == 3}
     sec = {}
     for ln in sh("readelf", "-S", "-W", exe).stdout.splitlines():
@@ -197,7 +199,7 @@ def scene(exe, lk, M, out, sc):
 
 def main():
     from concurrent.futures import ThreadPoolExecutor
-    scenes = sys.argv[1:] or ["101", "1101"] + [f"50{k}" for k in range(8)]
+    scenes = sys.argv[1:] or ["101", "1101"] + [f"50{k}" for k in range(8)] + [f"60{k}" for k in range(8)]
     out = tempfile.mkdtemp(prefix="cpu_lines_")
     exe, lk = build(out)
     M = Model(exe)
@@ -221,6 +223,11 @@ def main():
         over = lim is not None and worst > lim
         bad += over
         print(f"cpu_lines: {sc} {NAMES.get(sc, ''):34s} " + "   ".join(row) + (f"  OVER {lim * 100:.0f} %" if over else ""))
+        if os.environ.get("CL_WORST"):                # (v1.7.0) the worst blocks of each core: their index, lines, instructions
+            for c in (0, 1):
+                rows = model[sc, c]
+                top = sorted(range(len(rows)), key=lambda k: -us(rows[k]))[:6]
+                print(f"cpu_lines:     core {c} worst blocks: " + ", ".join(f"#{k} {rows[k][0] + rows[k][1]} lines {rows[k][2] // 1000} k" for k in top))
         if os.environ.get("CL_VERB"):
             print(f"cpu_lines:     each part alone, its lines cold (us; the split's measure): {cost.replace(',', ' ')} (the last the buses)")
     for sc in scenes:                                # (VIS lite) 1xxx: scene xxx with HOME > VIS on the screen, the UI

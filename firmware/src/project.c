@@ -579,7 +579,8 @@ static void proj_al_restore(const project_t *q)        /* the restore: the store
 static uint32_t proj_xa_out(const project_t *q, uint8_t *b, uint32_t pos)
 {
     uint32_t k, m = 0;
-    for (k = 0; k < 16u; k++) m |= (uint32_t)xa_valid((const xa_cap_t *)(const void *)(q->xac + k * 12u)) << k;
+    for (k = 0; k < 16u; k++) { xa_cap_t c; memcpy(&c, q->xac + k * 12u, sizeof c); m |= (uint32_t)xa_valid(&c) << k; }   /* (a copy:
+                                                         * xac is bytes, a capture's sid a word) */
     if (!m) return pos;
     if (b) { b[pos] = 'A'; b[pos + 1u] = 'X'; b[pos + 2u] = 1u; b[pos + 3u] = (uint8_t)m; b[pos + 4u] = (uint8_t)(m >> 8); }
     pos += 5u;
