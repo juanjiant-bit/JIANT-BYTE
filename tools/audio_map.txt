@@ -2004,9 +2004,9 @@ xa_pat 64 text
 xa_poll 1062 text fvm_compile memcpy settings_poll str_nth xa_at xa_csum xa_form xa_genre xa_seed xa_valid
 xa_rate 102 text umul64
 xa_render 378 hot_text * xa_chop xa_run
-xa_run 1734 hot_text fvm_run mul64 umul64 xa_env xa_rate xa_step
+xa_run 1748 hot_text fvm_run mul64 umul64 xa_env xa_rate xa_step
 xa_sec_at 36 text
 xa_seed 56 text xa_genre
-xa_step 1312 text xa_deg xa_hz xa_pat
+xa_step 1310 text xa_deg xa_hz xa_pat
 xa_valid 48 text xa_csum
 xm_env 66 hot_text

@@ -181,10 +181,10 @@ static const char XA_TPL[] =
     "sat(lp((fix(int(ph(freq)*256.0)^d)-128.0)*0.005+(fix(int(ph(freq*1.02)*256.0)^d)-128.0)*0.004+sin(ph(freq*0.5))*0.5,b*0.0000153)*A)\0"
     "(fix(int(ph(D)*8.0)^5)*0.25-0.875)*T\0"
     "(sin(ph(p))+sin(ph(p*(c*0.0000153)))+sin(ph(p*2.245)))*C\0"
-    /* music 1 (ref03, ref01): the drone (a sine and its octave a little off); the arp two saws +-0.5 % decaying (their
-     * tops off); the strings (two saws through a low pass) */
+    /* music 1 (ref03, ref01): the drone (a sine and its octave a little off); the arp two oscillators +-0.5 % decaying (their
+     * tops off: triangles, the quarter rate's aliasing away); the strings (two saws through a low pass) */
     "(sin(ph(freq))+sin(ph(freq*2.003))*0.4)*A\0"
-    "lp(saw(ph(D*1.005))+saw(ph(D*0.995)),0.51)*T\0"
+    "lp(tri(ph(D*1.005))+tri(ph(D*0.995)),0.51)*T\0"
     "lp(saw(ph(p))+saw(ph(p*(c*0.0000153))),b*0.0000153)*C*1.4";
 static const uint8_t XA_ST0[7] = {0, 1, 3, 8, 12, 15, 18};   /* each element's states in a voice's st[] (kick snare hat
                                                          * bass lead pad: 1 2 3 4 3 3 at most) */
@@ -204,7 +204,7 @@ typedef struct {
     int16_t gt[3];                                      /* bass lead pad: where they go */
     uint8_t lastev, rsv;
     uint16_t lvl, rsv2;
-    int32_t yp, yq;                                     /* the last half-rate and quarter-rate samples (the interpolation's) */                                 /* a chop's level (its capture's LEVEL x the velocity, Q15) */
+    int32_t yp, yq, h1, h2;                             /* the last half-rate and quarter-rate samples (the interpolation's) */                                 /* a chop's level (its capture's LEVEL x the velocity, Q15) */
     int32_t ratio;                                      /* the pitch (Q16) */
     uint32_t fq[4];                                     /* bass lead pad's Hz (FIX), the pad's third (Q16) */
     xa_form_t f;
@@ -335,7 +335,7 @@ static void xa_step(xa_in_t *s, uint32_t st, uint32_t ex, uint32_t half)
         default: on = ((p + 3u) * 3u) % 16u < 3u; d = (int32_t)((h >> 5) % 7u); break;
         }
         if (on) {
-            s->fq[1] = xa_hz(72 + xa_deg(g, key, (int32_t)deg + d) - (g->lead == 4u ? 12 : 0), s->ratio);
+            s->fq[1] = xa_hz(72 + xa_deg(g, key, (int32_t)deg + d) - (g->lead >= 4u ? 12 : 0), s->ratio);   /* (stabs and bells an octave down) */
             s->hx[3] = ex;
             s->g[4] = (int16_t)(7000 + (h >> 16 & 2047u));
         }
@@ -497,8 +497,10 @@ static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
             if (g->fl & XF_CRUSH) y &= ~511;
             xa_db[c][0][i] = (uint32_t)(int32_t)(mul64(y, lv) >> 16);
         }
-        for (i = 0; i < m; i++) {
-            int32_t y = (int32_t)xa_db[c][0][i];
+        for (i = 0; i < m; i++) {                       /* (the half rate's 1 2 1 smoothing first, a step late: the
+                                                         * quarter's images around 11 kHz 20 dB further down) */
+            int32_t h = (int32_t)xa_db[c][0][i], y = (s->h2 + 2 * s->h1 + h) >> 2;
+            s->h2 = s->h1; s->h1 = h;
             if (2u * i < n) o[2u * i] = (s->yp + y) >> 1;
             if (2u * i + 1u < n) o[2u * i + 1u] = y;
             s->yp = y;
