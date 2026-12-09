@@ -22,7 +22,7 @@ the FM-1 measures them; v1.4.5: block by block, smoothed as fx.c does, CL_COSTF)
 import bisect, collections, json, os, re, subprocess, sys, tempfile
 
 K_US, RHO, MHZ, BLOCK = 1.25, 0.77, 360.0, 64 / 44100 * 1e6
-LIMIT = {"101": 0.60, **{f"50{k}": 0.60 for k in range(8)}, **{f"60{k}": 0.60 for k in range(8)}}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
+LIMIT = {"101": 0.60, **{f"50{k}": 0.60 for k in range(8)}, **{f"6{k:02x}": 0.55 for k in range(18)}}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
                                 # the owner's 70 % a core reached) (v1.4.5: 60 % over 200 blocks, 101 reads 55 / 55 %;
                                 # v1.4.4 read 88 % on core 0 there: its 4-voice WAVE pad with LIFE from block 175, the
                                 # chord's LIFE captures in one block and the pad beside core 0's own work)
@@ -39,7 +39,7 @@ NAMES = {"101": "GEN s125 + CLOUD, delay, chorus", "102": "GEN RANDOM s7", "103"
          "1101": "  101 with HOME > VIS on the screen",
          **{f"50{k}": "radio B " + n for k, n in enumerate(("AMBIENT", "DUB TECHNO", "DEEP HOUSE", "TECHNO", "GABBER",
                                                              "BREAKCORE", "IDM", "HIP HOP"))},
-         **{f"60{k}": "ALIEN radio + 3 chops, genre " + str(2 * k) for k in range(8)}}
+         **{f"6{k:02x}": "ALIEN radio + a chop, song " + str(k) for k in range(18)}}
 RB_NBLK = 400                                    # (v1.6.0) the radio's scenes: 400 blocks at least
 
 
@@ -61,7 +61,7 @@ def build(out):
 
 
 def run(exe, lk, scene, prefix, cost, costf=None):
-    nblk = str(max(NBLK, RB_NBLK) if scene.startswith("50") or scene.startswith("60") else NBLK)
+    nblk = str(max(NBLK, RB_NBLK) if scene.startswith("50") or (scene.startswith("6") and len(scene) == 3) else NBLK)
     nm = {p[2]: p[0] for p in (ln.split() for ln in sh("nm", exe).stdout.splitlines()) if len(p) == 3}
     sec = {}
     for ln in sh("readelf", "-S", "-W", exe).stdout.splitlines():
@@ -199,7 +199,7 @@ def scene(exe, lk, M, out, sc):
 
 def main():
     from concurrent.futures import ThreadPoolExecutor
-    scenes = sys.argv[1:] or ["101", "1101"] + [f"50{k}" for k in range(8)] + [f"60{k}" for k in range(8)]
+    scenes = sys.argv[1:] or ["101", "1101"] + [f"50{k}" for k in range(8)] + [f"6{k:02x}" for k in range(18)]
     out = tempfile.mkdtemp(prefix="cpu_lines_")
     exe, lk = build(out)
     M = Model(exe)

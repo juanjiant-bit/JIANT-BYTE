@@ -190,11 +190,11 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
         (void)rb_make(mask & 7u, getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) % 32u : 3u);
         section_load(3); live.mode = 0; song.master_q12 = 4096;
         for (q = 0; q < 64u; q++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
-    } else if (mask >= 0x600u && mask < 0x608u) {        /* (v1.7.0) ALIEN: T1 the formula radio on genre (mask & 7) x 2 +
+    } else if (mask >= 0x600u && mask < 0x612u) {        /* (v1.7.0) ALIEN: T1 the formula radio on genre (mask & 7) x 2 +
                                                          * (seed CL_RB_SEED: another station of it, x 18), three chops
                                                          * sounding over it (ONE-SHOT, 4 bars, retriggered), beside the
                                                          * owner's project's T2 DRUM-W, T3 WAVE, T4 MATH with their steps */
-        uint32_t sd = getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) : 0u, d = ((mask & 7u) + sd) % 256u;   /* (a station: its song dial % XA_NS) */
+        uint32_t sd = getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) : 0u, d = ((mask - 0x600u) + sd) % 256u;   /* (a station: its song, dial % XA_NS: 600 .. 611 the 18 songs) */
         if (getenv("CL_XA_DIAL")) d = (uint32_t)atoi(getenv("CL_XA_DIAL"));   /* (v3: 255, REF06) */
         uint32_t b0 = bad;
         project(); bad = b0;                             /* (T1's old RADIO knobs: ALIEN's in its place; T2's kit struck as
@@ -231,7 +231,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     if (getenv("CL_GATE")) {                             /* (v1.1b7) FX > GATE: the reverb's and the delay's at this value */
         fx_gt[0] = fx_gt[1] = (int16_t)atoi(getenv("CL_GATE"));
     }
-    if (mask < 0x200u || (mask >= 0x500u && mask < 0x508u) || (mask >= 0x600u && mask < 0x608u)) { transport_req = 1; ui_input(); }
+    if (mask < 0x200u || (mask >= 0x500u && mask < 0x508u) || (mask >= 0x600u && mask < 0x612u)) { transport_req = 1; ui_input(); }
 #if FELUCCA_VIS
     if (vis) { nav_go(SEC_HOME, HE_VIS, 0); ui.force = 1; }
 #else
@@ -240,9 +240,9 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     for (b = 0; b < 64u + nblk; b++) {
         if (mask >= 0x500u && b % 32u == 31u) ui_input();   /* (the radio: the main loop's frames) */
         if (mask < 0x100u && b == 0u && (mask & 1u)) trk_note_on(&trk[0], 60, 100);   /* (FUNC's chord held, the kit's */
-        if (mask >= 0x600u && mask < 0x608u && b % 120u == 0u && !getenv("CL_XA_NOCHOP"))   /* (v1.7.0) ALIEN's three chops, each retriggered */
+        if (mask >= 0x600u && mask < 0x612u && b % 120u == 0u && !getenv("CL_XA_NOCHOP"))   /* (v1.7.0) ALIEN's three chops, each retriggered */
             for (q = 0; q < 3u; q++) { trk_note_off(&trk[0], 41u + q * 2u); trk_note_on(&trk[0], 41u + q * 2u, 100); }
-        if (((mask < 0x100u && (mask & 2u)) || (mask >= 0x600u && mask < 0x608u)) && b % 43u == 0u) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
+        if (((mask < 0x100u && (mask & 2u)) || (mask >= 0x600u && mask < 0x612u)) && b % 43u == 0u) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
                                                          * their steps) */
         move();
         cost_in(b);

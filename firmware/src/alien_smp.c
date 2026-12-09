@@ -1121,15 +1121,16 @@ _Static_assert(XA_NS2 == XA_NS, "XA_NS: the songs' count");
 /* ---- the GOVERNOR (the owner: "CPU must never glitch"): ALIEN's own load (its part's block, measured: fx.c mc_tk, in
  * TIMER4 ticks; the host has no clock: the voices' cost a block, XA_VCOST, stands in, and is the floor on the FM-1 too)
  * smoothed; above XG_UP of a block a level up (at most one each 16 blocks), below XG_DN for XG_HOLD blocks a level down.
- * Each level takes roles out, each one faded (the sections' 6 ms): 1 a chop's pad and texture, 2 the radio's texture
- * and a chop's lead, 3 the radio's pad, a chop its drums and bass alone. Past XG_HARD a chop goes at once, its last
+ * Each level takes roles out, each one faded (the sections' 6 ms): 1 a chop's pad and texture, 2 a chop its drums and
+ * bass alone, 3 the radio's texture too. Past XG_HARD a chop goes at once, its last
  * sample faded over the block, never the block's deadline missed */
 #define XG_BLK (CTL * 24000000u / FS)                   /* (a block in TIMER4 ticks) */
-#define XG_UP (XG_BLK * 30u / 100u)
-#define XG_DN (XG_BLK * 20u / 100u)
-#define XG_HARD (XG_BLK * 45u / 100u)
+#define XG_UP (XG_BLK * 80u / 100u)
+#define XG_DN (XG_BLK * 60u / 100u)
+#define XG_HARD (XG_BLK * 100u / 100u)
 #define XG_HOLD 200u
-static const uint8_t XA_GOVR[4] = {0x7F, 0x7F, 0x3F, 0x1F}, XA_GOVC[4] = {0x7F, 0x1F, 0x0F, 0x0B};
+static const uint8_t XA_GOVR[4] = {0x7F, 0x7F, 0x7F, 0x3F}, XA_GOVC[4] = {0x7F, 0x1F, 0x0B, 0x0B};   /* (the radio
+                                                         * kept whole but for its texture at 3: the owner's sound) */
 static const uint16_t XA_VCOST[XV_N] = {             /* (a voice's block, TIMER4 ticks: its host time scaled to the lines
                                                          * model's, scratchpad a7v2; the estimate's floor) */
     0, 1285, 769, 1674, 679, 2165, 1123, 218, 709, 346, 734, 1012, 2105, 2993, 2357, 1503, 470, 696, 329, 2788, 3501, 2003, 2686};
@@ -1299,7 +1300,9 @@ static void xa_block(track_t *t)
 {
     uint32_t k, any = 0, tr = (uint32_t)(t - trk) % NTRK;
     if (tr != xa.tr) return;
+#ifndef XA_NOGOV
     xa_govern(tr);
+#endif
     if (xa.rdue && xa.band)                             /* (no voice rendered it last block: its clock on) */
         xa_run(&xa_in[0], 0, CTL);
     xa.rdue = (uint8_t)(xa.band && xa_in[0].on && !t->p[P_MUTE]);

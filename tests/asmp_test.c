@@ -301,5 +301,30 @@ int main(int argc, char **argv)
     xcheck(!strcmp(ENGINES[18]->name, "RADIO") && ENGINES[ENGI_ALIEN] == &ENG_ALIEN && !strcmp(ENG_ALIEN.name, "ALIEN"),
            "engine 18 RADIO (an old ALIEN part plays as it was), 20 the new ALIEN");
     xcheck(!fvm_audio_compiles, "never a formula compiled in the audio");
+    /* the governor: a load past its line steps it up (one level each 16 blocks at most), each role out faded (no
+     * click: the output's steps no larger than the song's own), a chop past the hard line out at once, faded; the load
+     * gone, it steps down after its hold, the roles back */
+    {
+        uint32_t lv[4] = {0, 0, 0, 0}, b, up = 0, down = 0, guard = 0;
+        int32_t jn = 0, jg = 0;
+        trk[0].p[P_E1] = 1; trk[0].p[P_E0] = (int16_t)(2 - 128); trk[0].p[P_E3] = 1; run(200);   /* (REF02, the heaviest) */
+        for (b = 0; b < 1600u; b++) { run(1); jn = run_jump > jn ? run_jump : jn; }   /* (as long as the test) */
+        xa_gtest = XG_BLK * 90u / 100u;                 /* (past XG_UP, under XG_HARD: roles out, faded) */
+        for (b = 0; b < 200u; b++) { run(1); lv[xa.gov & 3u] = 1; jg = run_jump > jg ? run_jump : jg; if (getenv("XA_GDBG") && b % 10u == 0u) printf("gov %u gld %u tr %u\n", xa.gov, xa.gld, xa.tr); }
+        up = xa.gov == 3u && lv[1] && lv[2];
+        xa_gtest = XG_BLK * 110u / 100u;                /* (past XG_HARD: a chop out at once, faded) */
+        key_down(white(0)); run(3); key_up(white(0)); run(3);
+        xa_gtest = XG_BLK * 90u / 100u; run(64);
+        for (b = 0, guard = 1; b < NVOICE; b++) guard &= !(xa_in[xa_vi(&trk[0], &trk[0].v[b])].on && xa_in[xa_vi(&trk[0], &trk[0].v[b])].slot < 16u);
+        xa_gtest = XG_BLK * 20u / 100u;
+        for (b = 0; b < 4u * XG_HOLD + 200u; b++) { run(1); jg = run_jump > jg ? run_jump : jg; }
+        down = xa.gov == 0u && xa_in[0].vg[5] == 32767 && xa_in[0].vg[6] == 32767;
+        xa_gtest = 0;
+        printf("asmp: governor: the song's own largest step %d, while it stepped %d\n", jn, jg);
+        xcheck(up, "the governor: a load past its line, levels 1 2 3 in turn");
+        xcheck(guard, "  past the hard line: the chop out at once (its last sample faded)");
+        xcheck(down, "  the load gone: back to 0 after its hold, the roles back");
+        xcheck(jg <= jn + jn / 4, "  no click: its steps no larger than the song's own");
+    }
     return bad ? 1 : 0;
 }
