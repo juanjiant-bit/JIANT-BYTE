@@ -221,6 +221,8 @@ static struct {
     uint8_t wi, psl, boot, ghv;                         /* ghv: the choke's tail's voice + 1 (xa_gh) */
     volatile uint8_t ready;                             /* the templates compiled (the main loop's, once) */
     uint8_t took[27];                                   /* (the keys OCT took: their release too) */
+    uint8_t epw;                                        /* the EPOCH to be saved (settings_poll) */
+    uint32_t ep;                                        /* the radio's EPOCH */
     int16_t pk[3];                                      /* the CHOP page as last seen (SLICES PITCH LEVEL) */
 } xa __attribute__((section(".pool"), aligned(4), used));   /* (used: kept whole, not split into its fields) */
 
@@ -653,8 +655,10 @@ static int xa_kb(uint32_t k, track_t *t, int op)
     return 1;
 }
 
-static uint32_t xa_epoch(void);                         /* (favorites.c: the radio's EPOCH, in the settings) */
-static void xa_epoch_up(uint32_t save);
+/* the radio's EPOCH (each RADIO ON its songs new): kept with the settings (settings_persist.c: favorites.form's last 4
+ * bytes, FORM's stars, retired with it), written once a power-on (settings_poll, xa.epw) */
+static uint32_t xa_epoch(void) { return xa.ep; }
+static void xa_epoch_up(uint32_t save) { xa.ep++; xa.epw = (uint8_t)(xa.epw | save); }
 /* ---- the main loop's (engines.c math_poll_ws): the templates compiled once, the station tuned, the CHOP page */
 static __attribute__((noinline)) void xa_poll(gq_work_t *w)
 {

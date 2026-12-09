@@ -12,15 +12,6 @@ static favorites_t favorites;
 /* (0.9.9-snd5) the stars of GRAIN's and SLICE's numbers (retired) cleared once: they are STRING's and ADD's now (ui.c
  * prefs_update: the settings' revision 3) */
 static void settings_save(void);
-/* (v1.7.0) ALIEN's radio EPOCH (alien_smp.c: each RADIO ON its songs new): favorites.form's last 4 bytes (FORM's
- * stars, retired with it: no FORM preset past 223 was ever starred), saved with the settings */
-static uint32_t xa_epoch(void) { uint32_t e; memcpy(&e, &favorites.form[28], 4); return e; }
-static void xa_epoch_up(uint32_t save)
-{
-    uint32_t e = xa_epoch() + 1u;
-    memcpy(&favorites.form[28], &e, 4);
-    if (save) settings_save();
-}
 static __attribute__((noinline)) void fav_rows_new(void)
 {
     memset(favorites.factory[8], 0, sizeof favorites.factory[8]);           /* (core.h ENGI_STRING) */

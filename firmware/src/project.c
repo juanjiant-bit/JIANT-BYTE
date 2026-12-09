@@ -2229,6 +2229,7 @@ static void persist_boot(void)                    /* before settings_init / pane
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (settings_import(&p, n)) {
             persist_saved = p;
+            memcpy(&xa.ep, &p.favorites.form[28], 4);  /* (v1.7.0) ALIEN's radio EPOCH */
             settings_jiant_once(&p);               /* (0.6.81: the saved copy without the mark: saved again later) */
         }                                          /* (none saved: the defaults; V10.7.23: no SKIN AIR to set) */
     }
@@ -2299,6 +2300,7 @@ static void settings_poll(void)
 {
 #if FELUCCA_FLASH
     persist_t p;
+    if (xa.epw) { xa.epw = 0; persist_pending = 1; }    /* (v1.7.0) ALIEN's EPOCH, once a power-on */
     if (!persist_pending || !flash_ok || transport_busy() ||
         (persist_pending == 2u && (uint32_t)(fm1_ms - persist_retry_ms) < 1000u))
         return;
