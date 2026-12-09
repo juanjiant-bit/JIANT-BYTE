@@ -75,7 +75,7 @@ SONGS = [
  song('TRAP', 140, {
   'kick': role('kick06', '1000000000100000', 1, p=(2800, 12, 42, 64), gain=60),
   'snare': role('snare02', '0000000010000000', 1, p=P['snare02'], gain=64),
-  'hat': role('hat', '1111111111111111111111112121212121212121', 1, p=P['hat06'], gain=40) if False else role('hat', '11111111111111112121111111112222', 1, p=P['hat06'], gain=60),
+  'hat': role('hat', '1111111111111111111111112121212121212121', 1, p=P['hat06'], gain=40) if False else role('hat', '11111111111111112121111111112222', 1, p=P['hat06'], gain=44),
   'bass': role('808', '1000000000100000', 1, [33, None, None, None, None, None, None, None, None, None, 33, None, None, None, None, None,
                                               31, None, None, None, None, None, None, None, None, None, 36, None, None, None, None, None], 1, p=(28, 40, 6, 28), gain=38),
   'lead': role('lead06', '10100000101000001010000010000000', 2, [69, 69, 72, 69, 67, 67, 64, 64, 69, 69, 72, 72, 71, 71, 67, 67,
@@ -169,7 +169,7 @@ SONGS = [
   'hat': role('hat', '0000001000000010', 1, p=P['hat06'], gain=28),
   'bass': role('808', '10000000', 2, [33, None, None, None, 31, None, 36, None], 2, p=(16, 30, 3, 12), gain=48),
   'pad': role('super', None, 1, [ch(57, 60, 64), ch(53, 57, 64), ch(55, 60, 64), ch(52, 55, 60)], 32, p=(16, 70, 900, 0), gain=44),
-  'lead': role('mel02', None, 1, [69, None, None, None, 72, None, None, None, 76, None, None, None, 74, None, None, None], 4, p=P['mel02'], gain=40),
+  'lead': role('pluck', '1000100010001000', 4, [69, None, None, None, 72, None, None, None, 76, None, None, None, 74, None, None, None], 4, p=(70, 18, 10, 15), gain=44),
   'tex': role('crackle', p=(4, 30, 0, 0), gain=26)}),
 ]
 SIZES = {'kick06': 3, 'snare06': 5, 'hat': 12, 'lead06': 6, 'bass06': 10, 'arp01': 16, 'bass01': 4, 'hat01': 2, 'kick01': 3,
