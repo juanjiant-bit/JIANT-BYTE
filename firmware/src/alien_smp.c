@@ -224,6 +224,14 @@ static const uint16_t XA_CBRS[65] = {
     0, 256, 323, 369, 406, 438, 465, 490, 512, 533, 552, 569, 586, 602, 617, 631, 645, 658, 671, 683, 695, 706,
     717, 728, 738, 749, 758, 768, 777, 787, 795, 804, 813, 821, 829, 837, 845, 853, 861, 868, 876, 883, 890, 897,
     904, 911, 917, 924, 930, 937, 943, 949, 956, 962, 968, 974, 979, 985, 991, 997, 1002, 1008, 1013, 1019, 1024};
+static inline __attribute__((always_inline)) int32_t xa_sin(uint32_t ph)   /* (sine_i, inlined in the songs' loops) */
+{
+    uint32_t i = ph >> 22, k = i & 255u, m = i & 256u ? 256u - k : k;
+    int32_t a = SINE_Q[m], b = SINE_Q[i & 256u ? m - 1u : m + 1u], s = -(int32_t)((i >> 9) & 1u);
+    a = (a ^ s) - s;
+    b = (b ^ s) - s;
+    return a + (((b - a) * (int32_t)((ph >> 7) & 0x7FFFu)) >> 15);
+}
 static const uint32_t XA_SEMI[12] = {65536, 69433, 73562, 77936, 82570, 87480, 92682, 98193, 104032, 110218, 116772, 123715};
 static uint32_t xa_oct(uint32_t base, int32_t n)        /* base 2^(n / 12): a note's phase a sample */
 {
@@ -231,21 +239,22 @@ static uint32_t xa_oct(uint32_t base, int32_t n)        /* base 2^(n / 12): a no
     uint32_t f = (uint32_t)(umul64(base, XA_SEMI[n - o * 12]) >> 16);
     return o >= 0 ? f << o : f >> -o;
 }
-static int32_t xa_atan(int32_t y)                       /* atan(y) (Q13 in and out) */
+static const uint16_t XA_ATAN2[57] = {11844, 11958, 12049, 12123, 12185, 12238, 12283, 12322, 12356, 12386, 12413, 12437, 12458, 12478, 12496, 12512, 12527, 12540, 12553, 12565, 12575, 12586, 12595, 12604, 12612, 12620, 12627, 12634, 12640, 12647, 12652, 12658, 12663, 12668, 12673, 12677, 12682, 12686, 12690, 12694, 12697, 12701, 12704, 12707, 12710, 12713, 12716, 12719, 12722, 12724, 12727, 12729, 12731, 12734, 12736, 12738, 12740};   /* (pi / 2 - 1 / y at y 8 .. 64, as v5 had it a sample) */
+static inline __attribute__((always_inline)) int32_t xa_atan(int32_t y)                       /* atan(y) (Q13 in and out) */
 {
     int32_t a = y < 0 ? -y : y, r;
     if (a < 8 * XQ) { uint32_t i = (uint32_t)a >> 8; r = XA_ATAN[i] + (((XA_ATAN[i + 1u] - XA_ATAN[i]) * (a & 255)) >> 8); }
     else r = 12868 - (int32_t)((uint32_t)XQ * XQ / (uint32_t)a);   /* (pi / 2 - 1 / y) */
     return y < 0 ? -r : r;
 }
-static int32_t xa_tanh(int32_t y)                       /* tanh(y) (Q13 in and out) */
+static inline __attribute__((always_inline)) int32_t xa_tanh(int32_t y)                       /* tanh(y) (Q13 in and out) */
 {
     int32_t a = y < 0 ? -y : y, r;
     if (a < 4 * XQ) { uint32_t i = (uint32_t)a >> 7; r = XA_TANH[i] + (((XA_TANH[i + 1u] - XA_TANH[i]) * (a & 127)) >> 7); }
     else r = XQ;
     return y < 0 ? -r : r;
 }
-static int32_t xa_clp(int32_t x) { return xa_atan(x * 4915 >> 12) * 27307 >> 15; }   /* clp(n) = atan(1.2 n) / 1.2 */
+static inline __attribute__((always_inline)) int32_t xa_clp(int32_t x) { return xa_atan(x * 4915 >> 12) * 27307 >> 15; }   /* clp(n) = atan(1.2 n) / 1.2 */
 /* e(a, b, c)'s line: 1 - min(a b, 1) (Q15), a the age in samples */
 #define XE(age, b) xa_r6e(age, (uint32_t)(FS / (b)), (uint32_t)((b) * 32768.0 * 256.0 / FS + 0.5))
 static int32_t xa_r6e(uint32_t age, uint32_t lim, uint32_t kq8)
@@ -262,7 +271,7 @@ static int32_t xa_sqrt15(int32_t u)                     /* sqrt of u (Q15) */
     while (b) { if (v >= r + b) { v -= r + b; r = (r >> 1) + b; } else r >>= 1; b >>= 2; }
     return (int32_t)r;
 }
-static int32_t xa_pb(uint32_t t, uint32_t dt)           /* half a polyBLEP (Q13) at t (Q32) from a step, dt a sample's phase */
+static inline __attribute__((always_inline)) int32_t xa_pb(uint32_t t, uint32_t dt)           /* half a polyBLEP (Q13) at t (Q32) from a step, dt a sample's phase */
 {
     uint32_t d = dt >> 16, x;
     if (!d) return 0;
@@ -270,11 +279,11 @@ static int32_t xa_pb(uint32_t t, uint32_t dt)           /* half a polyBLEP (Q13)
     if (t > (uint32_t)-dt) { x = (((uint32_t)-t >> 16) << 13) / d; x = XQ - x; return (int32_t)(x * x >> 14); }
     return 0;
 }
-static int32_t xa_sq(uint32_t q, uint32_t dt)           /* (j 2 & 1): a phase's top bit, 0 or 1 (Q13), band-limited */
+static inline __attribute__((always_inline)) int32_t xa_sq(uint32_t q, uint32_t dt)           /* (j 2 & 1): a phase's top bit, 0 or 1 (Q13), band-limited */
 {
     return (int32_t)(q >> 31) * XQ + xa_pb(q - 0x80000000u, dt) - xa_pb(q, dt);
 }
-static uint32_t xa_noise(uint32_t x) { x *= 0x9E3779B1u; x ^= x >> 15; x *= 0x85EBCA77u; return x ^ (x >> 13); }
+static inline __attribute__((always_inline)) uint32_t xa_noise(uint32_t x) { x *= 0x9E3779B1u; x ^= x >> 15; x *= 0x85EBCA77u; return x ^ (x >> 13); }
 
 static const uint16_t XA_SQRT[65] = {
     0, 4096, 5792, 7094, 8192, 9159, 10033, 10837, 11585, 12288, 12952, 13584, 14189, 14768, 15325, 15863, 16384,
@@ -394,7 +403,7 @@ static void xv_kick06(xa_vc_t *c)
         k2 = (int32_t)(e - i);
         kb = (kb - ka) / k2; kj = (kj - ki) / k2;      /* (the lines' steps) */
         for (j = 0; i + j < e; j++, ka += kb, ki += kj) {
-            c->o[i + j] = ka ? (sine_i(*pa) >> 2) * ka >> 15 : 0;
+            c->o[i + j] = ka ? (xa_sin(*pa) >> 2) * ka >> 15 : 0;
             *pa += (uint32_t)ki;
             xa_ka[c->c][i + j] = *A + j;
         }
@@ -433,7 +442,7 @@ static void xv_snare06(xa_vc_t *c)
             int32_t ns = (int32_t)xa_noise(c->s->x + j) >> 18;
             *sx += 892 * (ns - *sx + (4666 * (*sx - *sy) >> 12)) >> 12;   /* (f .2, q .5) */
             *sy += 892 * (*sx - *sy) >> 12;
-            c->o[j] = (k0[0] | k0[1]) ? ((ns - *sx) * (k0[0] >> 2) >> 12) + ((sine_i(*pb) >> 2) * k0[1] >> 15) : 0;
+            c->o[j] = (k0[0] | k0[1]) ? ((ns - *sx) * (k0[0] >> 2) >> 12) + ((xa_sin(*pb) >> 2) * k0[1] >> 15) : 0;
             *pb += (uint32_t)k0[2];
             for (m = 0; m < 3u; m++) k0[m] += k1[m];
         }
@@ -444,7 +453,7 @@ static void xv_snare06(xa_vc_t *c)
  * them) and the noise / p3, its band pass (z p2) and high shelf; p1 0: e(C, 5 / k)^6 .37 k 2 1.4 (the level k its
  * pattern's); 1: e(C,6)^2 before, 1.5 e(C,8)^2 and REF02's sidechain after */
 static const uint16_t XA_HN[6] = {1600, 1080, 1046, 740, 608, 410};
-static int32_t xa_sch2(uint32_t ti, uint32_t fr)        /* REF02's sidechain: ([T % 1, 1][1 & T])^2 (Q15) */
+static inline __attribute__((always_inline)) int32_t xa_sch2(uint32_t ti, uint32_t fr)        /* REF02's sidechain: ([T % 1, 1][1 & T])^2 (Q15) */
 {
     uint32_t F = ((ti & 8191u) << 3 | fr >> 13) & 0xFFFFu;
     return (ti >> 13) & 1u ? 32768 : (int32_t)(F * F >> 17);
@@ -509,7 +518,7 @@ static void xv_lead06(xa_vc_t *c)
         f0 = *F; f1a = *F + (e - i);
         a1 = (int32_t)(18063360u / (2205u + f0)); a2 = (int32_t)(18063360u / (2205u + f1a));
         b1 = (int32_t)(361267200u / (88200u + 15u * f0)); b2 = (int32_t)(361267200u / (88200u + 15u * f1a));
-        lv = (int32_t)(mul64((int32_t)(*li >> 2), (sine_i((c->s->x + i) * 139500u) * 819 >> 16)) >> 13);
+        lv = (int32_t)(mul64((int32_t)(*li >> 2), (xa_sin((c->s->x + i) * 139500u) * 819 >> 16)) >> 13);
         a2 = (a2 - a1) / k2; b2 = (b2 - b1) / k2;
         for (j = 0; i + j < e; j++, a1 += a2, b1 += b2) {
             uint32_t inc = *li + (uint32_t)lv;
@@ -552,7 +561,7 @@ static void xv_bass06(xa_vc_t *c)
             f[3] += fb * ((t2 > vb ? vb : vb - XQ) - f[3]) >> 12;
             f[4] += fb * ((t3 > vb ? vb : vb - XQ) - f[4]) >> 12;
             ba = (ba - f[2] + f[0]) * ib >> 12;
-            cc = (sine_i(ph[0] >> 1) >> 2) - XQ / 2;
+            cc = (xa_sin(ph[0] >> 1) >> 2) - XQ / 2;
             bl = xa_clp(2 * cc + ba + ((f[3] * 22938 >> 15) * ib >> 12));
             br = xa_clp(2 * cc + ba + ((f[4] * 22938 >> 15) * ib >> 12));
             c->o[j] = *bi ? (bl + br) * 3 >> 3 : 0;
@@ -567,7 +576,7 @@ static void xv_bass06(xa_vc_t *c)
  * one an octave up detuned, its pump (r / l % 2) (1 - r % u / 1E4), subtracted; the hat (48 random - 24) (1 - r / u %
  * 1)^4; the kick 100 sin(6 cbrt(r % l)) (1 - r / l % 1); the snare (t sin(t >> 2) & 32) - 16 over a beat */
 static const uint8_t XA_R1E[4] = {128, 64, 43, 32};
-static int32_t xa_saw(uint32_t ph) { return (int32_t)(ph >> 20) - 2048; }
+static inline __attribute__((always_inline)) int32_t xa_saw(uint32_t ph) { return (int32_t)(ph >> 20) - 2048; }
 #define XR(c, i) ((XT(c, i) * 2u + (XF(c, i) >> 15)) & 0xFFFFFu)   /* (r at sample i) */
 static void xv_arp01(xa_vc_t *c)
 {
@@ -640,7 +649,7 @@ static void xv_kick01(xa_vc_t *c)
         if (!*on) { c->o[i] = 0; continue; }
         if (rq < (64u << 8)) { uint32_t i2 = rq >> 8; cb = XA_CBRS[i2] + ((XA_CBRS[i2 + 1u] - XA_CBRS[i2]) * (rq & 255u) >> 8); }
         else { uint32_t i2 = rq >> 14; cb = XA_CBRT[i2] + ((XA_CBRT[i2 + 1u] - XA_CBRT[i2]) * (rq >> 6 & 255u) >> 8); }
-        c->o[i] = (sine_i(cb * 16020890u) * 6400 >> 15) * (int32_t)(16384u - (r & 16383u)) >> 14;
+        c->o[i] = (xa_sin(cb * 16020890u) * 6400 >> 15) * (int32_t)(16384u - (r & 16383u)) >> 14;
     }
 }
 static void xv_snare01(xa_vc_t *c)
@@ -652,13 +661,18 @@ static void xv_snare01(xa_vc_t *c)
         int32_t p, e;
         if ((ti >> 12 >> c->r->rp) != *last) { *on = xa_trig(c, ti, last) != 0u; }
         if (!*on) { c->o[i] = 0; continue; }
-        p = (int32_t)(mul64((int32_t)x, sine_i((x >> 2) * 683565276u)) >> 15);
+        p = (int32_t)(mul64((int32_t)x, xa_sin((x >> 2) * 683565276u)) >> 15);
         e = (int32_t)(32768u - (r & 32767u)); e = e * e >> 15;
         c->o[i] = (((p & 32) - 16) * 64) * e >> 15;
     }
 }
 /* -- REF02's: the kick, tan(sin) (its two sides' mean, sin and cos), p0 e(K,60)^6 + p1 e(K,25)^2 + p2 Hz, 1.7 e(K,
  * p3 / 16)^2, a click of noise .15 e(K,6)^2 (p0 1000, p1 70, p2 50, p3 80); its age for the sidechain */
+static inline __attribute__((always_inline)) int32_t xa_sdiv15(int32_t x)   /* (x / 15 as C rounds it) */
+{
+    int32_t q = (int32_t)(mul64(x, (int32_t)0x88888889) >> 32) + x;
+    return (q >> 3) + (int32_t)((uint32_t)x >> 31);
+}
 static void xv_kick02(xa_vc_t *c)
 {
     uint32_t *k = &c->w[0], *A = &c->w[1], *last = &c->w[2], i, e, j;
@@ -679,9 +693,10 @@ static void xv_kick02(xa_vc_t *c)
         for (j = i; j < e; j++, kc0 += kc1) {
             int32_t v = 0;
             if (a0 < FS) {
-                int32_t a = sine_i(*k) >> 2, cc = sine_i(*k + 0x40000000u) >> 2, a2 = a * a >> 13, c2 = cc * cc >> 13;
-                a = a + (a * a2 / 3 >> 13) + ((a * a2 >> 13) * a2 * 2 / 15 >> 13);   /* (tan: y + y^3 / 3 + 2 y^5 / 15) */
-                cc = cc + (cc * c2 / 3 >> 13) + ((cc * c2 >> 13) * c2 * 2 / 15 >> 13);
+                int32_t a = xa_sin(*k) >> 2, cc = xa_sin(*k + 0x40000000u) >> 2, a2 = a * a >> 13, c2 = cc * cc >> 13;
+                a = a + (sdiv3(a * a2) >> 13) + (xa_sdiv15((a * a2 >> 13) * a2 * 2) >> 13);   /* (tan: y + y^3 / 3 + 2 y^5 /
+                                                         * 15; the constants' divisions as products, exact) */
+                cc = cc + (sdiv3(cc * c2) >> 13) + (xa_sdiv15((cc * c2 >> 13) * c2 * 2) >> 13);
                 v = (((a + cc) >> 1) * ka >> 15) + (((int32_t)xa_noise(c->s->x + j) >> 19) * kn >> 15);
             }
             c->o[j] = v;
@@ -723,7 +738,7 @@ static void xv_snare02(xa_vc_t *c)
             *s2 += 892 * (*s1 - *s2) >> 12;
             if (a0 < FS) {
                 v = (*s1 - *s2 + ((ns - *s2) * 6554 >> 15)) * (sa >> 2) >> 13;
-                v += ((sine_i(*sp) + sine_i(*sp + 0x40000000u)) >> 3) * st >> 15;
+                v += ((xa_sin(*sp) + xa_sin(*sp + 0x40000000u)) >> 3) * st >> 15;
                 v *= 2;
             }
             c->o[j] = v;
@@ -752,7 +767,8 @@ static void xv_mel02(xa_vc_t *c)
                     uint32_t dq = XA_MEQ[k] + a * D1 + b * D2, Tp, sq, m;
                     int32_t w = XA_MEW[k], nt;
                     if (dq >= Tq) continue;
-                    if (a | b) w = (w * 5 / 12) * (int32_t)XA_R2P[a + b] >> 15;
+                    if (a | b) w = (int32_t)(umul64((uint32_t)w * 5u, 2796203u) >> 25) * (int32_t)XA_R2P[a + b] >> 15;   /* (w 5 / 12,
+                                                         * exact) */
                     Tp = Tq - dq;
                     nt = xa_note(c, Tp >> 3, 0);
                     if (nt < -64) continue;
@@ -816,7 +832,7 @@ static void xv_chords02(xa_vc_t *c)
             int32_t ch = 0, w;
             for (k = 0; k < 27u; k++) {
                 uint32_t ph = x * ci[k];
-                ch += (k < 6u ? sine_i(ph) >> 4 : ((int32_t)(ph - 0x80000000u) >> 19) * 8579 >> 13) * cw[k] >> 15;
+                ch += (k < 6u ? xa_sin(ph) >> 4 : ((int32_t)(ph - 0x80000000u) >> 19) * 8579 >> 13) * cw[k] >> 15;
             }
             f[0] += 2675 * (ch - f[0] + (6361 * (f[0] - f[1]) >> 12)) >> 12;
             f[1] += 2675 * (f[0] - f[1]) >> 12;
@@ -831,6 +847,7 @@ static void xv_chords02(xa_vc_t *c)
 }
 /* -- REF02's: the bass, two saws (/ 2048, / 1023.4 of o: p0 x 1024 the first's phase) / 4, the harmonics' mean gain
  * through the combs, each fundamental its own, a low pass swept 256 times an 8th (((1 - T 256 % 1)^2) .2), tanh, its EQ */
+#define XD13(x) (((x) + (((x) >> 31) & 8191)) >> 13)   /* (/ 8192 as C rounds it, towards zero) */
 static void xv_bass02(xa_vc_t *c)
 {
     int32_t *f = (int32_t *)&c->w[0], *bf = (int32_t *)&c->w[7];   /* b1 b2 r4 r5; key; bi[2] bf[2] */
@@ -845,7 +862,7 @@ static void xv_bass02(xa_vc_t *c)
         }
         p0 = x * bi[0]; p1 = x * bi[1];
         b = ((((int32_t)(p0 - 0x80000000u) >> 19) * 4477 >> 13) + (((int32_t)(p1 - 0x80000000u) >> 19) * 4477 >> 13)
-             - ((sine_i(p0) >> 2) * 2608 >> 13) * bf[0] / 8192 - ((sine_i(p1) >> 2) * 2608 >> 13) * bf[1] / 8192) * 8579 >> 13;
+             - XD13(((xa_sin(p0) >> 2) * 2608 >> 13) * bf[0]) - XD13(((xa_sin(p1) >> 2) * 2608 >> 13) * bf[1])) * 8579 >> 13;
         if (!bi[0]) b = 0;
         fq = (int32_t)((65535u - ((ti & 31u) << 11 | XF(c, i) >> 5)) >> 4);
         fq = (fq * fq >> 12) * 892 >> 12;
@@ -861,9 +878,9 @@ static void xv_bass02(xa_vc_t *c)
     }
 }
 /* ---- new voices, in the references' manner (their filters, saturation, lines; band-limited saws: polyBLEP) */
-static int32_t xa_sawb(uint32_t ph, uint32_t dt) { return ((int32_t)(ph >> 19) - 4096) * 2 - 2 * xa_pb(ph, dt); }   /* (a
+static inline __attribute__((always_inline)) int32_t xa_sawb(uint32_t ph, uint32_t dt) { return ((int32_t)(ph >> 19) - 4096) * 2 - 2 * xa_pb(ph, dt); }   /* (a
                                                          * saw, +-1 Q13, its wrap band-limited) */
-static void xa_lp2(int32_t *y, int32_t x, int32_t f, int32_t z)   /* the references' resonant low pass (f, its feedback z: Q12) */
+static inline __attribute__((always_inline)) void xa_lp2(int32_t *y, int32_t x, int32_t f, int32_t z)   /* the references' resonant low pass (f, its feedback z: Q12) */
 {
     y[0] += f * (x - y[0] + (z * (y[0] - y[1]) >> 12)) >> 12;
     y[1] += f * (y[0] - y[1]) >> 12;
@@ -887,7 +904,7 @@ static void xv_808(xa_vc_t *c)
         ae = (ae - a0) / k2; sw1 = (sw1 - sw0) / k2;
         for (j = i; j < e; j++, a0 += ae, sw0 += sw1) {
             uint32_t f = *inc + (uint32_t)(mul64((int32_t)(*inc >> 4), (int32_t)(p[0] - 16) * sw0) >> 15);
-            int32_t v = (sine_i(*ph) >> 2) * a0 >> 15;
+            int32_t v = (xa_sin(*ph) >> 2) * a0 >> 15;
             c->o[j] = *inc ? xa_tanh(v * p[3] >> 4) : 0;
             *ph += f;
         }
@@ -907,7 +924,7 @@ static void xv_reese(xa_vc_t *c)
         if (ns + 1u != *nst) { int32_t nt = xa_note(c, ti, 0); *nst = ns + 1u; *inc = nt < -64 ? 0u : xa_inc(c, 3110u << 10, nt); }
         e = xa_seg(c, i);
         if (p[3] > 0) {                                 /* (the wobble: x 2^(sin), its phase the song's place) */
-            int32_t lf = sine_i((ti << (20 - p[3])) - 0x40000000u);   /* (from its trough) */
+            int32_t lf = xa_sin((ti << (20 - p[3])) - 0x40000000u);   /* (from its trough) */
             fc = (int32_t)(mul64(fc, 46341 + (lf * 23170 >> 15) * 1) >> 15);   /* (0.71 .. 2.1 x) */
         }
         f = (int32_t)((uint32_t)fc * 4096u / 7019u);    /* (f = 2 pi fc / FS, Q12) */
@@ -940,8 +957,8 @@ static void xv_ep(xa_vc_t *c)
         for (j = i; j < e; j++, a0 += ae, t0 += te) {
             int32_t v = 0, I = p[0] * a0 >> 11;         /* (the index p0 / 16 rad as it falls: Q4 of p0) */
             for (k = 0; k < 3u; k++) if (inc[k]) {
-                int32_t m = sine_i(ph[k]);
-                v += (sine_i(ph[k] + (uint32_t)(m * I * 81)) >> 2) + ((sine_i(ph[k] * 14u) >> 4) * t0 >> 15);
+                int32_t m = xa_sin(ph[k]);
+                v += (xa_sin(ph[k] + (uint32_t)(m * I * 81)) >> 2) + ((xa_sin(ph[k] * 14u) >> 4) * t0 >> 15);
                 ph[k] += inc[k];
             }
             c->o[j] = (v * a0 >> 15) * 10923 >> 15;
@@ -993,7 +1010,7 @@ static void xv_super(xa_vc_t *c)
         for (j = i; j < e; j++) {
             int32_t x = 0;
             for (k = 0; k < 9u; k++) {
-                uint32_t d = inc[k / 3u], dk = k % 3u == 0u ? d : (uint32_t)(mul64((int32_t)(d >> 1), 32768 + (k % 3u == 1u ? p[0] : -p[0]) * 33) >> 14);
+                uint32_t kn = k >= 6u ? 2u : k >= 3u, km = k - kn * 3u, d = inc[kn], dk = km == 0u ? d : (uint32_t)(mul64((int32_t)(d >> 1), 32768 + (km == 1u ? p[0] : -p[0]) * 33) >> 14);
                 if (!d) continue;
                 x += xa_sawb(ph[k], dk); ph[k] += dk;
             }
@@ -1020,7 +1037,7 @@ static void xv_organ(xa_vc_t *c)
         for (j = i; j < e; j++, a0 += ae) {
             int32_t v = 0;
             for (k = 0; k < 3u; k++) if (inc[k]) {
-                v += ((sine_i(ph[k]) >> 2) * p[0] + (sine_i(ph[k] * 2u) >> 2) * p[1] + (sine_i(ph[k] * 3u) >> 2) * p[2]) >> 4;
+                v += ((xa_sin(ph[k]) >> 2) * p[0] + (xa_sin(ph[k] * 2u) >> 2) * p[1] + (xa_sin(ph[k] * 3u) >> 2) * p[2]) >> 4;
                 ph[k] += inc[k];
             }
             if (*A + (j - i) < 88u) v += ((int32_t)xa_noise(c->s->x + j) >> 20) * (int32_t)(88u - (*A + (j - i))) >> 6;   /* (the key's click, 2 ms) */
