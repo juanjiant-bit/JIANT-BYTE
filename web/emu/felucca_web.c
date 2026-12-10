@@ -219,8 +219,8 @@ static void lcd_panel(uint32_t m) { (void)m; }   /* (MENU > DISPLAY > PANEL: the
 #include "../../firmware/src/ui_draw.c"
 #include "../../firmware/src/ui_menu.c"
 #include "../../firmware/src/ui_input.c"
+#include "../../tests/song_fixture.c"           /* (v1.8.0) the tests' songs (web_alien_write): the old composer, a fixture (before ui_layer.c: its RL_N) */
 #include "../../firmware/src/ui_layer.c"
-#include "../../tests/song_fixture.c"           /* (v1.8.0) the tests' songs (web_alien_write): the old composer, a fixture */
 
 /* ------------------------------------------------------------ the flash --- */
 static uint32_t web_flash_writes;
@@ -707,7 +707,7 @@ EXPORT void web_test_alien(void)
 }
 EXPORT uint32_t web_al_caps(uint32_t tr) { return xa_caps_mask(tr % NTRK); }   /* (v1.8.0) the RADIO part's captures */
 EXPORT int32_t web_al_radio(uint32_t tr) { return xa_in[0].on && xa.tr == tr % NTRK; }   /* (v1.8.0) its station playing */
-EXPORT uint32_t web_al_play(void) { return xa.play; }   /* (v1.8.0) the chops sounding (a bit a slot) */
+EXPORT uint32_t web_al_play(void) { return xa.play; }
 EXPORT int32_t web_octave(void) { return song.octave; }
 EXPORT uint32_t web_as_sig(void) { return autosave_sig(); }   /* (v141) what the autosave watches */
 EXPORT void web_ui_busy(uint32_t ms) { web_ui_stall = ms; }   /* (v141) the main loop held ms (as a long frame on the FM-1) */

@@ -170,8 +170,8 @@ static int32_t ut_cv_w(void) { return (int32_t)cv_w; }
 #include "../firmware/src/ui_draw.c"
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
+#include "song_fixture.c"                         /* (v1.8.0) the tests' songs: the old composer, a fixture (before ui_layer.c: its RL_N) */
 #include "../firmware/src/ui_layer.c"
-#include "song_fixture.c"                         /* (v1.8.0) the tests' songs: the old composer, a fixture */
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
 #include "legacy_proj.h"                        /* (V10.6s) FUN6, retired: refused */

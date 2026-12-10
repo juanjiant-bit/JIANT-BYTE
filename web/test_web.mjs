@@ -174,9 +174,9 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  /* (JIANT BYTE) 21 numbers: DRUM 10, WAVE 13, MATH 3, HIVE 17, RADIO 18 (v1.4a1 ALIEN, FUNC's; DRUM-F's 19 plays as it; v1.7.0 named RADIO), ALIEN 20 (v1.7.0), EXT 15 (back in v1.3b7); the retired ones (FORM's 16 too) named as the
+  /* (JIANT BYTE) 21 numbers: DRUM 10, WAVE 13, MATH 3, HIVE 17, RADIO 18 (v1.8.0: the formula radio as a sampler; DRUM-F's 19 and v1.7.0 ALIEN's 20 play as it), EXT 15 (back in v1.3b7); the retired ones (FORM's 16 too) named as the
      engine they play as (engines.c ENGINES[], ENG_LIVE), the reserved ones "-" */
-  ok(info.nengines === 21 && info.engines.join() === "WAVE,-,WAVE,MATH,-,WAVE,-,MATH,WAVE,-,DRUM-W,WAVE,MATH,WAVE,MATH,EXT,WAVE,HIVE,RADIO,RADIO,ALIEN"
+  ok(info.nengines === 21 && info.engines.join() === "WAVE,-,WAVE,MATH,-,WAVE,-,MATH,WAVE,-,DRUM-W,WAVE,MATH,WAVE,MATH,EXT,WAVE,HIVE,RADIO,RADIO,RADIO"
  && info.pcount === 123 && info.pe0 === 115, "editor: INFO");
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
@@ -286,15 +286,15 @@ async function editorMock() {
   {   /* the lists in the device's order (engines.c ENGINE_ORDER, JIANT BYTE): DRUM WAVE MATH FUNC HIVE (v1.2b2: DRUM-F), each once (at its own
          number, not a retired one that plays as it), "-" never; the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "DRUM-W,WAVE,MATH,RADIO,ALIEN,HIVE,EXT" && E.engineOrder(info.engines).join() === "10,13,3,18,20,17,15",
-       "editor: engines listed DRUM WAVE MATH RADIO ALIEN HIVE EXT (JIANT BYTE; indices kept; v1.4a1: RADIO in FUNC's place; v1.7.0: ALIEN 20)");
+    ok(shown.join() === "DRUM-W,WAVE,MATH,RADIO,HIVE,EXT" && E.engineOrder(info.engines).join() === "10,13,3,18,17,15",
+       "editor: engines listed DRUM WAVE MATH RADIO HIVE EXT (JIANT BYTE; indices kept; v1.8.0: RADIO the sampler, 18)");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "3,0,4,1", "editor: an unknown engine follows the known ones");
     ok(E.engineOrder(["ANALOG", "DIGITAL", "FM6", "DRUM"]).join() === "3,0,2,1", "editor: DIGITAL (FELUCCA_FM4 builds) after the others");
     m.state.favorites[10][0] = m.state.favorites[3][0] = true;
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng.join() === "10,13,3,18,20,17,15", "editor: device presets in the device's engine order (DRUM WAVE MATH RADIO ALIEN HIVE EXT)");
+    ok(eng.join() === "10,13,3,18,17,15", "editor: device presets in the device's engine order (DRUM WAVE MATH RADIO HIVE EXT)");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");

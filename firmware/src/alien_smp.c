@@ -1552,7 +1552,8 @@ static void xa_block(track_t *t)
         xa_run(&xa_in[0], 0, CTL);
     xa.rdue = (uint8_t)(xa.band && xa_in[0].on && !t->p[P_MUTE]);
     for (k = 0; k < NVOICE; k++) any |= t->v[k].active;
-    if (xa.rdue && !any) { xa.rkey = 1; trk_note_on(t, XA_KNOTE, 100); xa.rkey = 0; }
+    if (xa.rdue && !any && t->eng_req == t->engine && !t->xf_on) { xa.rkey = 1; trk_note_on(t, XA_KNOTE, 100); xa.rkey = 0; }   /* (v1.8.0:
+                                                         * never during an engine's switch: its pending notes the next engine's) */
 }
 static uint32_t xa_vi(const track_t *t, const voice_t *v) { return 1u + (uint32_t)(v - t->v) % XA_NV; }
 /* a note: which slot, which slice, how many semitones (0xFF: none) */

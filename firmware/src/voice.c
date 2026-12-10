@@ -2117,15 +2117,17 @@ static __attribute__((noinline)) int engine_switch(track_t *t)
         v->env = v->env_out = 0;
     }
     any = t->engine != eng_idx(t->eng_req);
+    i = t->engine == ENGI_RADIO && any;               /* (v1.8.0) leaving RADIO: its keeper's note (127) not the next engine's */
     t->engine = eng_idx(t->eng_req);
     t->xf_on = 0;
     t->nmono = 0;
     t->mono_note = 0;
     {
-        uint32_t n = t->xp_n;
+        uint32_t n = t->xp_n, kp = i, j;
         t->xp_n = 0;
-        for (i = 0; i < n; i++)
-            trk_note_on(t, t->xp_note[i], t->xp_vel[i]);
+        for (j = 0; j < n; j++)
+            if (!kp || t->xp_note[j] != 127u)
+                trk_note_on(t, t->xp_note[j], t->xp_vel[j]);
         if (trk_drone(t))
             t->nmono = 0;                           /* (DRONE: carried, not keys down) */
         if (n && any)                               /* (0.6.41) on the new engine: in, not at once */
