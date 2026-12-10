@@ -343,7 +343,7 @@ dly_line_clear 50 text
 dly_lo 1578 text dly_band dly_drive dly_grain dly_grain_adv dly_rd_q hb_dec hb_int
 dly_rate 502 hot_text dly_line_clear
 dly_rd_q 118 hot_text
-dly_rev_set 104 hot_text
+dly_rev_set 104 hot_text *
 dly_wow_adv 218 hot_text
 draw_act_column 86 text act_col act_ready
 draw_column 2356 text card_h card_y chroma_ghosts cv_begin cv_blit cv_keycap cv_rect cv_text_fit cv_text_on djf_cut face_has gauge_draw knob_ball large_kind ly_drawn lz_on name_on roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p
@@ -833,7 +833,7 @@ graph_lfo 620 text cv_line cv_line_t cv_pset0 cv_text_on fmt_int lfo_wave og_cos
 graph_lfodest 512 text cv_line_t cv_rect cv_text_r ed_cap heat_col lfo_cap lfo_wave og_node page_desc param_format str_cat str_len ux_mix
 graph_lz_presets 792 text cv_clip_text cv_rect cv_rrect cv_text_fit cv_text_in cv_text_on cv_text_r eng_vis favorite_has fmt_int graph_h heat_col lz_mini_being pl_at preset_at preset_pos snd_dirty str_cpy tsel_p up_name ux_mix
 graph_lz_tools 738 text cv_frame cv_rect cv_text cv_text_in cv_text_on fmt_int graph_h og_sin str_cpy str_nth tsel_p
-graph_named 36 text page_big
+graph_named 86 text page_big trk_engp tsel_p
 graph_proj 1600 text cv_frame cv_rect cv_text cv_text_fit cv_text_in cv_text_on cv_text_r fmt_int graph_project_used lz_sec row_src row_var sec_col song_bars song_end_row song_len_txt song_strip str_nth ux_mix
 graph_project_used 270 text as_mix project_name
 graph_psq 546 text cv_rect cv_text graph_h hud_tag str_cat str_cpy str_len str_nth text_w
@@ -1245,7 +1245,7 @@ motion_set_enabled 62 text motion_guard motion_restore
 motion_set_event 16 text motion_put
 motion_set_lock 16 text motion_put
 motion_step 610 text eng_idx memcpy motion_lin motion_restore motion_unlock param_desc_of param_fit
-motion_thin_id 540 text memset motion_guard motion_lin motion_rows motion_seg
+motion_thin_id 540 text * memset motion_guard motion_lin motion_rows motion_seg
 motion_unguard 6 text
 motion_unlock 234 text eng_idx param_desc_of param_fit
 motion_valid 168 text motion_param
@@ -1621,7 +1621,7 @@ settings_save 16 text
 setup_show 66 text draw_text_box
 sh_bands 182 text
 sh_claim 62 text
-sh_collider 1266 text cv_line cv_rect cv_text_flags fmt_cat sh_ell sh_events str_cat str_cpy ux_mix
+sh_collider 1268 text cv_line cv_rect cv_text_flags fmt_cat sh_ell sh_events str_cat str_cpy ux_mix
 sh_ell 230 text cv_line
 sh_events 340 text
 sh_fade 34 text
@@ -1710,7 +1710,7 @@ st_read 70 text ! fl_far irq_save
 st_save 258 text memcmp st_body st_crc32 st_current st_erase st_head st_prog st_sector
 st_sector 96 text
 stem_fx_block 330 text slicer_fx slicer_on
-stem_post 36 text *
+stem_post 36 text
 stem_pre 18 text
 stem_slicer_bus 188 text slicer_bus_tr slicer_fx slicer_on
 step_accents_of 24 text step_lanes_of
@@ -1795,7 +1795,7 @@ track_defaults 26 text
 track_defaults_steps 108 text chain_busy motion_reset step_clear
 track_desc 442 text ! eng_idx hv_desc lofi_desc memcpy
 track_filter 536 hot_text tf_run
-track_follow_peak 310 text
+track_follow_peak 310 text *
 track_post 202 hot_text fn_drive fn_pm fn_tick part_gain track_filter
 track_select 84 text page_flash
 track_step 44 text
