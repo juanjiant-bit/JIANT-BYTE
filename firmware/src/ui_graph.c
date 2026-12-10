@@ -173,8 +173,7 @@ static void graph_lfo(const track_t *t, uint16_t c)
     cv_line(ox, cy, sx, sy, SH_OR);                     /* the satellite, its height carried over */
     for (x = sx; x < x0; x += 2) cv_pset(x, sy, T_MID);
     og_node(sx << 4, sy << 4, 3, T_TEXT);
-    str_cpy(b, "PHASE ", sizeof b); fmt_int(b + 6, (int32_t)((t->lfo_ph >> 16) * 360u >> 16));
-    cv_text_on(PANEL_X0 + 2, graph_ht - 8 - AF_X_CAP_Y, &AF_X, b, HUD_YE, cv_bg);
+    /* (v1.8.0: the phase the satellite's; its value said) */
     str_cpy(b, "VALUE ", sizeof b); fmt_int(b + 6, val * 100 / 32768);
     cv_text_on(x0, graph_ht - 8 - AF_X_CAP_Y, &AF_X, b, T_TEXT, cv_bg);
 }
@@ -1777,9 +1776,6 @@ static void draw_graph(void)
                                                           * inside clears and writes on T_SURF lands on the background */
         ux.surf = ux.bg;
         cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
-        cv_oy = 0;
-        if (strip_kind() == SK_NONE && !(ui.home && home_vis()))
-            sh_poster(pg, t);                            /* (v1.7.0) the page's word, huge, behind its picture */
         if (drift_on())
             graph_drift();
         cv_oy = GOY;                                     /* graphs on a 100 px scale */

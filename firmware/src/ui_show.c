@@ -79,10 +79,9 @@ static SH_NI void sh_events(void)                       /* (the frame's first ba
 }
 static SH_NI void sh_collider(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    static const char *const LN[4] = {"TR", "KI", "SN", "HH"};
+    static const char *const LN[3] = {"KI", "SN", "HH"};
     uint32_t e, k, lod = sh_lod(), now = fm1_ms;
     int32_t cx = x + w / 2, cy = y + h / 2 + 6, r = h * 46 / 100, i;
-    char b[24];
     if (!cv_band) sh_events();
     for (k = 0; k < 3u; k++) {                          /* the detector: three wire ellipses, its two end caps */
         int32_t rr = r * (int32_t)(3u - k) / 3;
@@ -110,15 +109,10 @@ static SH_NI void sh_collider(int32_t x, int32_t y, int32_t w, int32_t h)
                 cv_rect((px >> 8) - 4, (py >> 8) - 2, 9, 5, sh_fade(SH_RED, fade + 20));
         }
     }
-    str_cpy(b, "RUN ", sizeof b); fmt_cat(b, (int32_t)song.sel + 1); str_cat(b, "  EVT ", sizeof b - str_len(b));
-    fmt_cat(b, (int32_t)(clk_n % 10000u));
-    cv_text(x + 4, y + 2 - AF_X_CAP_Y, &AF_X, b, SH_YE);
-    str_cpy(b, "BAR ", sizeof b); fmt_cat(b, (int32_t)(clk_n / 16u + 1u)); str_cat(b, ".", 2); fmt_cat(b, (int32_t)(clk_n / 4u % 4u + 1u));
-    cv_text(x + 4, y + 13 - AF_X_CAP_Y, &AF_X, b, SH_YE);
-    for (k = 0; k < 4u; k++) {                          /* the lanes struck in the last 0.2 s lit */
+    for (k = 0; k < 3u; k++) {                          /* (the one state: the lanes struck in the last 0.2 s lit) */
         uint32_t lit = 0;
-        for (e = 0; e < 8u && e < sh.evt; e++) lit |= now - sh.ev_ms[e] < 200u && (k ? sh.ev_l[e] == k - 1u : 1u);
-        cv_text(x + w - 80 + (int32_t)k * 19, y + 2 - AF_X_CAP_Y, &AF_X, LN[k], lit ? SH_RED : T_DIM);
+        for (e = 0; e < 8u && e < sh.evt; e++) lit |= now - sh.ev_ms[e] < 200u && sh.ev_l[e] == k;
+        cv_text(x + w - 60 + (int32_t)k * 19, y + 2 - AF_X_CAP_Y, &AF_X, LN[k], lit ? SH_RED : T_DIM);
     }
 }
 
@@ -210,7 +204,6 @@ static SH_NI void sh_terrain(int32_t x, int32_t y, int32_t w, int32_t h)
     for (i = 0; i < 30u; i++)                           /* the side scale */
         cv_rect(x + w - 6, y + h - 10 - (int32_t)i * (h - 28) / 30, 4, (h - 28) / 30 + 1, sh_rain((int32_t)i * 256 / 30));
     for (i = 0; i < 4u; i++) cv_rect(x + w - 12, y + 18 + (int32_t)i * (h - 28) / 3, 4, 1, T_DIM);
-    cv_text(x + 4, y + 2 - AF_X_CAP_Y, &AF_X, lod ? "SPECTRUM  T-0..1.7 S" : "SPECTRUM  T-0..0.8 S", T_MID);
 }
 
 /* ------------------------------------------------------------------------------------------- ORBIT --- */
@@ -220,7 +213,6 @@ static SH_NI void sh_orbit(const uint8_t *cn, const uint8_t *cv, const uint8_t *
 {
     uint32_t i, k, lod = sh_lod(), tr = lod ? 1u : 3u;
     int32_t sx = 26, sy = 66, x0 = 50, span = 176, ly = sy, lx = sx;
-    char b[40];
     for (i = 0; !lod && i < 40u; i++) {                 /* the stars */
         uint32_t q = sh_h(i * 7919u);
         cv_pset(6 + (int32_t)(q % 228u), 14 + (int32_t)(q >> 8) % 110, T_DIM);
@@ -248,13 +240,7 @@ static SH_NI void sh_orbit(const uint8_t *cn, const uint8_t *cv, const uint8_t *
     og_node(sx << 4, sy << 4, 7, sh_c(SH_RGB(255, 180, 60)));
     for (k = 0; k < n && k < 3u; k++)                   /* the keys held: moons over it */
         sh_ell(sx, 50 - (int32_t)k * 10, 4, 4, T_TEXT, 12u);
-    str_cpy(b, hdr, sizeof b);
-    for (k = 0; k < n && k < 4u; k++) {
-        str_cat(b, " ", sizeof b - str_len(b));
-        str_cat(b, N_NOTE[nn[k] % 12u], sizeof b - str_len(b));
-        fmt_cat(b, (int32_t)nn[k] / 12 - 1);
-    }
-    cv_text(6, 4 - AF_X_CAP_Y, &AF_X, b, HUD_BL);
+    (void)hdr; (void)nn;                                /* (the cards say MODE HITS STEPS OCT: no header) */
 }
 
 /* ------------------------------------------------------------------------------------------- GLITCH --- */
@@ -325,24 +311,4 @@ static SH_NI void sh_tunnel(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
     }
     for (k = -2; k <= 2; k++)                           /* the floor's lines to the vanishing point */
         if (k) cv_line(cx + k * w / 4, y + h - 1, cx + k * w / 40, cy + h / 10, sh_fade(SH_CY, 22));
-}
-
-/* ------------------------------------------------------------------------------------------- POSTER --- */
-/* (v1.7.0, the owner: "la palabra grande grande") the page's one word, huge and faint behind its picture: ALIEN's
- * station (its genre), an engine page's sound, HOME the part's sound, any other page its name */
-static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
-static SH_NI void sh_poster(const page_t *pg, const track_t *t)
-{
-    char b[24];
-    uint32_t i;
-    if (trk_engp(t) == &ENG_RADIO && xa_in[0].on && xa.tr == (uint32_t)(t - trk) && !ui.home)
-        str_cpy(b, XA_GNAME_OF(xa_in[0].gen), sizeof b);
-    else if (ui.home || pg->scope == SC_ENGINE)
-        sound_name(t, b);
-    else
-        str_cpy(b, pg->title, sizeof b);
-    for (i = 0; b[i]; i++)                              /* (one word: up to the first blank, ASCII capitals) */
-        if (b[i] == ' ' && i >= 3u) { b[i] = 0; break; }
-    if (b[0])
-        cv_poster(4, (int32_t)cv_h / 2, 232, b, ux_mix(T_BG, T_THEME, 18));
 }

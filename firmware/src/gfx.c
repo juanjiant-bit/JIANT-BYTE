@@ -99,9 +99,6 @@ static int32_t cv_oy;            /* y offset for graph drawing */
 static int16_t cv_cy0, cv_cy1;   /* text clip: canvas rows cv_cy0 .. cv_cy1 - 1 (cv_begin: the whole canvas) */
 static uint8_t cv_flip;          /* cv_alpha_hc: the cell mirrored left <-> right (the header's metronome, ui_draw.c) */
 static uint8_t cv_turn;          /* cv_alpha_hc: the cell turned a quarter left (cv_text_up) */
-static uint8_t cv_zoom;          /* (v1.7.0) cv_alpha_hc: each cell's ink a cv_zoom x cv_zoom block, flat cv_zc, about cv_zx cv_zy (cv_poster) */
-static int16_t cv_zx, cv_zy;
-static uint16_t cv_zc;
 /* (0.9.5) the texts drawn on the canvas since cv_begin (their ink boxes, canvas rows: x0 y0 x1 y1), so an overlay (ui_graph.c
  * toast_pill) can keep clear of them; past CV_NTXT the last one grows to take the rest in */
 #define CV_NTXT 32u
@@ -776,7 +773,7 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
     uint32_t gy, v = 0, run = 0, acc = 0, nb = 0;
     int32_t lo = cv_cy0 > cv_by ? cv_cy0 : cv_by, hi = cv_cy1 < cv_by + (int32_t)cv_bh ? cv_cy1 : cv_by + (int32_t)cv_bh;
     y += cv_oy;
-    if (!cv_turn && !cv_zoom && (y >= hi || y + (int32_t)h <= lo)) {   /* (devcpu3) none of its rows in the clip, the band: not decoded */
+    if (!cv_turn && (y >= hi || y + (int32_t)h <= lo)) {   /* (devcpu3) none of its rows in the clip, the band: not decoded */
         GFX_HOOK_PIXELS(w * h);
         return;
     }
@@ -785,7 +782,7 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
         uint16_t *row = py < cv_cy0 || py >= cv_cy1 || (uint32_t)(py - cv_by) >= cv_bh ? 0 :
                         cv_px + (uint32_t)(py - cv_by) * cv_w;
         uint32_t gx = 0;
-        if (!cv_turn && !cv_zoom && py >= hi)        /* (the rest below it) */
+        if (!cv_turn && py >= hi)                    /* (the rest below it) */
             break;
         while (gx < w) {
             uint32_t n;
@@ -816,11 +813,7 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
                 run = (s >> 4) + 1u;
             }
             n = run < w - gx ? run : w - gx;
-            if (cv_zoom) {                           /* (cv_poster) the run's solid ink, scaled */
-                if (v >= 7u)
-                    cv_rect(cv_zx + (x + (int32_t)gx - cv_zx) * cv_zoom, cv_zy + (py - cv_oy - cv_zy) * cv_zoom,
-                            (int32_t)n * cv_zoom, cv_zoom, cv_zc);
-            } else if (v && cv_turn) {               /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
+            if (v && cv_turn) {               /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
                 uint32_t k;
                 for (k = 0; k < n; k++) {
                     int32_t px = x + (int32_t)gy, py = y - (int32_t)(gx + k);
@@ -1145,20 +1138,6 @@ static int32_t cv_clip_text(int32_t x, int32_t y, const aafont_t *f, const char 
 /* (0.8.9) s turned a quarter left (reading upwards, as the mock-up's keys name themselves): its line's top at column x,
  * its first character's foot at row y; maxh: at most this many rows (the rest dropped). Returns the rows used. (A
  * Huffman-coded face's: cv_alpha_hc with cv_turn) */
-/* (v1.7.0, the owner: "la palabra grande grande") s in L as a poster: as wide as w px allows (z x, 1 .. 6), its capitals
- * centred on the row cy, flat c (no ramp: a block an ink pixel), from x */
-static __attribute__((noinline)) void cv_poster(int32_t x, int32_t cy, int32_t w, const char *s, uint16_t c)
-{
-    int32_t tw = text_w(&AF_L, s), z = tw > 0 ? w / tw : 1, y;
-    if (z > 6) z = 6;
-    if (z < 1) z = 1;
-    x += (w - tw * z) / 2;
-    y = cy - (AF_L_CAP_Y + AF_L_CAP_H / 2) * z;
-    cv_zoom = (uint8_t)z; cv_zx = (int16_t)x; cv_zy = (int16_t)y; cv_zc = c;
-    cv_ghost = 1;                                       /* (no text for the host's checks: a picture) */
-    cv_text(x, y, &AF_L, s, c);
-    cv_ghost = 0; cv_zoom = 0;
-}
 static int32_t cv_text_up(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, int32_t maxh)
 {
     int32_t pen = 0, x0 = 0x7FFF, y0 = 0x7FFF, x1 = -0x7FFF, y1 = -0x7FFF;
