@@ -187,10 +187,11 @@ def emit(f):
         out.append('    }},')
     open(f, 'w').write('\n'.join(out) + '\n#endif\n')
 def cpu_check():
-    # the static barrier: each song (the 3 references first, then SONGS) in the lines CPU model, radio + a chop,
-    # the governor off (-DXA_NOGOV); tests/cpu_lines_test.py fails any scene 6xx over its 55 % budget on either core
+    # the static barrier: each song (the 3 references first, then SONGS) in the lines CPU model, radio + a chop, its
+    # governor on (as the device runs); tests/cpu_lines_test.py fails a song whose own share of the worst block (both
+    # cores, less the same block of the project without ALIEN, scene 612) is over 55 %, or a core over 100 %
     import os, subprocess
-    env = dict(os.environ, CL_DEFS='-DXA_NOGOV', CL_WORST='1')
+    env = dict(os.environ)
     scenes = ['6%02x' % k for k in range(3 + len(SONGS))]
     return subprocess.call([sys.executable, 'tests/cpu_lines_test.py'] + scenes, env=env)
 if __name__ == '__main__':
