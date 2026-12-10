@@ -1375,6 +1375,7 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
     if (rr->v == XV_SYN3 && kd == 5u) kd = 0u;          /* (no sync on a chord) */
     if (k == 5u && kd == 4u) kd = 6u;                   /* (no FM on a pad: its held partials tonal; a table) */
     if (rr->v == XV_SYN3 && kd == 2u) kd = 0u;          /* (no PWM on a chord: its two saws a note, the CPU) */
+    if (k == 5u && r->pat && kd >= 6u) kd = 0u;         /* (a stab of a table too pure, tonal: a saw's, the classic) */
     need = XA_VOICES[rr->v].sz;
     if (need > XA_VOICES[r->v].sz) {                    /* (more words than its own: past the song's, if there are) */
         if (*tail + need > XA_SW) return 0;
@@ -1384,7 +1385,7 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
     rr->rsv = (uint8_t)(kd | (g->out == XO_02 ? 16u : 0u));
     if (k == 3u) { rr->p[0] = (int16_t)(25 + (h >> 8) % 46u); rr->p[1] = (int16_t)(10 + (h >> 14) % 36u); rr->p[2] = (int16_t)(6 + (h >> 20) % 19u); rr->p[3] = 2; }
     else if (k == 4u) { rr->p[0] = (int16_t)(90 + (h >> 8) % 131u); rr->p[1] = (int16_t)(10 + (h >> 14) % 31u); rr->p[2] = (int16_t)(8 + (h >> 20) % 33u); rr->p[3] = (int16_t)(2 + (h >> 26) % 7u); }
-    else if (r->pat) { rr->p[0] = (int16_t)(90 + (h >> 8) % 61u); rr->p[1] = (int16_t)(8 + (h >> 14) % 9u); rr->p[2] = (int16_t)(24 + (h >> 20) % 17u); rr->p[3] = 2; }   /* (a pad
+    else if (r->pat) { rr->p[0] = (int16_t)(55 + (h >> 8) % 26u); rr->p[1] = (int16_t)(6 + (h >> 14) % 7u); rr->p[2] = (int16_t)(24 + (h >> 20) % 17u); rr->p[3] = 2; }   /* (a pad
                                                          * struck by its pattern: stabs, short and bright) */
     else { rr->p[0] = (int16_t)(50 + (h >> 8) % 61u); rr->p[1] = (int16_t)(4 + (h >> 14) % 9u); rr->p[2] = (int16_t)(2 + (h >> 20) % 5u); rr->p[3] = (int16_t)(40 + (h >> 23) % 211u); }
     if (kd == 5u) rr->p[1] = (int16_t)(40 + (h >> 14) % 60u);   /* (sync: its ratio 1.7 .. 2.9, its q kept low) */

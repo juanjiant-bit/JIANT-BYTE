@@ -1997,7 +1997,7 @@ xa_seg 76 hot_text
 xa_sn06k 290 text umul64 xa_ev xa_sqrt15
 xa_song 110 text xa_form xa_mut
 xa_sqrt15 42 text
-xa_sub 1080 text memcpy
+xa_sub 1146 text memcpy
 xa_trig 72 hot_text xa_vtrig
 xa_tv 54 text
 xa_valid 48 text xa_csum
