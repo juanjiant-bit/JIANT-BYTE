@@ -1158,7 +1158,7 @@ static void xv_crackle(xa_vc_t *c)
         if ((h & 0xFFFFu) < th) k = ((int32_t)(h >> 16) - 32768) >> 1;   /* (a click) */
         y[0] += 1200 * (v * p[1] / 64 + k - y[0]) >> 12;    /* (its band: ~2 kHz low pass) */
         y[1] += 300 * (y[0] - y[1]) >> 12;
-        c->o[i] = y[0] - y[1];
+        c->o[i] = (y[0] - y[1]) * 13 >> 5;              /* (v1.8.0, the owner: the crackle -8 dB, a flavour) */
     }
 }
 /* ---- the voices' table and the output stages */
@@ -1189,7 +1189,7 @@ static void xv_syn(xa_vc_t *c)
 {
     uint32_t nn = c->r->v == XV_SYN3 ? 3u : 1u, *ph = &c->w[0], *inc = &c->w[nn], *A = &c->w[2u * nn], *last = &c->w[2u * nn + 1u];
     uint32_t *g = &c->w[2u * nn + 4u], *sp = &c->w[2u * nn + 5u], base = c->w[nn == 3u ? 11u : 8u] & 0xFFFFFFu, kd = c->r->rsv & 15u, i, e, j, k;
-    int32_t *y = (int32_t *)&c->w[2u * nn + 2u], sus = XA_SSUS[c->k % 7u], lv = (int32_t)(c->w[nn == 3u ? 11u : 8u] >> 24) << 11;   /* (its level, x 1/16: the voice
+    int32_t *y = (int32_t *)&c->w[2u * nn + 2u], sus = c->k == 5u && c->r->pat ? 3000 : XA_SSUS[c->k % 7u], lv = (int32_t)(c->w[nn == 3u ? 11u : 8u] >> 24) << 11;   /* (its level, x 1/16: the voice
                                                          * it replaces', xa_sub) */
     const int16_t *p = c->r->p;
     if (c->r->pat) XI(c, last, A);
@@ -1210,7 +1210,7 @@ static void xv_syn(xa_vc_t *c)
         tg = sus + ((32767 - sus) * a0 >> 15);
         if (*A < (uint32_t)p[3] * 44u) tg = (int32_t)(mul64(tg, (int32_t)(*A * 32767u / ((uint32_t)p[3] * 44u + 1u))) >> 15);
         if (!on) tg = 0;
-        fb = p[0] * 16 + (nn == 3u ? 0 : p[0] * 16 * a0 >> 16);   /* (brighter at its attack: x 1.5; a pad dark, still) */
+        fb = p[0] * 16 + (nn == 3u && !c->r->pat ? 0 : p[0] * 16 * a0 >> 16);   /* (brighter at its attack: x 1.5; a pad dark, still) */
         f = (int32_t)((uint32_t)fb * 4096u / 7019u); f = f > 3900 ? 3900 : f;
         z = xa_lpz(f, (kd == 5u ? 15 : p[1] > 25 ? 25 : p[1]) * 4096 / 100); z = z > 3600 ? 3600 : z;   /* (its q kept stable) */
         a1 = (int32_t)*g; tg = (tg - a1) / k2;          /* (the gain a line to its target: no steps) */
@@ -1384,6 +1384,8 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
     rr->rsv = (uint8_t)(kd | (g->out == XO_02 ? 16u : 0u));
     if (k == 3u) { rr->p[0] = (int16_t)(25 + (h >> 8) % 46u); rr->p[1] = (int16_t)(10 + (h >> 14) % 36u); rr->p[2] = (int16_t)(6 + (h >> 20) % 19u); rr->p[3] = 2; }
     else if (k == 4u) { rr->p[0] = (int16_t)(90 + (h >> 8) % 131u); rr->p[1] = (int16_t)(10 + (h >> 14) % 31u); rr->p[2] = (int16_t)(8 + (h >> 20) % 33u); rr->p[3] = (int16_t)(2 + (h >> 26) % 7u); }
+    else if (r->pat) { rr->p[0] = (int16_t)(90 + (h >> 8) % 61u); rr->p[1] = (int16_t)(8 + (h >> 14) % 9u); rr->p[2] = (int16_t)(24 + (h >> 20) % 17u); rr->p[3] = 2; }   /* (a pad
+                                                         * struck by its pattern: stabs, short and bright) */
     else { rr->p[0] = (int16_t)(50 + (h >> 8) % 61u); rr->p[1] = (int16_t)(4 + (h >> 14) % 9u); rr->p[2] = (int16_t)(2 + (h >> 20) % 5u); rr->p[3] = (int16_t)(40 + (h >> 23) % 211u); }
     if (kd == 5u) rr->p[1] = (int16_t)(40 + (h >> 14) % 60u);   /* (sync: its ratio 1.7 .. 2.9, its q kept low) */
     (*w)[rr->v == XV_SYN3 ? 11u : 8u] = base | (uint32_t)XA_SVG[r->v] << 24;   /* (its note 0 and its level: the voice it
@@ -1533,7 +1535,7 @@ static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
         for (i = 0; i < n; i++) {
             xa.nz = xa.nz * 1664525 + 1013904223;
             xa.nlp += ((xa.nz >> 17) - xa.nlp) >> 2;
-            o[i] = xa.ready ? xa.nlp >> 1 : 0;
+            o[i] = xa.ready ? xa.nlp * 11 >> 6 : 0;   /* (v1.8.0, the owner: the static -9 dB) */
         }
     } else if (o) {
         int32_t lv = (s->f.fx == 1u || s->f.fx == 2u) && (s->t >> 16) < 2u ? (int32_t)((s->t >> 1) & 0xFFFFu) + ((s->t >> 16) ? 32768 : 0) : 65536;
@@ -1675,7 +1677,7 @@ static void xa_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             xa.tune--;
             for (i = 0; i < n; i++) {
                 xa.nz = xa.nz * 1664525 + 1013904223;
-                out[i] += (xa.nz >> 19) * (int32_t)xa.tune / 16;
+                out[i] += (xa.nz >> 19) * (int32_t)xa.tune * 11 / 512;   /* (v1.8.0: -9 dB) */
             }
         }
     }

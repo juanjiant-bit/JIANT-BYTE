@@ -79,7 +79,7 @@ SONGS = [
   'bass': role('808', '1000000000100000', 1, [33, None, None, None, None, None, None, None, None, None, 33, None, None, None, None, None,
                                               31, None, None, None, None, None, None, None, None, None, 36, None, None, None, None, None], 1, p=(28, 40, 6, 28), gain=38),
   'lead': role('lead06', '10100000101000001010000010000000', 2, [69, 69, 72, 69, 67, 67, 64, 64, 69, 69, 72, 72, 71, 71, 67, 67,
-                                                                  69, 69, 72, 69, 67, 67, 64, 64, 65, 65, 64, 64, 62, 62, 60, 60], 2, p=P['lead06'], gain=100),
+                                                                  69, 69, 72, 69, 67, 67, 64, 64, 65, 65, 64, 64, 62, 62, 60, 60], 2, p=P['lead06'], nb=-12, gain=100),   # (v1.8.0, the owner: an octave down)
   'tex': None}),
  song('DNB', 172, {
   'kick': role('kick02', '1000000000100000', 1, p=(1200, 80, 52, 96), gain=56),
@@ -113,7 +113,8 @@ SONGS = [
   'snare': role('snare02', '0000100000001000', 1, p=P['snare02'], gain=40),
   'hat': role('hat', '0020002000200020', 1, p=P['hat06'], gain=64),
   'bass': role('bass06', None, 1, [None, None, 33, None, None, None, 33, None, None, None, 36, None, None, None, 33, None], 1, p=P['bass06'], gain=50),
-  'pad': role('organ', '0010001000100010', 1, [ch(57, 60, 64)] * 8 + [ch(57, 62, 65)] * 8, 1, p=(10, 16, 10, 48), gain=28),
+  'pad': role('organ', '0101010101100101', 1, [ch(57, 60, 64)] * 8 + [ch(57, 62, 65)] * 8, 1, p=(10, 16, 14, 110), gain=40),   # (v1.8.0, the
+                                                         # owner: offbeat stabs, short, brighter, forward; the chord 2 bars)
   'lead': None, 'tex': None}),
  song('TECHNO', 130, {
   'kick': role('kick06', '1000100010001000', 1, p=(3200, 14, 44, 96), gain=62),
