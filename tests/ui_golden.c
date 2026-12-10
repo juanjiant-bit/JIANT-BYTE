@@ -312,6 +312,21 @@ static void cards(intptr_t a)
 /* (v1.6.0) the ALIEN radio B on: a station written and playing (its panel, the dial, the section) */
 static void s_aw(intptr_t a) { (void)a; trk[song.sel].p[P_E0] = -128 + 5 * 32 + 3; frames(600); nav_go(SEC_EDIT, 0, 1); frames(40); }
 static void aw_shots(intptr_t a) { (void)a; shot("radio_on", s_aw, 0); }
+/* (v1.7.0 "more show", ui_show.c) the sound running under the frames: 11 blocks a 16 ms frame */
+static void play_ms(uint32_t ms)
+{
+    uint32_t k, j;
+    int32_t o[CTL * 2];
+    song.master_q12 = 4096;                       /* (the MASTER knob: main.c's; 0 in the tests) */
+    for (k = 0; k < ms / 16u; k++) {
+        for (j = 0; j < 11u; j++) {
+            uint32_t i;
+            mix_block(o, CTL);
+            for (i = 1; i < CTL; i += 2u) scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)o[2u * i];   /* (audio.c's scope) */
+        }
+        frame();
+    }
+}
 /* (v1.7.0) ALIEN on a station, three captures, one playing: its RADIO page and its CHOP page */
 static void s_xa(intptr_t pg)
 {
@@ -319,15 +334,21 @@ static void s_xa(intptr_t pg)
     track_t *t = &trk[song.sel];
     int32_t o[CTL * 2];
     t->p[P_E1] = 5; t->p[P_E0] = -128 + 1;
-    for (k = 0; k < 900u; k++) { mix_block(o, CTL); if (k % 11u == 0u) frame(); }
-    for (k = 0; k < 3u; k++) { uint32_t j; xa_capture(song.sel, k * 2u); for (j = 0; j < 200u; j++) mix_block(o, CTL); }
+    (void)o;
+    play_ms(1300);
+    for (k = 0; k < 3u; k++) { xa_capture(song.sel, k * 2u); play_ms(288); }
     t->p[P_E4] = 3; t->p[P_E3] = 1; frames(4);
-    trk_note_on(t, 41u, 100); for (k = 0; k < 40u; k++) mix_block(o, CTL);
+    trk_note_on(t, 41u, 100); play_ms(64);
     nav_go(SEC_EDIT, 0, 1); frames(20);
     go_title(pg ? "EDIT 2" : "EDIT 1");
     frames(20);
 }
-static void xa_shots(intptr_t a) { (void)a; shot("alien_on_radio", s_xa, 0); shot("alien_on_chop", s_xa, 1); }
+/* .. ALIEN's dial turned to another station: GLITCH, 0.1 s into its 0.5 */
+static void s_xa_tune(intptr_t a) { (void)a; s_xa(0); play_ms(64); trk[song.sel].p[P_E0] += 40; play_ms(100); }
+static void xa_shots(intptr_t a) { (void)a; shot("alien_on_radio", s_xa, 0); shot("alien_on_chop", s_xa, 1); shot("alien_on_tuning", s_xa_tune, 0); }
+/* .. HOME > SCOPE playing: a DRUM part's COLLIDER (a), a WAVE part's PHOSPHOR */
+static void s_show_home(intptr_t a) { (void)a; acid(); song.playing = 1; ui.home = 1; ui.hlv = 1; play_ms(1200); }
+static void show_shots(intptr_t a) { shot(a ? "show_home_phosphor" : "show_home_collider", s_show_home, 0); }
 
 /* MENU > LARGE */
 static void c_large(intptr_t a) { (void)a; base(); acid(); ui_prefs |= PREF_LARGE; g_pre = "large"; }
@@ -386,6 +407,8 @@ int main(int argc, char **argv)
     context(c_home, 0, cards, 0);
     context(c_engine, 5, aw_shots, 0);         /* (v1.6.0) the RADIO on (ENGS[5]: RADIO, was ALIEN) */
     context(c_engine, 9, xa_shots, 0);         /* (v1.7.0) ALIEN on: a station, its captures (ENGS[9]: ALIEN) */
+    context(c_engine, 0, show_shots, 0);       /* (v1.7.0 "more show") HOME > SCOPE: COLLIDER (DRUM), PHOSPHOR (WAVE) */
+    context(c_engine, 1, show_shots, 1);
     /* MENU > LARGE */
     context(c_large, 0, large_shots, 0);
     /* the eight palettes */

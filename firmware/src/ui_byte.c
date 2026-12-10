@@ -210,62 +210,7 @@ static void hud_trace(uint32_t k, int32_t x, int32_t y, int32_t w, int32_t h, ui
         px = xx; py = yy;
     }
 }
-/* MATH: CENSUS (the IPv4 map's): 256 of its bytes along a Hilbert curve, each its heat (a hard curve: the low ones
- * near black), the window running with t; a cell whose top bit turned since the last frame flashes white; a scan head
- * running it. Beside (the owner: OSCILLOSCOPE) the wave those bytes make, its least and most */
-static void hud_hil(uint32_t d, int32_t *x, int32_t *y)   /* d along a 16 x 16 Hilbert curve */
-{
-    uint32_t s, rx, ry, t = d;
-    int32_t X = 0, Y = 0, k;
-    for (s = 1; s < 16u; s <<= 1) {
-        rx = 1u & (t >> 1); ry = 1u & (t ^ rx);
-        if (!ry) { if (rx) { X = (int32_t)s - 1 - X; Y = (int32_t)s - 1 - Y; } k = X; X = Y; Y = k; }
-        X += (int32_t)(s * rx); Y += (int32_t)(s * ry); t >>= 2;
-    }
-    *x = X; *y = Y;
-}
-static uint8_t hud_pb[32];                              /* (each cell's top bit, the frame before: the flashes) */
-static uint8_t hud_pw[32] __attribute__((section(".pool"), aligned(4)));   /* (devcpu3) .. as the frame's first band found them */
-static void hud_census(gq_work_t *w, int32_t x, int32_t y, uint32_t t0, uint16_t tc)
-{
-    uint32_t tq[64], i, j, hd = anim_fr % 256u, mn = 255, mx = 0;
-    uint8_t v[256];
-    int32_t cx, cy, px = 0, py = 0;
-    char b[12];
-    memset(w->st, 0, sizeof w->st);
-    if (!cv_band)
-        memcpy(hud_pw, hud_pb, sizeof hud_pw);
-    for (i = 0; i < 256u; i += 64u) {
-        for (j = 0; j < 64u; j++) tq[j] = (t0 + (i + j) * 8u) << 8;
-        ub_run(w, tq, 64u, 0, v + i);
-    }
-    for (i = 0; i < 256u; i++) {
-        uint32_t q = v[i], hi = q >> 7, was = (hud_pw[i >> 3] >> (i & 7u)) & 1u;
-        hud_hil(i, &cx, &cy);
-        cv_rect(x + cx * 6, y + cy * 6, 5, 5, hi != was ? T_TEXT : q < 24u ? T_SURF : vk_heat(24 + (int32_t)(q * q / 255u) * 231 / 255));
-        hud_pb[i >> 3] = (uint8_t)((hud_pb[i >> 3] & ~(1u << (i & 7u))) | hi << (i & 7u));
-        if (q < mn) mn = q;
-        if (q > mx) mx = q;
-    }
-    hud_hil(hd, &cx, &cy);                              /* the scan head */
-    cv_rect(x + cx * 6 - 2, y + cy * 6 - 2, 9, 1, T_TEXT); cv_rect(x + cx * 6 - 2, y + cy * 6 + 6, 9, 1, T_TEXT);
-    cv_rect(x + cx * 6 - 2, y + cy * 6 - 2, 1, 9, T_TEXT); cv_rect(x + cx * 6 + 6, y + cy * 6 - 2, 1, 9, T_TEXT);
-    {   /* beside: the oscilloscope */
-        int32_t rx = x + 104, rw = 128, top = y + 14, h = 70;
-        hud_tag(rx, y, "OUT", 0x0000, tc);
-        hud_lane(rx, top, rw, h);
-        for (i = 0; i < 256u; i++) {                    /* (every byte: two a pixel) */
-            int32_t xx = rx + (int32_t)(i >> 1), yy = top + h - 2 - (int32_t)v[i] * (h - 4) / 255;
-            if (i) cv_line(px, py, xx, yy, tc);
-            px = xx; py = yy;
-        }
-        hud_cursor(rx + (int32_t)(hd >> 1), top, h, (int32_t)v[hd] * 99 / 255);
-        str_cpy(b, "MIN ", sizeof b); fmt_int(b + 4, (int32_t)mn);
-        cv_text_on(rx, top + h + 4 - AF_X_CAP_Y, &AF_X, b, T_MID, T_BG);
-        str_cpy(b, "MAX ", sizeof b); fmt_int(b + 4, (int32_t)mx);
-        cv_text_on(rx + 64, top + h + 4 - AF_X_CAP_Y, &AF_X, b, T_MID, T_BG);
-    }
-}
+/* (v1.7.0: MATH's CENSUS gone for TERRAIN, ui_show.c) */
 /* WAVE (the owner: PHASE ORBIT): its cycle at POS against itself a quarter turn on, an orbit (a Lissajous) that FOLD,
  * WARP and the rest bend; POS's neighbours faint; a satellite running it. Beside: POS, and the mix's scope */
 static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32_t wd, int32_t ht, uint16_t tc)
@@ -287,7 +232,7 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
         ub_run(w, tq, NP, (uint32_t)pp * 516u, v);
         for (i = 0; i <= NP; i++) {
             int32_t xx = cx + ((int32_t)v[i % NP] - 128) * R / 128, yy = cy - ((int32_t)v[(i + NP / 4u) % NP] - 128) * R / 128;
-            if (i) cv_line_t(px, py, xx, yy, k == 2u ? tc : ux_mix(T_BG, HUD_BL, 60), k == 2u ? 2 : 1);
+            if (i) cv_line_t(px, py, xx, yy, k == 2u ? sh_rain(128 + (cy - yy) * 128 / R) : ux_mix(T_BG, HUD_BL, 60), k == 2u ? 2 : 1);   /* (v1.7.0: rainbow by height) */
             px = xx; py = yy;
         }
         if (k == 2u) {                                  /* the satellite */
@@ -348,12 +293,8 @@ static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
         (void)ec; (void)bob; (void)bc;
         if (trk_engp(t) == &ENG_WAVE)
             hud_wave(t, w, x, y + 22, wd, ht - 22, tc);
-        else {
-            uint32_t i, tt = 0, age = 0;
-            for (i = 0; i < NVOICE; i++)
-                if (t->v[i].active && t->v[i].age >= age) { age = t->v[i].age; tt = (uint32_t)t->v[i].s[2]; }
-            hud_census(w, x + 2, y + 20, age ? tt : anim_fr * 64u, tc);
-        }
+        else                                             /* (v1.7.0) MATH: TERRAIN (ui_show.c), was CENSUS */
+            sh_terrain(x + 2, y + 20, wd - 4, ht - 20);
     }
     return 1;
 }

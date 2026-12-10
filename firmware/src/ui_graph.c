@@ -58,6 +58,7 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
     return y1 > y0 ? heat_col(24 + (y1 - y) * 232 / (y1 - y0)) : c;
 }
 #include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
+#include "ui_show.c"                                 /* (v1.7.0) the panel's show: COLLIDER ORBIT TERRAIN PHOSPHOR GLITCH VOXEL TUNNEL */
 #include "ui_byte.c"                                 /* (JIANT BYTE) the formula on the screen, the beings born from it */
 #include "ui_engvis.c"                               /* (0.9.4) VOICE's head, ANIMAL's creature, DRUM-X's kit */
 
@@ -159,18 +160,19 @@ static void graph_lfo(const track_t *t, uint16_t c)
     for (i = 0; i < 64; i += 2)                         /* its orbit, dotted; the axis */
         cv_pset(ox + (a * og_cos((uint32_t)i * 1024u) >> 15), cy + (a * og_sin((uint32_t)i * 1024u) >> 15), T_DIM);
     for (x = PANEL_X0; x < PANEL_X0 + PANEL_W; x += 3) cv_pset(x, cy, T_LINE);
-    for (x = 0; x < PANEL_X0 + PANEL_W - x0; x++) {     /* the wave it wrote, the newest nearest */
+    og_node(ox << 4, cy << 4, 5, SH_RGB(255, 180, 60));   /* (v1.7.0 ORBIT) the sun at the orbit's heart */
+    for (x = 0; x < PANEL_X0 + PANEL_W - x0; x++) {     /* the wave it wrote, the newest nearest (ORBIT: its trail, fading) */
         uint32_t ph = t->lfo_ph - (uint32_t)x * span;
         int32_t y = cy - lfo_wave((track_t *)t, ph) * a / 32768;
         if (t->p[P_LWAVE] == 4)
             y = cy - ((int32_t)((((ph >> 29) + 1u) * 2654435761u) >> 16) - 32768) * a / 32768;
         if (!x) y = sy;                                 /* (it starts where the satellite is) */
-        if (x) cv_line_t(x0 + x - 1, py, x0 + x, y, tc, 2);
+        if (x) cv_line_t(x0 + x - 1, py, x0 + x, y, sh_fade(tc, 100 - x * 80 / (PANEL_X0 + PANEL_W - x0)), 2);
         py = y;
     }
-    cv_line(ox, cy, sx, sy, HUD_YE);                    /* the satellite, its height carried over */
+    cv_line(ox, cy, sx, sy, SH_OR);                     /* the satellite, its height carried over */
     for (x = sx; x < x0; x += 2) cv_pset(x, sy, T_MID);
-    cv_rect(sx - 2, sy - 2, 5, 5, HUD_YE);
+    og_node(sx << 4, sy << 4, 3, T_TEXT);
     str_cpy(b, "PHASE ", sizeof b); fmt_int(b + 6, (int32_t)((t->lfo_ph >> 16) * 360u >> 16));
     cv_text_on(PANEL_X0 + 2, graph_ht - 8 - AF_X_CAP_Y, &AF_X, b, HUD_YE, cv_bg);
     str_cpy(b, "VALUE ", sizeof b); fmt_int(b + 6, val * 100 / 32768);
@@ -562,6 +564,7 @@ static void graph_roll(const track_t *t, uint16_t c)
         cv_rect(PR_CX(i), PR_Y0, 1, ybot - PR_Y0, T_LINE);
     if (ncol < 16u)                                   /* past LEN: dark */
         cv_rect(PR_CX(ncol), PR_Y0, PR_RX + PR_RW - PR_CX(ncol), ybot - PR_Y0, T_BG);
+    sh_tunnel(PR_RX, PR_Y0, PR_RW, ybot - PR_Y0, song.playing ? (int32_t)t->seq_idx : -1);   /* (v1.7.0) TUNNEL behind */
     pr_keys(t, held);                                 /* (0.9.9-seq2b) the keys at the left (was: a key held, its row
                                                        * marked at the roll's left) */
     for (i = 0; i < ncol; i++) {                      /* the notes */
@@ -1573,7 +1576,11 @@ static __attribute__((noinline)) void draw_tracks(void)
 static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c);
 static void graph_scope(uint16_t c)
 {
-    scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2, cv_h == H_GRAPH ? 46 : (int32_t)cv_h / 2 - 6, c);   /* (LARGE: the strip) */
+    (void)c;                                             /* (v1.7.0) a DRUM part on HOME: COLLIDER; else PHOSPHOR */
+    if (ui.home && trk_eng(TSEL) == ENGI_DRUM && cv_h >= 100u)
+        sh_collider(PANEL_X0 - 6, 0, PANEL_W + 12, (int32_t)cv_h);
+    else
+        sh_phosphor(PANEL_X0, PANEL_W, (int32_t)cv_h / 2, cv_h == H_GRAPH ? 46 : (int32_t)cv_h / 2 - 6);   /* (LARGE: the strip) */
 }
 /* (bigtext, as JIANT FM V10.8.64 / 65 ui_gx.c page_big) a page with no picture of its own: its name large at the panel's
  * top left (L; M when L lacks a glyph or it is wider than 228 px), its state dim and small under it (b: 0 none) */
@@ -1587,7 +1594,10 @@ static __attribute__((noinline)) void page_big(const char *a, const char *b)
 static __attribute__((noinline)) void graph_named(const page_t *pg, uint16_t c)
 {
     page_big(pg->title, 0);
-    scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28, c);
+    if (pg->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_WAVE)   /* (v1.7.0: WAVE's table pages as they were) */
+        scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28, c);
+    else                                                 /* (v1.7.0) PHOSPHOR */
+        sh_phosphor(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28);
 }
 /* (codex/anim) a stroke of the scope, as hot as it is loud (its end's height) */
 static __attribute__((noinline)) void scope_seg(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t cy, int32_t a)

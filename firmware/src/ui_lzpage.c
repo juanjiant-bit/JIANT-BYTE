@@ -424,35 +424,12 @@ BTAPP_FN static void graph_arp(const track_t *t, const page_t *pg)   /* (the Blu
     }
     if (hi < lo) lo = hi = 60;
     x = (int32_t)(122u / cols);                         /* (a column's width) */
-    if (!mod) {                                         /* ARP: the ring */
-        int32_t cy = 62, rad = ns > 16u ? 44 : 40, hh = par.hits && par.hits < ns ? par.hits : (int32_t)ns;
-        for (i = 0; i < 64u; i++)                       /* the ring's line */
-            cv_rect(54 + ((rad * og_cos(i * 1024u)) >> 15), cy + ((rad * og_sin(i * 1024u)) >> 15), 1, 1, T_LINE);
-        for (i = 0; i < ns; i++) {
-            uint32_t a = i * 65536u / ns + 49152u, hit = arpc_hit(&par, i), r = ns > 20u ? 2u : 3u;
-            int32_t px = 54 + ((rad * og_cos(a)) >> 15), py = cy + ((rad * og_sin(a)) >> 15);
-            uint16_t c = now != ~0u && now % ns == i ? HUD_YE : T_K(ca[i % cols] ? 1u : 0u);
-            if (!hit) { cv_rect(px - 1, py - 1, 3, 3, now != ~0u && now % ns == i ? HUD_YE : T_DIM); continue; }
-            og_node(px << 4, py << 4, (int32_t)(r + ca[i % cols] * 2u), c);
-        }
+    if (!mod) {                                         /* ARP: (v1.7.0 ORBIT, ui_show.c) the notes as planets round the sun */
+        int32_t hh = par.hits && par.hits < ns ? par.hits : (int32_t)ns;
         b[0] = 'E'; b[1] = '('; fmt_int(b + 2, hh); str_cat(b, ",", sizeof b); fmt_int(v, (int32_t)ns); str_cat(b, v, sizeof b);
-        str_cat(b, ")", sizeof b);
-        cv_text_in(14, cy - 10 - AF_M_CAP_Y, 80, &AF_M, b, T_TEXT, cv_bg);
-        str_cpy(b, "ROT ", sizeof b); fmt_int(v, par.rot % ns); str_cat(b, v, sizeof b);
-        cv_text_in(14, cy + 8 - AF_X_CAP_Y, 80, &AF_X, b, T_TEXT, cv_bg);
-        for (i = 0; i < cols; i++) {                    /* the notes: the floor at 118, the range above */
-            int32_t px = 110 + (int32_t)i * x + x / 2;
-            uint16_t c = now != ~0u && now % cols == i ? HUD_YE : note_col(cv[i]);
-            if (!cn[i]) { cv_rect(px, 118, 1, 1, T_DIM); continue; }
-            y = 112 - (int32_t)((cv[i] - lo) * 84u / (hi > lo ? hi - lo : 1u));
-            cv_rect(px, y, 1, 118 - y, T_RAISE);
-            og_node(px << 4, y << 4, ca[i] ? 3 : 2, c);
-        }
-        if (hi >= lo + 12u) {                           /* an octave up from the lowest */
-            y = 112 - (int32_t)(12u * 84u / (hi - lo));
-            cv_rect(108, y, 126, 1, T_LINE);
-            cv_text_r(232, y - 9 - AF_X_CAP_Y, &AF_X, "+1 OCT", T_DIM, cv_bg);
-        }
+        str_cat(b, ") ROT ", sizeof b); fmt_int(v, par.rot % ns); str_cat(b, v, sizeof b);
+        sh_orbit(cn, cv, ca, cols, now != ~0u ? (int32_t)(now % cols) : -1, lo, hi, nn, t->nheld ? n : 0u, b);
+        (void)x; (void)y;
         if (t->nheld) {                                 /* what the keys hold: its chord's name */
             uint8_t s[16];
             for (i = 0; i < n; i++) s[i] = nn[i];

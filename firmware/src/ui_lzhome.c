@@ -483,7 +483,7 @@ static void graph_eyes(void)
     lv = lv > 256u ? 256u : lv;
     if (src && ub_compile(w, src == 1u ? (sm ? sm : fvm_bank(0, 3u)) : sw ? sw : wave_text(40))) {
         uint16_t col = heat_col(60 + (int32_t)lv * 190 / 256);
-        if (src == 1u) hud_census(w, 4, bot / 2 - 48, anim_fr * (16u + lv), col);
+        if (src == 1u) sh_terrain(4, 2, 232, bot);       /* (v1.7.0: TERRAIN, was MATH's CENSUS) */
         else hud_wave(tw, w, 4, 2, 232, bot, col);
         return;
     }

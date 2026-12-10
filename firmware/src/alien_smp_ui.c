@@ -11,6 +11,16 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     char s[48];
     const xa_in_t *r = &xa_in[0];
     if (w < 120 || h < 90) return;
+    str_cpy(s, XA_GNAME_OF(r->gen), sizeof s);          /* (v1.7.0) the dial turned: GLITCH, the station it reaches */
+    str_cat(s, " ", sizeof s - str_len(s));
+    fmt_fix(s + str_len(s), 875 + (int32_t)((t->p[P_E0] + 128) & 255), 1);
+    if (sh_glitch(t, A, s)) return;
+    if (cur_page()->id[0] == P_E4) {                    /* (v1.7.0) CHOP: VOXEL, the selected capture's cloud */
+        const xa_cap_t *c = xa_cap(tr, sel);
+        uint32_t lv = (xa.play >> sel & 1u) ? (uint32_t)(uint8_t)xa.wav[xa.wi & 31u] : 0u;
+        sh_voxel(xx, y, w, h - 18, xa_valid(c) ? c->sid ^ c->bar * 977u ^ c->dial : sel * 2654435761u, (int32_t)lv);
+        goto pads;
+    }
     if (on) {
         str_cpy(s, XA_GNAME_OF(r->gen), sizeof s);   /* the station: its genre and its number on the dial */
         str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->dial + 1);
@@ -28,11 +38,9 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
         str_cpy(s, "SONG ", sizeof s); fmt_cat(s, (int32_t)r->song + 1);
         cv_text_r(xx + w - 2, y + 16 - AF_X_CAP_Y, &AF_X, s, T_MID, T_BG);
     }
-    cy = y + 32 + (h - 32 - 20) / 2;                    /* the waveform: the radio's last 32 peaks (~0.7 s), mirrored */
-    for (k = 0; k < 32u; k++) {
-        int32_t bx = xx + 4 + (int32_t)k * (w - 8) / 32, a = on ? (int32_t)xa.wav[(xa.wi + 1u + k) & 31u] * (h - 64) / 2 / 128 : 0;
-        cv_rect(bx, cy - a, (w - 8) / 32 - 1, 2 * a + 1, k == 31u ? T_TEXT : T_THEME);
-    }
+    (void)cy;                                           /* (v1.7.0) TERRAIN: the radio's bands, a short history (was its peaks) */
+    if (on) sh_terrain(xx, y + 26, w, h - 26 - 18);
+pads:
     for (k = 0; k < XA_NCAP; k++) {                     /* the 16 slots: pads */
         int32_t bx = xx + 2 + (int32_t)k * ((w - 4) / 16), bw = (w - 4) / 16 - 2, by = y + h - 14;
         uint32_t full = xa_valid(xa_cap(tr, k)), lit = (xa.play >> k & 1u) && (anim_fr & 4u);
