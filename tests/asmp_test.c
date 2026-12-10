@@ -108,6 +108,80 @@ int main(int argc, char **argv)
         printf("asmp: sampling demo, genre %s\n", XA_GNAME_OF(xa_in[0].gen));
         return 0;
     }
+    if (argc >= 2 && !strcmp(argv[1], "density")) {      /* (v1.8.0, the owner: "not frantic") each song's play at its
+                                                         * station: events a bar a role (the parts' roles), the chords'
+                                                         * changes (bars between, median), the parts and their density */
+        static xa_in_t sv;
+        uint32_t g, bad = 0;
+        for (g = 0; g < XA_NS; g++) {
+            uint32_t bar, k, nb, ev[XA_NR] = {0}, last[XA_NR], key = 0, run = 0, iv[256], ni = 0, sb;
+            char curve[80];
+            xa_vc_t vc;
+            const xa_song_t *sg;
+            memset(&vc, 0, sizeof vc);
+            xa_at(&sv, 1, g, 4242u + g, 0, 65536);
+            sg = &XA_SONGS[sv.gen % XA_NS];
+            vc.s = &sv; vc.vy = xa_vy(&sv);
+            nb = sv.f.bars < 64u ? sv.f.bars : 64u;
+            for (k = 0; k < XA_NR; k++) last[k] = ~0u;
+            for (bar = 0; bar < nb; bar++) {
+                uint32_t ty = sv.f.ty[xa_sec_at(&sv.f, bar, &sb)], m = XA_SMASK[ty % 10u], e = 0, st;
+                for (st = 0; st < 16u; st++) {
+                    uint32_t ti = bar << 16 | st << 12;
+                    for (k = 0; k < XA_NR; k++) {
+                        uint32_t d;
+                        if (!sg->r[k].v || !(m >> k & 1u)) continue;
+                        vc.k = k; vc.r = &sg->r[k];
+                        d = xa_trig(&vc, ti, &last[k]);
+                        if (d) { ev[k]++; e++; }
+                    }
+                    {                                   /* (the harmony: a chord voice's chord each beat, else the
+                                                         * bass's note on each bar's downbeat; a silence no change) */
+                        const xa_role_t *r = sg->r[5].v >= XV_CH && sg->r[5].nts ? &sg->r[5] : &sg->r[3];
+                        uint32_t kk = 0, j, any = 0, ch = r->v >= XV_CH, at = ch ? !(st & 3u) : !st;
+                        vc.k = r == &sg->r[5] ? 5u : 3u; vc.r = r;
+                        if (at && r->v && r->nts) {
+                            for (j = 0; j < (ch ? 3u : 1u); j++) { int32_t n = xa_note(&vc, ti, j); any |= n > -64; kk = kk * 131u + (uint32_t)(n + 200); }
+                            if (getenv("DENSDBG") && g == (uint32_t)atoi(getenv("DENSDBG")) && bar < 24u) printf("%u.%u:%x ", bar, st, kk & 0xFFFu);
+                            if (any) { if (key && kk != key && ni < 256u) { iv[ni++] = run; run = 0; } key = kk; }
+                            run += ch ? 1u : 4u;
+                        }
+                    }
+                }
+                if (!(bar & 3u) && bar / 4u < 79u) { curve[bar / 4u] = (char)('0' + (e > 9u ? 9u : e)); curve[bar / 4u + 1u] = 0; }
+            }
+            {   uint32_t i, j, t, med;
+                for (i = 1; i < ni; i++) for (j = i; j > 0 && iv[j - 1] > iv[j]; j--) { t = iv[j]; iv[j] = iv[j - 1]; iv[j - 1] = t; }
+                med = ni ? iv[ni / 2u] : 64u;            /* (beats) */
+                printf("density %-6s ev/bar kick %.1f snare %.1f hat %.1f bass %.1f lead %.1f pad %.1f tex %.1f; chord every %.1f bars (median); parts ",
+                       XA_GNAME_OF(sv.gen), ev[0] / (double)nb, ev[1] / (double)nb, ev[2] / (double)nb, ev[3] / (double)nb, ev[4] / (double)nb, ev[5] / (double)nb, ev[6] / (double)nb, med / 4.0);
+                for (k = 0; k < sv.f.n; k++) printf("%s%s %u", k ? ", " : "", XA_SNAME[sv.f.ty[k] % 10u], sv.f.len[k]);
+                printf("; density/4 bars %s\n", curve);
+                bad += med < 8u;
+            }
+        }
+        printf("density: %s\n", bad ? "a song's chords change in under 2 bars" : "every song's chords 2 bars or longer (median)");
+        return bad != 0;
+    }
+    if (argc >= 2 && !strcmp(argv[1], "tv")) {           /* (v1.8.0) each station of band ALL: its song, its timbre (the
+                                                         * roles' SYN waves: -1 their own voice) and the 20 plays' variety */
+        static xa_in_t sv;
+        uint32_t d, k, n;
+        for (d = 0; d < 256u; d++) {
+            xa_role_t rr;
+            uint32_t tail = 0, *w;
+            const xa_song_t *g;
+            xa_at(&sv, 1, d, 777u + d, 0, 65536);
+            g = &XA_SONGS[sv.gen % XA_NS];
+            for (k = 0; k < XA_NR; k++) tail += XA_VOICES[g->r[k].v].sz;
+            printf("tv %u %s %u", d, XA_GNAME_OF(sv.gen), xa_tv(&sv) != 0u);
+            for (k = 3; k <= 5u; k++) { w = sv.u.w; printf(" %d", xa_tv(&sv) && xa_sub(g, k, xa_tv(&sv), &rr, &tail, &w, sv.u.w) && rr.v >= XV_SYN ? (int)(rr.rsv & 7u) : -1); }
+            printf(" v%u,%u,%u", g->r[3].v, g->r[4].v, g->r[5].v);
+            for (n = 0; n < 20u; n++) { uint32_t v = xa_vy(&sv); printf(" %x/%x/%x/%x/%x/%x/%u", v ? 1u : 0u, v >> 12 & 3u, v >> 4 & 3u, v >> 6 & 3u, v >> 8 & 3u, v >> 16 & 3u, sv.hr); sv.sid = xa_next(sv.sid); xa_mut(&sv); }
+            printf("\n");
+        }
+        return 0;
+    }
     if (argc >= 3 && !strcmp(argv[1], "direct")) {      /* (a voice's own render, no part, no FX: the templates alone) */
         static xa_in_t sv; int32_t b[32]; FILE *f = fopen(argv[2], "wb");
         alien_part();

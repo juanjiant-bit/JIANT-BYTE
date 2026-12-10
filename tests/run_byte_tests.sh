@@ -33,6 +33,8 @@ FV=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca
     tests/ui_test.c -lm
 rm -f "$OUT/ui_test_alone"
 echo "BYTE: ui_test.c builds alone"
+"$OUT/asmp" density > "$OUT/asmp_density.log" 2>&1 || { cat "$OUT/asmp_density.log"; exit 1; }   # (v1.8.0) not frantic: chords 2 bars or longer
+tail -n 1 "$OUT/asmp_density.log"
 "${CC:-cc}" -std=gnu99 -O1 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" \
     tests/ui_render.c -lm
 mkdir -p "$OUT/ui_render_out/ppm"
