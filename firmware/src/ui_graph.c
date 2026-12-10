@@ -160,7 +160,7 @@ static void graph_lfo(const track_t *t, uint16_t c)
     for (i = 0; i < 64; i += 2)                         /* its orbit, dotted; the axis */
         cv_pset(ox + (a * og_cos((uint32_t)i * 1024u) >> 15), cy + (a * og_sin((uint32_t)i * 1024u) >> 15), T_DIM);
     for (x = PANEL_X0; x < PANEL_X0 + PANEL_W; x += 3) cv_pset(x, cy, T_LINE);
-    og_node(ox << 4, cy << 4, 5, SH_RGB(255, 180, 60));   /* (v1.7.0 ORBIT) the sun at the orbit's heart */
+    og_node(ox << 4, cy << 4, 5, sh_c(SH_RGB(255, 180, 60)));   /* (v1.7.0 ORBIT) the sun at the orbit's heart */
     for (x = 0; x < PANEL_X0 + PANEL_W - x0; x++) {     /* the wave it wrote, the newest nearest (ORBIT: its trail, fading) */
         uint32_t ph = t->lfo_ph - (uint32_t)x * span;
         int32_t y = cy - lfo_wave((track_t *)t, ph) * a / 32768;
@@ -1777,6 +1777,9 @@ static void draw_graph(void)
                                                           * inside clears and writes on T_SURF lands on the background */
         ux.surf = ux.bg;
         cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
+        cv_oy = 0;
+        if (strip_kind() == SK_NONE && !(ui.home && home_vis()))
+            sh_poster(pg, t);                            /* (v1.7.0) the page's word, huge, behind its picture */
         if (drift_on())
             graph_drift();
         cv_oy = GOY;                                     /* graphs on a 100 px scale */

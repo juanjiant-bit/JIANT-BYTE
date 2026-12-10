@@ -13,11 +13,11 @@
  * least); the panel's own pace (draw_graph) slows them too. State: sh (~400 B), one buffer shared by the pictures that
  * keep a history (PHOSPHOR's traces, TERRAIN's rows): the one on screen claims it. Included by ui_graph.c */
 #define SH_RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | (b) >> 3))
-#define SH_YE SH_RGB(255, 210, 60)
-#define SH_OR SH_RGB(255, 140, 40)
-#define SH_RED SH_RGB(230, 60, 40)
-#define SH_GRN SH_RGB(120, 255, 170)
-#define SH_CY SH_RGB(60, 230, 220)
+#define SH_YE sh_c(SH_RGB(255, 210, 60))                /* (a light palette, WHITE: each a shade darker, sh_c) */
+#define SH_OR sh_c(SH_RGB(255, 140, 40))
+#define SH_RED sh_c(SH_RGB(230, 60, 40))
+#define SH_GRN sh_c(SH_RGB(120, 255, 170))
+#define SH_CY sh_c(SH_RGB(60, 230, 220))
 #define SH_NI __attribute__((noinline))
 enum { SHK_NONE, SHK_PHOS, SHK_TERR };
 static struct {
@@ -30,12 +30,13 @@ static struct {
 } sh __attribute__((aligned(4)));
 static const uint16_t SH_RAIN[7] = {SH_RGB(110, 40, 255), SH_RGB(40, 120, 255), SH_RGB(0, 220, 230), SH_RGB(60, 240, 120),
                                     SH_RGB(250, 230, 60), SH_RGB(255, 120, 30), SH_RGB(255, 40, 40)};
+static SH_NI uint16_t sh_c(uint16_t c) { return UX_LIGHT() ? ux_mix(c, 0, 45) : c; }   /* (read on white too) */
 static SH_NI uint16_t sh_rain(int32_t v)                /* the new palette's ramp, violet .. red (v 0 .. 256) */
 {
     int32_t k;
     v = v < 0 ? 0 : v > 255 ? 255 : v;
     k = v * 6 / 256;
-    return ux_mix(SH_RAIN[k], SH_RAIN[k + 1], (v * 6 - k * 256) * 100 / 256);
+    return sh_c(ux_mix(SH_RAIN[k], SH_RAIN[k + 1], (v * 6 - k * 256) * 100 / 256));
 }
 static uint16_t sh_fade(uint16_t c, int32_t pct) { return ux_mix(T_BG, c, pct < 0 ? 0 : pct > 100 ? 100 : pct); }
 static uint32_t sh_h(uint32_t x) { x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; return x ^ (x >> 15); }
@@ -244,7 +245,7 @@ static SH_NI void sh_orbit(const uint8_t *cn, const uint8_t *cv, const uint8_t *
         }
     }
     cv_line(sx, sy, lx, ly, SH_OR);                     /* the sun, its ray to the planet playing */
-    og_node(sx << 4, sy << 4, 7, SH_RGB(255, 180, 60));
+    og_node(sx << 4, sy << 4, 7, sh_c(SH_RGB(255, 180, 60)));
     for (k = 0; k < n && k < 3u; k++)                   /* the keys held: moons over it */
         sh_ell(sx, 50 - (int32_t)k * 10, 4, 4, T_TEXT, 12u);
     str_cpy(b, hdr, sizeof b);
@@ -273,7 +274,7 @@ static SH_NI int sh_glitch(const track_t *t, const int32_t *A, const char *stn)
         uint32_t q = sh_h(row * 2654435761u + fr), band = q % 4u == 0u;
         for (col = 0; col < 36u; col += lod ? 2u : 1u) {
             uint32_t r = sh_h(q + col * 40503u);
-            uint16_t c = SH_RAIN[r % 7u];
+            uint16_t c = sh_c(SH_RAIN[r % 7u]);
             int32_t cx = x + 2 + (int32_t)col * (w - 4) / 36, cy = y + 2 + (int32_t)row * 9;
             char s[2] = {CH[r >> 8 & 15u], 0};
             if (band) cv_rect(cx, cy, (w - 4) / 36 + 1, 8, sh_fade(c, 70));
@@ -282,8 +283,8 @@ static SH_NI int sh_glitch(const track_t *t, const int32_t *A, const char *stn)
     }
     bx = x + w / 2 - 80; by = y + 46;
     cv_rect(bx, by, 160, 38, T_BG);
-    cv_frame(bx, by, 160, 38, SH_RGB(255, 70, 70));
-    cv_text(bx + 12, by + 5 - AF_M_CAP_Y, &AF_M, "TUNING...", SH_RGB(255, 90, 90));
+    cv_frame(bx, by, 160, 38, SH_RED);
+    cv_text(bx + 12, by + 5 - AF_M_CAP_Y, &AF_M, "TUNING...", SH_RED);
     cv_text(bx + 12, by + 24 - AF_X_CAP_Y, &AF_X, stn, T_TEXT);
     return 1;
 }
@@ -304,8 +305,8 @@ static SH_NI void sh_voxel(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t 
             ww = 1 + amp * 4 / 256;
             px = cx + (i - 7) * 11 * w / 240 + (j - 5) * 3;
             py = cy + (j - 5) * (h - 8) / 12 - (i - 7) * 2;
-            cv_rect(px - ww - 2, py, 2, 3, SH_RGB(255, 40, 40));
-            cv_rect(px - ww, py, 2 * ww, 3, amp > 128 ? SH_RGB(255, 255, 255) : SH_RGB(0, 230, 230));
+            cv_rect(px - ww - 2, py, 2, 3, sh_c(SH_RGB(255, 40, 40)));
+            cv_rect(px - ww, py, 2 * ww, 3, amp > 128 ? T_TEXT : sh_c(SH_RGB(0, 230, 230)));
             cv_rect(px + ww, py, 2, 3, SH_RGB(40, 60, 255));
         }
 }
@@ -324,4 +325,24 @@ static SH_NI void sh_tunnel(int32_t x, int32_t y, int32_t w, int32_t h, int32_t 
     }
     for (k = -2; k <= 2; k++)                           /* the floor's lines to the vanishing point */
         if (k) cv_line(cx + k * w / 4, y + h - 1, cx + k * w / 40, cy + h / 10, sh_fade(SH_CY, 22));
+}
+
+/* ------------------------------------------------------------------------------------------- POSTER --- */
+/* (v1.7.0, the owner: "la palabra grande grande") the page's one word, huge and faint behind its picture: ALIEN's
+ * station (its genre), an engine page's sound, HOME the part's sound, any other page its name */
+static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
+static SH_NI void sh_poster(const page_t *pg, const track_t *t)
+{
+    char b[24];
+    uint32_t i;
+    if (trk_engp(t) == &ENG_ALIEN && xa_in[0].on && xa.tr == (uint32_t)(t - trk) && !ui.home)
+        str_cpy(b, XA_GNAME_OF(xa_in[0].gen), sizeof b);
+    else if (ui.home || pg->scope == SC_ENGINE)
+        sound_name(t, b);
+    else
+        str_cpy(b, pg->title, sizeof b);
+    for (i = 0; b[i]; i++)                              /* (one word: up to the first blank, ASCII capitals) */
+        if (b[i] == ' ' && i >= 3u) { b[i] = 0; break; }
+    if (b[0])
+        cv_poster(4, (int32_t)cv_h / 2, 232, b, ux_mix(T_BG, T_THEME, 18));
 }
