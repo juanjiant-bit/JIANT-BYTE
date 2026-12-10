@@ -348,7 +348,10 @@ typedef struct {                                        /* a voice's block */
     int32_t *o;                                         /* its output (Q13) */
     uint32_t n, rt, t0, f0, c;                          /* samples, the clock, the core */
     uint32_t fresh;                                     /* (the role back after a silence: its step not a new hit) */
-    uint32_t k, vy;                                     /* (v1.8.0) the role (0 .. 6), the play's variety (xa_vy: 0 none) */
+    uint32_t k, vy, sty;                                /* (v1.8.0) the role (0 .. 6), the play's variety (xa_vy: 0 none), the
+                                                         * block's part (its kind: xa_play) */
+    int32_t hp, mo;                                     /* .. its harmony's shift (xa_vhp), the role's motif step */
+    uint32_t inv;                                       /* .. its chord's notes raised an octave */
 } xa_vc_t;
 static uint32_t xa_ka[2][CTL] __attribute__((section(".pool"), aligned(4)));   /* the kick's age at each sample (the
                                                          * sidechain's; one a core) */
@@ -381,29 +384,44 @@ static __attribute__((noinline)) uint32_t xa_vy(const xa_in_t *s)
 #ifdef XA_DBG
     if (xa_dbg & (128u | 256u | 2048u)) return 0;       /* (2048: no play's variety) */
 #endif
+#ifdef XA_NOVAR
+    return 0;                                           /* (a build without the plays' variety: cpu_lines' CL_DEFS) */
+#endif
     return (h & 3u) == 0u ? 0u : h | 1u;                /* (a quarter of the plays as written) */
 }
-static __attribute__((noinline)) int32_t xa_vnote(const xa_vc_t *c, uint32_t ti, uint32_t k)   /* the play's move of a note (semitones) */
+static inline __attribute__((always_inline)) int32_t xa_vnote(const xa_vc_t *c, uint32_t ti, uint32_t k)   /* the play's
+                                                         * move of a note (semitones; in xa_note's RAM code: the echoes call
+                                                         * it each sample): the harmony (its part's shift, xa_play's vc.hp,
+                                                         * on bars 5 .. 8 of the notes' own 8: a chord 4 bars at least), a
+                                                         * chord's inversion, the motif's last bar a step off every other note */
 {
-    uint32_t bar = ti >> 16, v = c->vy, sh = 0;
-    int32_t d = 0;
-    if (c->k < 3u || c->k > 5u) return 0;
+    uint32_t bar = ti >> 16;
+    int32_t d = (bar >> c->s->hr) & 4u ? c->hp : 0;
+    if (k < c->inv) d += 12;
+    if (c->mo && (bar & 3u) == 3u && (((ti >> 12) >> c->r->rn) & 1u)) d += c->mo;
+    return d;
+}
+static __attribute__((noinline)) int32_t xa_vhp(uint32_t v, uint32_t ty)   /* a part's harmony: the shift of bars 5 .. 8 */
+{
+    uint32_t pv = v >> 4 & 3u;
+    if (!v) return 0;
 #ifdef XA_DBG
     if (xa_dbg & 8192u) return 0;
 #endif
-    {   uint32_t sb, ty = c->s->f.ty[xa_sec_at(&c->s->f, bar, &sb)], pv = v >> 4 & 3u;
-        if (ty == XS_BREAK || ty == XS_BRIDGE) pv = 1u + (v >> 10) % 3u;   /* (a part of its own: its progression) */
-        if (ty != XS_INTRO && ty != XS_OUTRO && ((bar >> c->s->hr) & 4u) && pv) d = XA_VPROG[pv];   /* (on the notes' own grid) */   /* (harmony: bars 5 .. 8 of
-                                                         * the part's phrase, 4 bars a chord at least) */
-    }
-    if (c->k == 5u && (c->r->v >= XV_CH) && k < (v >> 6 & 3u) % 3u) d += 12;   /* (an inversion: the lower notes up) */
-    if (c->k == 4u && (bar & 3u) == 3u && (v >> 8 & 1u) && (((ti >> 12) >> c->r->rn) & 1u)) {   /* (the motif: the
-                                                         * phrase's last bar, every other note a scale step off) */
-        sh = (v >> 9 & 1u) ? 2u : 0u;
-        d += sh ? 2 : -1;
-        if (((c->r->nb + 120 + d) % 12) == 1 || ((c->r->nb + 120 + d) % 12) == 6) d -= 1;   /* (off the minor's b2 and #4) */
-    }
-    return d;
+    if (ty == XS_BREAK || ty == XS_BRIDGE) pv = 1u + (v >> 10) % 3u;   /* (a part of its own: its progression) */
+    return ty == XS_INTRO || ty == XS_OUTRO || !pv ? 0 : XA_VPROG[pv];
+}
+static __attribute__((noinline)) void xa_vset(xa_vc_t *c)   /* the block's: the play's variety, its part, its harmony */
+{
+    uint32_t sb;
+    c->vy = xa_vy(c->s);
+    c->sty = c->s->f.ty[xa_sec_at(&c->s->f, c->s->t >> 16, &sb)];
+    c->hp = xa_vhp(c->vy, c->sty);
+}
+static __attribute__((noinline)) void xa_vrole(xa_vc_t *c)   /* .. the role's: its chord's inversion, its motif's step */
+{
+    c->inv = c->k == 5u && c->r->v >= XV_CH ? (c->vy >> 6 & 3u) % 3u : 0u;
+    c->mo = c->k == 4u && (c->vy >> 8 & 1u) ? ((c->vy >> 9 & 1u) ? 2 : -1) : 0;
 }
 static __attribute__((noinline)) uint32_t xa_vtrig(const xa_vc_t *c, uint32_t ti, uint32_t d)   /* (v1.8.0) a trigger as the play has it */
 {
@@ -652,11 +670,12 @@ static inline __attribute__((always_inline)) int32_t xa_saw(uint32_t ph) { retur
 #define XR(c, i) ((XT(c, i) * 2u + (XF(c, i) >> 15)) & 0xFFFFFu)   /* (r at sample i) */
 static void xv_arp01(xa_vc_t *c)
 {
-    uint32_t i, k, *an = &c->w[0], *ai = &c->w[4];
+    uint32_t i, k, *an = &c->w[0], *ai = &c->w[4], ne = xa.gov >= 2u ? 2u : 4u;   /* (v1.8.0: the governor's level 2: its
+                                                         * echoes two, the cheaper path) */
     for (i = 0; i < c->n; i++) {
         uint32_t ti = XT(c, i), r = XR(c, i), rf = ti * 2u, x = c->s->x + i;
         int32_t L = 0, R = 0;
-        for (k = 0; k < (uint32_t)c->r->p[0] && k < 4u; k++) {
+        for (k = 0; k < (uint32_t)c->r->p[0] && k < ne; k++) {
             uint32_t d = k * (uint32_t)c->r->p[1] * 8192u, rr = (r - d) & 0xFFFFFu, am, ntk;
             int32_t e1, eL, eR, w, nt;
             if (rf <= d) break;
@@ -1259,8 +1278,8 @@ _Static_assert(XA_NS2 == XA_NS, "XA_NS: the songs' count");
  * bass alone, 3 the radio's texture too. Past XG_HARD a chop goes at once, its last
  * sample faded over the block, never the block's deadline missed */
 #define XG_BLK (CTL * 24000000u / FS)                   /* (a block in TIMER4 ticks) */
-#define XG_UP (XG_BLK * 80u / 100u)
-#define XG_DN (XG_BLK * 60u / 100u)
+#define XG_UP (XG_BLK * 45u / 100u)                    /* (v1.8.0: its parts of 8 / 16 bars whole, the barrier: 45 %, 30 %) */
+#define XG_DN (XG_BLK * 30u / 100u)
 #define XG_HARD (XG_BLK * 100u / 100u)
 #define XG_HOLD 200u
 static const uint8_t XA_GOVR[4] = {0x7F, 0x7F, 0x7F, 0x3F}, XA_GOVC[4] = {0x7F, 0x1F, 0x0B, 0x0B};   /* (the radio
@@ -1302,6 +1321,9 @@ static __attribute__((noinline)) uint32_t xa_tv(const xa_in_t *s)
     uint32_t h = xa_h(s->seed ^ 0x7E1B3Au);
 #ifdef XA_DBG
     if (xa_dbg & (128u | 256u | 1024u)) return 0;       /* (1024: no timbre) */
+#endif
+#ifdef XA_NOVAR
+    return 0;
 #endif
     return (h & 3u) == 0u ? 0u : h | 1u;
 }
@@ -1352,6 +1374,7 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
     rr->v = r->v >= XV_CH ? XV_SYN3 : XV_SYN;
     if (rr->v == XV_SYN3 && kd == 5u) kd = 0u;          /* (no sync on a chord) */
     if (k == 5u && kd == 4u) kd = 6u;                   /* (no FM on a pad: its held partials tonal; a table) */
+    if (rr->v == XV_SYN3 && kd == 2u) kd = 0u;          /* (no PWM on a chord: its two saws a note, the CPU) */
     need = XA_VOICES[rr->v].sz;
     if (need > XA_VOICES[r->v].sz) {                    /* (more words than its own: past the song's, if there are) */
         if (*tail + need > XA_SW) return 0;
@@ -1376,7 +1399,8 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
     static const uint8_t GR[XA_NR] = {1, 1, 2, 3, 3, 3, 2};   /* (each role's group) */
     uint32_t tv = xa_tv(s), tail = 0, dr = (xa_vy(s) >> 16 & 3u) ? 64u + 8u * (xa_vy(s) >> 16 & 3u) : 0u;
     xa_role_t rr;
-    vc.s = s; vc.n = n; vc.rt = rt; vc.t0 = s->t; vc.f0 = s->tf; vc.c = c; vc.vy = xa_vy(s);
+    vc.s = s; vc.n = n; vc.rt = rt; vc.t0 = s->t; vc.f0 = s->tf; vc.c = c;
+    xa_vset(&vc);
     for (i = 0; i < n; i++) { xa_ka[c][i] = 1u << 24; b[1][i] = b[2][i] = b[3][i] = 0; }
     for (k = 0; k < XA_NR; k++) tail += XA_VOICES[g->r[k].v].sz;   /* (SYN's words past the song's own: xa_sub) */
     for (k = 0; k < XA_NR; k++) {
@@ -1386,6 +1410,7 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
         if (!r->v) continue;
         sz = XA_VOICES[r->v].sz;
         vc.k = k; vc.r = r; vc.w = s->u.w + off; vc.o = b[0];
+        if (vc.vy) xa_vrole(&vc); else vc.inv = 0, vc.mo = 0;
         if (tv && xa_sub(g, k, tv, &rr, &tail, &vc.w, s->u.w)) vc.r = &rr;   /* (v1.8.0) the station's timbre */
         off += sz;
         if (!s->vg[k] && !(s->vt >> k & 1u)) { s->skp |= (uint8_t)(1u << k); continue; }   /* (silent and staying so: not
@@ -1525,7 +1550,11 @@ static void xa_run(xa_in_t *s, int32_t *o, uint32_t n)
         m &= ~xa_dbg;
 #endif
         if (s == &xa_in[0]) m &= XA_GOVR[xa.gov & 3u];  /* (the governor's: the radio's, a chop's) */
-        else if ((s > &xa_in[0] && s <= &xa_in[XA_NV]) || s == &xa_gh) m &= XA_GOVC[xa.gov & 3u];
+        else if ((s > &xa_in[0] && s <= &xa_in[XA_NV]) || s == &xa_gh) {
+            m &= XA_GOVC[xa.gov & 3u];
+            if (s->x < 2u * CTL) m &= 0x0Fu;            /* (v1.8.0) a chop's first two blocks: its drums and bass, the rest
+                                                         * faded in after (its start's work spread: the CPU's peak) */
+        }
         s->vt = (uint8_t)m;
         for (k = 0; k < XA_NR; k++) {                   /* (each role to its section's: 6 ms) */
             int32_t d = ((m >> k & 1u) ? 32767 : 0) - s->vg[k];

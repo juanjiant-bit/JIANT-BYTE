@@ -126,12 +126,13 @@ int main(int argc, char **argv)
             for (k = 0; k < XA_NR; k++) last[k] = ~0u;
             for (bar = 0; bar < nb; bar++) {
                 uint32_t ty = sv.f.ty[xa_sec_at(&sv.f, bar, &sb)], m = XA_SMASK[ty % 10u], e = 0, st;
+                vc.sty = ty; vc.hp = xa_vhp(vc.vy, ty);
                 for (st = 0; st < 16u; st++) {
                     uint32_t ti = bar << 16 | st << 12;
                     for (k = 0; k < XA_NR; k++) {
                         uint32_t d;
                         if (!sg->r[k].v || !(m >> k & 1u)) continue;
-                        vc.k = k; vc.r = &sg->r[k];
+                        vc.k = k; vc.r = &sg->r[k]; vc.inv = 0; vc.mo = 0;
                         d = xa_trig(&vc, ti, &last[k]);
                         if (d) { ev[k]++; e++; }
                     }
@@ -139,7 +140,7 @@ int main(int argc, char **argv)
                                                          * bass's note on each bar's downbeat; a silence no change) */
                         const xa_role_t *r = sg->r[5].v >= XV_CH && sg->r[5].nts ? &sg->r[5] : &sg->r[3];
                         uint32_t kk = 0, j, any = 0, ch = r->v >= XV_CH, at = ch ? !(st & 3u) : !st;
-                        vc.k = r == &sg->r[5] ? 5u : 3u; vc.r = r;
+                        vc.k = r == &sg->r[5] ? 5u : 3u; vc.r = r; vc.inv = vc.k == 5u && r->v >= XV_CH && vc.vy ? (vc.vy >> 6 & 3u) % 3u : 0u; vc.mo = 0;
                         if (at && r->v && r->nts) {
                             for (j = 0; j < (ch ? 3u : 1u); j++) { int32_t n = xa_note(&vc, ti, j); any |= n > -64; kk = kk * 131u + (uint32_t)(n + 200); }
                             if (getenv("DENSDBG") && g == (uint32_t)atoi(getenv("DENSDBG")) && bar < 24u) printf("%u.%u:%x ", bar, st, kk & 0xFFFu);
