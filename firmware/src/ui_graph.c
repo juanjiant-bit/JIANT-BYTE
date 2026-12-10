@@ -117,7 +117,7 @@ static void graph_adsr(const track_t *t, uint16_t c)
             const char *u = "";
             char vb[12];
             cv_rect(x - 3, y, 9, 11, T_TEXT);
-            cv_text_on(x - 1, y + 1 - AF_X_CAP_Y, &AF_X, L4[q], 0x0000u, T_TEXT);
+            cv_text_on(x - 1, y + 1 - AF_X_CAP_Y, &AF_X, L4[q], T_INK, T_TEXT);   /* (v1.7.0 T_INK: white on WHITE's black) */
             param_format(track_desc(t, pg->id[q]), t->p[pg->id[q]], vb, &u);   /* its value beside it */
             str_cat(vb, u, sizeof vb - str_len(vb));
             if (q < 3 || x + 8 + text_w(&AF_X, vb) < 236)

@@ -1,6 +1,6 @@
 # tests/ui_render.c's findings at BYTE (tests/ui_render_check.py --update): per screen and kind, every palette
 # counted together; then the report's totals. A check fails on more, never on fewer.
-22 FIND splash the splash shows 'JIANT BYTE|BYTE v#.#.# � by Ju
+24 FIND splash the splash shows 'JIANT BYTE|BYTE v#.#.# � by Ju
 10 LINT ENV overlaps
 2 LINT LARGE ALIEN/ENV        overlaps
 7 LINT LARGE DRUM-W/BODY      overlaps
@@ -26,27 +26,7 @@
 7 LINT LARGE DRUM-W/WAVE      overlaps
 1 LINT LARGE EXT/ENV          overlaps
 2 LINT LARGE HIVE/ENV         overlaps
-3 LINT LARGE MATH/AUTO KNOBS  cut by its canvas
-3 LINT LARGE MATH/AUTO KNOBS  off the screen
-3 LINT LARGE MATH/EDIT 1      cut by its canvas
-3 LINT LARGE MATH/EDIT 1      off the screen
-3 LINT LARGE MATH/EDIT 2      cut by its canvas
-3 LINT LARGE MATH/EDIT 2      off the screen
 1 LINT LARGE MATH/ENV         overlaps
-3 LINT LARGE MATH/FILTER      cut by its canvas
-3 LINT LARGE MATH/FILTER      off the screen
-3 LINT LARGE MATH/FILTER 2    cut by its canvas
-3 LINT LARGE MATH/FILTER 2    off the screen
-3 LINT LARGE MATH/MORE        cut by its canvas
-3 LINT LARGE MATH/MORE        off the screen
-3 LINT LARGE MATH/MORPH       cut by its canvas
-3 LINT LARGE MATH/MORPH       off the screen
-3 LINT LARGE MATH/TIME        cut by its canvas
-3 LINT LARGE MATH/TIME        off the screen
-3 LINT LARGE MATH/TONE        cut by its canvas
-3 LINT LARGE MATH/TONE        off the screen
-3 LINT LARGE MATH/VOICES      cut by its canvas
-3 LINT LARGE MATH/VOICES      off the screen
 2 LINT LARGE RADIO/ENV        overlaps
 2 LINT LARGE WAVE/AUTO KNOBS  cut by its canvas
 1 LINT LARGE WAVE/AUTO KNOBS  hidden in part by a later draw
@@ -71,137 +51,87 @@
 1 LINT LARGE WAVE/VOICES      hidden in part by a later draw
 2 LINT LARGE WAVE/WSEQ        cut by its canvas
 1 LINT LARGE WAVE/WSEQ        hidden in part by a later draw
-22 LINT chance cut by its canvas
-11 LINT chance hidden in part by a later draw
-11 LINT chance overlaps
-77 LINT dx_image overlaps
-22 LINT ed_filter cut by its canvas
-11 LINT ed_filter hidden in part by a later draw
-11 LINT ed_filter overlaps
-33 LINT ed_filter_bp cut by its canvas
-33 LINT ed_filter_bp off the screen
-22 LINT ed_focus cut by its canvas
-11 LINT ed_focus hidden in part by a later draw
-11 LINT ed_focus overlaps
+24 LINT chance cut by its canvas
+12 LINT chance hidden in part by a later draw
+12 LINT chance overlaps
+84 LINT dx_image overlaps
+24 LINT ed_filter cut by its canvas
+12 LINT ed_filter hidden in part by a later draw
+12 LINT ed_filter overlaps
+24 LINT ed_focus cut by its canvas
+12 LINT ed_focus hidden in part by a later draw
+12 LINT ed_focus overlaps
 10 LINT ed_focus_mod cut by its canvas
 5 LINT ed_focus_mod hidden in part by a later draw
 5 LINT ed_focus_mod overlaps
-22 LINT edit_analog cut by its canvas
-11 LINT edit_analog hidden in part by a later draw
-11 LINT edit_analog overlaps
-36 LINT edit_fm6 cut by its canvas
-36 LINT edit_fm6 off the screen
-20 LINT edit_noise cut by its canvas
-10 LINT edit_noise hidden in part by a later draw
-20 LINT edit_voice cut by its canvas
-10 LINT edit_voice hidden in part by a later draw
-33 LINT edit_wheel cut by its canvas
-33 LINT edit_wheel off the screen
-36 LINT fm6_alg_01 cut by its canvas
-36 LINT fm6_alg_01 off the screen
-9 LINT fm6_alg_05 cut by its canvas
-9 LINT fm6_alg_05 off the screen
-18 LINT fm6_alg_22 cut by its canvas
-18 LINT fm6_alg_22 off the screen
-18 LINT fm6_alg_32 cut by its canvas
-18 LINT fm6_alg_32 off the screen
-22 LINT layer_rec_set spills out of its cell
+24 LINT edit_analog cut by its canvas
+12 LINT edit_analog hidden in part by a later draw
+12 LINT edit_analog overlaps
+22 LINT edit_noise cut by its canvas
+11 LINT edit_noise hidden in part by a later draw
+22 LINT edit_voice cut by its canvas
+11 LINT edit_voice hidden in part by a later draw
+24 LINT layer_rec_set spills out of its cell
 4 LINT menu_row ellipsised (not free text)
-77 LINT pg_comps2 overlaps
-77 LINT pg_kit2 overlaps
-63 LINT pg_kit3 overlaps
-63 LINT pg_kit4 overlaps
-77 LINT pg_levels overlaps
-22 LINT phrases cut by its canvas
-11 LINT phrases hidden in part by a later draw
-11 LINT phrases overlaps
+84 LINT pg_comps2 overlaps
+84 LINT pg_kit2 overlaps
+70 LINT pg_kit3 overlaps
+70 LINT pg_kit4 overlaps
+84 LINT pg_levels overlaps
+24 LINT phrases cut by its canvas
+12 LINT phrases hidden in part by a later draw
+12 LINT phrases overlaps
 1 LINT roll hidden in part by a later draw
 1 LINT self-test cut by its canvas
 1 LINT self-test ellipsised (not free text)
 1 LINT self-test overlaps
 1 LINT self-test spills out of its cell
 1 LINT self-test touches a divider
-22 LINT toast_analog cut by its canvas
-11 LINT toast_analog hidden in part by a later draw
-22 LINT v6_add cut by its canvas
-11 LINT v6_add hidden in part by a later draw
-18 LINT v6_add_bell cut by its canvas
-9 LINT v6_add_bell hidden in part by a later draw
-18 LINT v6_add_full cut by its canvas
-9 LINT v6_add_full hidden in part by a later draw
-22 LINT v6_analog cut by its canvas
-11 LINT v6_analog hidden in part by a later draw
-22 LINT v6_analog_ring overlaps
+24 LINT toast_analog cut by its canvas
+12 LINT toast_analog hidden in part by a later draw
+24 LINT v6_add cut by its canvas
+12 LINT v6_add hidden in part by a later draw
+20 LINT v6_add_bell cut by its canvas
+10 LINT v6_add_bell hidden in part by a later draw
+20 LINT v6_add_full cut by its canvas
+10 LINT v6_add_full hidden in part by a later draw
+24 LINT v6_analog cut by its canvas
+12 LINT v6_analog hidden in part by a later draw
+24 LINT v6_analog_ring overlaps
 4 LINT v6_analog_sqr cut by its canvas
 2 LINT v6_analog_sqr hidden in part by a later draw
-11 LINT v6_analog_sqr overlaps
-36 LINT v6_animal_full cut by its canvas
-36 LINT v6_animal_full off the screen
-36 LINT v6_fm6 cut by its canvas
-36 LINT v6_fm6 off the screen
-36 LINT v6_fm6_alg32 cut by its canvas
-36 LINT v6_fm6_alg32 off the screen
-30 LINT v6_fm6_full cut by its canvas
-30 LINT v6_fm6_full off the screen
-36 LINT v6_lofi cut by its canvas
-36 LINT v6_lofi off the screen
-34 LINT v6_lofi_float cut by its canvas
-34 LINT v6_lofi_float off the screen
-23 LINT v6_lofi_full cut by its canvas
-23 LINT v6_lofi_full off the screen
-36 LINT v6_lofi_pls cut by its canvas
-36 LINT v6_lofi_pls off the screen
-22 LINT v6_phase cut by its canvas
-11 LINT v6_phase hidden in part by a later draw
+12 LINT v6_analog_sqr overlaps
+24 LINT v6_phase cut by its canvas
+12 LINT v6_phase hidden in part by a later draw
 4 LINT v6_phase_full cut by its canvas
 2 LINT v6_phase_full hidden in part by a later draw
 10 LINT v6_phase_ring cut by its canvas
 5 LINT v6_phase_ring hidden in part by a later draw
-11 LINT v6_phase_ring overlaps
-22 LINT v6_string cut by its canvas
-11 LINT v6_string hidden in part by a later draw
+12 LINT v6_phase_ring overlaps
+24 LINT v6_string cut by its canvas
+12 LINT v6_string hidden in part by a later draw
 4 LINT v6_string_bow cut by its canvas
 2 LINT v6_string_bow hidden in part by a later draw
-22 LINT v6_west cut by its canvas
-11 LINT v6_west hidden in part by a later draw
-22 LINT v6_west overlaps
+24 LINT v6_west cut by its canvas
+12 LINT v6_west hidden in part by a later draw
+24 LINT v6_west overlaps
 10 LINT v6_west_dust cut by its canvas
 5 LINT v6_west_dust hidden in part by a later draw
-11 LINT v6_west_dust overlaps
-18 LINT v6_west_fm cut by its canvas
-9 LINT v6_west_fm hidden in part by a later draw
-11 LINT v6_west_fm overlaps
+12 LINT v6_west_dust overlaps
+20 LINT v6_west_fm cut by its canvas
+10 LINT v6_west_fm hidden in part by a later draw
+12 LINT v6_west_fm overlaps
 4 LINT v6_west_full cut by its canvas
 2 LINT v6_west_full hidden in part by a later draw
-22 LINT v6_west_full overlaps
-36 LINT v6_wheel cut by its canvas
-36 LINT v6_wheel off the screen
-36 LINT v6_wheel_fast cut by its canvas
-36 LINT v6_wheel_fast off the screen
-18 LINT v6_wheel_full cut by its canvas
-18 LINT v6_wheel_full off the screen
-22 LINT voice cut by its canvas
-11 LINT voice hidden in part by a later draw
-11 LINT voice overlaps
-35 LINT vx_bird cut by its canvas
-35 LINT vx_bird off the screen
-35 LINT vx_cmos cut by its canvas
-35 LINT vx_cmos off the screen
-35 LINT vx_insect cut by its canvas
-35 LINT vx_insect off the screen
-35 LINT vx_mammal cut by its canvas
-35 LINT vx_mammal off the screen
-8 LINT vx_morph_bird_mammal cut by its canvas
-8 LINT vx_morph_bird_mammal off the screen
-35 LINT vx_morph_insect_bird cut by its canvas
-35 LINT vx_morph_insect_bird off the screen
-35 LINT vx_wing cut by its canvas
-35 LINT vx_wing off the screen
+24 LINT v6_west_full overlaps
+24 LINT voice cut by its canvas
+12 LINT voice hidden in part by a later draw
+12 LINT voice overlaps
 0 TOTAL alignment off
-624 TOTAL ellipsised free texts
+668 TOTAL ellipsised free texts
 7 TOTAL inks on their own colour
 469 TOTAL inks under contrast
-4888 TOTAL lint findings
+2751 TOTAL lint findings
 1 free CHORD
 1 free key_chord
 1 free message

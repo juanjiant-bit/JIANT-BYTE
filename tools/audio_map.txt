@@ -819,7 +819,7 @@ gprog_ok 148 text gcolour gtriad_ok
 gq_fix 350 c2 giv
 gr 28 text
 gr_one 94 hot_text
-graph_adsr 1314 text cur_page cv_line_t cv_pset0 cv_rect cv_text cv_text_on heat_col memset param_format str_cat str_len text_w track_desc ux_mix
+graph_adsr 1324 text cur_page cv_line_t cv_pset0 cv_rect cv_text cv_text_on heat_col memset param_format str_cat str_len text_w track_desc ux_mix
 graph_arp 1568 bt arp_par arpc_dest_bits arpc_start arpc_step chord_label cv_rect cv_text cv_text_in cv_text_r fmt_int graph_h og_node param_format sh_orbit str_cat str_cpy str_nth
 graph_being_at 192 text being_lines bg_energy bg_excite bg_feat cur_page trk_eng
 graph_chord 1184 bt chord_ivl chord_label chord_peek clamp cv_rect cv_text cv_text_fit drum_track hud_tag memset param_format scale_mask str_cat str_cpy str_len
