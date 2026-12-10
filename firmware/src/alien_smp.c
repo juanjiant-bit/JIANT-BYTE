@@ -1432,10 +1432,21 @@ static void xa_capture(uint32_t tr, uint32_t k)
     c->pitch = 0; c->level = 110;
     xa_cap_seal(c);
 }
+/* (v1.8.0: was eng_alien.c's, the old composer's gone) OCT- (1) / OCT+ (2) held on a RADIO part; a white taken under it;
+ * OCT- OCT+'s matrix bits (ui_input.c puts them: panel.btn) */
+static volatile uint8_t al_octh, al_octu;
+static uint8_t al_ob[2] = {31u, 31u};
+static int al_oct(uint32_t up, int no)                  /* (ui_input.c) OCT pressed: 1 a RADIO part's (held) */
+{
+    uint8_t h = (uint8_t)(!no && trk[song.sel % NTRK].eng_req == ENGI_RADIO && !song.grid ? 2u - !up : 0u);
+    if (h != al_octh) al_octu = 0;
+    al_octh = h;
+    return al_octh != 0;
+}
 static int xa_kb(uint32_t k, track_t *t, int op)
 {
     uint32_t tr = song.sel % NTRK;
-    if (t != &trk[tr] || t->eng_req != ENGI_ALIEN || song.grid || k >= 27u) return 0;
+    if (t != &trk[tr] || t->eng_req != ENGI_RADIO || song.grid || k >= 27u) return 0;
     if (!op) { if (xa.took[k]) { xa.took[k] = 0; kb_on[k] = 0; return 1; } return 0; }
     if (!al_octh) {
         uint32_t o = (fm1_in.buttons >> al_ob[0] & 1u) | (fm1_in.buttons >> al_ob[1] & 1u) << 1;
@@ -1457,7 +1468,7 @@ static void xa_epoch_up(uint32_t save) { xa.ep++; xa.epw = (uint8_t)(xa.epw | sa
 static __attribute__((noinline)) void xa_poll(gq_work_t *w)
 {
     uint32_t tr, k, f = 0xFFu;
-    for (tr = 0; tr < NTRK; tr++) if (trk[tr].eng_req == ENGI_ALIEN && trk[tr].engine == ENGI_ALIEN) { f = tr; break; }
+    for (tr = 0; tr < NTRK; tr++) if (trk[tr].eng_req == ENGI_RADIO && trk[tr].engine == ENGI_RADIO) { f = tr; break; }
     if (f == 0xFFu) { xa.tr = 0xFFu; return; }
     (void)w;
     xa.ready = 1;
@@ -1510,14 +1521,14 @@ static const char *const XA_N_LEN[] = {"BEAT", "1 BAR", "2 BAR", "4 BAR", 0};
 static const char *const XA_N_MODE[] = {"GATE", "1SHOT", 0};
 static const char *const XA_N_SL[] = {"1", "4", "8", "PITCH", 0};
 static const preset_t XA_PRESETS[] = {
-    {"ALIEN", {0, 1, 1, 1, 1, 0, 0, 110}, {0, 0, 127, 10}, 0, TAG(FX), FX(0, 0, 40, 45)},
+    {"RADIO", {0, 1, 1, 1, 1, 0, 0, 110}, {0, 0, 127, 10}, 0, TAG(FX), FX(0, 0, 40, 45)},
 };
-static const engine_t ENG_ALIEN = {
+static const engine_t ENG_RADIO = {
     .poly = XA_NV,                                      /* (the keeper and three chops) */
     .sampled = 1,
     .ownenv = 1,
     .whole = 1,
-    .name = "ALIEN",
+    .name = "RADIO",
     .page_title = {"RADIO", "CHOP"},
     .edit = {
         {"DIAL", F_INT, -128, 127, 0, 0},
@@ -1538,3 +1549,14 @@ static const engine_t ENG_ALIEN = {
     .keys = xa_keys,
     .knob = {P_E0, P_E1, P_E2, P_E4},
 };
+
+/* (v1.8.0) a MATH WAVE FUNC part (a store's, the editor's; FUNC retired in v1.4a1): RADIO, its knobs RADIO's defaults */
+static void al_from_func_p(int16_t *p) { for (uint32_t k = 0; k < 8u; k++) p[P_E0 + k] = ENG_RADIO.edit[k].def; }
+static void al_from_func(track_t *t)
+{
+    MATH_PUBLISH_LOCK();
+    t->eng_req = ENGI_RADIO;
+    t->preset = 0;
+    al_from_func_p(t->p);
+    MATH_PUBLISH_UNLOCK();
+}

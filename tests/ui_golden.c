@@ -201,7 +201,7 @@ static void c_play(intptr_t a) { (void)a; base(); acid(); song.playing = 1; song
 static const struct { uint32_t e; int32_t e1; const char *nm; } ENGS[] = {
     {ENGI_DRUM, -1, "drum"}, {ENGI_WAVE, -1, "wave"}, {ENGI_LOFI, RW_BYTE, "math_byte"}, {ENGI_LOFI, RW_FLOAT, "math_float"},
     {ENGI_LOFI, RW_USER, "math_user"}, {ENGI_RADIO, -1, "radio"}, {ENGI_HIVE, -1, "hive"}, {ENGI_INPUT, -1, "ext"},
-    {ENGI_INPUT, -2 - AIN_SW, "ext_swarm"}, {ENGI_ALIEN, -1, "alien"}};
+    {ENGI_INPUT, -2 - AIN_SW, "ext_swarm"}};
 static void c_engine(intptr_t i)
 {
     base();
@@ -309,9 +309,6 @@ static void cards(intptr_t a)
 }
 
 /* (v1.4.2) ALIEN WRITE's card, over HOME, on the ALIEN track */
-/* (v1.6.0) the ALIEN radio B on: a station written and playing (its panel, the dial, the section) */
-static void s_aw(intptr_t a) { (void)a; trk[song.sel].p[P_E0] = -128 + 5 * 32 + 3; frames(600); nav_go(SEC_EDIT, 0, 1); frames(40); }
-static void aw_shots(intptr_t a) { (void)a; shot("radio_on", s_aw, 0); }
 /* (v1.7.0 "more show", ui_show.c) the sound running under the frames: 11 blocks a 16 ms frame */
 static void play_ms(uint32_t ms)
 {
@@ -327,7 +324,7 @@ static void play_ms(uint32_t ms)
         frame();
     }
 }
-/* (v1.7.0) ALIEN on a station, three captures, one playing: its RADIO page and its CHOP page */
+/* (v1.7.0) RADIO on a station, three captures, one playing: its RADIO page and its CHOP page */
 static void s_xa(intptr_t pg)
 {
     uint32_t k;
@@ -345,7 +342,7 @@ static void s_xa(intptr_t pg)
 }
 /* .. ALIEN's dial turned to another station: GLITCH, 0.1 s into its 0.5 */
 static void s_xa_tune(intptr_t a) { (void)a; s_xa(0); play_ms(64); trk[song.sel].p[P_E0] += 40; play_ms(100); }
-static void xa_shots(intptr_t a) { (void)a; shot("alien_on_radio", s_xa, 0); shot("alien_on_chop", s_xa, 1); shot("alien_on_tuning", s_xa_tune, 0); }
+static void xa_shots(intptr_t a) { (void)a; shot("radio_on_radio", s_xa, 0); shot("radio_on_chop", s_xa, 1); shot("radio_on_tuning", s_xa_tune, 0); }
 /* .. HOME > SCOPE playing: a DRUM part's COLLIDER (a), a WAVE part's PHOSPHOR */
 static void s_show_home(intptr_t a) { (void)a; acid(); song.playing = 1; ui.home = 1; ui.hlv = 1; play_ms(1200); }
 static void show_shots(intptr_t a) { shot(a ? "show_home_phosphor" : "show_home_collider", s_show_home, 0); }
@@ -405,8 +402,7 @@ int main(int argc, char **argv)
     context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
-    context(c_engine, 5, aw_shots, 0);         /* (v1.6.0) the RADIO on (ENGS[5]: RADIO, was ALIEN) */
-    context(c_engine, 9, xa_shots, 0);         /* (v1.7.0) ALIEN on: a station, its captures (ENGS[9]: ALIEN) */
+    context(c_engine, 5, xa_shots, 0);         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */
     context(c_engine, 0, show_shots, 0);       /* (v1.7.0 "more show") HOME > SCOPE: COLLIDER (DRUM), PHOSPHOR (WAVE) */
     context(c_engine, 1, show_shots, 1);
     /* MENU > LARGE */

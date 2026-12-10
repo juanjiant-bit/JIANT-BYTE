@@ -2553,7 +2553,6 @@ static void macro_dice(uint32_t mode);
 static int16_t sl_root = -1, sl_scale, sl_quant;      /* (scale_link: the song's scale) */
 #include "song_dice.c"                             /* (0.6.26) DICE ALL: a song-idea generator */
 #include "gen.c"                                   /* (0.6.91) GEN's parts (SEQ + SELECT, TRACK GEN; v1.4.2: its screen gone) */
-#include "alien_comp.c"                            /* (v1.6.0) the ALIEN radio's composer: GEN's song knowledge, its styles */
 #include "gen_mini.c"                              /* (v1.4.8) HOME's mini generator: OCT+ held an idea, OCT- held the one before */
 
 /* HOME / REC / SAVE: tap on release, hold 0.7 s fires once. t0 = press time | 1,
@@ -2913,8 +2912,6 @@ static void ui_input_frame(void)
                             macro_dice(1);
                             ui_message("MACROS DICED");
                         }
-                    } else {
-                        al_home_select();                 /* (v1.6.0) the ALIEN radio: KEEP (was ALIEN WRITE's card) */
                     }
                 }
             } else if (k) {

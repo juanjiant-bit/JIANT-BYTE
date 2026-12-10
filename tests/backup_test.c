@@ -169,6 +169,14 @@ static uint32_t get(uint32_t id, uint32_t off, uint32_t count)
     return rep[1];
 }
 
+/* (v1.8.0) a RADIO capture k (alien_smp.c xa_cap_t, 12 B), every field set */
+static void bk_xa(uint32_t k, uint32_t sid, uint32_t dial)
+{
+    xa_cap_t *c = xa_cap(0, k);
+    memset(c, 0, sizeof *c);
+    c->sid = sid; c->dial = (uint8_t)dial; c->bl = 0x81u | 2u << 3; c->bar = 3; c->level = 110; c->pitch = -5;
+    xa_cap_seal(c);
+}
 int main(void)
 {
     int bad = 0;
@@ -543,16 +551,16 @@ int main(void)
          * losing 'D' 'Y' 'D' 'K' 'D' 'P' 'D' 'C' 'G' 'E' after them: now byte for byte */
         static project_store_t al_st, al_want, al_got;
         static project_t al_q;
-        static al_cap_t c0, c5;
+        static xa_cap_t c0, c5;
         static const uint8_t ren[5] = {2, 0, 'N', 'E', 'W'};
         static const int8_t GE[4] = {5, -7, 11, -3};
         static const uint8_t DY[4] = {9, 70, 33, 101}, DK[2] = {44, 90}, DC[4] = {1, 2, 3, 4};
         int n;
         reset();
         trk[0].engine = trk[0].eng_req = ENGI_RADIO;
-        al_caps_clear(0);                               /* (v1.6.0: two captures of 4 B, every byte set) */
-        al_cap_set(0, 0, 5u, 201u, 7u); al_cap_set(0, 5, 2u, 17u, 3u);
-        memcpy(&c0, al_cap(0, 0), 4); memcpy(&c5, al_cap(0, 5), 4);
+        xa_caps_clear();                                /* (v1.8.0: RADIO's two captures of 12 B, as v1.7.0's ALIEN) */
+        bk_xa(0, 0x9E3779B1u, 201u); bk_xa(5, 0x12345678u, 17u);
+        memcpy(&c0, xa_cap(0, 0), sizeof c0); memcpy(&c5, xa_cap(0, 5), sizeof c5);
         project_capture(&proj_scratch);
         memcpy(proj_scratch.dwy, DY, 4); memcpy(proj_scratch.dwk, DK, 2); memcpy(proj_scratch.dwc, DC, 4);
         proj_scratch.ddp[1] = 77; memcpy(proj_scratch.ge, GE, 4);
@@ -564,30 +572,30 @@ int main(void)
         }
         n = n && proj_import(&al_q, &al_got, sizeof al_got) && (proj_bound(&al_q), proj_pack(&al_want, &al_q)) &&
             !memcmp(&al_want, &al_st, sizeof al_st);
-        bad += check("ALIEN: a project with two captures and DY DK DP DC GE packs, read back and packed: the same",
-                     n && al_caps_mask(0) == 0x21u);
+        bad += check("RADIO: a project with two captures and DY DK DP DC GE packs, read back and packed: the same",
+                     n && xa_caps_mask(0) == 0x21u);
         /* a backup of it restored into slot 3 (id 4): flash and RAM byte for byte */
-        bad += check("ALIEN: a backup with captures restores into slot 3, flash and RAM byte for byte",
+        bad += check("RADIO: a backup with captures restores into slot 3, flash and RAM byte for byte",
                      put_all(4, &al_st, sizeof al_st, st_crc32(&al_st, sizeof al_st)) == 0 &&
                      !memcmp(&proj_slot[2], &al_st, sizeof al_st) &&
                      st_load(OBJ_PROJECT0 + 2, &al_got, sizeof al_got) == (int)sizeof al_st && !memcmp(&al_got, &al_st, sizeof al_st));
-        al_caps_clear(0);
+        xa_caps_clear();
         bad += check("  it loads back: its captures and DY DK DP DC GE",
                      proj_import(&al_q, &al_got, sizeof al_got) && !project_restore_runtime(&al_q) &&
-                     al_caps_mask(0) == 0x21u && !memcmp(al_cap(0, 0), &c0, 4) && !memcmp(al_cap(0, 5), &c5, 4) &&
+                     xa_caps_mask(0) == 0x21u && !memcmp(xa_cap(0, 0), &c0, sizeof c0) && !memcmp(xa_cap(0, 5), &c5, sizeof c5) &&
                      !memcmp(al_q.dwy, DY, 4) && !memcmp(al_q.dwk, DK, 2) && !memcmp(al_q.dwc, DC, 4) &&
                      al_q.ddp[1] == 77 && !memcmp(al_q.ge, GE, 4));
         /* the same into a song's section (id 40 + 4 * 2: song 3's A, in flash) */
-        bad += check("ALIEN: a song section with captures restores byte for byte (song 3, A)",
+        bad += check("RADIO: a song section with captures restores byte for byte (song 3, A)",
                      put_all(40u + 8u, &al_st, sizeof al_st, st_crc32(&al_st, sizeof al_st)) == 0 &&
                      st_load(ed_bk_song_obj(2, 0), &al_got, sizeof al_got) == (int)sizeof al_st &&
                      !memcmp(&al_got, &al_st, sizeof al_st));
         /* the runtime object (id 0): the captures into the part, the staging RAM the store byte for byte */
-        al_caps_clear(0);
-        bad += check("ALIEN: the runtime object with captures restores them into the part",
+        xa_caps_clear();
+        bad += check("RADIO: the runtime object with captures restores them into the part",
                      put_all(0, &al_st, sizeof al_st, st_crc32(&al_st, sizeof al_st)) == 0 &&
-                     !memcmp(ED_BK_RAW, &al_st, sizeof al_st) && al_caps_mask(0) == 0x21u &&
-                     !memcmp(al_cap(0, 0), &c0, 4) && !memcmp(al_cap(0, 5), &c5, 4));
+                     !memcmp(ED_BK_RAW, &al_st, sizeof al_st) && xa_caps_mask(0) == 0x21u &&
+                     !memcmp(xa_cap(0, 0), &c0, sizeof c0) && !memcmp(xa_cap(0, 5), &c5, sizeof c5));
         /* (v1.6.0: a backup of v1.4b1, its 128 B captures with no mark: gone with them; the old captures' reading,
          * tests/alien_test.c) */
         /* renamed from Studio (PROJ_NAME 3 A NEW): the same bytes but its name */
@@ -595,15 +603,15 @@ int main(void)
         memset(al_q.name, 0, sizeof al_q.name); memcpy(al_q.name, "NEW", 3);
         n = n && proj_pack(&al_want, &al_q);           /* (another buffer: what the rename must write) */
         call(ED_PROJ_NAME, ren, 5);
-        bad += check("ALIEN: PROJ_NAME 3 A NEW on a project with captures: done",
+        bad += check("RADIO: PROJ_NAME 3 A NEW on a project with captures: done",
                      n && rep_n == 3u && rep[2] == 0u);
         bad += check("  in flash byte for byte: the captures, DY DK DP DC GE, only the name new",
                      st_load(ed_bk_song_obj(2, 0), &al_got, sizeof al_got) == (int)sizeof al_got &&
                      !memcmp(&al_got, &al_want, sizeof al_got));
-        al_caps_clear(0);
+        xa_caps_clear();
         bad += check("  and it loads back whole",
                      proj_import(&al_q, &al_got, sizeof al_got) && !project_restore_runtime(&al_q) &&
-                     al_caps_mask(0) == 0x21u && !memcmp(al_cap(0, 0), &c0, 4) && !memcmp(al_cap(0, 5), &c5, 4) &&
+                     xa_caps_mask(0) == 0x21u && !memcmp(xa_cap(0, 0), &c0, sizeof c0) && !memcmp(xa_cap(0, 5), &c5, sizeof c5) &&
                      !memcmp(al_q.dwy, DY, 4) && !memcmp(al_q.ge, GE, 4) && al_q.ddp[1] == 77 &&
                      !strncmp(al_q.name, "NEW", 4));
     }

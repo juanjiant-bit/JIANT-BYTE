@@ -54,9 +54,7 @@ int main(void){
 #endif
         else if(!strcmp(cmd,"alien")) web_test_alien();
         else if(!strcmp(cmd,"aw")) { unsigned t,sc,r; sscanf(a,"%u %u %u",&t,&sc,&r); fprintf(stderr,"aw=%u msg=%s %s\n", web_alien_write(t,sc,r), ui.msg, ui.msg2); }
-        else if(!strcmp(cmd,"radio")) { al_main(song.sel % NTRK, (uint32_t)atoi(a) == (uint32_t)al.on ? 0xFFu : AE_RADIO); ui.force=1; }
         else if(!strcmp(cmd,"dial")) { trk[song.sel % NTRK].p[P_E0]=(int16_t)atoi(a); ui.force=1; }
-        else if(!strcmp(cmd,"alkey")) { unsigned k=(unsigned)atoi(a); al_kb(k,&trk[song.sel % NTRK],1); run_ms(30); al_kb(k,&trk[song.sel % NTRK],0); }
         else if(!strcmp(cmd,"page")) fprintf(stderr,"page=%s caps=%u radio=%d seg=%d\n", web_ui_page(), web_al_caps(0), web_al_radio(0), (int)bt_hw_seg());
         else if(!strcmp(cmd,"palette")) { settings.palette=(uint8_t)(atoi(a)%NPALETTES); palette_set(settings.palette); ui.force=1; }
         else if(!strcmp(cmd,"large")) { ui_prefs=(uint8_t)(atoi(a)?ui_prefs|PREF_LARGE:ui_prefs&~PREF_LARGE); ui.force=1; }

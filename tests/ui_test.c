@@ -171,6 +171,7 @@ static int32_t ut_cv_w(void) { return (int32_t)cv_w; }
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 #include "../firmware/src/ui_layer.c"
+#include "song_fixture.c"                         /* (v1.8.0) the tests' songs: the old composer, a fixture */
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
 #include "legacy_proj.h"                        /* (V10.6s) FUN6, retired: refused */
@@ -288,9 +289,9 @@ static void ui_power_on(void)
     panel_moved = 0;
     memset(&lv, 0, sizeof lv);                          /* (p2) no LIVE modifier, no key on MANO (seq_live.c) */
 }
-/* (v1.4.2) a song for the tests, GEN's pieces gone: T1 an ALIEN part at the dial, its station written into the other
- * tracks (v1.6.0: the radio B's composer, alien_comp.c al_write_now: sections A..D and rows, not played; roles: kept for
- * the callers, the style's own); 0 written */
+/* (v1.4.2) a song for the tests, GEN's pieces gone: T1 a RADIO part (its band OFF), the old composer's station at the
+ * dial written into the other tracks (v1.8.0: tests/song_fixture.c al_write_now, the firmware's no more: sections A..D
+ * and rows, not played; roles: kept for the callers, the style's own); 0 written */
 static int test_alien_song(int32_t dial, uint32_t roles)
 {
     uint32_t d = (uint32_t)(dial + 128) & 255u;
@@ -298,6 +299,7 @@ static int test_alien_song(int32_t dial, uint32_t roles)
     song.sel = 0;
     select_engine(ENGI_RADIO);
     TSEL->p[P_E0] = (int16_t)dial;
+    TSEL->p[P_E1] = 0;                                  /* (v1.8.0: T1 the RADIO, its band OFF: silent) */
     math_poll(); math_poll();
     return (int)al_write_now(0, d / AL_NST, d % AL_NST);
 }

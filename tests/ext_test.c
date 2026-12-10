@@ -132,11 +132,10 @@ int main(int argc, char **argv)
         uint32_t k, in_order = 0;
         for (k = 0; k < NENG_SHOWN; k++) in_order |= ENGINE_ORDER[k] == ENGI_INPUT;
         xcheck(ENGINES[ENGI_INPUT] == &ENG_INPUT && eng_idx(ENGI_INPUT) == ENGI_INPUT && eng_ok(ENGI_INPUT) && in_order &&
-               ENGINE_ORDER[NENG_SHOWN - 1u] == ENGI_INPUT && ENGINE_PC_ORDER[NENG_SHOWN - 2u] == ENGI_INPUT &&
-               ENGINE_PC_ORDER[NENG_SHOWN - 1u] == ENGI_ALIEN &&   /* (v1.7.0: ALIEN appended after it: its programs kept) */
+               ENGINE_ORDER[NENG_SHOWN - 1u] == ENGI_INPUT && ENGINE_PC_ORDER[NENG_SHOWN - 1u] == ENGI_INPUT &&
                eng_step(ENGI_HIVE, 1) == ENGI_INPUT && !strcmp(ENG_INPUT.name, "EXT") && ENG_INPUT.npresets == 12u &&
                !strcmp(PN_AT(N_ENGNAME, ENGI_INPUT), "EXT"),
-               "EXT: engine 15 as stored, offered (last in the picker; in PROGRAM CHANGE's order before ALIEN), its 12 presets");
+               "EXT: engine 15 as stored, offered (last in the picker and in PROGRAM CHANGE's order), its 12 presets");
     }
     /* AUDIO IN, THRU */
     setup(0);                                            /* IN 1 */

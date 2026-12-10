@@ -500,7 +500,7 @@ def late_fns():
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
              "proj_steps", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks",
              "scr_rows",
-             "dx_knob", "project_save", "al_cap", "ed_menu_save", "al_kb", "al_card",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's keys: past the sound
+             "dx_knob", "project_save", "ed_menu_save",   # (v14h) CURVE's page, its 'D' 'C': past the sound (v1.8.0: the old radio's al_cap al_kb al_card gone)
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables
     for f in LATE_SRC:
         names |= set(re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / f).read_text(), flags=re.M))
@@ -981,7 +981,6 @@ C2_GATES = {
     "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
     "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
-    "al_main": "alien_comp.c: (v1.6.0) the radio's station written (rb_make) after bt_hw_seg(), else seg_missing()",
     "se_do": "ui_tools.c: SEQ EDIT's action (seq_sel, se_words): its callers tools_key and se_knob ask bt_hw_seg() first",
     "se_undo": "ui_tools.c: (v1.4.2) SEQ EDIT's F#5 UNDO (se_words): its caller layer_key asks bt_hw_seg() first",
     "se_knob": "ui_layer.c: SEQ EDIT's knobs (seq_sel, se_live) after bt_hw_seg(), else seg_missing()",
@@ -1186,7 +1185,7 @@ def audio_map(syms, dis):
 
 
 # (v1.4.2) the RAM arrays of narrow elements cast to structures with 32-bit fields: gfx.c dc_hash (ui.c anim_st),
-# voice.c comb_buf (eng_alien.c al_cap_t, eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
+# voice.c comb_buf (eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
 # proj_scratch (gq_work_t), params.c fx_gt (fx.c reads both as one word). Each must be 4-aligned in the device's link (check)
 PUNNED = ("dc_hash", "comb_buf", "drum_kit", "proj_scratch", "fx_gt")
 # (v1.4.2) RAM arrays of 8- or 16-bit elements (or structs of them) in .bss/.data/.lowbuf/.eu_keep that sit 2 mod 4:

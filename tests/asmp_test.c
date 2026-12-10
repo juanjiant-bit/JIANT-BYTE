@@ -50,7 +50,7 @@ static void alien_part(void)
     uint32_t k;
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply(); trk_live = NTRK;
-    song.sel = 0; select_engine(ENGI_ALIEN); frame();
+    song.sel = 0; select_engine(ENGI_RADIO); frame();
     for (k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
     song.master_q12 = 4096;
     run(40);
@@ -297,9 +297,10 @@ int main(int argc, char **argv)
         }
         (void)rt0;
     }
-    /* an old project's ALIEN part (engine 18) is RADIO */
-    xcheck(!strcmp(ENGINES[18]->name, "RADIO") && ENGINES[ENGI_ALIEN] == &ENG_ALIEN && !strcmp(ENG_ALIEN.name, "ALIEN"),
-           "engine 18 RADIO (an old ALIEN part plays as it was), 20 the new ALIEN");
+    /* (v1.8.0) RADIO, engine 18: v1.7.0's ALIEN (20) and the old radio's parts load as it */
+    xcheck(!strcmp(ENGINES[18]->name, "RADIO") && ENGINES[18] == &ENG_RADIO && ENGINES[19] == &ENG_RADIO && ENGINES[20] == &ENG_RADIO &&
+           eng_idx(20) == ENGI_RADIO && eng_idx(19) == ENGI_RADIO && eng_live(20) == ENGI_RADIO,
+           "engine 18 RADIO (the formula radio as a sampler); 19 and v1.7.0 ALIEN's 20 load as it");
     xcheck(!fvm_audio_compiles, "never a formula compiled in the audio");
     /* the governor: a load past its line steps it up (one level each 16 blocks at most), each role out faded (no
      * click: the output's steps no larger than the song's own), a chop past the hard line out at once, faded; the load

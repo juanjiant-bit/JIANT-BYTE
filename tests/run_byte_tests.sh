@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 OUT=build/byte-check
 mkdir -p "$OUT"
 python3 -c 'import tools.build as b; b.generate()' > "$OUT/generate.log"
-for test in fvm fvm_bank genv eyes mathtime math_morph harmony alien asmp byte wave waveframes wave_click life_byte life_fm life_sound life_extreme drumw drumw_snare hive voice_limit euclid_mel minigen byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack gen_mix part_state arp_grid arp_core gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play seqedit legacy_engines; do
+for test in fvm fvm_bank genv eyes mathtime math_morph harmony asmp byte wave waveframes wave_click life_byte life_fm life_sound life_extreme drumw drumw_snare hive voice_limit euclid_mel minigen byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack part_state arp_grid arp_core gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play seqedit legacy_engines; do
     echo "BYTE: $test"
     # ui_test.c still contains unused helpers for retired FM engines. GCC 14+
     # diagnoses their declarations; they are eliminated from these host checks.

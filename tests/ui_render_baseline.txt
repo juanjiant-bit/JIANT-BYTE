@@ -1,8 +1,7 @@
 # tests/ui_render.c's findings at BYTE (tests/ui_render_check.py --update): per screen and kind, every palette
 # counted together; then the report's totals. A check fails on more, never on fewer.
 24 FIND splash the splash shows 'JIANT BYTE|BYTE v#.#.# � by Ju
-10 LINT ENV overlaps
-2 LINT LARGE ALIEN/ENV        overlaps
+8 LINT ENV overlaps
 7 LINT LARGE DRUM-W/BODY      overlaps
 7 LINT LARGE DRUM-W/COLOR     overlaps
 7 LINT LARGE DRUM-W/CURVE     overlaps

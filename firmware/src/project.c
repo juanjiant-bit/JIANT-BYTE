@@ -466,6 +466,11 @@ static __attribute__((noinline)) void proj_func_in(project_t *q)
     uint32_t k, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
+        if (d->engine == ENGI_XA170) {                  /* (v1.8.0) v1.7.0's ALIEN: RADIO, as it was (its captures 'A' 'X') */
+            d->engine = ENGI_RADIO;
+            hit = 1;
+            continue;
+        }
         if ((d->engine != ENGI_LOFI || d->p[P_E1] != RW_FUNC) && d->engine != ENGI_DRUMF)
             continue;
         al_from_func_p(d->p);                           /* (v1.4a1) FUNC and DRUM-F retired: the part ALIEN's, its knobs
@@ -506,33 +511,9 @@ static __attribute__((noinline)) void proj_hive_in(project_t *q)
 static const uint8_t *proj_al_at;
 static uint16_t proj_al_n;
 static uint8_t proj_al_live, proj_al_v2;              /* (v2: 2 the 4-byte captures) */
-static uint32_t proj_al_mark(const project_t *q, uint8_t *b, uint32_t pos)
+static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* (v1.8.0: the old radio gone: none written) */
 {
-    uint32_t t;
-    for (t = 0; t < NTRK && q->t[t].engine != ENGI_RADIO; t++) {}
-    if (t == NTRK) return pos;
-    if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = 0x83u; b[pos + 3u] = 0; b[pos + 4u] = 0; }
-    return pos + 5u;
-}
-static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* b 0: the bytes it takes */
-{
-    uint32_t t, k, m, sz = proj_al_live || proj_al_v2 == 2u ? 4u : 128u;
-    if (!proj_al_live && sz == 128u && proj_al_n) {     /* (an old project's captures, as read: of now once restored) */
-        if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = 0x82u; b[pos + 3u] = 0; b[pos + 4u] = 0; }
-        pos += 5u;
-    } else pos = proj_al_mark(q, b, pos);
-    if (!proj_al_live) {                                /* (byte by byte, upward: the copy staged in b itself by proj_pack
-                                                         * lies at or after b + pos) */
-        if (b) for (k = 0; k < proj_al_n; k++) b[pos + k] = proj_al_at[k];
-        return pos + proj_al_n;
-    }
-    for (t = 0; t < NTRK; t++) {
-        if (q->t[t].engine != ENGI_RADIO || !(m = al_caps_mask(t))) continue;
-        if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = (uint8_t)t; b[pos + 3u] = (uint8_t)m; b[pos + 4u] = (uint8_t)(m >> 8); }
-        pos += 5u;
-        for (k = 0; k < 16u; k++)
-            if (m >> k & 1u) { if (b) memcpy(b + pos, al_cap_get(t, k), 4u); pos += 4u; }
-    }
+    (void)q; (void)b;
     return pos;
 }
 static uint32_t proj_al_in(const uint8_t *b, uint32_t pos, uint32_t room)   /* the blocks found, noted (not read) */
@@ -554,27 +535,7 @@ static uint32_t proj_al_in(const uint8_t *b, uint32_t pos, uint32_t room)   /* t
     proj_al_n = (uint16_t)(pos - at);
     return pos;
 }
-static void proj_al_restore(const project_t *q)        /* the restore: the stored captures into the ALIEN parts' lines */
-{
-    uint32_t t, k, pos = 0, sz = proj_al_v2 == 2u ? 4u : 128u;
-    if (proj_al_live) return;                           /* (captured from the parts: they hold them already) */
-    for (t = 0; t < NTRK; t++)
-        if (q->t[t].engine == ENGI_RADIO) al_caps_clear(t);
-    while (proj_al_at && pos + 5u <= proj_al_n) {
-        const uint8_t *a = proj_al_at + pos;
-        uint32_t tr = a[2], m = (uint32_t)a[3] | (uint32_t)a[4] << 8;
-        pos += 5u;
-        for (k = 0; k < 16u; k++)
-            if (m >> k & 1u) {
-                if (pos + sz > proj_al_n) return;
-                if (tr < NTRK && q->t[tr].engine == ENGI_RADIO) {
-                    if (sz == 4u) al_cap_put(tr, k, proj_al_at + pos);
-                    else al_cap_old(tr, k, proj_al_at + pos);
-                }
-                pos += sz;
-            }
-    }
-}
+static void proj_al_restore(const project_t *q) { (void)q; }   /* (v1.8.0: the old radio's captures read past, dropped) */
 /* (v1.7.0) ALIEN's captures: 'A' 'X', the version (1), the slots' mask (2 bytes), each capture (12 B) */
 static uint32_t proj_xa_out(const project_t *q, uint8_t *b, uint32_t pos)
 {
@@ -2041,8 +2002,6 @@ static int project_restore_runtime(const project_t *input)
     }
     proj_al_restore(p);                                 /* (v1.4a1) ALIEN's captures */
     memcpy(xa_caps, p->xac, sizeof xa_caps);            /* (v1.7.0) ALIEN's (the sampler's) */
-    for (k = 0; k < NTRK; k++) al.dial[k] = trk[k].p[P_E0];   /* (v1.6.0) an ALIEN part's DIAL loaded, not turned: no
-                                                         * station over the project */
     load_depth--;
     sync_reload = 1;
     ui.force = 1;
@@ -2145,8 +2104,6 @@ static void undo_mark(void)
     undo_ok = (uint8_t)(proj_pack(&undo_st[0], &proj_scratch) ? 1u : 0u);
 }
 static int undo_do(void);
-static void (*const al_undo_mark)(void) = undo_mark;    /* (v1.4a1: ALIEN's KEEP and UNDO, eng_alien.c) */
-static int (*const al_undo_do)(void) = undo_do;
 static int undo_do(void)                                /* 0: done */
 {
     char name[PROJ_NAME_LEN + 1u];
@@ -2388,7 +2345,6 @@ static uint32_t autosave_sig(void)
                                                          * live in the parts' COMB lines, not in project_t) */
         uint32_t t;
         for (t = 0; t < NTRK; t++)
-            if (trk[t].eng_req == ENGI_RADIO) h = as_mix(h, al_cap(t, 0), AL_NCAP * sizeof(al_cap_t));
         h = as_mix(h, xa_caps, sizeof xa_caps);         /* (v1.7.0) ALIEN's */
     }
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */

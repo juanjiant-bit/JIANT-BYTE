@@ -18,8 +18,7 @@
 #include "eng_drum.c"           /* DRUM: the 8-lane DRUM-X kit (drumx_voice.c) */
 #include "eng_input.c"          /* (V10.54) INPUT: the audio input on a track (engine 15) */
 static const engine_t ENG_HIVE;          /* (BYTE 0.17) eng_hive.c, included at voice.c's end (the COMB line is its) */
-static const engine_t ENG_RADIO;         /* (v1.4a1) eng_alien.c, included at seq.c's end (the COMB line holds its captures) */
-static const engine_t ENG_ALIEN;         /* (v1.7.0) alien_smp.c, included after it (the COMB line its programs, its captures) */
+static const engine_t ENG_RADIO;         /* (v1.8.0) alien_smp.c, included at seq.c's end: the formula radio played as a sampler */
 
 /* PHYS (engine 9): retired in TONIC (its 50 KB of voice state went to the song and the drums); SAMPLE (4), GRAIN (8) and
  * SLICE (13): retired in JIANT (core.h eng_gone). The numbers stay reserved, as DIGITAL's: the stores name engines by
@@ -71,16 +70,15 @@ static const engine_t *const ENGINES[NENGINES] RAM_RO(engines) = {
                                   * as MATH; v1.3b7 back, the owner) */
     &ENG_WAVE,                   /* 16: (BYTE) FORM retired (its composer is DRONE CLAY, a sequencer): plays as WAVE */
     &ENG_HIVE,                   /* 17: (BYTE 0.17) HIVE (eng_hive.c, at voice.c's end: its strings in the part's COMB line) */
-    &ENG_RADIO,                  /* 18: (v1.4a1) ALIEN, the generative radio (eng_alien.c), in FUNC's number (BYTE 0.17 ..
-                                  * v1.3: FUNC, retired; a FUNC part of before is ALIEN: eng_alien.c al_from_func) */
+    &ENG_RADIO,                  /* 18: (v1.8.0) RADIO, the formula radio played as a sampler (alien_smp.c); (BYTE 0.17 ..
+                                  * v1.3) FUNC, (v1.4a1 .. v1.7.0) the old composer radio: their parts load as it */
     &ENG_RADIO,                  /* 19: (v1.2b2 .. v1.3) DRUM-F, retired in v1.4a1: plays as RADIO (ENG_LIVE 18) */
-    &ENG_ALIEN,                  /* 20: (v1.7.0) ALIEN, the formula radio as a sampler (alien_smp.c); an older firmware
-                                  * plays a part of it as its engine 0 (eng_live: a number past its table) */
+    &ENG_RADIO,                  /* 20: (v1.7.0) ALIEN, the same radio: plays as RADIO (ENG_LIVE 18), its captures kept */
 };
 
 /* (JIANT BYTE) the engines that still sound: a retired one's number (a pattern's sound, GEN's pick, an old store) is
  * MATH's, so a part never goes silent and no page of the retired engine opens (ui.c trk_eng, the audio's eng_idx) */
-static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 18, 20};   /* (13: WAVE) */
+static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 18, 18};   /* (13: WAVE) */
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return ENG_LIVE[e < NENGINES ? e : 0u]; }
 
@@ -94,8 +92,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_DRUM,                   /* DRUM (DRUM-X, its formula lanes) */
     ENGI_WAVE,                   /* (JIANT BYTE) WAVE */
     ENGI_LOFI,                   /* MATH (BYTE FLOAT USER) */
-    ENGI_RADIO,                  /* (v1.4a1) RADIO (v1.7.0: was ALIEN), in FUNC's place (FUNC and DRUM-F retired into it) */
-    ENGI_ALIEN,                  /* (v1.7.0) ALIEN, the formula radio as a sampler: beside RADIO */
+    ENGI_RADIO,                  /* (v1.8.0) RADIO, the formula radio as a sampler, in FUNC's place */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE */
     ENGI_INPUT,                  /* (v1.3b7) EXT: the audio input and SWARM, back (the owner) */
     /* (JIANT BYTE) retired, their numbers MATH's or WAVE's (ENG_LIVE): WHEEL ADD FM6 PHASE STRING WEST ANIMAL */
@@ -109,7 +106,6 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE: appended */
     ENGI_RADIO,                  /* (v1.4a1) ALIEN: in FUNC's place (DRUM-F's gone) */
     ENGI_INPUT,                  /* (v1.3b7) EXT: appended */
-    ENGI_ALIEN,                  /* (v1.7.0) ALIEN: appended (the programs before it keep their numbers) */
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them
@@ -118,7 +114,8 @@ static int eng_ok(uint32_t e) { return e < NENGINES && e != ENGI_DIGITAL && !eng
 /* the engine a stored engine number plays on: DIGITAL (without FELUCCA_FM4) FM6, a retired one ANALOG, a bad number ANALOG */
 static uint32_t eng_live(uint32_t e)
 {
-    return e >= NENGINES ? 0u : eng_gone(e) ? ENGI_PHYS_TO : !eng_ok(e) ? ENGI_FM6 : e;
+    return e >= NENGINES ? 0u : eng_gone(e) ? ENGI_PHYS_TO : !eng_ok(e) ? ENGI_FM6 :
+           e == ENGI_DRUMF || e == ENGI_XA170 ? ENGI_RADIO : e;   /* (v1.8.0: DRUM-F's and v1.7.0 ALIEN's numbers RADIO's) */
 }
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)
@@ -217,8 +214,7 @@ static uint32_t math_hash[NTRK];
 #define MATH_PUBLISH_LOCK() ((void)0)
 #define MATH_PUBLISH_UNLOCK() ((void)0)
 #endif
-static void al_poll(gq_work_t *w);                      /* (v1.4a1: eng_alien.c, the main loop's ALIEN work) */
-static void al_from_func(track_t *t);                   /* (v1.4a1: eng_alien.c, a FUNC / DRUM-F part as ALIEN) */
+static void al_from_func(track_t *t);                   /* (v1.8.0: alien_smp.c, a FUNC part as RADIO) */
 static void xa_poll(gq_work_t *w);                      /* (v1.7.0: alien_smp.c, ALIEN's templates compiled, its station) */
 /* (c1fault) what the audio asked for (eng_lofi.c fvm_want): each compiled here and published whole, the slot's id
  * last; a failure (or more states than its slot keeps) published silent, as the audio did. A request changed while
@@ -306,8 +302,7 @@ static void math_poll_ws(gq_work_t *w)
         if(request&0x80000000u){used=1;auto_ms[tr]=budget_ms=fm1_ms;}
     }
     cursor=(uint8_t)((cursor+1u)%NTRK); /* fair coalescing: <=31 rebuilds/s per track, <=62/s total */
-    al_poll(w);                                         /* (v1.4a1) RADIO: its stations built, its music compiled */
-    xa_poll(w);                                         /* (v1.7.0) ALIEN: its templates, its station */
+    xa_poll(w);                                         /* (v1.7.0) RADIO: its station */
     fvm_serve(w);
 }
 

@@ -21,7 +21,7 @@ static __attribute__((noinline)) void fav_rows_new(void)
 }
 /* (BYTE 0.17) HIVE's stars in ANIMAL's retired row (its number plays as MATH; cleared once: ui.c prefs_update 6; no
  * byte more saved) */
-#define FAV_ROW(e) ((e) == ENGI_HIVE ? ENGI_ANIMAL : (e) == ENGI_RADIO ? ENGI_FM6 : (e) == ENGI_ALIEN ? ENGI_WEST : (e))   /* (v1.2b2:
+#define FAV_ROW(e) ((e) == ENGI_HIVE ? ENGI_ANIMAL : (e) == ENGI_RADIO ? ENGI_FM6 : (e))   /* (v1.2b2:
                                                          * DRUM-F's in WHEEL's retired row: ui.c prefs_update 8) */   /* (BYTE 0.17: FUNC's in FM6's
                                                          * retired row: ui.c prefs_update 7) */
 static int favorite_has(uint32_t engine, uint32_t preset)

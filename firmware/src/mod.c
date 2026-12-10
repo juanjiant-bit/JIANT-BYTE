@@ -460,7 +460,7 @@ static __attribute__((noinline)) void clay_mod(track_t *t, mod_t *mp, int32_t *o
  * shape; MATH's and HIVE's cut), or none (ALIEN, EXT) */
 static uint32_t arp_mod_id(uint32_t e, uint32_t k)
 {
-    if (e == ENGI_RADIO || e == ENGI_ALIEN || e == ENGI_INPUT)
+    if (e == ENGI_RADIO || e == ENGI_INPUT)
         return 0xFFu;
     if (!k)
         return e == ENGI_WAVE ? P_E1 : e == ENGI_LOFI ? P_E3 : e == ENGI_DRUM ? P_E2 : 0xFFu;
@@ -767,7 +767,7 @@ static int mod_dst_ok(const track_t *t, uint32_t d)     /* (v1.4a1: out of the B
     if (d >= MD_N) return 0;
     if (d == MD_CUT) {
     }
-    if (d == MD_SHP && (e == ENGI_DRUM || e == ENGI_RADIO || e == ENGI_ALIEN)) return 0;   /* (v1.6.0: the radio B, no SHAPE) */
+    if (d == MD_SHP && (e == ENGI_DRUM || e == ENGI_RADIO)) return 0;   /* (the radio: no SHAPE) */
     if (d >= MD_FX1) return 0;                          /* (FUNC's GROOVE, DRUM-F's: retired; a stored route still drives them) */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */

@@ -1,17 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* (v1.6.0, the owner: "ALIEN radio B") the radio's COMPOSER and its main-loop work (eng_alien.c: the part, the keys, the
- * captures, the static). Included by ui_input.c after gen.c: the song knowledge is GEN's (gen_pick: the key's mode, the
- * progression, the plan; gen_role: the drums' maps, the bass against the kick, the pads' voicings, the arp, the lead's
- * motifs; gen_sound, gen_mix, gen_ott), one copy. What it adds: the STYLE table (a GEN genre and what the style changes of
- * it, its keys, an engine and preset a role, its laws, its FX, its form) and the LOOP FORM: four sections of four bars
- * written from one plan (A intro, B groove, C break, D drop: the same seed, other energy, the drop developed, the break
- * on the predominant), rows over them (ARRANGE's: mutes, DRUM-W's groups, FILL / VAR at the phrases' ends). And the
- * radio's own rules on GEN's parts: the drum bars repeating (bar 3 bar 1's, bar 4 bar 2's with its fill), the lead's
- * two-bar unit (a call, its answer) heard again and developed, every note in the key (the styles that want it), the
- * kick on the key's root, a sidechain the references' depth, the parts' note-ons a sixty-fourth of a step apart (the
- * engines' work spread over blocks), BREAKCORE's amen chopped (rb_break). All from (style, seed): a capture is 4 B.
- * The composer runs in the second code segment (C2: rb_make behind bt_hw_seg(), al_main the gate) */
+/* (v1.8.0) The tests' songs: the old composer radio's writer (v1.6.0 .. v1.7.0 firmware/src/alien_comp.c, "radio B"),
+ * removed from the firmware in v1.8.0 and kept here, for the host tests and the emulator only, as a fixture: a station
+ * (style, seed) written into the live tracks (sounds, four sections, rows; GEN's song knowledge, gen.c) so the tests of
+ * the mixer, the stems, the relief, the song's hold and the rest keep their songs. Included after the firmware's sources
+ * (tests/ui_test.c, web/emu/felucca_web.c); nothing of it is in the device's image */
+#define AL_NST 32u                                      /* stations a style (the old dial: 8 x 32) */
+#define AL_NSTY 8u
+static struct { uint8_t tr, sty, seed, root, scale, bpm, nrow; } al;   /* (the old radio's, what the writer reads) */
 
 enum { RB_AMB, RB_DUB, RB_DEEP, RB_TECHNO, RB_GABBER, RB_BRK, RB_IDM, RB_HIPHOP };   /* the dial's ring */
 enum { RE_GEN, RE_WAVE, RE_MATH, RE_HIVE };              /* a role's engine: GEN's recipe, or this engine's preset */
@@ -473,10 +469,9 @@ C2_IN static uint32_t rb_rows(const rb_sty_t *S)
 C2_IN static void rb_clean(void)
 {
     int16_t keep[NTRK][P_COUNT], bpm = song.g[G_BPM];
-    al_cap_t cap[NTRK][AL_NCAP];
     uint32_t k, al = 0;
     for (k = 0; k < NTRK; k++)
-        if (trk[k].eng_req == ENGI_RADIO) { al |= 1u << k; memcpy(keep[k], trk[k].p, sizeof keep[k]); memcpy(cap[k], al_cap(k, 0), sizeof cap[k]); }
+        if (trk[k].eng_req == ENGI_RADIO) { al |= 1u << k; memcpy(keep[k], trk[k].p, sizeof keep[k]); }
     system_init();
     for (k = 0; k < NTRK; k++)
         if (al >> k & 1u) {
@@ -484,7 +479,6 @@ C2_IN static void rb_clean(void)
             set_engine_of(&trk[k], ENGI_RADIO);
             memcpy(trk[k].p, keep[k], sizeof keep[k]);
             load_end(&trk[k]);
-            memcpy(al_cap(k, 0), cap[k], sizeof cap[k]);
         }
     if (ui_prefs & PREF_BPM_LOCK) song.g[G_BPM] = bpm;   /* (MENU > BPM LOCK: the tempo kept) */
 }
@@ -590,134 +584,15 @@ C2_FN static uint32_t rb_make(uint32_t s, uint32_t seed)
 }
 
 /* ------------------------------------------------------------------------------------------ the radio's work --- */
-#define AL_REST 140u                                    /* ms the dial rests before its station is written */
-/* the music stopped (a song's end brings back the music before it, its captures with it: the parts' kept) */
-static void al_stop(void)
-{
-    al_cap_t keep[NTRK][AL_NCAP];
-    uint32_t k;
-    if (!(song.playing || chain_busy() || seq_counting())) return;
-    for (k = 0; k < NTRK; k++) memcpy(keep[k], al_cap(k, 0), sizeof keep[k]);
-    fm1_irq_off(); seq_stop(); transport_req = 0; fm1_irq_on(); song_poll();
-    for (k = 0; k < NTRK; k++) if (trk[k].eng_req == ENGI_RADIO) memcpy(al_cap(k, 0), keep[k], sizeof keep[k]);
-}
-/* the radio on (a station on its way): the music stopped, UNDO's mark the project as it is, the song a draft (the saved
- * one kept in the flash: RADIO OFF brings it back); 0 refused (said) */
-static int al_up(uint32_t tr)
-{
-    al_stop();
-    if (!al.on) {
-        al.dr = song_draft;
-        undo_mark(); al.ug = undo_gen;
-        if (song_draft_begin()) return 0;
-        al.on = 1;
-    }
-    al.tr = (uint8_t)tr;
-    return 1;
-}
-/* RADIO OFF: the saved song and the music before the radio back (UNDO's, if no other mark came since); the captures kept */
-static void al_off(void)
-{
-    al_cap_t keep[NTRK][AL_NCAP];
-    uint32_t k;
-    if (!al.on) return;
-    al_stop();
-    for (k = 0; k < NTRK; k++) memcpy(keep[k], al_cap(k, 0), sizeof keep[k]);   /* (UNDO's: the captures of now kept) */
-    if (!al.dr && song_draft) (void)song_open(song_cur);
-    if (undo_gen == al.ug) (void)undo_do();
-    for (k = 0; k < NTRK; k++) if (trk[k].eng_req == ENGI_RADIO) memcpy(al_cap(k, 0), keep[k], sizeof keep[k]);
-    al.on = 0; al.pend = 0;
-    for (k = 0; k < NTRK; k++) al.dial[k] = trk[k].p[P_E0];   /* (the dial as the project has it: not a turn) */
-}
-static void al_station(uint32_t tr, uint32_t sty, uint32_t seed, uint32_t row, uint32_t now)
-{
-    if (!al_up(tr)) return;
-    al.sty = (uint8_t)(sty % AL_NSTY); al.seed = (uint8_t)seed; al.row = (uint8_t)row;
-    al.pend = 1; al.t0 = now ? fm1_ms - AL_REST : fm1_ms;
-}
-static void al_dial_to(uint32_t tr, uint32_t sty, uint32_t seed)   /* the dial on a station (its place: a seed of 32) */
-{
-    if (seed < AL_NST) trk[tr].p[P_E0] = al.dial[tr] = (int16_t)((int32_t)(sty * AL_NST + seed) - 128);
-}
-/* the station written now (a test's, the emulator's): the music section A's, the rows ready, not played */
+
+/* the station written now: the music section A's, the rows ready, not played; T1's RADIO part kept (its band OFF: it
+ * sounds nothing of its own) */
 static uint32_t al_write_now(uint32_t tr, uint32_t sty, uint32_t seed)
 {
     if (!bt_hw_seg()) return 1;
-    al_stop();
+    if (song.playing || chain_busy() || seq_counting()) { fm1_irq_off(); seq_stop(); transport_req = 0; fm1_irq_on(); song_poll(); }
     al.tr = (uint8_t)tr; al.sty = (uint8_t)sty; al.seed = (uint8_t)seed;
     (void)rb_make(sty, seed);
     section_load(0); live.cur = 0; live.mode = 1; ui.song_row = 0;
     return 0;
-}
-static void al_say(uint32_t code, uint32_t k) { clay_kev(al.tr, 6u, code, k, 0u); }
-static void al_main(uint32_t tr, uint32_t ev)
-{
-    track_t *t = &trk[tr % NTRK];
-    uint32_t d = (uint32_t)(t->p[P_E0] + 128) & 255u, row = chain.running ? chain.row : 0u;
-    if (!ev) { al_station(tr, d / AL_NST, d % AL_NST, 0, 0); return; }   /* the dial turned */
-    if (ev == 0xFFu) {                                  /* the pass: a station written once the dial rests, played once its
-                                                         * formulas and tables are made */
-        if ((al.on || al.pend) && trk[al.tr % NTRK].eng_req != ENGI_RADIO) {   /* (the field report: "changing the preset
-                                                         * it's stuck on notes") the ALIEN part made another engine (a preset,
-                                                         * the picker, a project): the radio off, its music stopped, every
-                                                         * note let go; what it wrote stays (UNDO brings back what was) */
-            al_stop(); panic_req = (uint8_t)((1u << NTRK) - 1u);
-            al.on = 0; al.pend = 0; al.stat = 0;
-            return;
-        }
-        if (al.pend == 1u && fm1_ms - al.t0 >= AL_REST) {
-            char b[8];
-            if (!bt_hw_seg()) { seg_missing(); al.pend = 0; return; }
-            (void)rb_make(al.sty, al.seed);
-            al.pend = 2; al.go = 3;
-            fmt_int(b, (int32_t)al.seed + 1);
-            ui_say(rb_name(al.sty), b);
-        } else if (al.pend == 2u) {
-            uint32_t k, busy = 0;
-            for (k = 0; k < FVM_NASK; k++) busy |= fvm_asks[k].pg != 0;
-            if (al.go) al.go--;
-            else if (!busy || fm1_ms - al.t0 > 1000u) {
-                al.pend = 0;
-                ui.song_row = al.row;
-                if (chain_prepare_at(al.row < chain_config.count ? al.row : 0u)) ui_message("RADIO: NO SONG");
-            }
-        }
-        return;
-    }
-    if (ev >= 0x20u) {                                  /* a white: its capture */
-        uint32_t k = ev & 15u;
-        const al_cap_t *c = (const al_cap_t *)(const void *)al_cap_get(tr, k);
-        if ((ev & 0xF0u) == 0x40u) { al_cap_put(tr, k, 0); al_say(11u, k); }
-        else if ((ev & 0xF0u) == 0x50u || (!c && al.on)) {
-            if (al.on) { al_cap_set(tr, k, al.sty, al.seed, row); al_say(10u, k); } else al_say(12u, k);
-        } else if (c) { al_dial_to(tr, c->sty, c->seed); al_station(tr, c->sty, c->seed, c->row, 1); al_say(9u, k); }
-        else al_say(12u, k);
-        return;
-    }
-    switch (ev) {
-    case AE_SEEKD: case AE_SEEKU:                       /* the style before / after on the ring, the same station */
-        t->p[P_E0] = (int16_t)((int32_t)((d + (ev == AE_SEEKU ? AL_NST : 256u - AL_NST)) & 255u) - 128);
-        break;
-    case AE_NEXT: t->p[P_E0] = (int16_t)((int32_t)((d & ~(AL_NST - 1u)) | ((d + 1u) & (AL_NST - 1u))) - 128); break;
-    case AE_KEEP:                                       /* the station kept: the project as it is (a draft: SAVE keeps it) */
-        if (al.on) { al.on = 0; al.pend = 0; }
-        break;
-    case AE_UNDO: if (al.on) al_off(); else (void)undo_do(); break;
-    case AE_RADIO: if (al.on) al_off(); else al_station(tr, d / AL_NST, d % AL_NST, 0, 1); break;
-    default: break;
-    }
-    al_say(ev, 0);
-}
-static void (*const al_main_f)(uint32_t tr, uint32_t ev) = al_main;
-static const char *(*const al_sty_f)(uint32_t s) = rb_name;
-/* (v1.6.0) HOME + SELECT (was ALIEN WRITE's card): on an ALIEN part the radio's KEEP (playing) or RADIO ON; on another
- * part, that part ALIEN (its dial where it is: turned, the radio tunes in) */
-static void al_home_select(void)
-{
-    uint32_t tr = song.sel % NTRK;
-    if (trk[tr].eng_req != ENGI_RADIO) {
-        set_engine_of(TSEL, ENGI_RADIO);
-        ui_message("ALIEN: TURN THE DIAL");
-    } else al_main(tr, al.on ? AE_KEEP : AE_RADIO);
-    ui.force = 1;
 }

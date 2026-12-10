@@ -335,7 +335,7 @@ static SH_NI void sh_poster(const page_t *pg, const track_t *t)
 {
     char b[24];
     uint32_t i;
-    if (trk_engp(t) == &ENG_ALIEN && xa_in[0].on && xa.tr == (uint32_t)(t - trk) && !ui.home)
+    if (trk_engp(t) == &ENG_RADIO && xa_in[0].on && xa.tr == (uint32_t)(t - trk) && !ui.home)
         str_cpy(b, XA_GNAME_OF(xa_in[0].gen), sizeof b);
     else if (ui.home || pg->scope == SC_ENGINE)
         sound_name(t, b);

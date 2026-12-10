@@ -132,6 +132,10 @@ static const uint8_t LEG_FUNC_FIXTURE[3840] = {
 /* (v1.7.0) engine 20 ALIEN's three cases added (engines 0 .. 19 as before); PROGRAM CHANGE 0..127: the programs past the
  * last sound (they wrap) one further, ALIEN's sound appended to the order (the ones before keep their numbers); ALIEN asked for:
  * its preset's sends FX(0, 0, 40, 45), the curated songs' room */
+/* (v1.8.0) engines 18, 19, 20 all RADIO (the formula radio as a sampler, v1.7.0's ALIEN; the old composer radio
+ * removed): 19's and 20's USER and ENGINE cases 18's; 18's PROJECT the radio's knobs as stored, 19's (DRUM-F) and the
+ * MATH WAVE FUNC part RADIO's defaults, 20's (v1.7.0 ALIEN) its knobs kept; PROGRAM CHANGE: ALIEN's program gone (the
+ * list one shorter), the fixture's FUNC part RADIO's defaults */
 static const uint32_t LEG_GOLD[LEG_NCASES] = {
     0x8B2638F6u, 0xD20D50F3u, 0x80055EC6u, 0x05488638u, 0x80055EC6u, 0x80055EC6u,
     0x9D1EC43Eu, 0xD20D50F3u, 0x80055EC6u, 0xE1219DE7u, 0x837F710Eu, 0xFBB66DC4u,
@@ -142,6 +146,6 @@ static const uint32_t LEG_GOLD[LEG_NCASES] = {
     0x2167788Du, 0x837F710Eu, 0xFBB66DC4u, 0x9ADA7252u, 0xD20D50F3u, 0x80055EC6u,
     0x26DA8D3Du, 0x837F710Eu, 0xFBB66DC4u, 0x87736550u, 0x1224A385u, 0xBF876C5Eu,
     0x288AD3E9u, 0x80055EC6u, 0x80055EC6u, 0xDFDAC96Au, 0x14EFB27Fu, 0x7204990Bu,
-    0xFD99F39Cu, 0x180C7EB4u, 0xC2F9F917u, 0x2FB1EAC0u, 0x180C7EB4u, 0xC2F9F917u,
-    0x2CD13545u, 0x94890D5Bu, 0x685E14C9u, 0x2FB1EAC0u, 0x7CD11EE3u, 0x29E431FCu,
+    0xAB47AC4Bu, 0xB5E7BD69u, 0xA610A88Bu, 0xA97AD174u, 0xB5E7BD69u, 0xA610A88Bu,
+    0x8B9531A9u, 0xB5E7BD69u, 0xA610A88Bu, 0xA97AD174u, 0x807532EBu, 0xB027B800u,
 };

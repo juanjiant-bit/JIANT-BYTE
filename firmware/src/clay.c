@@ -82,8 +82,7 @@ static void clay_strike(uint32_t tr, track_t *t, form_st_t *st, uint32_t m, uint
     form_lit[tr] |= (uint8_t)(1u << m);
     if (sh / 12u == FPG_HIT) clay_hit_strike(tr, t, sh, vel);
 }
-static int al_kb(uint32_t k, track_t *t, int op);     /* (v1.4a1: eng_alien.c, the selected ALIEN part's keys: first, before DRONE CLAY's strike) */
-static int al_card(char *a, char *b);                  /* (v1.4a1: eng_alien.c, its key card) */
+static int xa_kb(uint32_t k, track_t *t, int op);     /* (v1.8.0: alien_smp.c, the selected RADIO part's keys: first, before DRONE CLAY's strike) */
 static __attribute__((noinline)) void clay_tick(uint32_t n)
 {
     uint32_t s16, bps = beat_samples(), b, tr, k, playing = song.playing && clk_pos != CLK_START;
@@ -394,7 +393,7 @@ static void clay_kstrike(uint32_t k, track_t *t)
  * played on (0) */
 static __attribute__((noinline)) int clay_kb(uint32_t k, track_t *t, int op)
 {
-    if (al_kb(k, t, op))                                /* (v1.4a1: an ALIEN part's keys first; FUNC KEYS retired) */
+    if (xa_kb(k, t, op))                                /* (v1.4a1: a RADIO part's keys first; FUNC KEYS retired) */
         return 1;
     if (op)
         clay_kstrike(k, t);
@@ -439,8 +438,6 @@ static int clay_card_text(char *a, char *b)
             if (*p == '|' && n < 38u) { b[n++] = ' '; p++; while (*p && n < 39u) b[n++] = *p++; }
             b[n] = 0;
         }
-    } else if (clay_ke.kind == 6u) {                    /* (v1.4a1) ALIEN's keys: what the key did (eng_alien.c) */
-        return al_card(a, b);
     } else
         return 0;
     return 1;

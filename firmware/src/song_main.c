@@ -659,8 +659,6 @@ static int song_switch(uint32_t n, int load_a)
         if (!project_name(0, nm) || !nm[0]) b[9] = 0;
         ui_say(b, b[9] ? nm : "");
     }
-    al.on = 0; al.pend = 0;                           /* (v1.6.0) another project: the ALIEN radio's work over (its UNDO
-                                                         * mark not this project's) */
     return 0;
 }
 static int song_select(uint32_t n) { return song_switch(n, 1); }   /* (the song layer's KNOB 1) */
