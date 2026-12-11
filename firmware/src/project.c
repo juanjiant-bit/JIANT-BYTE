@@ -182,6 +182,9 @@ typedef struct {
     uint8_t xac[16 * 12];                      /* (v1.7.0) ALIEN's captures (alien_smp.c xa_cap_t, 12 B each): 'A' 'X' 1 and
                                                 * the slots' mask after the 'A' 'L's, when one is held (an older firmware
                                                 * stops before it) */
+    uint8_t xah[4];                            /* (v1.9.0) RADIO's HARM (0 FOLLOW, 1 FREE): 'A' 'H' 1 and it, the last, when
+                                                * FREE (an older firmware stops before it; absent, every project of
+                                                * before: FOLLOW) */
     uint32_t sum;
 } project_t;
 /* Serialized FUN7 keeps the retained cache's exact extent. Params are biased
@@ -549,6 +552,12 @@ static uint32_t proj_xa_out(const project_t *q, uint8_t *b, uint32_t pos)
         if (m >> k & 1u) { if (b) memcpy(b + pos, q->xac + k * 12u, 12u); pos += 12u; }
     return pos;
 }
+static uint32_t proj_xh_out(const project_t *q, uint8_t *b, uint32_t pos)   /* (v1.9.0) RADIO's HARM, when FREE */
+{
+    if (!q->xah[0]) return pos;
+    if (b) { b[pos] = 'A'; b[pos + 1u] = 'H'; b[pos + 2u] = 1u; b[pos + 3u] = q->xah[0]; }
+    return pos + 4u;
+}
 static uint32_t proj_xa_in(project_t *q, const uint8_t *b, uint32_t pos, uint32_t room)
 {
     uint32_t k, m, c = 0;
@@ -784,7 +793,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
     n = proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY) + 2u;   /* (FM V10.8.89) GLOBAL ENVELOPE's; (v1.4.4) 'H' 'C' */
     n = proj_blk(0, n, 0, q->arp, sizeof q->arp, PB_ANY);   /* (v1.5.0) the ARP's */
-    return proj_xa_out(q, 0, proj_al_out(q, 0, n));     /* (v1.4a1) RADIO's captures; (v1.7.0) ALIEN's, the last */
+    return proj_xh_out(q, 0, proj_xa_out(q, 0, proj_al_out(q, 0, n)));   /* (v1.4a1) RADIO's captures; (v1.7.0) ALIEN's;
+                                                         * (v1.9.0) its HARM, the last */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -1024,6 +1034,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_al_out(q, b, pos);                       /* (v1.4a1) ALIEN's captures; (v1.6.0) the last, where a firmware
                                                          * before reads none of them (v1.5.0 read them after 'L' 'F') */
     pos = proj_xa_out(q, b, pos);                       /* (v1.7.0) ALIEN's (the sampler's) captures, after them */
+    pos = proj_xh_out(q, b, pos);                       /* (v1.9.0) RADIO's HARM, when FREE: the last */
     if (al_in) {                                        /* (v1.4.2) staged in out: now in place, the stage's rest cleared */
         proj_al_at = b + pos - proj_al_n;
         memset(b + pos, 0, PROJC_PFX_OFF - pos);
@@ -1413,6 +1424,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                 if (proj_at(b, pos, room, 5u, PB('A', 'L')) && b[pos + 2u] >= 0x82u)
                     pos = proj_al_in(b, pos, room);     /* (v1.6.0) ALIEN's captures, the last */
                 pos = proj_xa_in(q, b, pos, room);      /* (v1.7.0) ALIEN's (the sampler's) captures */
+                if (proj_at(b, pos, room, 4u, PB('A', 'H')) && b[pos + 2u] == 1u) { q->xah[0] = (uint8_t)(b[pos + 3u] & 1u); pos += 4u; }   /* (v1.9.0) HARM */
             }
         }
     }
@@ -1620,6 +1632,7 @@ static void project_capture(project_t *p)
     uint32_t f = motion_guard();
     memset(p, 0, sizeof *p);
     memcpy(p->xac, xa_caps, sizeof p->xac);             /* (v1.7.0) ALIEN's (the sampler's) captures */
+    p->xah[0] = xa.hfree;                               /* (v1.9.0) RADIO's HARM */
        /* (snd8) the master's TAPE */
     p->magic = PROJ_MAGIC;
     p->size = sizeof *p;
@@ -2002,6 +2015,7 @@ static int project_restore_runtime(const project_t *input)
     }
     proj_al_restore(p);                                 /* (v1.4a1) ALIEN's captures */
     memcpy(xa_caps, p->xac, sizeof xa_caps);            /* (v1.7.0) ALIEN's (the sampler's) */
+    xa.hfree = (uint8_t)(p->xah[0] & 1u);               /* (v1.9.0) RADIO's HARM (none: FOLLOW) */
     load_depth--;
     sync_reload = 1;
     ui.force = 1;
@@ -2346,6 +2360,7 @@ static uint32_t autosave_sig(void)
         uint32_t t;
         for (t = 0; t < NTRK; t++)
         h = as_mix(h, xa_caps, sizeof xa_caps);         /* (v1.7.0) ALIEN's */
+        h = as_mix(h, &xa.hfree, 1u);                   /* (v1.9.0) its HARM */
     }
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */
     h = as_mix(h, &bal_v, sizeof bal_v);                /* (V10.7.30) BALANCE, NOISE */

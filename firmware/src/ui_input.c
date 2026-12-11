@@ -1826,6 +1826,10 @@ sect:
         ui.force = 1;
         return;
     }
+    if (vp == &xc_v[3]) {                               /* (v1.9.0) RADIO's HARM: the project's (alien_smp.c xa_key) */
+        xa.hfree = (uint8_t)(v != 0);
+        return;
+    }
     if (vp >= eu_v && vp < eu_v + EK_N) {               /* (V10.6) EUCLID / MODES: the setting, the pattern again */
         eu_put((uint32_t)(vp - eu_v), v);
         return;

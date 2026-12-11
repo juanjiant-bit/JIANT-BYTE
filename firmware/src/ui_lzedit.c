@@ -268,7 +268,7 @@ static __attribute__((noinline)) void graph_clay_lz(const track_t*t){
 static int graph_edit_lz(const track_t *t, const page_t *pg)
 {
     uint32_t e = trk_eng(t);
-    if ((pg->scope == SC_ENGINE && e != ENGI_DRUM) || pg->graph == GR_SWARM || pg->id[0] == ID_XC0)   /* (v1.9.0: RADIO's
+    if ((pg->scope == SC_ENGINE && e != ENGI_DRUM) || pg->graph == GR_SWARM || pg->id[0] - ID_XC0 < 4u)   /* (v1.9.0: RADIO's
                                                          * CAPTURE, alien_smp_ui.c) */
         graph_sound_lz(t);
     else if (pg->id[0] == P_FTYPE)

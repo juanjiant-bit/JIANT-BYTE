@@ -37,6 +37,25 @@ C2_IN static void xa_cdraw(const xa_in_t *r, uint32_t on, uint32_t sel, int32_t 
     cv_text(xx + (w - text_w(&AF_S, "BLACK KEY: LISTEN")) / 2, y + 92 - AF_S_CAP_Y, &AF_S, "BLACK KEY: LISTEN", T_MID);
     (void)h;
 }
+/* (v1.9.0) HARM: FOLLOW or FREE large; FOLLOW: the project's key it follows, both: the key the station plays in now */
+C2_IN static void xa_hdraw(const track_t *t, const xa_in_t *r, uint32_t on, int32_t xx, int32_t y, int32_t w)
+{
+    static const char *const NN[12] C2_RO = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    char s[48];
+    const char *hv = xa.hfree ? "FREE" : "FOLLOW";
+    cv_text(xx + (w - text_w(&AF_L, hv)) / 2, y + 22 - AF_L_CAP_Y, &AF_L, hv, T_THEME);
+    if (xa.hfree) str_cpy(s, "EACH SONG ITS OWN KEY", sizeof s);
+    else {
+        str_cpy(s, "PROJECT ", sizeof s); str_cat(s, NN[clamp(t->p[P_ROOT], 0, 11)], sizeof s - str_len(s));
+        str_cat(s, " ", sizeof s - str_len(s)); str_cat(s, desc_nm(&TP[P_SCALE], clamp(t->p[P_SCALE], 0, N_SCALE_N - 1)), sizeof s - str_len(s));
+    }
+    cv_text(xx + (w - text_w(&AF_M, s)) / 2, y + 50 - AF_M_CAP_Y, &AF_M, s, T_TEXT);
+    if (on) {
+        str_cpy(s, XA_GNAME_OF(r->gen), sizeof s); str_cat(s, " IN ", sizeof s - str_len(s));
+        str_cat(s, NN[((uint32_t)(XA_SONGS[r->gen % XA_NS].rsv[1] >> 4) + 12u + (uint32_t)(int32_t)r->tr) % 12u], sizeof s - str_len(s));
+    } else str_cpy(s, "RADIO OFF", sizeof s);
+    cv_text(xx + (w - text_w(&AF_M, s)) / 2, y + 72 - AF_M_CAP_Y, &AF_M, s, on ? T_MID : T_DIM);
+}
 C2_FN static void xa_draw(const track_t *t, const int32_t *A)
 {
     uint32_t tr = (uint32_t)(t - trk) % NTRK, k, sb, on = xa.tr == tr && xa.band && xa_in[0].on, sel = (uint32_t)clamp(t->p[P_E4] - 1, 0, 15);
@@ -48,6 +67,10 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     str_cat(s, " ", sizeof s - str_len(s));
     fmt_fix(s + str_len(s), 875 + (int32_t)((t->p[P_E0] + 128) & 255), 1);
     if (sh_glitch(t, A, s)) return;
+    if (cur_page()->id[0] == ID_XC0 + 3u) {             /* (v1.9.0) HARM */
+        xa_hdraw(t, r, on, xx, y, w);
+        return;
+    }
     if (cur_page()->id[0] == ID_XC0) {                  /* (v1.9.0) CAPTURE */
         xa_cdraw(r, on, sel, xx, y, w, h);
         goto pads;

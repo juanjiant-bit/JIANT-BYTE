@@ -127,13 +127,16 @@ typedef struct {
     uint8_t gen, band, dial, slot, on, fade;            /* gen: the song (XA_SONGS); fade: a chop going, blocks left */
     uint16_t lvl;                                       /* a chop's level (its capture's LEVEL x the velocity, Q15) */
     uint8_t bpm, var;                                   /* this play's tempo and its pattern (xa_mut) */
-    uint8_t vt, hr, rsv4[2];                            /* the roles it should play now (the section's and the governor's);
-                                                         * hr: (v1.8.0) its harmony slowed (xa_hr) */
+    uint8_t vt, hr, hok, rsv4;                          /* the roles it should play now (the section's and the governor's);
+                                                         * hr: (v1.8.0) its harmony slowed (xa_hr); hok: (v1.9.0) the play's
+                                                         * moves the project's key allows (xa_key: bits 0 .. 2 the harmony's
+                                                         * iv bVII bVI, 3 4 the motif's -1 +2) */
     int8_t tr;                                          /* .. its key (semitones) */
     uint8_t wait, skp;                                  /* wait: a chop's first block, another going out in it; skp: the
                                                          * roles not rendered (silent, or the governor's) */
     uint8_t rsv2[2];
-    int16_t last, rsv3;                                 /* a chop's last sample (the overload guard fades it out) */
+    int16_t last;                                       /* a chop's last sample (the overload guard fades it out) */
+    uint16_t kseen;                                     /* (v1.9.0) xa.key as its tr was set (xa_key) */
     int32_t ratio;                                      /* the pitch (Q16) */
     int16_t vg[8];                                      /* the roles' gains (Q15: kick snare hat bass lead pad texture), to the
                                                          * section's (no clicks) */
@@ -160,6 +163,9 @@ static struct {
     volatile uint8_t capg;                              /* (v1.9.0) the CAPTURE page open (ui_input.c, each frame) */
     uint8_t capw, rd, rsv5;                             /* .. as xa_poll last saw it; the radio ducked (0 .. 16: under the
                                                          * CAPTURE page's chops, out) */
+    volatile uint16_t key;                              /* (v1.9.0) HARM FOLLOW: the project's scale (its pitch classes, C
+                                                         * bit 0) | its ROOT << 12; FREE: 0 (xa_poll's, xa_key reads it) */
+    uint8_t hfree, rsv6;                                /* .. HARM (0 FOLLOW, 1 FREE: the project's, 'A' 'H') */
 } xa __attribute__((section(".pool"), aligned(4), used));   /* (used: kept whole, not split into its fields) */
 
 static xa_cap_t xa_aud __attribute__((section(".pool"), aligned(4)));   /* (v1.9.0) the CAPTURE page's loop, not yet stored
@@ -348,7 +354,8 @@ typedef struct {
     const char *name;
     uint8_t bpm, bspan, trs, out;                       /* tempo, a play's +-, its keys (a mask of XA_TRS), the output
                                                          * stage (XO_*) */
-    uint8_t gain, rsv[3];                               /* the output's gain (64: 1) */
+    uint8_t gain, rsv[3];                               /* the output's gain (64: 1); (v1.9.0) rsv[0], rsv[1] & 15 its pitch
+                                                         * classes (C bit 0), rsv[1] >> 4 its tonic (xa_key) */
     xa_role_t r[XA_NR];
 } xa_song_t;
 enum { XO_06, XO_01, XO_02 };
@@ -430,11 +437,14 @@ static __attribute__((noinline)) void xa_vset(xa_vc_t *c)   /* the block's: the 
     c->vy = xa_vy(c->s);
     c->sty = c->s->f.ty[xa_sec_at(&c->s->f, c->s->t >> 16, &sb)];
     c->hp = xa_vhp(c->vy, c->sty);
+    if (!(c->s->hok >> (c->hp == 5 ? 0 : c->hp == -2 ? 1 : 2) & 1u)) c->hp = 0;   /* (v1.9.0: HARM FOLLOW, out of the
+                                                         * project's scale: none) */
 }
 static __attribute__((noinline)) void xa_vrole(xa_vc_t *c)   /* .. the role's: its chord's inversion, its motif's step */
 {
     c->inv = c->k == 5u && c->r->v >= XV_CH ? (c->vy >> 6 & 3u) % 3u : 0u;
     c->mo = c->k == 4u && (c->vy >> 8 & 1u) ? ((c->vy >> 9 & 1u) ? 2 : -1) : 0;
+    if (c->mo && !(c->s->hok >> (c->mo > 0 ? 4 : 3) & 1u)) c->mo = 0;   /* (v1.9.0: likewise) */
 }
 static __attribute__((noinline)) uint32_t xa_vtrig(const xa_vc_t *c, uint32_t ti, uint32_t d)   /* (v1.8.0) a trigger as the play has it */
 {
@@ -683,8 +693,37 @@ static void xv_bass06(xa_vc_t *c)
 static const uint8_t XA_R1E[4] = {128, 64, 43, 32};
 static inline __attribute__((always_inline)) int32_t xa_saw(uint32_t ph) { return (int32_t)(ph >> 20) - 2048; }
 #define XR(c, i) ((XT(c, i) * 2u + (XF(c, i) >> 15)) & 0xFFFFFu)   /* (r at sample i) */
+/* (v1.9.0) .. no echoes (p0 0: TECHNO's, BRKCOR's lead, silent until now): its own note held, the two saws as an echo's,
+ * a decay to SUSTAIN (p3 %) over half a 16th, then its release to 0 over p2 16ths from the note; a rest holds the note
+ * before it, releasing; the next note cuts it */
+static __attribute__((noinline)) void xv_arp01r(xa_vc_t *c)
+{
+    uint32_t i, *an = &c->w[0], *ai = &c->w[1], *st = &c->w[4], *on = &c->w[5];
+    uint32_t sh = 12u + c->r->rn + (c->k >= 3u && c->k <= 5u ? c->s->hr : 0u), L = (uint32_t)clamp(c->r->p[2], 1, 63) << 12, inv = 0xFFFFFFFFu / L;
+    int32_t S = clamp(c->r->p[3], 0, 100) * 32768 / 100;
+    for (i = 0; i < c->n; i++) {
+        uint32_t ti = XT(c, i), x = c->s->x + i, q = (ti >> sh) + 1u, a;
+        int32_t am, e1, eL, eR, w;
+        if (q != *st) {                                 /* (a step: its note, else the one before held) */
+            int32_t nt = xa_note(c, (q - 1u) << sh, 0);
+            *st = q;
+            if (nt >= -64) {
+                uint32_t f = xa_inc(c, XA_D3S, nt);
+                *an = (uint32_t)(nt + 128); *on = (q - 1u) << sh;
+                ai[0] = f; ai[1] = (uint32_t)(umul64(f, 65210u) >> 16); ai[2] = (uint32_t)(umul64(f, 65865u) >> 16);
+            }
+        }
+        if (!*an || ti < *on) { c->o[i] = 0; continue; }
+        a = ti - *on;
+        am = a < 2048u ? 32768 - (int32_t)((uint32_t)(32768 - S) * a >> 11) : a >= L ? 0 : S * (int32_t)(umul64((L - a) << 14, inv) >> 32) >> 14;
+        e1 = xa_saw(x * ai[0]); eL = xa_saw(x * ai[1]); eR = xa_saw(x * ai[2]);
+        w = am * 21845 >> 15;
+        c->o[i] = (((e1 + eL) * w >> 15) + ((e1 + eR) * w >> 15)) >> 1;
+    }
+}
 static void xv_arp01(xa_vc_t *c)
 {
+    if (!c->r->p[0]) { xv_arp01r(c); return; }
     uint32_t i, k, *an = &c->w[0], *ai = &c->w[4], ne = xa.gov >= 2u ? 2u : 4u;   /* (v1.8.0: the governor's level 2: its
                                                          * echoes two, the cheaper path) */
     for (i = 0; i < c->n; i++) {
@@ -1266,7 +1305,7 @@ static const int8_t XA_TRS[8] = {0, 2, -2, 3, -3, 5, -5, 1};
 #define XR_(v, rp, lp, pat, rn, ln, nts, nb, g, a, b, c2, d) {v, rp, rn, g, nb, lp, ln, 0, pat, nts, {a, b, c2, d}}
 #define XR_NONE {0, 0, 0, 0, 0, 1, 1, 0, 0, 0, {0, 0, 0, 0}}
 static const xa_song_t XA_SONGS[] = {
-    {"REF06", 87, 3, 0x1Fu, XO_06, 64, {0, 0, 0}, {
+    {"REF06", 87, 3, 0x1Fu, XO_06, 64, {0x95, 0x4A, 0}, {
         XR_(XV_KICK06, 0, 4, "1000", 0, 1, 0, 0, 64, 3000, 12, 45, 112),
         XR_(XV_SNARE06, 0, 8, "00001000", 0, 1, 0, 0, 64, 2000, 100, 80, 160),
         XR_(XV_HAT, 0, 4, "0121", 0, 1, 0, 0, 64, 882, 0, 8490, 6554),
@@ -1274,14 +1313,14 @@ static const xa_song_t XA_SONGS[] = {
         XR_(XV_LEAD06, 1, 64, "0000110101010101000011010101011100001101010101010000110100000000", 1, 64,
             "aaaahaaff88dd6655555haaff88ddihaaaaahaaff88dd6655555h88aaaaaaaaa", 0, 64, 17595, 0, 0, 0),
         XR_NONE, XR_NONE}},
-    {"REF01", 127, 4, 0x07u, XO_01, 64, {0, 0, 0}, {
+    {"REF01", 127, 4, 0x07u, XO_01, 64, {0xB5, 0x9A, 0}, {
         XR_(XV_KICK01, 1, 2, "10", 0, 1, 0, 0, 64, 0, 0, 0, 0),
         XR_(XV_SNARE01, 2, 2, "01", 0, 1, 0, 0, 64, 0, 0, 0, 0),
         XR_(XV_HAT01, 0, 1, "1", 0, 1, 0, 0, 64, 0, 0, 0, 0),
         XR_(XV_BASS01, 0, 1, 0, 3, 8, "IILLBBEG", 0, 64, 0, 0, 0, 0),
         XR_(XV_ARP01, 0, 1, 0, 1, 32, "6DIK6DIL6DIK4BGI29EG29EG29EG4BGI", 0, 64, 4, 3, 0, 0),
         XR_NONE, XR_NONE}},
-    {"REF02", 120, 4, 0x07u, XO_02, 64, {0, 0, 0}, {
+    {"REF02", 120, 4, 0x07u, XO_02, 64, {0xA9, 0x05, 0}, {
         XR_(XV_KICK02, 1, 2, "10", 0, 1, 0, 0, 64, 1000, 70, 50, 80),
         XR_(XV_SNARE02, 1, 4, "0010", 0, 1, 0, 0, 64, 2500, 150, 0, 0),
         XR_(XV_HAT, 1, 1, "1", 0, 1, 0, 0, 90, 441, 1, 3623, 10923),
@@ -1572,13 +1611,48 @@ static uint32_t xa_hr(const xa_song_t *g)
     for (i = 0; i < 3u && (mn << i) < 32u; i++) {}
     return i;                                           /* (the slowing: 2^i) */
 }
+/* (v1.9.0) a play's key (s->tr). HARM FREE (xa.key 0): one of its song's keys (XA_TRS, its mask), as each play had
+ * it. FOLLOW: the shift that keeps the most of its pitch classes in the project's scale, then the one that puts its
+ * tonic on the ROOT, then the smallest; the play's harmony and motif moves only where they leave the scale no less in
+ * (s->hok). Again when the key changes (xa_run) */
+static uint32_t xa_out(uint32_t m, uint32_t u, uint32_t sc)   /* m's pitch classes up u (0 .. 11) outside sc */
+{
+    uint32_t n = 0;
+    m = ((m << u) | (m >> (12u - u))) & ~sc & 0xFFFu;
+    for (; m; m &= m - 1u) n++;
+    return n;
+}
+static __attribute__((noinline)) void xa_key(xa_in_t *s)
+{
+    static const int8_t MV[5] = {5, -2, -4, -1, 2};      /* (XA_VPROG's iv bVII bVI; the motif's step) */
+    const xa_song_t *g = &XA_SONGS[s->gen % XA_NS];
+    uint32_t key = xa.key, sc = key & 0xFFFu, root = key >> 12, m = g->rsv[0] | (g->rsv[1] & 15u) << 8, k, u, bu = 0, bs = 0, b0;
+    s->kseen = (uint16_t)key;
+    s->hok = 0x1Fu;
+    if (!sc || !m) {                                    /* FREE */
+        uint32_t h = xa_h(s->sid ^ 0x51ED27u), c = 0;
+        for (k = 0; k < 8u; k++) c += g->trs >> k & 1u; /* (its keys, each as likely) */
+        for (k = 0, c = h % (c ? c : 1u) + 1u; k < 8u && c; k++) c -= g->trs >> k & 1u;
+        s->tr = XA_TRS[k ? k - 1u : 0u];
+    } else {
+        for (u = 0; u < 12u; u++) {
+            uint32_t sh = u <= 5u ? u : 12u - u, sco = (12u - xa_out(m, u, sc)) << 5 | (((g->rsv[1] >> 4) + u) % 12u == root) << 4 | (15u - sh);
+            if (sco > bs) { bs = sco; bu = u; }
+        }
+        s->tr = (int8_t)(bu <= 5u ? (int32_t)bu : (int32_t)bu - 12);
+        b0 = xa_out(m, bu, sc);
+        for (k = 0; k < 5u; k++)
+            if (xa_out(m, (bu + 12u + (uint32_t)(int32_t)MV[k]) % 12u, sc) > b0) s->hok &= (uint8_t)~(1u << k);
+    }
+#ifdef XA_DBG
+    if (xa_dbg & 256u) s->tr = 0;
+#endif
+}
 static void xa_mut(xa_in_t *s)
 {
     const xa_song_t *g = &XA_SONGS[s->gen % XA_NS];
-    uint32_t h = xa_h(s->sid ^ 0x51ED27u), k, c = 0;
-    for (k = 0; k < 8u; k++) c += g->trs >> k & 1u;     /* (its keys, each as likely) */
-    for (k = 0, c = h % (c ? c : 1u) + 1u; k < 8u && c; k++) c -= g->trs >> k & 1u;
-    s->tr = XA_TRS[k ? k - 1u : 0u];
+    uint32_t h = xa_h(s->sid ^ 0x51ED27u);
+    xa_key(s);
     s->bpm = (uint8_t)((int32_t)g->bpm + (int32_t)((h >> 8) % (2u * g->bspan + 1u)) - (int32_t)g->bspan);
     s->var = (uint8_t)(h >> 16);
     s->hr = (uint8_t)xa_hr(g);
@@ -1589,6 +1663,8 @@ static void xa_mut(xa_in_t *s)
 /* the radio's or a chop's song moved on: a new play past the last bar */
 static void xa_song(xa_in_t *s)
 {
+    if (s->kseen != xa.key) xa_key(s);                  /* (v1.9.0) the project's key changed, or HARM (each block: here,
+                                                         * out of xa_run's RAM code) */
     while (s->t >> 16 >= s->f.bars && s->f.bars) {
         s->t -= (uint32_t)s->f.bars << 16;
         s->song = (uint16_t)(s->song + 1u);
@@ -1685,7 +1761,12 @@ static uint32_t xa_map(const track_t *t, uint32_t note, uint32_t *slice, uint32_
     uint32_t sel = (uint32_t)clamp(t->p[P_E4] - 1, 0, 15), mode = (uint32_t)clamp(t->p[P_E5], 0, 3), w;
     int32_t d;
     *slice = 0; *nsl = 1; *semi = 0;
-    if (mode == 3u) { *semi = (int32_t)note - 48; return sel; }
+    if (mode == 3u) {                                   /* PITCH: C3 the capture as it was; (v1.9.0) HARM FOLLOW: the ROOT's,
+                                                         * the nearest to C */
+        int32_t r = xa.hfree ? 0 : clamp(t->p[P_ROOT], 0, 11);
+        *semi = (int32_t)note - 48 - (r > 6 ? r - 12 : r);
+        return sel;
+    }
     if (note < 41u || WH[note % 12u] < 0) return 0xFFu;
     d = WH[note % 12u] + (int32_t)(note / 12u) * 7 - (3 + 3 * 7);   /* (whites from F2) */
     w = (uint32_t)d;
@@ -1873,12 +1954,20 @@ static __attribute__((noinline)) void xa_cpoll(const track_t *t)
     }
     if (memcmp(&a, &xa_aud, sizeof a)) { MATH_PUBLISH_LOCK(); xa_aud = a; MATH_PUBLISH_UNLOCK(); }
 }
-/* .. its knobs (params.c page_desc: ids ID_XC0 + 0 .. 2): START (the song's bar), STEP, LENGTH */
+/* .. its knobs (params.c page_desc: ids ID_XC0 + 0 .. 2): START (the song's bar), STEP, LENGTH; + 3 the HARM page's */
 static param_desc_t xc_d __attribute__((section(".pool"), aligned(4)));
 static const param_desc_t *xc_desc(uint32_t k, int16_t **valp)
 {
-    static const char *const LB[3] = {"START", "STEP", "LENGTH"};
-    k %= 3u;
+    static const char *const LB[4] = {"START", "STEP", "LENGTH", "HARM"};
+    static const char *const HN[3] = {"FOLLW", "FREE", 0};   /* (a card's value: 5 letters, params.c param_format; the
+                                                         * page says FOLLOW whole, large) */
+    k &= 3u;
+    if (k == 3u) {
+        xc_d.label = LB[3]; xc_d.fmt = F_ENUM; xc_d.min = 0; xc_d.max = 1; xc_d.def = 0; xc_d.names = HN;
+        xc_v[3] = xa.hfree;
+        *valp = &xc_v[3];
+        return &xc_d;
+    }
     xc_d.label = LB[k]; xc_d.fmt = k == 2u ? F_ENUM : F_INT; xc_d.min = k == 2u ? 0 : 1; xc_d.def = k == 2u ? 4 : 1;
     xc_d.max = (int16_t)(k == 0u ? (xa_in[0].f.bars ? xa_in[0].f.bars : 1) : k == 1u ? 16 : 7);
     xc_d.names = k == 2u ? XA_N_CL : 0;
@@ -1936,6 +2025,11 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
             if (t->v[k].active && s->on && s->slot < 16u) xa.play |= (uint16_t)(1u << s->slot);
         }
         xa_cpoll(t);
+        {                                               /* (v1.9.0) HARM FOLLOW: the track's ROOT and SCALE (every melodic
+                                                         * track's: ui_input.c), its pitch classes from C */
+            uint32_t r = (uint32_t)clamp(t->p[P_ROOT], 0, 11), m = scale_mask(t) & 0xFFFu;
+            xa.key = (uint16_t)(xa.hfree || !m ? 0u : (((m << r) | (m >> (12u - r))) & 0xFFFu) | r << 12);
+        }
     }
 }
 
