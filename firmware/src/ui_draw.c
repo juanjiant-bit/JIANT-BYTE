@@ -61,7 +61,11 @@ static void draw_load(int32_t x)
 {
     char b[12];
     fmt_int(b, (int32_t)head_load());
+#if UI_LEGIBLE
+    cv_text_r(x + 19, HEAD_MID - AF_B_CAP_H / 2 - AF_B_CAP_Y, &AF_B, b, T_THEME, T_BG);
+#else
     cv_text_r(x + 19, HEAD_MID - AF_X_CAP_H / 2 - AF_X_CAP_Y, &AF_X, b, T_THEME, T_BG);
+#endif
 }
 static void draw_battery(int32_t bx)
 {
@@ -301,12 +305,19 @@ static int32_t head_group(void)
     } else {
         str_cpy(b, song.octave > 0 ? "+" : "", sizeof b);
         fmt_cat(b, song.octave);
-        x0 = x = HEAD_GRP_R - (text_w(&AF_S, "OCT") + 4 + text_w(&AF_S, b));
+#if UI_LEGIBLE
+#define HG_F AF_B
+#define HG_Y (HEAD_MID - AF_B_CAP_H / 2 - AF_B_CAP_Y)
+#else
+#define HG_F AF_S
+#define HG_Y HEAD_SY
+#endif
+        x0 = x = HEAD_GRP_R - (text_w(&HG_F, "OCT") + 4 + text_w(&HG_F, b));
         GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
-        x = cv_text(x, HEAD_SY, &AF_S, "OCT", T_TEXT) + 4;
+        x = cv_text(x, HG_Y, &HG_F, "OCT", T_TEXT) + 4;
     }
     GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
-    cv_text(x, HEAD_SY, &AF_S, b, T_THEME);
+    cv_text(x, chain.running ? HEAD_SY : HG_Y, chain.running ? &AF_S : &HG_F, b, T_THEME);
     return x0;
 }
 static void draw_head(void)
@@ -370,11 +381,22 @@ static void draw_head(void)
     if (!msg && (chain.running || song.octave))
         r = head_group() - 6;
     if (!msg) {                                        /* the centre's words on x 120, between the BPM and the right */
-        int32_t w = text_w(&AF_X, ttl), x = 120 - HALF_UP(w), l = lx + 8;
+#if UI_LEGIBLE                                         /* (legible) the engine alone (the ball says the track), INK:
+                                                         * B; 3: M, the project's name without its number */
+        const aafont_t *hf = UI_LEGIBLE >= 3 ? &AF_M : &AF_B;
+        const char *t = head_trk ? ttl + 10 : ttl;
+        if (UI_LEGIBLE >= 3 && !head_trk && t[0] == 'P') { while (*t && *t != ' ') t++; if (*t) t++; }
+#define HEAD_CY (UI_LEGIBLE >= 3 ? HEAD_MID - AF_M_CAP_H / 2 - AF_M_CAP_Y : HEAD_MID - AF_B_CAP_H / 2 - AF_B_CAP_Y)
+#else
+        const aafont_t *hf = &AF_X;
+        const char *t = ttl;
+#define HEAD_CY HEAD_XY
+#endif
+        int32_t w = text_w(hf, t), x = 120 - HALF_UP(w), l = lx + 8;
         if (x + w > r) x = r - w;
         if (x < l) x = l;
         GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
-        cv_free_text(x, HEAD_XY, &AF_X, ttl, head_trk ? T_MID : tc, T_BG, r - x);   /* (v1.4.3, synthesis: the words quiet, the
+        cv_free_text(x, HEAD_CY, hf, t, UI_LEGIBLE ? T_TEXT : head_trk ? T_MID : tc, T_BG, r - x);   /* (v1.4.3, synthesis: the words quiet, the
                                                          * track's colour its ball's and its tab's; was the owner's bar) */
     } else if (centre) {                               /* right of the BPM, over the right slot */
         int32_t x = lx + 9 > 142 ? lx + 9 : 142;
@@ -691,9 +713,16 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         if (label[0]) {
             /* the label: a lens page's the pixel mono (capitals rows 4..9), else S; MENU > LARGE on a list page or a
              * layer: the same. A parameter MOTION drives, an armed action: THEME */
+#if UI_LEGIBLE
+            const aafont_t *lf = &AF_B;                 /* (legible) bold, capitals rows 2 .. 9, INK */
+            int32_t ly = 2 - AF_B_CAP_Y;
+            int kt = lz && text_w(lf, label) <= COL_W - 24;
+            if (lc == T_MID) lc = T_TEXT;
+#else
             const aafont_t *lf = lz ? &AF_F : &AF_S;
             int32_t ly = lf == &AF_F ? 3 : 1;
-            int kt = lf == &AF_F && text_w(lf, label) <= COL_W - 24;   /* (its knob's ball where the label leaves room) */
+            int kt = lf == &AF_F && text_w(lf, label) <= COL_W - 24;
+#endif   /* (its knob's ball where the label leaves room) */
             ball = kt && !(vc == T_DIM || curve != DJF_NOCURVE || ratio < 0);
             cv_text_fit(4, ly, lf, label, lc, cb, COL_W - 6 - (kt ? 18 : 0));
             if (kt && !strip && vc != T_DIM)            /* (v1.4.3, JIANT EAR's) its knob a ball in the box's corner, its
@@ -816,6 +845,20 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
     (void)tr;
     cv_begin(240, LT_H, T_BG);
     (void)d; (void)at;
+#if UI_LEGIBLE >= 2
+    if (n && !(ui_prefs & PREF_LARGE)) {                /* (legible) TITLE: the group shown alone, in M; a dot a group */
+        int32_t dx = 236 - (int32_t)(n - 1u) * 8 - 12;
+        cv_text(4, CAP_IN(M, LT_H), &AF_M, nm[lv], T_TEXT);
+        for (l = 0; l < n; l++) {
+            if (l == lv)
+                pill(dx + (int32_t)l * 8 - 1, LT_H / 2 - 3, 12, 6, lit, T_BG);
+            else
+                disc(dx + (int32_t)l * 8 + (l > lv ? 6 : 0) + 2, LT_H / 2, 2, T_TEXT, T_BG);
+        }
+        cv_blit(0, LT_Y);
+        return;
+    }
+#endif
     if ((ui_prefs & PREF_LARGE) && n) {                 /* MENU > LARGE: the group shown alone, big; where it is, n/N */
         char pos[8];
         fmt_frac(pos, (int32_t)lv + 1, (int32_t)n);
@@ -831,12 +874,20 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
     for (l = 0; l < n; l++) {
         int32_t x = tx[l], w = tx[l + 1u] - 2 - x;
         const char *s = nm[l];
+#if UI_LEGIBLE
+        if (tab && tab[l] && text_w(&AF_B, s) > w - 4)  /* (legible) bold, INK */
+            s = tab[l];
+        if (l == lv)
+            pill(x, 0, w, LT_H - 1, lit, T_BG);
+        cv_text_in(x, CAP_IN(B, LT_H - 1), w, &AF_B, s, l == lv ? ink : T_TEXT, l == lv ? lit : T_BG);
+#else
         if (tab && tab[l] && text_w(&AF_F, s) > w - 6)  /* (2 px clear at either side) */
             s = tab[l];
         if (l == lv)
             pill(x, 0, w, LT_H - 2, lit, T_BG);
         GFX_HOOK_ALIGN(x, 0, x + w, LT_H - 2, AL_HV, "group tab name centred in its tab");
         cv_text_in(x, CAP_IN(F, LT_H - 2), w, &AF_F, s, l == lv ? ink : T_MID, l == lv ? lit : T_BG);
+#endif
     }
     cv_blit(0, LT_Y);
 }

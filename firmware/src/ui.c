@@ -321,6 +321,11 @@ static int32_t ratio_d(const param_desc_t *d, int32_t v)   /* (0.9.7, flash) */
 /* layout: header 0..24, four cards 28..72 (57 px at x 3 + 59 c),
  * the panel 76..198 (a SURF area; the graphs live in it), footer 202..240; BG between them. (0.8.5) The SEQ pages
  * (LENTE): its level tabs 28..41, the cards 44..88, the panel 92..214, the footer's second row 218..240 */
+#ifndef UI_LEGIBLE                    /* (legible mock-ups) 0 v1.8.0; 1 BOLD: the top's words in B (capitals 8, bold), INK;
+                                       * 2 TITLE: 1 with the tab row the group's name in M and a dot a group; 3 TITLE
+                                       * with the header's centre the engine alone, in M */
+#define UI_LEGIBLE 0
+#endif
 #define Y_HEAD 0
 #define H_HEAD 24
 #define Y_LABEL 28                    /* the cards */

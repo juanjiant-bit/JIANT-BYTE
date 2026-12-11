@@ -48,7 +48,7 @@ PHASES, PHASES_L = 1, 1                # horizontal phases per glyph (aa_raster.
                                        # place, a gap within 1/2 px (text_spacing_test.py, as L since 0.5)
 # All UI faces use the existing lossless decoder. The four-entry cache keeps
 # frequently used faces resident and shares its last slot; no new RAM table.
-HUFF = [("S", "M", "L")]
+HUFF = [("S", "M", "L", "B")]
 # L draws only "JIANT" (ABOUT), the UPDATE MODE countdown digit, the calibration's control names (panel.c
 # B_NAME / E_NAME) and MENU > LARGE's card values and page titles (ui_draw.c draw_column_tall, ui_graph.c
 # graph_title: # . / J W too; a value with another character is set in M): a sparse face of those glyphs, the
@@ -98,7 +98,12 @@ def preset(name):
         faces = [(n, fat, fat_px[n][0], rng, ex, fat_px[n][1], ph) if n in fat_px else (n, fo, px, rng, ex, t, ph)
                  for n, fo, px, rng, ex, t, ph in faces]
         f = FONTS.parent / "assets" / "fonts" / "pixel" / "fixed_5x8.bdf"
-        return faces + [("F", "bdf:" + str(f), 8, (32, 126), [0x2026], 0.0, 1)]
+        # (legible mock-ups) B: the top's words (tabs, card labels, the header's centre) in a bold face, capitals
+        # 8 px: Inter Tight Bold 11 px (LEGIBLE_B overrides: font@wght:px)
+        bf, _, bpx = os.environ.get("LEGIBLE_B", str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf") +
+                                    "@700:11").rpartition(":")
+        return faces + [("F", "bdf:" + str(f), 8, (32, 126), [0x2026], 0.0, 1),
+                        ("B", bf, int(bpx), (32, 95), UI_EXTRAS, 0.02, PHASES)]
     if name == "byte-pixel":                   # (JIANT BYTE) the demoscene's pixel faces (assets/fonts/pixel: public domain)
         f = FONTS.parent / "assets" / "fonts" / "pixel"
         return [("S", "bdf:" + str(f / "fixed_5x8.bdf"), 8, (32, 95), EXTRAS, 0.0, 1),
