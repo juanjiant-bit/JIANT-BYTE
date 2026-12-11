@@ -159,10 +159,10 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
     return (uint16_t)out;
 }
 
-/* (v1.8.1, the owner: RADIO on track 1, "I'm happy with this palette ... I'd bring it to DRUM-W") DRUM-W's pages in track
- * 1's violet whichever track it is on: THEME (the header's ball, the tab's pill, the knobs' balls, values' curves) and
- * SEL the look's first track colour towards the palette's violet knob (KNOB 4: lilac, violet), so that its words
- * read on the background and INK reads on it. ux_dw: 1 while it is on; palette_set ends it */
+/* (v1.8.1, the owner: RADIO on track 1, "I'm happy with this palette ... I'd bring it to DRUM-W": his screen's violet,
+ * JIANT's THEME #B870FF) DRUM-W's pages in that violet whichever track it is on and whatever the palette: THEME (the
+ * header's ball, the tab's pill, the knobs' balls, values' curves) and SEL; on a light palette a darker one (#7A3CC8),
+ * its words read on white and INK (white) on it. ux_dw: 1 while it is on; palette_set ends it */
 static uint8_t ux_dw __attribute__((section(".pool"), aligned(4)));
 static uint8_t ux_pi __attribute__((section(".pool"), aligned(4)));
 static void palette_set(uint32_t i)
@@ -187,7 +187,7 @@ static int ux_dw_look(int on)
         return 0;
     palette_set(ux_pi);
     if (on) {
-        c = ux_mix(TRK_COL[0], T_K(3u), 45);
+        c = UX_LIGHT() ? RGB(0x7A, 0x3C, 0xC8) : RGB(0xB8, 0x70, 0xFF);
         ux.theme = ux.sel = c;
         ux.tint = ux_mix(ux.bg, c, UX_LIGHT() ? 12 : 16);
         ux.lane = ux_mix(ux.surf, ux.theme, 10);
