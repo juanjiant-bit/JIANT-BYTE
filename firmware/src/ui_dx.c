@@ -167,11 +167,13 @@ static void dw_mod_box(const dw_lane_t *D, int lfo, int32_t x, int32_t y, int32_
     cv_line(x + 1, y + 17, x + 65, y + 17, ux_mix(T_SURF, T_DIM, 60));
 }
 static const char DW_PADS[] = "KICK\0SNARE\0CLAP\0HAT C\0HAT O\0TOM\0RIM\0BELL";   /* (v1.1b5: packed, str_nth) */
+static const char *dw_tname(uint32_t ta) { return ta >= DW_REF ? str_nth(N_DWREF, ta - DW_REF) : wt_tname(ta); }   /* (v1.8.1: REF's voices) */
 #define DW_PAD(k) str_nth(DW_PADS, (unsigned)(k))
 static const char DW_LPS[] = "WT POS\0MORPH\0DECAY\0STRIKE\0ATTACK\0FOLD\0GAIN\0CUTOFF";   /* (PLAY's, COLOR's:
                                                          * the kit's, DW_PL DW_CO) */
 #define DW_LP(k) str_nth(DW_LPS, (unsigned)(k))
 static const uint8_t DW_PL[4] = {P_E2, P_E0, P_E3, P_E5}, DW_CO[4] = {P_E1, P_E6, P_E7, P_FCUT};
+static uint32_t dw_side(void);
 static void dw_panel(void)
 {
     uint32_t ln = dx_ui_lane & 7u, k, pn = dx_pagen(cur_page());
@@ -182,34 +184,51 @@ static void dw_panel(void)
     int32_t se = D->edst == DWD_POSA || D->edst == DWD_POS ? clamp(p0 + ((int32_t)D->eamt - 64) * 12, 0, top) : p0;
     int32_t x0 = 8, y0 = 88, dx = 10, dy = 12, w = 104, a = 12;
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, DW_PAD(ln), T_ACCENT);
-    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, wt_tname(D->ta), T_TEXT);
-    for (k = DW_FR; k-- > 0;) {                          /* the frames, the far one first */
-        int32_t ox = x0 + (int32_t)k * dx, oy = y0 - (int32_t)k * dy;
-        dw_frame(m, D->ta, (int32_t)k * 256);
-        dw_wave_line(m, ox, oy, w, a, ux_mix(T_BG, heat_col(60 + (int32_t)k * 40), 55), 1);   /* (thermal: the far frames hotter) */
+    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, dw_tname(D->ta), T_TEXT);
+    if (D->ta >= DW_REF) {                               /* (v1.8.1) a REF pad: the radio's voice, its song, its TUNE DECAY
+                                                         * COLOR (the patch sounding's, 64 as written) */
+        const dx_lane_t *L = &dx_kit[ln];
+        const uint8_t *v = dw_side() ? L->b : L->a;
+        static const uint8_t PI[3] = {DXP_PITCH, DXP_DECAY, DXP_COLOR};
+        uint32_t r = D->ta - DW_REF;
+        char val[8];
+        cv_text(8, 30 - AF_S_CAP_Y, &AF_S, "RADIO VOICE", T_DIM);
+        cv_text(8, 46 - AF_S_CAP_Y, &AF_L, r < 4u ? "REF06" : r < 7u ? "REF01" : "REF02", on ? heat_col(235) : T_THEME);
+        for (k = 0; k < 3u; k++) {
+            int32_t x = (int32_t)v[PI[k]] - 64;
+            cv_text(160, 22 + (int32_t)k * 20 - AF_S_CAP_Y, &AF_S, str_nth("TUNE\0DECAY\0COLOR", k), T_DIM);
+            fmt_int(val, x);
+            cv_text(206, 22 + (int32_t)k * 20 - AF_S_CAP_Y, &AF_S, val, x ? T_ACCENT : T_TEXT);
+        }
+    } else {
+        for (k = DW_FR; k-- > 0;) {                          /* the frames, the far one first */
+            int32_t ox = x0 + (int32_t)k * dx, oy = y0 - (int32_t)k * dy;
+            dw_frame(m, D->ta, (int32_t)k * 256);
+            dw_wave_line(m, ox, oy, w, a, ux_mix(T_BG, heat_col(60 + (int32_t)k * 40), 55), 1);   /* (thermal: the far frames hotter) */
+        }
+        {                                                    /* the ENV's way on POS, then where it plays */
+            int32_t xa = x0 + p0 * dx / 256, ya = y0 - p0 * dy / 256, xb = x0 + se * dx / 256, yb = y0 - se * dy / 256;
+            int32_t xs = x0 + sp * dx / 256, ys = y0 - sp * dy / 256;
+            cv_line_t(xa + w + 6, ya, xb + w + 6, yb, ux_mix(T_BG, T_THEME, 50), 2);
+            dw_frame(m, D->ta, sp);
+            dw_wave_line(m, xs, ys, w, a + 2, heat_col(on ? 235 : 170), 2);
+            cv_rect(xs + w + 4, ys - 2, 5, 5, heat_col(on ? 245 : 170));
+        }
+        if (pn == 23u) {                                    /* MOVE: the modulators */
+            cv_text(160, 4 - AF_S_CAP_Y, &AF_S, str_nth(N_DWD, D->edst % DWD_N), T_ACCENT);
+            dw_mod_box(D, 0, 160, 16, on);
+            cv_text(160, 54 - AF_S_CAP_Y, &AF_S, str_nth(N_DWD, D->ldst % DWD_N), T_ACCENT);
+            dw_mod_box(D, 1, 160, 66, on);
+        } else if (D->bamt) {                                /* B, at its place, by the STRUCT */
+            int32_t bp = clamp(D->bpos * top / 127 + (on ? sp - p0 : 0), 0, top);
+            cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), T_ACCENT);
+            cv_text(160, 36 - AF_S_CAP_Y, &AF_S, wt_tname(D->tb), T_TEXT);
+            cv_rect(160, 48, 74, 34, T_SURF);
+            dw_frame(m, D->tb, bp);
+            dw_wave_line(m, 165, 65, 64, 15 * D->bamt / 127 + 2, heat_col(90 + D->bamt), 1);
+        } else
+            cv_text(160, 36 - AF_S_CAP_Y, &AF_S, "B OFF", T_DIM);
     }
-    {                                                    /* the ENV's way on POS, then where it plays */
-        int32_t xa = x0 + p0 * dx / 256, ya = y0 - p0 * dy / 256, xb = x0 + se * dx / 256, yb = y0 - se * dy / 256;
-        int32_t xs = x0 + sp * dx / 256, ys = y0 - sp * dy / 256;
-        cv_line_t(xa + w + 6, ya, xb + w + 6, yb, ux_mix(T_BG, T_THEME, 50), 2);
-        dw_frame(m, D->ta, sp);
-        dw_wave_line(m, xs, ys, w, a + 2, heat_col(on ? 235 : 170), 2);
-        cv_rect(xs + w + 4, ys - 2, 5, 5, heat_col(on ? 245 : 170));
-    }
-    if (pn == 23u) {                                    /* MOVE: the modulators */
-        cv_text(160, 4 - AF_S_CAP_Y, &AF_S, str_nth(N_DWD, D->edst % DWD_N), T_ACCENT);
-        dw_mod_box(D, 0, 160, 16, on);
-        cv_text(160, 54 - AF_S_CAP_Y, &AF_S, str_nth(N_DWD, D->ldst % DWD_N), T_ACCENT);
-        dw_mod_box(D, 1, 160, 66, on);
-    } else if (D->bamt) {                                /* B, at its place, by the STRUCT */
-        int32_t bp = clamp(D->bpos * top / 127 + (on ? sp - p0 : 0), 0, top);
-        cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), T_ACCENT);
-        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, wt_tname(D->tb), T_TEXT);
-        cv_rect(160, 48, 74, 34, T_SURF);
-        dw_frame(m, D->tb, bp);
-        dw_wave_line(m, 165, 65, 64, 15 * D->bamt / 127 + 2, heat_col(90 + D->bamt), 1);
-    } else
-        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, "B OFF", T_DIM);
     for (k = 0; k < 8u; k++) {                           /* the pads */
         int32_t px = 6 + (int32_t)k * 29, s2 = (dw_live[k] & 0x8000) != 0;
         cv_rect(px, 104, 26, 14, s2 ? heat_col(200) : T_SURF);
@@ -265,8 +284,21 @@ static void dw_knob(uint32_t pn, uint32_t k, int32_t s)
         return;
     }
     if (k == 0u) { dx_lane_turn(s); return; }           /* KNOB 1: the pad */
+    if (D->ta >= DW_REF && (pn == DWP_SHAPE || pn == DWP_MOVE)) return;   /* (v1.8.1: a REF pad has no tables) */
+    if (D->ta >= DW_REF && (pn != DWP_WAVE || k != 1u) && (pn == DWP_WAVE || pn == DWP_BODY || pn == DWP_NOISE)) {   /* (v1.8.1) a REF pad:
+                                                         * TUNE (PITCH) DECAY COLOR, both patches; SWEEP NOISE TYPE none */
+        uint32_t x = pn == DWP_WAVE ? (k == 2u ? DXP_PITCH : DXP_COLOR) : pn == DWP_BODY ? (k == 2u ? DXP_N : k == 1u ? DXP_PITCH : DXP_DECAY)
+                                    : k == 2u ? DXP_COLOR : DXP_N;
+        if (x < DXP_N) L->a[x] = L->b[x] = (uint8_t)clamp(v[x] + ac, 0, 127);
+        return;
+    }
     switch (pn * 4u + k) {
-    case DWP_WAVE * 4u + 1u: D->ta = (uint8_t)clamp((int32_t)D->ta + st, 0, DW_NTU - 1); break;
+    case DWP_WAVE * 4u + 1u: {                          /* TABLE A: the tables, then (v1.8.1) REF's voices */
+        int32_t i = D->ta < DW_NTU ? D->ta : D->ta >= DW_REF ? (int32_t)(DW_NTU + D->ta - DW_REF) : (int32_t)DW_NTU - 1;
+        i = clamp(i + st, 0, (int32_t)(DW_NTU + DW_NREF) - 1);
+        D->ta = (uint8_t)(i < (int32_t)DW_NTU ? i : (int32_t)(DW_REF - DW_NTU) + i);
+        break;
+    }
     case DWP_WAVE * 4u + 2u: D->pos = (uint8_t)clamp((int32_t)D->pos + ac, 0, 127); break;
     case DWP_WAVE * 4u + 3u: D->tb = (uint8_t)clamp((int32_t)D->tb + st, 0, DW_NTU - 1); break;
     case DWP_SHAPE * 4u + 1u: D->str = (uint8_t)clamp((int32_t)D->str + st, 0, DWS_N - 1); break;
@@ -351,8 +383,25 @@ static void dw_cards(uint32_t pn)
         return;
     }
     str_cpy(ln, DX_LANE_ABBR[dx_ui_lane & 7u], sizeof ln);
-    if (sd) { ln[2] = ' '; ln[3] = dw_side() ? 'B' : 'A'; ln[4] = 0; }   /* (BODY, NOISE: the patch edited) */
+    if (sd && D->ta < DW_REF) { ln[2] = ' '; ln[3] = dw_side() ? 'B' : 'A'; ln[4] = 0; }   /* (BODY, NOISE: the patch edited) */
     hot_gauge_column(0, "PAD", ln, (int32_t)(dx_ui_lane & 7u) * 1000 / 7);
+    if (D->ta >= DW_REF && (pn == DWP_WAVE || pn == DWP_BODY || pn == DWP_NOISE || pn == DWP_SHAPE || pn == DWP_MOVE)) {
+        /* (v1.8.1) a REF pad: its VOICE, TUNE DECAY COLOR (64 as the radio's: 0), the tables' knobs none */
+        static const uint8_t RC[5][3] = {{DXP_N + 1u, DXP_PITCH, DXP_COLOR}, {DXP_N, DXP_N, DXP_N}, {DXP_N, DXP_N, DXP_N},
+                                         {DXP_PITCH, DXP_N, DXP_DECAY}, {DXP_N, DXP_COLOR, DXP_N}};
+        uint32_t c;
+        for (c = 1; c < 4u; c++) {
+            uint32_t x = RC[pn - DWP_WAVE][c - 1u];
+            if (x == DXP_N + 1u)
+                hot_gauge_column(c, "VOICE", dw_tname(D->ta), (int32_t)(DW_NTU + D->ta - DW_REF) * 1000 / (int32_t)(DW_NTU + DW_NREF - 1u));
+            else if (x < DXP_N) {
+                fmt_int(val, (int32_t)v[x] - 64);
+                hot_gauge_column(c, x == DXP_PITCH ? "TUNE" : x == DXP_DECAY ? "DECAY" : "COLOR", val, v[x] * 1000 / 127);
+            } else
+                gauge_column(c, "", "", T_DIM, 0);
+        }
+        return;
+    }
     switch (pn) {
     case DWP_WAVE:
         hot_gauge_column(1, "TABLE A", wt_tname(D->ta), (int32_t)(D->ta < DW_NTU ? D->ta : DW_NTU - 1u) * 1000 / (DW_NTU - 1));
@@ -666,6 +715,7 @@ static void dw_panel2(uint32_t pn)
     const dx_lane_t *L = &dx_kit[dx_ui_lane & 7u];
     const dw_lane_t *D = &dw_kit[dx_ui_lane & 7u];
     const uint8_t *v = dw_side() ? L->b : L->a;
+    if (D->ta >= DW_REF && pn >= DWP_WAVE && pn <= DWP_NOISE) pn = DWP_WAVE;   /* (v1.8.1) a REF pad: the radio's voice */
     switch (pn) {
     case DWP_PLAY: dw_play_panel(); break;
     case DWP_BODY: dw_body_panel(L, v); break;

@@ -197,6 +197,26 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
         for (q = 0; q < 400u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); if (q == 100u || q == 200u || q == 300u) xa_capture(0, q / 100u - 1u); }
         if (getenv("CL_XA_OFF") || mask == 0x612u) trk[0].p[P_MUTE] = 1;   /* (the project alone: ALIEN's part muted, its radio and
                                                          * chops off; 612: the 6xx scenes' baseline, ALIEN's share) */
+    } else if (mask == 0x700u) {                          /* (v1.8.1) DRUM-W's REF KIT (the RADIO's drum voices) in the
+                                                         * owner's project's T2: every pad on every 16th, rolls (x4) on
+                                                         * every other, accents; beside T3 WAVE, T4 MATH with their steps */
+        uint32_t s0;
+        project();
+        uint32_t pr = getenv("CL_DRUMPR") ? (uint32_t)atoi(getenv("CL_DRUMPR")) : DXK_REF + 1u;   /* (CL_DRUMPR: another kit, a comparison) */
+        part(1, ENGI_DRUM, pr, "");
+        dx_kit_load(pr - 1u);                            /* (the preset's kit, as browsing loads it: ui.c apply_preset) */
+        for (s0 = 0; s0 < NSTEP; s0++) {                 /* (a groove: each lane's bar, bit s; the last beat every pad
+                                                         * at once, rolled x4 (its 16th and the one before), accents) */
+            static const uint16_t H[8] = {0xC891u, 0xD010u, 0xC004u, 0xEEEEu, 0x1111u, 0xC420u, 0xE208u, 0xC040u};
+            step_t *st = &trk[1].step[s0];
+            uint32_t l, u = s0 & 15u;
+            memset(st, 0, sizeof *st); st->time = ST_REST;
+            for (l = 0; l < 8u; l++) if (H[l] >> u & 1u) st->hit |= (uint8_t)(1u << l);
+            if (st->hit) { st->time = ST_NOTE; st->vel = 100; }
+            st->acc = (uint8_t)(u & 3u ? 0u : 0x01u);
+            if (u >= 14u) st->flags |= 3u << SF_RATCH_SH;
+        }
+        unmute(0x0Eu);
     } else if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
     else if (mask == 0x300u) { project(); unmute(0x0Fu); cpu_pause = 0x3F; }   /* .. asleep: the block without them */
     else if (mask >= 0x100u) {                           /* GEN songs: RANDOM s125 (relief_test.c's; EXPLORE s123 retired),
@@ -224,7 +244,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     if (getenv("CL_GATE")) {                             /* (v1.1b7) FX > GATE: the reverb's and the delay's at this value */
         fx_gt[0] = fx_gt[1] = (int16_t)atoi(getenv("CL_GATE"));
     }
-    if (mask < 0x200u || (mask >= 0x600u && mask < 0x613u)) { transport_req = 1; ui_input(); }
+    if (mask < 0x200u || (mask >= 0x600u && mask < 0x613u) || mask == 0x700u) { transport_req = 1; ui_input(); }
 #if FELUCCA_VIS
     if (vis) { nav_go(SEC_HOME, HE_VIS, 0); ui.force = 1; }
 #else

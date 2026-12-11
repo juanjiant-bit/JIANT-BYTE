@@ -1862,7 +1862,8 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
  * list), WEST its first 8 (V10.7.36: NOISE's eight, remade; the west coast's appended, by the list); the user presets
  * after them as before */
 static const uint8_t LOFI_PC[18] = {0, 1, 2, 8, 9, 10, 11, 3, 4, 5, 6, 7, 5, 3, 4, 4, 3, 6};
-static uint32_t pc_shown(uint32_t e, int pc) { return !pc ? preset_shown(e) : e == ENGI_LOFI ? 18u : preset_shown(e); }   /* (JIANT BYTE: ANIMAL STRING WEST retired) */
+static uint32_t pc_shown(uint32_t e, int pc) { return !pc ? preset_shown(e) : e == ENGI_LOFI ? 18u : e == ENGI_DRUM ? DX_NPRE_GEN : preset_shown(e); }   /* (JIANT BYTE: ANIMAL STRING WEST retired; v1.8.1: REF KIT
+                                                         * not on PROGRAM CHANGE, its numbers as before) */
 static uint32_t preset_all_at_in(uint32_t n, uint32_t *k, const uint8_t *order)
 {
     uint32_t e, r;
@@ -2020,7 +2021,7 @@ static void midi_pc_poll(void)
             midi_pc_req[i] = 0;
             song.sel = (uint8_t)i;
             preset_all_pos(&all);
-            all = all - preset_shown(ENGI_LOFI) + pc_shown(ENGI_LOFI, 1);   /* (v1.4.4 cleanup: ANIMAL's and WEST's terms,
+            all = all - preset_shown(ENGI_LOFI) + pc_shown(ENGI_LOFI, 1) - preset_shown(ENGI_DRUM) + pc_shown(ENGI_DRUM, 1);   /* (v1.4.4 cleanup: ANIMAL's and WEST's terms,
                                                          * retired, each its own count less itself, gone) */
             if (n < all) {                              /* (V10.6h: as PROGRAM CHANGE counts them) */
                 e = preset_all_at_in(n, &k, ENGINE_PC_ORDER);   /* (0.9.9: 0.9.8's numbers) */

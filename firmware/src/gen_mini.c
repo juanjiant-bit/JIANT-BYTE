@@ -89,7 +89,7 @@ C2_FN static void mg_make(uint32_t s, char *card)
     if (!(ui_prefs & PREF_BPM_LOCK)) song.g[G_BPM] = (int16_t)clamp(grr(gmut.bpm_lo, gmut.bpm_hi), 80, 150);
     song.g[G_SWING] = (int16_t)gmut.swing;
     a = gr() % 3u; b = (a + 1u + (gr() & 1u)) % 3u;     /* T3 .. T5: the chords, the melody, the arp in the seed's order */
-    kp = gr() % ENG_DRUM.npresets;
+    kp = gr() % DX_NPRE_GEN;                             /* (v1.8.1: the kits before REF KIT) */
     for (k = 0; k < NTRK; k++) {
         static const uint8_t R3[3] C2_RO = {RL_PAD, RL_LEAD, RL_ARP};
         ro[k] = (uint8_t)(k == 0u ? RL_BASS : k == 1u ? RL_DRUM : k == 2u ? R3[a] : k == 3u ? R3[b] : k == 4u ? R3[3u - a - b] : RL_TEX);

@@ -355,9 +355,11 @@ typedef struct {                                        /* a voice's block */
 } xa_vc_t;
 static uint32_t xa_ka[2][CTL] __attribute__((section(".pool"), aligned(4)));   /* the kick's age at each sample (the
                                                          * sidechain's; one a core) */
-static int32_t xa_rb[2][4][CTL] __attribute__((section(".pool"), aligned(4)));   /* a role's block, then the mix's
+static union { int32_t b[4][CTL]; xa_in_t ps; } xa_rb[2] __attribute__((section(".pool"), aligned(4)));   /* a role's block, then the mix's
                                                          * three groups: kick and snare (REF06's clp), hat and texture,
-                                                         * the music (its sidechain) */
+                                                         * the music (its sidechain); (v1.8.1) between the radio's
+                                                         * blocks a REF pad's place (xa_pad: the same core's, at other
+                                                         * times) */
 #define XT(c, i) ((c)->t0 + (((c)->f0 + (c)->rt * ((i) + 1u)) >> 16))   /* (t at sample i) */
 #define XF(c, i) (((c)->f0 + (c)->rt * ((i) + 1u)) & 0xFFFFu)           /* (.. its fraction) */
 static uint32_t xa_seg(const xa_vc_t *c, uint32_t i)    /* a segment from sample i: to the next 16th, 16 samples at most */
@@ -1271,6 +1273,73 @@ static const xa_song_t XA_SONGS[] = {
 };
 #define XA_NS2 (sizeof XA_SONGS / sizeof XA_SONGS[0])
 _Static_assert(XA_NS2 == XA_NS, "XA_NS: the songs' count");
+/* ---- (v1.8.1) DRUM-W's REF KIT (drumx_voice.c dw_ref): a pad one of the radio's drum voices, as the radio plays it
+ * alone (its song's role, as written: no play's variety, no station's timbre), struck at its pattern's step: the
+ * voice, the role's gain as the song mixes it, the song's output stage, bit for bit (tests/refkit_test.c). Its clock
+ * the radio's (the project's tempo, the song's nearest), its pattern one hit (REF06's, REF02's: a step of 64 16ths;
+ * REF01's: its own, the next step silent). TUNE (t16: 1/16 semitones) the pitch (the hats: their metal; REF01's, made
+ * of their time: the clock); DECAY (d: -64 .. 63) the envelopes' rates (the hats: their level k up; else shorter: a
+ * gate out over its second half, 50 .. 770 ms); COLOR (cl) the sweep's depth (the hats: their noise; REF01's: a low
+ * pass below 64). The state: w[0 .. 11] the voice's, w[12 .. 14] its place, its fraction, its samples; w[15] the low
+ * pass's. 0 back: the hit done */
+static const uint8_t XA_PAD[10] = {0x01, 0x11, 0x21, 0x22, 0x41, 0x51, 0x61, 0x81, 0x91, 0xA1};   /* (song << 6 | role
+                                                         * << 4 | level: KICK06 SNR06 HATC06 HATO06 KICK01 SNR01 HAT01 KICK02
+                                                         * SNR02 HAT02, drumx_voice.c N_DWREF) */
+static const uint8_t XA_PADL[10] = {0, 0, 22, 55, 0, 0, 0, 0, 57, 22};   /* (a hit's length, 256 samples: DECAY's gate) */
+_Static_assert(sizeof xa_rb[0] == sizeof xa_rb[0].b, "REF KIT: a pad's place in the radio's scratch");
+static int32_t xa_psc(int32_t p, int32_t e) { return (int32_t)(umul64((uint32_t)p, dx_pow2((uint32_t)(16384 + e * 128))) >> 20); }   /* p 2^(e / 32) */
+static int xa_pad(uint32_t id, uint32_t *w, int hit, int32_t t16, int32_t d, int32_t cl, uint32_t age, int32_t *y, uint32_t n)
+{
+    uint32_t pd = XA_PAD[id % 10u], k = pd >> 4 & 3u, lv = pd & 15u, c1 = MC_CPU() & 1u, i, tf;
+    const xa_song_t *g = &XA_SONGS[pd >> 6];
+    xa_in_t *s = &xa_rb[c1].ps;                         /* (the radio's scratch: its blocks are not now) */
+    xa_role_t r = g->r[k];
+    xa_vc_t c;
+    int32_t G = 32767 * r.gain >> 6, gt = 0, ratio = (int32_t)(dx_pow2((uint32_t)clamp(16384 + t16 * 64 / 3, 4096, 28672)) >> 4);
+    int r01 = g->out == XO_01, hat = r.v == XV_HAT;
+    if (hat) {                                          /* the hats: TUNE their metal, COLOR their noise, DECAY their level */
+        r.p[0] = (int16_t)clamp((int32_t)(((uint32_t)r.p[0] << 16) / (uint32_t)ratio), 40, 32767);
+        r.p[3] = (int16_t)clamp(xa_psc(r.p[3], cl), 0, 32767);
+        if (d > 0 && !r.p[1]) lv += (uint32_t)d >> 4;
+    } else if (!r01) {                                  /* the kicks, the snares: their sweep, their decays */
+        r.p[0] = (int16_t)clamp(xa_psc(r.p[0], cl), 1, 16000);
+        if (r.v != XV_SNARE02) {
+            r.p[3] = (int16_t)clamp(xa_psc(r.p[3], -d), 8, 4000);
+            if (r.v == XV_SNARE06) r.p[2] = (int16_t)clamp(xa_psc(r.p[2], -d), 8, 4000);
+        }
+    }
+    if (d < 0 && (r01 || hat || r.v == XV_SNARE02)) {   /* the gate: the hit's length (REF01's: its step) x 2^(d / 16) */
+        uint32_t nl = r01 ? (4096u << (16u + r.rp)) / xa_rate(g->bpm, ratio) : (uint32_t)XA_PADL[id % 10u] << 8;
+        gt = (int32_t)(umul64(nl, dx_pow2((uint32_t)(16384 + d * 256))) >> 20);
+    }
+    if (r01) { r.pat = "10"; r.lp = 2; } else { r.pat = "123456789" + lv - 1u; r.lp = 1; r.rp = 6; }
+    if (hit) { w[12] = hat && g->out == XO_02 ? 8192u : 0u; w[13] = w[14] = 0; }   /* (REF02's hat: its 8th off the sidechain) */
+    s->x = w[14]; s->ratio = r01 ? 65536 : ratio; s->hr = 0;
+    memset(&c, 0, sizeof c);
+    c.s = s; c.r = &r; c.w = w; c.o = y; c.n = n; c.t0 = w[12]; c.f0 = w[13]; c.c = c1; c.k = k;
+    c.rt = xa_rate(g->bpm, r01 ? ratio : 65536);
+    XA_VOICES[r.v].fn(&c);
+    for (i = 0; i < n; i++) {                           /* the role's gain, the song's output stage (xa_play's) */
+        int32_t b = (y[i] >> 15) * G + ((y[i] & 0x7FFF) * G >> 15), v;
+        if (g->out == XO_06) { v = k < 2u ? xa_clp(b) : b; v = v + (v >> 1) + (v >> 4); }
+        else if (r01) v = clamp(b * 18725 >> 15, -XQ, XQ) * 15 >> 2;
+        else v = xa_atan(b) * 155 >> 6;
+        y[i] = g->gain == 64 ? v : v * g->gain >> 6;
+    }
+    if (r01 && cl < 0) {                                /* REF01's COLOR: a low pass */
+        int32_t a = (int32_t)(dx_pow2((uint32_t)(16384 + cl * 256)) >> 5), *lp = (int32_t *)&w[15];
+        for (i = 0; i < n; i++) y[i] = *lp += (int32_t)(mul64(y[i] - *lp, a) >> 15);
+    }
+    if (gt) {                                           /* DECAY's gate: out over its second half */
+        int32_t h = gt >> 1, iv = (1 << 30) / h;
+        for (i = 0; i < n; i++) {
+            int32_t a = (int32_t)(age + i) - h;
+            if (a > 0) y[i] = a >= h ? 0 : (int32_t)(mul64(y[i], (h - a) * iv >> 15) >> 15);
+        }
+    }
+    tf = w[13] + c.rt * n; w[12] += tf >> 16; w[13] = tf & 0xFFFFu; w[14] += n;
+    return w[12] < (60u << 12) && (!gt || age + n < (uint32_t)gt);
+}
 /* ---- the GOVERNOR (the owner: "CPU must never glitch"): ALIEN's own load (its part's block, measured: fx.c mc_tk, in
  * TIMER4 ticks; the host has no clock: the voices' cost a block, XA_VCOST, stands in, and is the floor on the FM-1 too)
  * smoothed; above XG_UP of a block a level up (at most one each 16 blocks), below XG_DN for XG_HOLD blocks a level down.
@@ -1397,7 +1466,7 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
 {
     const xa_song_t *g = &XA_SONGS[s->gen % XA_NS];
     uint32_t k, i, off = 0, c = MC_CPU() & 1u;
-    int32_t (*b)[CTL] = xa_rb[c];
+    int32_t (*b)[CTL] = xa_rb[c].b;
     xa_vc_t vc;
     static const uint8_t GR[XA_NR] = {1, 1, 2, 3, 3, 3, 2};   /* (each role's group) */
     uint32_t tv = xa_tv(s), tail = 0, dr = (xa_vy(s) >> 16 & 3u) ? 64u + 8u * (xa_vy(s) >> 16 & 3u) : 0u;

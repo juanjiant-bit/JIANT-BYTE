@@ -216,6 +216,14 @@ static void c_seq(intptr_t drum)
     ui.cursor = 6;
 }
 static void c_wave(intptr_t a) { (void)a; base(); engine(ENGI_WAVE, -1); acid(); g_pre = "wave"; }
+/* (v1.8.1) DRUM-W's REF KIT: its pad pages, the pad a lane's (0 KICK06, 3 HATC06 its TUNE moved) */
+static void c_refkit(intptr_t a)
+{
+    base(); engine(ENGI_DRUM, -1); apply_preset(DXK_REF); frames(100); ui.msg_t = 0;
+    dx_ui_lane = (uint8_t)a;
+    if (a) dx_kit[a].a[DXP_PITCH] = dx_kit[a].b[DXP_PITCH] = 72;
+    g_pre = a ? "drumref3" : "drumref";
+}
 /* (v1.5.0) the ARP on: UP, E(5,8), 2 octaves, a Cm7 latched (HOLD), its MOD on T+D+P at 75 % (STEP); the layer OCT+ held */
 static void c_arp(intptr_t a)
 {
@@ -400,6 +408,8 @@ int main(int argc, char **argv)
     context(c_wave, 0, sec_list, 1 << SEC_FX | 1 << SEC_GLO | 1 << SEC_ENV | 1 << SEC_LFO | 1 << SEC_SCL | 1 << SEC_ARP |
                                  1 << SEC_SAVE);
     context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
+    context(c_refkit, 0, sec_list, 1 << SEC_EDIT);   /* (v1.8.1) DRUM-W's REF KIT */
+    context(c_refkit, 3, sec_list, 1 << SEC_EDIT);
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
     context(c_engine, 5, xa_shots, 0);         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */

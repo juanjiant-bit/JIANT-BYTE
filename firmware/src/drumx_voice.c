@@ -28,21 +28,23 @@ typedef struct {
     uint8_t mode;
     uint8_t a[DXP_N], b[DXP_N];                          /* 0..127 */
 } dx_lane_t;
-typedef struct {                                         /* a hit */
+typedef struct {                                         /* a hit (v1.8.1: ph .. fst, 16 words in a row, a REF pad's
+                                                          * state, dw_ref; ea and hl after them, the screens read ea) */
     uint32_t ph, ph2, inc;                               /* the phases; the last block's end increment */
-    int32_t ea, en, ep;                                  /* amplitude, noise (Q30), pitch (Q15) envelopes */
+    int32_t en, ep;                                      /* noise (Q30), pitch (Q15) envelopes */
     int32_t ic1, ic2, rng;                               /* the noise filter's state, the noise */
     int32_t mo;                                          /* WARP: the modulator's last output (its feedback) */
     uint32_t ph3;                                        /* (JIANT 0.4) the SINE pitch modulation's phase */
-    int32_t hl;                                          /* (0.6.17) the last half-rate sample (dx_run's upsampling) */
     int32_t b1, b2;                                      /* (0.6.36) TONE's band-pass state */
     uint32_t ph4;                                        /* (0.6.49) LAYER's oscillator phase */
+    uint32_t fturn;                                      /* (JIANT BYTE) a formula lane's whole turns since the hit (w) */
+    int32_t fst[2];                                      /* .. its formula's states (ph lp hp) */
+    int32_t ea;                                          /* the amplitude envelope (Q30) */
+    int32_t hl;                                          /* (0.6.17) the last half-rate sample (dx_run's upsampling) */
     uint8_t live, trig, choke;
     uint8_t sv;                                          /* (V10.7.8) the hit's velocity (eng_drum.c; 0 a full one): GR's
                                                           * stroke, long or short (in the struct's padding) */
     uint16_t hpos, hsum, hseed;
-    uint32_t fturn;                                      /* (JIANT BYTE) a formula lane's whole turns since the hit (w) */
-    int32_t fst[2];                                      /* .. its formula's states (ph lp hp) */
     uint32_t dwage;                                      /* (DRUM-W) half-rate samples since the hit (the scan, the tick) */
     int32_t dwn;                                         /* (DRUM-W) the noise colour's state */
     int16_t mo1;                                         /* (0.9.9-snd1) FEEDBK: the output a sample before mo (the mean
@@ -63,6 +65,11 @@ static uint32_t dx_pow2(uint32_t x);
 #define DW_NT 24u                                        /* (v1.3b5) tables: WAVE's 16 formulas, the user tables U1 .. U8 */
 #define DW_NTU (16u + WT_NU)                             /* (v1.4b3) .. the knob's: U1 .. U6 (a kit's U7, U8 kept, "U7 ?") */
 #define DW_FR 4u                                         /* frames a table, A = 0, 1/3, 2/3, 1 */
+/* (v1.8.1) the REF KIT: a pad's TABLE A past the tables (DW_REF ..), one of the RADIO's drum voices, the owner's
+ * references' (alien_smp.c xa_pad: REF06's kick, snare, hats; REF01's kick, snare, hat; REF02's kick, snare, hat) */
+#define DW_REF 24u
+#define DW_NREF 10u
+static const char N_DWREF[] = "KICK06\0SNR06\0HATC06\0HATO06\0KICK01\0SNR01\0HAT01\0KICK02\0SNR02\0HAT02";
 typedef struct {
     uint8_t ta, tb, pos, bpos;                           /* A's table, B's; their places (0..127) */
     uint8_t str, ratio, bamt;                            /* the STRUCTURE, B's RATIO, its AMOUNT */
@@ -108,7 +115,7 @@ static void dw_sane(dw_lane_t *d)                        /* (a stored pad in ran
     uint8_t *u = (uint8_t *)d;
     uint32_t k;
     for (k = 0; k < sizeof *d; k++) u[k] &= 127u;
-    if (d->ta >= DW_NT) d->ta &= 15u;                    /* (v1.3b5: 16 .. 23 the user tables U1 .. U8) */
+    if (d->ta >= DW_REF + DW_NREF) d->ta &= 15u;         /* (v1.3b5: 16 .. 23 the user tables U1 .. U8; v1.8.1: 24 .. 33 REF) */
     if (d->tb >= DW_NT) d->tb &= 15u;
     d->str %= DWS_N; d->ratio %= DW_NRAT; d->edst %= DWD_N; d->ldst %= DWD_N; d->lshp %= DWL_N;
     if (d->noise > DWN_RESON) d->noise = 0;
@@ -119,6 +126,7 @@ static int8_t dw_tab[DW_NT][DW_FR][DW_N + 1u] __attribute__((section(".pool"), a
 static volatile uint32_t dw_have;                        /* bit f: table f drawn (dw_poll; 0 while it draws); (v1.3b5) bit
                                                           * 16 + k: U(k+1)'s rows taken (it may play), else its formula's */
 _Static_assert(DW_NT == WT_U0 + WT_NS && sizeof dw_tab[0] == 132u, "DRUM-W: the user tables' rows as the .jwt has them");
+_Static_assert(DW_REF == DW_NT && DW_REF + DW_NREF <= 127u, "REF KIT: its voices past the tables");
 static int32_t dw_lcyc[2][DW_N];                         /* (LIFE) each core's last pad cycle (dw_body) */
 static volatile uint16_t dw_live[8];                     /* (the panel) each pad's place now, 0 .. 768 (+ 1 << 15: sounding) */
 /* the main loop (project.c dw_poll): a table not drawn yet, the kit's first (one a call) */
@@ -607,6 +615,43 @@ static __attribute__((noinline)) void dw_law(uint32_t pt, uint32_t ln, int hit, 
                                                          * the pad's share 127 - m) */
     }
 }
+/* (v1.8.1) a REF pad's block (dx_run_fx, its TABLE A a RADIO voice): the voice as the radio plays it alone (alien_smp.c
+ * xa_pad), at the full rate; its state the hit's 16 words from ph (its voice's, its place, its samples). The patch's
+ * PITCH (64: as written, 3/4 semitone a step, the keys' and the part's tune on it), DECAY (64, the part's DECAY on it)
+ * and COLOR (64) its TUNE, DECAY, COLOR; MIX's LEVEL, the velocity, the sends as any pad's. Silent a block past its
+ * first two, or its voice done: the hit over; a choke fades it in the block */
+static int xa_pad(uint32_t id, uint32_t *w, int hit, int32_t t16, int32_t d, int32_t cl, uint32_t age, int32_t *y, uint32_t n);
+_Static_assert(__builtin_offsetof(dx_voice_t, ea) - __builtin_offsetof(dx_voice_t, ph) == 16u * 4u, "REF KIT: a pad's 16 words");
+static __attribute__((noinline)) void dw_ref(const dx_lane_t *L, dx_voice_t *v, uint32_t ln, int32_t morph, int32_t tune16,
+                                             int32_t dofs, int32_t *y, uint32_t n)
+{
+    uint32_t i, z = 0, *w = &v->ph;
+    int32_t q[DXP_N], k, on;
+    if (!v->live && !v->trig) {
+        for (i = 0; i < n; i++) y[i] = 0;
+        dw_live[ln] &= 0x7FFFu;
+        return;
+    }
+    morph = clamp(morph, 0, 127);
+    for (k = 0; k < DXP_N; k++) q[k] = L->a[k] + ((L->b[k] - L->a[k]) * morph) / 127;
+    if (v->trig) {
+        if (!v->live) for (i = 0; i < 16u; i++) w[i] = 0;   /* (struck again ringing: its filters as they are) */
+        v->dwage = 0;
+    }
+    on = xa_pad((uint32_t)dw_kit[ln].ta - DW_REF, w, v->trig, (q[DXP_PITCH] - 64) * 12 + tune16,
+                clamp(q[DXP_DECAY] + dofs, 0, 127) - 64, q[DXP_COLOR] - 64, v->dwage, y, n);
+    v->trig = 0; v->live = 1;
+    if (v->choke) {                                      /* (choked: out over the block) */
+        int32_t g = 32768, dg = 32768 / (int32_t)n;
+        for (i = 0; i < n; i++, g -= dg) y[i] = (int32_t)(mul64(y[i], g) >> 15);
+        on = 0;
+    }
+    for (i = 0; i < n; i++) z |= (uint32_t)y[i];
+    v->dwage += n;
+    if (!on || (!z && v->dwage > 2u * CTL)) v->live = 0, v->choke = 0;
+    v->ea = v->live ? (z ? 1 << 30 : 1 << 28) : 0;     /* (the screens' glow: sounding) */
+    dw_live[ln] = (uint16_t)(v->live ? 0x8000u : 0u);
+}
 static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
                                              uint32_t n, int32_t scan)
@@ -616,6 +661,12 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     tsvf_t c;
     uint32_t nf = n, ln = L >= dx_kit && L < dx_kit + 8 ? (uint32_t)(L - dx_kit) : 0u;
     if (flt == DXF_GR) flt = DXF_BP;                     /* (DRUM-W: no guiro; its filter a band) */
+    if (dw_kit[ln].ta >= DW_REF && L == dx_kit + ln) {   /* (v1.8.1) a REF pad: a RADIO voice (the flash's, a register) */
+        void (*f)(const dx_lane_t *, dx_voice_t *, uint32_t, int32_t, int32_t, int32_t, int32_t *, uint32_t) = dw_ref;
+        FM1_OPAQUE(f);
+        f(L, v, ln, morph, tune16, dofs, y, n);
+        return;
+    }
     if (!v->live && !v->trig) {
         for (i = 0; i < n; i++)
             y[i] = 0;
