@@ -1507,7 +1507,7 @@ pz_is_live 60 bt cur_page trk_eng tsel_p
 pz_isqrt 42 bt
 pz_live_rows 446 bt cv_band_begin cv_bands cv_blit cv_rect graph_h pz_bar pz_fit pz_text
 pz_lz_rest 34 bt pz_lz_rest_c2
-pz_lz_rest_c2 3970 c2 bt_get bt_vname clamp cv_clip_text cv_frame cv_line_t cv_pset0 cv_rect cv_text ed_resp enum_rank fmt_cat fmt_int focus_k focus_slot ft_of graph_edit_lz graph_fx_lz graph_key_lz graph_mod_lz graph_system heat_col lz_fam lz_on memset og_cos og_sin page_desc param_format pz_fit pz_fx_rest_c2 pz_tag pz_text ratio_d sh_rain str_cat str_cpy str_len str_nth track_desc trk_engp trk_nvoice ub_compile ub_run ub_text ux_mix
+pz_lz_rest_c2 4010 c2 bt_get bt_vname clamp cv_clip_text cv_frame cv_line_t cv_pset0 cv_rect cv_text ed_resp enum_rank fmt_cat fmt_int focus_k focus_slot ft_of graph_edit_lz graph_fx_lz graph_key_lz graph_mod_lz graph_system heat_col lz_fam lz_on memset og_cos og_sin page_desc param_format pz_fit pz_fx_rest_c2 pz_tag pz_text ratio_d sh_rain str_cat str_cpy str_len str_nth track_desc trk_engp trk_nvoice ub_compile ub_run ub_text ux_mix
 pz_mode 308 text bt_hw_seg dw_full page_visible seq_roll_view
 pz_poster 1036 bt cv_band_begin cv_bands cv_blit cv_rect cv_rrect fmt_cat fmt_int graph_h pz_fit pz_live_rows pz_text pz_wrap seq_counting str_cat str_cpy ux_mix
 pz_rest 848 bt cv_band_begin cv_bands cv_blit cv_rect graph_h pz_fit pz_text pz_wrap

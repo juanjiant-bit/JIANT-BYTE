@@ -760,7 +760,8 @@ C2_IN static void pz_voice(const track_t *t, const page_t *pg)
     char b[24];
     for (i = 0; i < NVOICE; i++) active += t->v[i].active && t->v[i].stage != 4u;
     fmt_int(b, (int32_t)active); str_cat(b, "/", 2); fmt_cat(b, (int32_t)nv);
-    pz_text(8, 10, b, pz_fit(b, 100, 640, 320), T_TEXT, T_BG, 0);
+    pz_text(pz_live ? PZ_TAB_W + 6 : 8, 10, b, pz_fit(b, pz_live ? 80 : 100, 640, 320), T_TEXT, T_BG, 0);   /* (live:
+                                                         * right of the tab) */
     param_format(track_desc(t, pg->id[0] == P_ALLOC ? P_ALLOC : P_VOICE),
                  t->p[pg->id[0] == P_ALLOC ? P_ALLOC : P_VOICE], b, &u);
     q = pz_fit(b, 100, 320, 208);
@@ -873,14 +874,14 @@ C2_IN static void pz_focus(const track_t *t)
     char b[24];
     param_format(d, t->p[P_E0 + k], b, &u);
     str_cat(b, u, 24 - str_len(b));
-    pz_text(8, 6, d->label, pz_fit(d->label, 100, 320, 208), T_TEXT, T_BG, 0);
+    pz_text(pz_live ? PZ_TAB_W + 6 : 8, 6, d->label, pz_fit(d->label, pz_live ? 80 : 100, 320, 208), T_TEXT, T_BG, 0);
     q = pz_fit(b, 120, 384, 208);
     w = pz_text(0, 0, b, q, 0, 0, 0);
     pz_text(232 - w, 4, b, q, HUD_YE, T_BG, 0);
     r = clamp(RATIO(d, enum_rank(d, t->p[P_E0 + k])), 0, 1000);
     fill = r * 220 / 1000;
     for (px = 0; px < 220; px += 2)
-        if (px < fill) cv_rect(10 + px, 36, 2, 16, heat_col(px * 256 / 220));
+        if (px < fill) cv_rect(10 + px, 36, 2, 16, heat_col(px * 256 / 220));   /* (under the live tab's 30 rows) */
         else if (!(px % 6)) cv_rect(10 + px, 43, 1, 2, T_LINE);
     cv_rect(9 + fill, 31, 3, 26, HUD_YE);
     if (j >= 0) {
