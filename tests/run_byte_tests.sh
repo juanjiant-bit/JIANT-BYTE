@@ -44,6 +44,11 @@ UI_RENDER_NO_PPM=1 "$OUT/ui_render" "$OUT/ui_render_out" > "$OUT/ui_render.log" 
                                                                                                  # baseline judges them)
 python3 tests/ui_render_check.py "$OUT/ui_render_out/report.txt"
 python3 tests/ui_golden.py --out "$OUT/ui-golden"
+# (v1.9.0 round 5) no flicker: the knobs and SELECT stepped frame by frame, no frame drawn twice, none for one frame
+"${CC:-cc}" -std=gnu99 -O1 -w '-DFELUCCA_VERSION="BYTE v0.0.0"' -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/flicker" \
+    tests/flicker_test.c -lm
+"$OUT/flicker" > "$OUT/flicker.log" 2>&1 || { cat "$OUT/flicker.log"; exit 1; }
+tail -n 1 "$OUT/flicker.log"
 mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM and CLOUD at half the rate, as their reference
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }

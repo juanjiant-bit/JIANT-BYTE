@@ -149,9 +149,9 @@ wave_glo_global de946d3a3021e482
 wave_glo_system 2efe7eee38d1d9ee
 wave_glo_ports ca6b40bed344235b
 wave_glo_global_envelope d5be697f9a047f69
-wave_env_env 6e5a376451e01d6b
+wave_env_env 24dbc8b13648631d
 wave_env_env_dest 775e8e22928662ae
-wave_env_env_2 9f8d0f954cb58a5f
+wave_env_env_2 d9f1b2e77796d88e
 wave_lfo_lfo ad6ce5243d0eca69
 wave_lfo_lfo_2 2eef74d32a0fd406
 wave_lfo_lfo_dest 8108ba4847b99d3b

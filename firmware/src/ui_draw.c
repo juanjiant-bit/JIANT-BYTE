@@ -438,7 +438,11 @@ static void draw_frame(void)
 {
     uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h(), cy = card_y(), fy = foot_y();   /* (MENU > LARGE: tall
                                                          * cards, a strip; 0.8.5 a lens page: the mock-up's) */
-    lcd_fill(0, H_HEAD, 240, cy - H_HEAD, T_BG);
+    uint32_t t0 = lz_on() && !dw_full() ? LT_Y + LT_H : H_HEAD;   /* (round 5: a lens page's tab row left to draw_tabs at
+                                                         * the frame's end, not blanked first: it blinked a page change) */
+    lcd_fill(0, t0, 240, cy - t0, T_BG);
+    if (t0 != H_HEAD)
+        lcd_fill(0, H_HEAD, 240, LT_Y - H_HEAD, T_BG);
     lcd_fill(0, cy + ch, 240, gy - cy - ch, T_BG);
     lcd_fill(0, gy + gh, 240, fy - gy - gh, T_BG);
     lcd_fill(0, cy, (uint32_t)CARD_X(0), ch, T_BG);

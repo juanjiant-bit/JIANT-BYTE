@@ -405,6 +405,7 @@ static void pal_shots(intptr_t p)
     snprintf(nm, sizeof nm, "pal_%s_menu", pn); shot(nm, s_menu_tab, 0);
 }
 
+#ifndef UI_GOLDEN_NO_MAIN                        /* (v1.9.0 round 5: tests/flicker_test.c takes its harness) */
 int main(int argc, char **argv)
 {
     uint32_t i;
@@ -439,3 +440,4 @@ int main(int argc, char **argv)
     for (i = 0; i < NPALETTES; i++) context(c_palette, (intptr_t)i, pal_shots, (intptr_t)i);
     return g_fail;
 }
+#endif

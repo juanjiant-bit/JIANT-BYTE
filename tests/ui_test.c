@@ -85,6 +85,9 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 #ifdef UI_FILL_HOOK
     UI_FILL_HOOK(x, y, w, h);                     /* (tests/ui_render.c: what a fill covers is gone) */
 #endif
+#ifdef UI_FILL_PX_HOOK
+    UI_FILL_PX_HOOK(x, y, w, h, c);               /* (v1.9.0 round 5, tests/flicker_test.c: what a fill writes) */
+#endif
     for (j = 0; j < h && y + j < 240u; j++)
         for (i = 0; i < w && x + i < 240u; i++)
             host_screen[(y + j) * 240u + x + i] = (uint16_t)((c >> 8) | (c << 8));
@@ -113,6 +116,9 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 {
     uint32_t i, j;
     host_blit_rows += h;
+#ifdef UI_BLIT_HOOK
+    UI_BLIT_HOOK(x, y, w, h, p);                  /* (v1.9.0 round 5, tests/flicker_test.c: what a blit writes) */
+#endif
     for (j = 0; j < h && y + j < 240u; j++)
         for (i = 0; i < w && x + i < 240u; i++) host_screen[(y + j) * 240u + x + i] = p[j * w + i];
 }

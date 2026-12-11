@@ -1927,6 +1927,9 @@ static void roll_turns(int32_t s)                 /* one UI frame with the tempo
     host_enc[panel.enc[EN_K4]] += s * panel.dir[EN_K4];
     host_ticks += 16000u; fm1_ms += 16u;
     ui_input();
+    pz_ms = 0;                                    /* (v1.9.0 round 5) the rolls at rest, as they were drawn: the poster a
+                                                   * knob brings (ui_poster.c) has its own scenes (until round 5 its
+                                                   * timer, a ms ahead, kept this scene at rest by accident) */
     ui_draw();
     host_ticks += 200000u;
 }

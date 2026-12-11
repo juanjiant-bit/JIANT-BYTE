@@ -68,7 +68,9 @@ static __attribute__((noinline)) void pz_mode(uint32_t counting)
              !page_visible(ui.page))
         k = 0;
     else
-        k = pz_ms && fm1_ms - pz_ms < PZ_MS ? 2u : 1u;
+        k = pz_ms && fm1_ms - pz_ms + 1u <= PZ_MS ? 2u : 1u;   /* (round 5: ui_input.c sets pz_ms = fm1_ms | 1, a ms
+                                                         * ahead on an even ms: the turn's own frame came out at rest,
+                                                         * the next as the poster, a flicker each step) */
     if (k != pz_k) {
         pz_k = (uint8_t)k;
         ui.force = 1;
@@ -685,29 +687,32 @@ BTAPP_FN static int pz_fx_rest(const track_t *t, const page_t *pg)
 }
 
 /* ----------------------------------------------------------------------- the pages at rest (round 3) --- */
-/* ENV, ENV 2 at rest (round 4, the owner: "taller, more concentrated, one main curve"): graph_adsr's shape from the
- * page's four knobs over the panel's whole height and width, one faint echo behind it; no values (the big one says
- * the knob, and they ran into each other at the corners) */
+/* ENV, ENV 2 at rest (round 4, the owner: "taller, more concentrated"; round 5: "bring back the thermal trail"):
+ * graph_adsr's shape from the page's four knobs over the panel's height, its trail behind it as graph_adsr draws it,
+ * six ghosts each a step up and right, hot (orange) near the curve to cool (violet) far, fainter back; no values (the
+ * big one says the knob, and they ran into each other at the corners) */
 C2_IN static void pz_env(const track_t *t, const page_t *pg)
 {
+    enum { NG = 6, GX = 7, GY = 5 };
     int32_t a = 4 + t->p[pg->id[0]] * 34 / 127, d = 6 + t->p[pg->id[1]] * 34 / 127, r = 6 + t->p[pg->id[3]] * 40 / 127;
-    int32_t sus = t->p[pg->id[2]] * 1000 / 127, sl, n, i, k, e, py = 0, h = (int32_t)cv_h, bot = h - 8, H = h - 22;
-    int32_t x0 = 10, W = 216;
+    int32_t sus = t->p[pg->id[2]] * 1000 / 127, sl, n, i, k, e, py = 0, h = (int32_t)cv_h, bot = h - 6;
+    int32_t H = h - 12 - NG * GY, x0 = 8, W = 224 - NG * GX;
     uint16_t tc = TRK_COL[(uint32_t)(t - trk) % 6u];
     sl = 150 - a - d - r;
     if (sl < 8) sl = 8;
     n = a + d + sl + r;
     for (i = 0; i <= n; i += 3) cv_pset(x0 + i * W / n, bot + 3, T_LINE);
-    for (k = 1; k >= 0; k--) {                          /* the echo (k 1: offset, faint), then the curve */
-        int32_t ox = k * 8, oy = -k * 6;
+    for (k = NG; k >= 0; k--) {                         /* the far ghost first, the curve last */
+        int32_t ox = k * GX, oy = -k * GY, g = k ? 118 - k * 7 : 127;
+        uint16_t lc = k ? ux_mix(T_BG, sh_rain(236 - k * 34), 96 - k * 9) : tc;   /* (sh_rain: red, orange .. violet) */
         for (i = 0, e = 32768; i <= n; i++) {
             int32_t lv, y, x = x0 + ox + i * W / n;
             if (i <= a) lv = i * 1000 / (a ? a : 1);
             else if (i <= a + d) { e = (e * (32768 - 150733 / d)) >> 15; lv = sus + ((1000 - sus) * e >> 15); }
             else if (i <= a + d + sl) { lv = sus; e = 32768; }
             else { e = (e * (32768 - 150733 / r)) >> 15; lv = sus * e >> 15; }
-            y = bot + oy - lv * H / 1000;
-            if (i) cv_line_t(x0 + ox + (i - 1) * W / n, py, x, y, k ? ux_mix(T_BG, tc, 30) : tc, k ? 1 : 3);
+            y = bot + oy - lv * H / 1000 * g / 127;
+            if (i) cv_line_t(x0 + ox + (i - 1) * W / n, py, x, y, lc, k ? 1 : 3);
             py = y;
         }
     }
