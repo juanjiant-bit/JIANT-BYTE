@@ -685,37 +685,31 @@ BTAPP_FN static int pz_fx_rest(const track_t *t, const page_t *pg)
 }
 
 /* ----------------------------------------------------------------------- the pages at rest (round 3) --- */
-/* ENV, ENV 2 at rest (ui_graph.c graph_adsr's shape, its four knobs' A D S R): the shape over the panel's width, its
- * values over it two by two, each its letter in THEME and its value 16 px (they lay at the shape's corners and ran into
- * each other) */
+/* ENV, ENV 2 at rest (round 4, the owner: "taller, more concentrated, one main curve"): graph_adsr's shape from the
+ * page's four knobs over the panel's whole height and width, one faint echo behind it; no values (the big one says
+ * the knob, and they ran into each other at the corners) */
 C2_IN static void pz_env(const track_t *t, const page_t *pg)
 {
-    static const char L4[4][2] C2_RO = {"A", "D", "S", "R"};
     int32_t a = 4 + t->p[pg->id[0]] * 34 / 127, d = 6 + t->p[pg->id[1]] * 34 / 127, r = 6 + t->p[pg->id[3]] * 40 / 127;
-    int32_t sus = t->p[pg->id[2]] * 1000 / 127, sl, n, i, q, e, py = 0, bot = 132, H = 82, x0 = 10, W = 220;
+    int32_t sus = t->p[pg->id[2]] * 1000 / 127, sl, n, i, k, e, py = 0, h = (int32_t)cv_h, bot = h - 8, H = h - 22;
+    int32_t x0 = 10, W = 216;
     uint16_t tc = TRK_COL[(uint32_t)(t - trk) % 6u];
     sl = 150 - a - d - r;
     if (sl < 8) sl = 8;
     n = a + d + sl + r;
-    for (i = 0; i <= n; i += 3) cv_pset(x0 + i * W / n, bot + 2, T_LINE);
-    for (i = 0, e = 32768; i <= n; i++) {               /* a level a column, as graph_adsr's, stretched to W */
-        int32_t lv, y, x = x0 + i * W / n;
-        if (i <= a) lv = i * 1000 / (a ? a : 1);
-        else if (i <= a + d) { e = (e * (32768 - 150733 / d)) >> 15; lv = sus + ((1000 - sus) * e >> 15); }
-        else if (i <= a + d + sl) { lv = sus; e = 32768; }
-        else { e = (e * (32768 - 150733 / r)) >> 15; lv = sus * e >> 15; }
-        y = bot - lv * H / 1000;
-        if (i) cv_line_t(x0 + (i - 1) * W / n, py, x, y, tc, 2);
-        py = y;
-    }
-    for (q = 0; q < 4; q++) {
-        const char *u = "";
-        char vb[12];
-        int32_t x = 10 + (q & 1) * 114, y = 6 + (q >> 1) * 20, lw;   /* (two by two: A D, S R; over the shape, clear of a toast) */
-        param_format(track_desc(t, pg->id[q]), t->p[pg->id[q]], vb, &u);
-        str_cat(vb, u, sizeof vb - str_len(vb));
-        lw = pz_text(x, y, L4[q], PZ_SM, T_THEME, T_BG, 0) + 6;
-        pz_text(x + lw, y, vb, pz_fit(vb, 106 - lw, PZ_SM, 208), T_TEXT, T_BG, 0);
+    for (i = 0; i <= n; i += 3) cv_pset(x0 + i * W / n, bot + 3, T_LINE);
+    for (k = 1; k >= 0; k--) {                          /* the echo (k 1: offset, faint), then the curve */
+        int32_t ox = k * 8, oy = -k * 6;
+        for (i = 0, e = 32768; i <= n; i++) {
+            int32_t lv, y, x = x0 + ox + i * W / n;
+            if (i <= a) lv = i * 1000 / (a ? a : 1);
+            else if (i <= a + d) { e = (e * (32768 - 150733 / d)) >> 15; lv = sus + ((1000 - sus) * e >> 15); }
+            else if (i <= a + d + sl) { lv = sus; e = 32768; }
+            else { e = (e * (32768 - 150733 / r)) >> 15; lv = sus * e >> 15; }
+            y = bot + oy - lv * H / 1000;
+            if (i) cv_line_t(x0 + ox + (i - 1) * W / n, py, x, y, k ? ux_mix(T_BG, tc, 30) : tc, k ? 1 : 3);
+            py = y;
+        }
     }
 }
 /* GLO > PORTS at rest (ui_tech.c tech_ports's, in B): the three ports as boxes over the panel, each its name 16 px, its
@@ -755,41 +749,156 @@ C2_IN static void pz_ports(void)
     for (i = 0; i < 3u; i++)
         if (pz_lit[i]) pz_lit[i]--;
 }
-/* EDIT > PLAY / ALLOC at rest (ui_lzedit.c graph_voice_lz's, in B): the eight voices' levels as rows over the panel's
- * width, no numbers (at B they ran into each other: the row's place says which), its count, mode and GLIDE in B */
+/* EDIT > PLAY / ALLOC at rest (round 4, the owner: "a few big voice bars, 4/8 big, POLY and GLIDE big labels, no 1-8
+ * digits"): its count large at the left, its mode and GLIDE 16 px under it, the voices as tall bars at the right (as
+ * many as it may sound), each its level now on the thermal ramp */
 C2_IN static void pz_voice(const track_t *t, const page_t *pg)
 {
     uint32_t i, nv = trk_nvoice(t) ? trk_nvoice(t) : NVOICE, active = 0;
-    int32_t glide = t->p[P_GLIDE], py = 0, x;
+    int32_t h = (int32_t)cv_h, bw, x0 = 116, q;
     const char *u = "";
-    char b[40];
+    char b[24];
     for (i = 0; i < NVOICE; i++) active += t->v[i].active && t->v[i].stage != 4u;
-    fmt_int(b, (int32_t)active); str_cat(b, " ACTIVE / ", 40 - str_len(b));
-    fmt_cat(b, (int32_t)nv); str_cat(b, " MAX", 40 - str_len(b));
-    ed_cap(10, 6, b, T_TEXT);
-    for (i = 0; i < NVOICE; i++) {
-        int32_t y = 21 + (int32_t)i * 9, lv = 0, c, nc;
-        if (t->v[i].stage && t->v[i].stage < 4u)
-            lv = (int32_t)(((int64_t)t->v[i].env * 196) >> 24);
-        nc = lv * 37 / 196;
-        for (c = 0; c < 37; c++)
-            cv_rect(10 + c * 6, y, 4, 7, c < nc ? heat_col(60 + c * 190 / 36) : i < nv ? T_LINE : T_SURF);
-    }
-    param_format(track_desc(t, P_VOICE), t->p[P_VOICE], b, &u);
-    str_cat(b, pg->id[0] == P_ALLOC ? " \xB7 ALLOC " : " \xB7 PRIO ", 40 - str_len(b));
-    param_format(track_desc(t, pg->id[0] == P_ALLOC ? P_ALLOC : P_PRIO), t->p[pg->id[0] == P_ALLOC ? P_ALLOC : P_PRIO],
-                 b + str_len(b), &u);
-    ed_cap(10, 98, b, T_TEXT);
-    str_cpy(b, "GLIDE ", 40);
+    fmt_int(b, (int32_t)active); str_cat(b, "/", 2); fmt_cat(b, (int32_t)nv);
+    pz_text(8, 10, b, pz_fit(b, 100, 640, 320), T_TEXT, T_BG, 0);
+    param_format(track_desc(t, pg->id[0] == P_ALLOC ? P_ALLOC : P_VOICE),
+                 t->p[pg->id[0] == P_ALLOC ? P_ALLOC : P_VOICE], b, &u);
+    q = pz_fit(b, 100, 320, 208);
+    pz_text(8, 60, b, q, T_THEME, T_BG, 0);
+    str_cpy(b, "GLIDE ", sizeof b);
     param_format(track_desc(t, P_GLIDE), t->p[P_GLIDE], b + 6, &u);
-    str_cat(b, u, 40 - str_len(b));
-    ed_cap(10, 118, b, T_TEXT);
-    for (x = 0; x <= 104; x++) {                        /* the glide: low note to high, as slow as GLIDE */
-        int32_t tm = glide ? x * 127 * 6 / (glide * 4 + 1) : 1000, k = tm > 255 ? 255 : tm;
-        int32_t y = x < 16 ? 130 : 130 - 22 * (k * (255 - (255 - k) * (255 - k) / 255)) / 65025;
-        if (x)
-            cv_line_t(122 + x - 1, py, 122 + x, y, TRK_COL[(uint32_t)(t - trk) % 6u], 2);
+    str_cat(b, u, sizeof b - str_len(b));
+    pz_text(8, h - 26, b, pz_fit(b, 100, PZ_SM, 208), T_TEXT, T_BG, 0);
+    bw = (234 - x0) / (int32_t)nv;
+    for (i = 0; i < nv; i++) {
+        int32_t lv = 0, bh, x = x0 + (int32_t)i * bw;
+        if (t->v[i].stage && t->v[i].stage < 4u)
+            lv = (int32_t)(((int64_t)t->v[i].env * 1000) >> 24);
+        bh = lv * (h - 16) / 1000;
+        cv_rect(x, 8, bw - 4, h - 16, T_RAISE);
+        if (bh > 0)
+            cv_rect(x, h - 8 - bh, bw - 4, bh, heat_col(60 + lv * 190 / 1000));
+    }
+}
+/* EDIT > FILTER at rest (round 4, the owner: "much more attractive"): ed_resp's response over the panel, a thick curve
+ * in the track's colour, the area under it filled, fading down; the decades and unity fine and faint; the cutoff a line
+ * and a glowing node, the resonance's peak a node; its type on a 16 px tag. No small words */
+C2_IN static void pz_filter(const track_t *t, const page_t *pg)
+{
+    int16_t *vp;
+    const param_desc_t *d;
+    int32_t r[4], k, x, py = 0, xc, h = (int32_t)cv_h, top = 26, bot = h - 6, yc, ypk = 999, xpk = 0;
+    uint32_t ty = ft_of(t->p);
+    uint16_t tc = TRK_COL[(uint32_t)(t - trk) % 6u];
+    for (k = 0; k < 4; k++) {
+        d = page_desc(pg, (uint32_t)k, &vp);
+        r[k] = d ? clamp(RATIO(d, enum_rank(d, *vp)), 0, 1000) : 0;
+    }
+    xc = 10 + r[1] * 216 / 1000;
+#define PZ_FY(y) (top + ((y) - 8) * (bot - top) / 96)
+#define PZ_FX(x) (4 + ((x) - 10) * 232 / 216)
+    for (k = 0; k < 3; k++)                             /* the decades, unity: fine, faint */
+        for (x = top; x < bot; x += 4) cv_pset(PZ_FX(64 + k * 54), x, T_LINE);
+    for (x = 4; x < 236; x += 4) cv_pset(x, PZ_FY(62), T_LINE);
+    for (x = 10; x <= 226; x++) {
+        int32_t y = PZ_FY(ed_resp(ty, x, xc, r[2])), sx = PZ_FX(x), sx1 = PZ_FX(x + 1), c, yy, nc = (bot - y) / 6 + 1;
+        for (yy = y + 2, c = 0; yy < bot; yy += 6, c++)  /* under it: filled, fading down */
+            cv_rect(sx, yy, sx1 - sx > 0 ? sx1 - sx : 1, yy + 6 < bot ? 6 : bot - yy, ux_mix(T_BG, tc, 46 - c * 46 / nc));
+        if (y < ypk) { ypk = y; xpk = sx; }
+        if (x > 10)
+            cv_line_t(PZ_FX(x - 1), py, sx, y, tc, 3);
         py = y;
+    }
+    yc = PZ_FY(ed_resp(ty, xc, xc, r[2]));
+    cv_rect(PZ_FX(xc), top, 1, bot - top, ux_mix(T_BG, HUD_YE, 45));   /* the cutoff: a line, a glowing node */
+    cv_rect(PZ_FX(xc) - 5, yc - 5, 11, 11, ux_mix(T_BG, HUD_YE, 25));
+    cv_rect(PZ_FX(xc) - 3, yc - 3, 7, 7, ux_mix(T_BG, HUD_YE, 60));
+    cv_rect(PZ_FX(xc) - 1, yc - 1, 3, 3, HUD_YE);
+    if (r[2] > 80 && ypk < 999) {                       /* the resonance's peak */
+        cv_rect(xpk - 3, ypk - 3, 7, 7, ux_mix(T_BG, T_TEXT, 50));
+        cv_rect(xpk - 1, ypk - 1, 3, 3, T_TEXT);
+    }
+#undef PZ_FY
+#undef PZ_FX
+    {                                                   /* (its type at the top right: the live poster's tab is at the left) */
+        const char *tn = PN_AT(N_FTYPE, ty);
+        int32_t q = pz_fit(tn, 112, PZ_SM, 208);
+        pz_tag(234 - pz_text(0, 0, tn, q, 0, 0, 0) - 8, 2, tn, 120, TRK_INK((uint32_t)(t - trk)), tc);
+    }
+}
+/* WAVE's sound pages at rest (round 4, the owner: the orbit filling the area, the words and the MIX scope gone):
+ * ui_byte.c hud_wave's PHASE ORBIT alone, centred, as large as the panel holds: POS's neighbours faint, its own in the
+ * rainbow, the satellite running it. 0: no formula (the page's own) */
+C2_IN static int pz_orbit(const track_t *t)
+{
+    enum { NP = 64u };
+    uint32_t tq[NP], i, k, fix = 0, pos = (uint32_t)clamp(t->p[P_E1], 0, 127), si = anim_fr % NP;
+    uint8_t v[NP];
+    int32_t h = (int32_t)cv_h, R = h / 2 - 5, cx = 120, cy = h / 2;
+    const char *s = ub_text(t, &fix);
+    gq_work_t *w = ub_ws();
+    if (!s || !ub_compile(w, s))
+        return 0;
+    for (i = 0; i < 64u; i += 2u)
+        cv_pset(cx + (R * og_cos(i * 1024u) >> 15), cy + (R * og_sin(i * 1024u) >> 15), T_DIM);
+    cv_rect(cx - R - 6, cy, 2 * R + 13, 1, T_SURF);
+    cv_rect(cx, cy - R - 6, 1, 2 * R + 13, T_SURF);
+    for (k = 0; k < 3u; k++) {
+        int32_t pp = clamp((int32_t)pos + (k == 0u ? -24 : k == 1u ? 24 : 0), 0, 127), px = 0, py = 0;
+        for (i = 0; i < NP; i++) tq[i] = i * 8192u / NP;
+        memset(w->st, 0, sizeof w->st);
+        ub_run(w, tq, NP, (uint32_t)pp * 516u, v);
+        for (i = 0; i <= NP; i++) {
+            int32_t xx = cx + ((int32_t)v[i % NP] - 128) * R / 128, yy = cy - ((int32_t)v[(i + NP / 4u) % NP] - 128) * R / 128;
+            if (i) cv_line_t(px, py, xx, yy, k == 2u ? sh_rain(128 + (cy - yy) * 128 / R) : ux_mix(T_BG, HUD_BL, 50), k == 2u ? 3 : 1);
+            px = xx; py = yy;
+        }
+        if (k == 2u) {
+            int32_t sx = cx + ((int32_t)v[si] - 128) * R / 128, sy = cy - ((int32_t)v[(si + NP / 4u) % NP] - 128) * R / 128;
+            cv_rect(sx - 3, sy - 3, 7, 7, HUD_YE);
+        }
+    }
+    return 1;
+}
+/* EDIT > FOCUS at rest (round 4, the owner: "a 2x4 grid of fewer, bigger cells, no tiny text"): the knob picked, its
+ * name and value 16 px and larger, its bar thick on the thermal ramp (a MOD's reach over it in the track's colour); the
+ * eight as two rows of four cells, each its name 16 px (13 at least) and its value a bar, the one picked filled */
+C2_IN static void pz_focus(const track_t *t)
+{
+    uint32_t k = focus_k(), i, tr = (uint32_t)(t - trk) % 6u;
+    int32_t j = focus_slot(k), r, fill, px, w, q;
+    const param_desc_t *d = track_desc(t, P_E0 + k);
+    const char *u = "";
+    uint16_t tc = TRK_COL[tr], ink = TRK_INK(tr);
+    char b[24];
+    param_format(d, t->p[P_E0 + k], b, &u);
+    str_cat(b, u, 24 - str_len(b));
+    pz_text(8, 6, d->label, pz_fit(d->label, 100, 320, 208), T_TEXT, T_BG, 0);
+    q = pz_fit(b, 120, 384, 208);
+    w = pz_text(0, 0, b, q, 0, 0, 0);
+    pz_text(232 - w, 4, b, q, HUD_YE, T_BG, 0);
+    r = clamp(RATIO(d, enum_rank(d, t->p[P_E0 + k])), 0, 1000);
+    fill = r * 220 / 1000;
+    for (px = 0; px < 220; px += 2)
+        if (px < fill) cv_rect(10 + px, 36, 2, 16, heat_col(px * 256 / 220));
+        else if (!(px % 6)) cv_rect(10 + px, 43, 1, 2, T_LINE);
+    cv_rect(9 + fill, 31, 3, 26, HUD_YE);
+    if (j >= 0) {
+        const param_desc_t *da = track_desc(t, P_M1AMT + 3u * (uint32_t)j);
+        int32_t am = t->p[P_M1AMT + 3u * (uint32_t)j], sp = (am < 0 ? -am : am) * 220 / (da->max > 0 ? 2 * da->max : 1);
+        int32_t x0 = clamp(fill - sp, 0, 220), x1 = clamp(fill + sp, 0, 220);
+        cv_rect(10 + x0, 56, x1 - x0 + 1, 4, tc);
+    }
+    for (i = 0; i < 8u; i++) {
+        const param_desc_t *di = track_desc(t, P_E0 + i);
+        int32_t x = 4 + (int32_t)(i & 3u) * 59, y = 66 + (int32_t)(i >> 2) * 36;
+        uint16_t bg = i == k ? tc : T_RAISE;
+        r = di ? clamp(RATIO(di, enum_rank(di, t->p[P_E0 + i])), 0, 1000) : 0;
+        cv_rect(x, y, 56, 32, bg);
+        if (di && di->label && di->label[0] != '-')
+            pz_text(x + 3, y + 5, di->label, pz_fit(di->label, 50, PZ_SM, 160), i == k ? ink : T_TEXT, bg, 0);   /* (160: B's
+                                                         * capitals' 10 px at the least) */
+        cv_rect(x + 4, y + 25, 48 * r / 1000 + 1, 3, i == k ? ink : heat_col(r * 256 / 1000));
     }
 }
 /* (round 3, the owner: every rest page as FX's: the picture over the panel, every word B or larger, nothing floating) a
@@ -815,6 +924,17 @@ C2_IN static int pz_lz_rest_c2(const track_t *t, const page_t *pg)
             pz_voice(t, pg);
             return 1;
         }
+        if (pg->id[0] == P_FTYPE) {
+            pz_filter(t, pg);
+            return 1;
+        }
+        if (pg->graph == GR_FOCUS) {
+            pz_focus(t);
+            return 1;
+        }
+        if (trk_engp(t) == &ENG_WAVE && pg->graph != GR_SWARM && (pg->scope == SC_ENGINE ||
+            (pg->fam == FAM_EDIT && pg->graph == GR_NONE)) && pz_orbit(t))
+            return 1;
         return graph_edit_lz(t, pg) ? 1 : 2;           /* (2: DRUM-W's pages, its own path, its words B too) */
     case LZ_ENV:
         cv_oy = 0;
@@ -846,3 +966,131 @@ BTAPP_FN static int pz_lz_rest(const track_t *t, const page_t *pg)
         gfx_big = 1;                                    /* (a page not laid out here: its words as they were) */
     return 0;
 }
+/* -------------------------------------------------------------------------------- SAVE (round 4) --- */
+/* (round 4, the owner: "too many tiny things": fewer, bigger) SAVE's lens panels, drawn here when the segment is this
+ * build's (ui_graph.c draw_graph; else ui_lzsave.c's): USER a page of eight slots as large tiles (4 x 2, the page the
+ * slot picked is on, its dots under them); PRESETS the engine as one line, then four rows of names 16 px; PROJECTS the
+ * library's projects as cards, the number large, the name, its four sections as strips (no lettered boxes) */
+C2_IN static void pz_sv_user(void)
+{
+    uint32_t k, pg = ui.uslot / 8u, np = (UP_SLOTS + 7u) / 8u, h = cv_h;
+    int32_t th = ((int32_t)h - 16) / 2 - 4;
+    for (k = pg * 8u; k < pg * 8u + 8u && k < UP_SLOTS; k++) {
+        uint32_t i = k - pg * 8u;
+        int32_t x = 4 + (int32_t)(i % 4u) * 59, y = 2 + (int32_t)(i / 4u) * (th + 4), q;
+        int sel = k == ui.uslot, used = up_used(k);
+        uint16_t bg = sel ? T_TINT : T_RAISE;
+        char b[13];
+        cv_rect(x, y, 56, th, bg);
+        if (sel) {
+            cv_frame(x, y, 56, th, T_THEME);
+            cv_frame(x + 1, y + 1, 54, th - 2, T_THEME);
+        }
+        up_slot_label(b, k);
+        pz_text(x + 5, y + 5, b, PZ_SM, sel ? T_THEME : used ? T_TEXT : T_DIM, bg, 0);
+        if (used) {
+            up_name(k, b);                              /* (whole: a line, else two, B's size at the least) */
+            q = pz_fit(b, 48, 224, 160);
+            if (pz_text(0, 0, b, q, 0, 0, 0) <= 48)
+                pz_text(x + 5, y + th - 5 - q / 16, b, q, T_TEXT, bg, 0);
+            else
+                pz_wrap(x + 5, y + th - 28, 48, b, 160, 13, T_TEXT, T_TEXT, bg, 1, 0);
+        }
+    }
+    for (k = 0; k < np; k++)                            /* the pages: a dot each, the one shown wide */
+        cv_rect(120 - (int32_t)np * 9 + (int32_t)k * 18 + (k == pg ? 0 : 3), (int32_t)h - 9, k == pg ? 14 : 8, 4,
+                k == pg ? T_THEME : T_LINE);
+}
+C2_IN static void pz_sv_presets(void)
+{
+    uint32_t total, now = preset_pos(&total), cur = pl_at(&total), e, k, i, first, rows, he;
+    int32_t rh = 26, y0 = 28, w;
+    char b[24];
+    he = total ? preset_at(cur, &k) : TSEL->eng_req;
+    str_cpy(b, he < NENGINES ? ENGINES[he]->name : "USER", 12);
+    str_cat(b, " \xB7 ", 4);
+    fmt_cat(b, (int32_t)total);
+    w = pz_text(6, 4, b, PZ_SM, T_THEME, T_BG, 0);
+    cv_rect(6, 23, 228, 1, T_LINE);
+    (void)w;
+    if (!total) {
+        pz_text(6, y0 + 8, "NO FAVORITES", PZ_SM, T_TEXT, T_BG, 0);
+        return;
+    }
+    rows = ((uint32_t)cv_h - (uint32_t)y0) / (uint32_t)rh;
+    first = cur < rows / 2u ? 0u : cur - rows / 2u;
+    if (total > rows && first + rows > total)
+        first = total - rows;
+    for (i = first; i < total && i < first + rows; i++) {
+        int32_t y = y0 + (int32_t)(i - first) * rh, q;
+        int sel = i == cur;
+        uint16_t bg = sel ? T_TINT : T_BG;
+        char nm[13];
+        const char *en;
+        e = preset_at(i, &k);
+        if (e == NENGINES) { up_name(k, nm); en = "USER"; }
+        else { str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm); en = ENGINES[e]->name; }
+        if (sel)
+            cv_rect(2, y, 236, rh - 2, bg);
+        if (i == now)
+            cv_rect(4, y + 6, 4, rh - 14, T_ACCENT);
+        q = pz_fit(nm, e != TSEL->eng_req ? 150 : 200, 288, 208);
+        pz_text(12, y + (rh - 2 - q / 16) / 2, nm, q, T_TEXT, bg, 0);
+        if (e != TSEL->eng_req)
+            pz_text(234 - pz_text(0, 0, en, 176, 0, 0, 0), y + (rh - 2 - 11) / 2, en, 176, T_MID, bg, 0);
+        else if (favorite_has(e, k))
+            pz_text(222, y + (rh - 2 - 16) / 2, "*", PZ_SM, T_ACCENT, bg, 0);
+    }
+}
+C2_IN static void pz_sv_lib(void)
+{
+    uint32_t i, j;
+    int32_t h = (int32_t)cv_h, ch = (h - 6) / 2 - 2;
+    for (i = 0; i < NSONG && i < 6u; i++) {
+        int32_t x = 4 + (int32_t)(i % 3u) * 78, y = 2 + (int32_t)(i / 3u) * (ch + 4), q;
+        int cur = i == song_cur && !song_draft, pick = i == song_save_target;
+        uint16_t bg = pick ? T_TINT : T_RAISE;
+        char b[4], nm[13];
+        cv_rect(x, y, 74, ch, bg);
+        if (pick) {
+            cv_frame(x, y, 74, ch, T_THEME);
+            cv_frame(x + 1, y + 1, 72, ch - 2, T_THEME);
+        }
+        fmt_int(b, (int32_t)i + 1);
+        pz_text(x + 6, y + 5, b, 320, cur ? T_THEME : T_TEXT, bg, 0);
+        if (cur)
+            str_cpy(nm, graph_project_used(0) ? graph_project_name(0) : "", sizeof nm);
+        else
+            str_cpy(nm, lib.name[i], sizeof nm);
+        if (!nm[0] && (cur ? graph_project_used(0) : (lib.mask[i] & 1u)))
+            str_cpy(nm, "USED", sizeof nm);
+        q = pz_fit(nm[0] ? nm : "--", 64, 224, 160);     /* (whole: a line, else two) */
+        if (pz_text(0, 0, nm[0] ? nm : "--", q, 0, 0, 0) <= 64)
+            pz_text(x + 6, y + ch - 17 - q / 16, nm[0] ? nm : "--", q, nm[0] ? T_TEXT : T_DIM, bg, 0);
+        else
+            pz_wrap(x + 6, y + 29, 64, nm, 160, 13, T_TEXT, T_TEXT, bg, 1, 0);
+        for (j = 0; j < 4u; j++) {                      /* its four sections: strips (no letters) */
+            int used = cur ? graph_project_used(j) : (int)((lib.mask[i] >> j) & 1u);
+            cv_rect(x + 6 + (int32_t)j * 16, y + ch - 10, 14, 5, used ? T_THEME : T_LINE);   /* (THEME: lz_sec's
+                                                         * colours' code is pinned in the slot) */
+        }
+    }
+}
+C2_IN static int pz_save_c2(const page_t *pg)
+{
+    if (pg->graph == GR_TOOLS || SONG_TRK(pg) || SONG_PARTS(pg) || pg->graph == GR_SONG)
+        return 0;
+    if (pg->graph == GR_SLOTS) {
+        if (save_level() == SV_PROJ)
+            return 0;
+        pz_sv_lib();
+        return 1;
+    }
+    if (pg->graph == GR_USER) {
+        pz_sv_user();
+        return 1;
+    }
+    pz_sv_presets();
+    return 1;
+}
+BTAPP_FN static int pz_save(const page_t *pg) { return pz_save_c2(pg); }

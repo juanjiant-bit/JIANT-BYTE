@@ -1750,6 +1750,7 @@ static __attribute__((noinline)) void panel_send(uint32_t y)
 }
 static void hold_banner(void);
 static int pz_lz_rest(const track_t *t, const page_t *pg);   /* (round 3, ui_poster.c) */
+static int pz_save(const page_t *pg);                    /* (round 4, ui_poster.c) */
 static uint32_t hold_banner_key(void);
 static void draw_graph(void)
 {
@@ -1836,7 +1837,8 @@ static void draw_graph(void)
             seq_overlay(t, pg);
         } else if (lz_on() && lz_fam() == LZ_SAVE) {     /* (0.8.5) SAVE's lens */
             cv_oy = 0;
-            graph_save_lz(pg);
+            if (!bt_hw_seg() || !pz_save(pg))           /* (round 4: fewer, bigger: ui_poster.c, with the segment) */
+                graph_save_lz(pg);
         } else if (lz_on() && lz_fam() == LZ_FX) {       /* (0.8.5) FX's lens */
             cv_oy = 0;
             graph_fx_lz(t, pg);
@@ -1907,10 +1909,11 @@ static void draw_graph(void)
         cv_oy = 0;
         ux.surf = surf;
         hold_banner();                                   /* (BYTE, as JIANT FM V10.8.9) a key held: what it plays, large */
-        if (toast_on())                                  /* (0.9.5) a toast: a small pill near the panel's foot, over the page,
+        if (toast_on() && pz_k != 2u)                    /* (0.9.5) a toast: a small pill near the panel's foot, over the page,
                                                           * which goes on drawing and moving behind it (0.8.5 .. 0.9.4: the
                                                           * panel cleared, the message boxed alone in it) */
-            toast_pill();
+            toast_pill();                                /* (round 4: not on the poster, which says the value large;
+                                                          * its words left out there, an empty pill was left over it) */
         else
             toast_at[0] = toast_at[2] = 0;
         panel_send(graph_y());
