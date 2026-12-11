@@ -740,6 +740,7 @@ static int page_visible(uint32_t i)
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
+    if (PAGES[i].id[0] == ID_XC0) return te == ENGI_RADIO;   /* (v1.9.0) RADIO's CAPTURE */
     if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */
         return te != ENGI_RADIO;                        /* (v1.7.0: its keys its chops) */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */

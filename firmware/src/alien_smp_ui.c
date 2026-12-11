@@ -4,6 +4,39 @@
  * look: the header (the station: its genre and number, the band; the dial's frequency), the song (its section, its bar),
  * the waveform of what the radio plays (a sample a block, xa.wav), and the 16 slots as pads: filled with a capture, lit
  * while it sounds, the selected one framed. No RAM: all from the radio's state */
+/* (v1.9.0) CAPTURE: where the station plays (its bar.step, live), the song as a strip (its sections' edges, the loop
+ * START .. START + LENGTH lit, the playhead), the loop's bounds large, and what a key does here: a white stores the loop
+ * in SLOT, a black plays it */
+C2_IN static void xa_bs(char *s, uint32_t t16) { fmt_cat(s, (int32_t)(t16 >> 4) + 1); str_cat(s, ".", 48u - str_len(s)); fmt_cat(s, (int32_t)(t16 & 15u) + 1); }
+C2_IN static void xa_cdraw(const xa_in_t *r, uint32_t on, uint32_t sel, int32_t xx, int32_t y, int32_t w, int32_t h)
+{
+    char s[48];
+    uint32_t bars = r->f.bars ? r->f.bars : 1u, s16 = (uint32_t)(xc_v[0] - 1) * 16u + (uint32_t)(xc_v[1] - 1), li = (uint32_t)clamp(xc_v[2], 0, 7), k, b = 0;
+    uint32_t e16 = s16 + (1u << li), now = (r->t >> 12) % (bars * 16u);
+    int32_t sx = xx + 4, sw = w - 8, sy = y + 22, x0, x1;
+    if (!on) {
+        cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, "RADIO OFF", T_MID);
+        cv_text(xx + (w - text_w(&AF_M, "BAND ON TO CAPTURE")) / 2, y + 44 - AF_M_CAP_Y, &AF_M, "BAND ON TO CAPTURE", T_TEXT);
+        return;
+    }
+    str_cpy(s, XA_GNAME_OF(r->gen), sizeof s); str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->dial + 1);
+    cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_THEME);
+    str_cpy(s, "LIVE ", sizeof s); xa_bs(s, now);
+    cv_text_r(xx + w - 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_TEXT, T_BG);
+    cv_rect(sx, sy + 6, sw, 2, T_LINE);                  /* the song: its sections' edges */
+    for (k = 0; k < r->f.n; k++) { cv_rect(sx + (int32_t)(b * (uint32_t)sw / bars), sy + 2, 1, 10, T_MID); b += r->f.len[k]; }
+    x0 = sx + (int32_t)(s16 * (uint32_t)sw / (bars * 16u)); x1 = sx + (int32_t)(e16 * (uint32_t)sw / (bars * 16u));
+    if (x1 > sx + sw) x1 = sx + sw;
+    cv_rect(x0, sy, x1 - x0 > 2 ? x1 - x0 : 2, 14, T_THEME);   /* the loop */
+    x0 = sx + (int32_t)(now * (uint32_t)sw / (bars * 16u));
+    cv_rect(x0, sy - 3, 2, 20, T_TEXT);                  /* the playhead */
+    str_cpy(s, "", sizeof s); xa_bs(s, s16); str_cat(s, " - ", sizeof s - str_len(s)); xa_bs(s, e16);
+    cv_text(xx + (w - text_w(&AF_L, s)) / 2, y + 46 - AF_L_CAP_Y, &AF_L, s, T_TEXT);
+    str_cpy(s, "WHITE KEY: STORE IN ", sizeof s); fmt_cat(s, (int32_t)sel + 1);
+    cv_text(xx + (w - text_w(&AF_M, s)) / 2, y + 72 - AF_M_CAP_Y, &AF_M, s, T_THEME);
+    cv_text(xx + (w - text_w(&AF_S, "BLACK KEY: LISTEN")) / 2, y + 92 - AF_S_CAP_Y, &AF_S, "BLACK KEY: LISTEN", T_MID);
+    (void)h;
+}
 C2_FN static void xa_draw(const track_t *t, const int32_t *A)
 {
     uint32_t tr = (uint32_t)(t - trk) % NTRK, k, sb, on = xa.tr == tr && xa.band && xa_in[0].on, sel = (uint32_t)clamp(t->p[P_E4] - 1, 0, 15);
@@ -15,6 +48,10 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     str_cat(s, " ", sizeof s - str_len(s));
     fmt_fix(s + str_len(s), 875 + (int32_t)((t->p[P_E0] + 128) & 255), 1);
     if (sh_glitch(t, A, s)) return;
+    if (cur_page()->id[0] == ID_XC0) {                  /* (v1.9.0) CAPTURE */
+        xa_cdraw(r, on, sel, xx, y, w, h);
+        goto pads;
+    }
     if (cur_page()->id[0] == P_E4) {                    /* (v1.7.0) CHOP: VOXEL, the selected capture's cloud */
         const xa_cap_t *c = xa_cap(tr, sel);
         uint32_t lv = (xa.play >> sel & 1u) ? (uint32_t)(uint8_t)xa.wav[xa.wi & 31u] : 0u;
