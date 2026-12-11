@@ -1505,7 +1505,7 @@ pz_is_live 60 bt cur_page trk_eng tsel_p
 pz_isqrt 42 bt
 pz_live_rows 446 bt cv_band_begin cv_bands cv_blit cv_rect graph_h pz_bar pz_fit pz_text
 pz_lz_rest 34 bt pz_lz_rest_c2
-pz_lz_rest_c2 1424 c2 cv_line_t cv_pset0 cv_rect ed_cap fmt_cat fmt_int graph_edit_lz graph_fx_lz graph_key_lz graph_mod_lz graph_system heat_col lz_fam lz_on param_format pz_fit pz_fx_rest_c2 pz_text str_cat str_cpy str_len track_desc trk_nvoice
+pz_lz_rest_c2 2080 c2 bt_get bt_vname cv_clip_text cv_frame cv_line_t cv_pset0 cv_rect cv_text ed_cap fmt_cat fmt_int graph_edit_lz graph_fx_lz graph_key_lz graph_mod_lz graph_system heat_col lz_fam lz_on param_format pz_fit pz_fx_rest_c2 pz_text str_cat str_cpy str_len track_desc trk_nvoice
 pz_mode 308 text bt_hw_seg dw_full page_visible seq_roll_view
 pz_poster 1036 bt cv_band_begin cv_bands cv_blit cv_rect cv_rrect fmt_cat fmt_int graph_h pz_fit pz_live_rows pz_text pz_wrap seq_counting str_cat str_cpy ux_mix
 pz_rest 848 bt cv_band_begin cv_bands cv_blit cv_rect graph_h pz_fit pz_text pz_wrap

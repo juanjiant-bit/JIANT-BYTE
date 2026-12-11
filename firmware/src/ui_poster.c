@@ -718,6 +718,43 @@ C2_IN static void pz_env(const track_t *t, const page_t *pg)
         pz_text(x + lw, y, vb, pz_fit(vb, 106 - lw, PZ_SM, 208), T_TEXT, T_BG, 0);
     }
 }
+/* GLO > PORTS at rest (ui_tech.c tech_ports's, in B): the three ports as boxes over the panel, each its name 16 px, its
+ * state, its IN and OUT lights a row each (side by side at B they ran past the boxes); PROX under them */
+static uint32_t pz_sp[3] PZ_RAM;
+static uint8_t pz_lit[4] PZ_RAM;
+C2_IN static void pz_ports(void)
+{
+    static const char N[3][4] C2_RO = {"USB", "TRS", "BT"}, W[3][5] C2_RO = {"IN", "OUT", "PROX"};
+    static const char ST[3][5] C2_RO = {"OFF", "MIDI", "WAIT"};
+    uint32_t i, b = (uint32_t)bt_get();
+    cv_oy = 0;                                          /* (pz_text's rows are the strip's) */
+    if (mi_w != pz_sp[0]) { pz_lit[midi_in_source[(mi_w - 1u) % MQ] == 2u ? 2 : 0] = 6; pz_sp[0] = mi_w; }   /* (its
+                                                         * lights as tech_ports's, their own count: tech_ports out of
+                                                         * this segment's calls, its place in the slot as it was) */
+    if (mo_w != pz_sp[1]) { pz_lit[1] = 6; pz_sp[1] = mo_w; }
+    if (um.msgs != pz_sp[2]) { pz_lit[2] = 6; pz_sp[2] = um.msgs; }
+    for (i = 0; i < 3u; i++) {
+        int32_t x = 6 + (int32_t)i * 77, on = i == 0u ? usb.up : i == 1u ? 1 : b != 0u;
+        uint32_t li = i == 1u ? 2u : 0u;
+        cv_frame(x, 4, 73, 110, on ? T_THEME : T_LINE);
+        pz_text(x + 6, 12, N[i], PZ_SM, T_TEXT, T_BG, 0);
+        cv_clip_text(x + 6, 42 - AF_X_CAP_Y, &AF_X, i == 0u ? ST[!usb.up ? 0 : usb.config ? 1 : 2] : i == 1u ? W[0] :
+                     bt_vname(b), T_TEXT, cv_bg, 62);
+        cv_rect(x + 6, 70, 10, 10, (i == 2u ? b == 2u && pz_lit[0] : pz_lit[li]) ? heat_col(200) : T_RAISE);
+        cv_text(x + 20, 70 - AF_X_CAP_Y, &AF_X, W[0], T_TEXT);
+        if (i != 1u) {
+            cv_rect(x + 6, 92, 10, 10, (i == 2u ? b == 2u : 1) && pz_lit[1] ? heat_col(120) : T_RAISE);
+            cv_text(x + 20, 92 - AF_X_CAP_Y, &AF_X, W[1], T_TEXT);
+        }
+    }
+    if (b >= 2u) {
+        cv_text(6, 122 - AF_X_CAP_Y, &AF_X, W[2], T_TEXT);
+        cv_rect(52, 124, 182, 6, T_RAISE);
+        cv_rect(52, 124, mod_prox * 182 / 32767, 6, heat_col(64 + mod_prox / 200));
+    }
+    for (i = 0; i < 3u; i++)
+        if (pz_lit[i]) pz_lit[i]--;
+}
 /* EDIT > PLAY / ALLOC at rest (ui_lzedit.c graph_voice_lz's, in B): the eight voices' levels as rows over the panel's
  * width, no numbers (at B they ran into each other: the row's place says which), its count, mode and GLIDE in B */
 C2_IN static void pz_voice(const track_t *t, const page_t *pg)
@@ -760,8 +797,12 @@ C2_IN static void pz_voice(const track_t *t, const page_t *pg)
  * GFX_BIG), its family's picture as the lens draws it, or its own layout here. 0: the page's own path (promoted too) */
 C2_IN static int pz_lz_rest_c2(const track_t *t, const page_t *pg)
 {
+    if (!ui.home && pg->id[0] == G_MIDI && pg->id[1] == G_MIDI) {   /* (GLO > PORTS: ui_tech.c tech_graph's G_MIDI) */
+        pz_ports();
+        return 1;
+    }
     if (ui.home || !lz_on())
-        return 0;
+        return 2;                                       /* (HOME, the pages without a lens: their own path, its words B) */
     switch (lz_fam()) {
     case LZ_FX:
         cv_oy = 0;
@@ -786,12 +827,12 @@ C2_IN static int pz_lz_rest_c2(const track_t *t, const page_t *pg)
     case LZ_KEY: cv_oy = 0; return graph_key_lz(t, pg);
     case LZ_GLO:
         if (pg->id[0] != G_TRKS)
-            return 0;
+            return 2;
         cv_oy = 0;
         graph_system();
         return 1;
     default:
-        return 0;
+        return 2;
     }
 }
 BTAPP_FN static int pz_lz_rest(const track_t *t, const page_t *pg)
