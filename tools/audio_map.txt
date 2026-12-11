@@ -286,7 +286,7 @@ dc_frame 56 text
 dc_send 188 text lcd_data lcd_window scr_blit scr_out scr_rows
 dc_touch 68 text
 delay_zero 150 text
-desc_fmt 12 text *
+desc_fmt 12 text
 desc_nm 86 text str_nth
 desc_unit 20 text
 dhold 44 text dstep_tie
@@ -326,7 +326,7 @@ dly_rd_q 118 hot_text
 dly_rev_set 104 hot_text
 dly_wow_adv 218 hot_text
 draw_act_column 86 text act_col act_ready
-draw_column 2396 text card_h card_y chroma_ghosts cv_begin cv_blit cv_keycap cv_rect cv_text_fit cv_text_on djf_cut face_has gauge_draw kc_tag knob_ball large_kind ly_drawn lz_on name_on pz_card roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p
+draw_column 2396 text * card_h card_y chroma_ghosts cv_begin cv_blit cv_keycap cv_rect cv_text_fit cv_text_on djf_cut face_has gauge_draw kc_tag knob_ball large_kind ly_drawn lz_on name_on pz_card roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p
 draw_columns 10230 text act_cols act_ready bt_get bt_hw_seg bt_vname card_mot_of comp_columns cur_page djf_cut draw_act_column draw_column drum_lane_name drum_note_lane dw_full dw_side dw_tname dw_type_ix dx_pagen empty_column enum_rank ev_fix ev_id_ok ev_name ev_row ev_rows fit_span fmt_fix fmt_frac fmt_int focus_k focus_slot gauge_column graph_project_used grid_hit_of home_life home_macros home_tracks hot_gauge_column hot_text_column hot_unit_column kit_grid lock_held lock_id macro_card macro_routes memset mod_dst_name mod_dst_scope motion_base_value motion_enabled motion_lock_count motion_lock_get note_len note_name page_desc param_format pf_column pl_at preset_at ratio_d row_var save_level shp_k shp_rep song_end_row st_micro step_accents_of step_lanes_of step_on str_cat str_cpy str_nth sw_ui_cards text_column track_desc trackgen_cards_bt trk_level tsel_p unit_column up_slot_label up_used val_col wt_tname
 draw_confirm 1856 text cv_band_begin cv_bands cv_begin cv_blit cv_pset0 cv_rect cv_rrect cv_text_flags cv_text_in cv_text_on dice_side dlg_button dlg_crumb dlg_tabs fmt_cat frame_draw graph_project_used ink_in ink_w lg_cap_y lg_face pat_label pat_pick project_name scr_fill str_cat str_cpy str_len text_fit text_w tsel_p up_name up_slot_label
 draw_countin 604 text cv_begin cv_blit cv_key_hint cv_rrect cv_text_in draw_text_box fill_around kh_ink lcd_sync str_cpy
@@ -648,7 +648,7 @@ fmt_int 6 text
 fn_coef 86 hot_text
 fn_drive 80 text
 fn_pm 342 text
-fn_src 68 text *
+fn_src 68 text
 fn_tick 104 hot_text
 fn_voice 138 hot_text kt_note
 focus_k 42 text focus_named
@@ -2055,7 +2055,7 @@ xv_kick01 396 text * xa_trig
 xv_kick02 970 text * mul64 umul64 xa_ev xa_seg xa_trig
 xv_kick06 528 text * umul64 xa_ev xa_seg xa_sqrt15 xa_trig
 xv_lead06 1020 text * mul64 xa_inc xa_note xa_seg xa_trig
-xv_mel02 826 text * umul64 xa_inc xa_note xa_seg
+xv_mel02 904 text * umul64 xa_inc xa_note xa_seg
 xv_organ 650 text * xa_ev xa_inc xa_note xa_seg xa_trig
 xv_pluck 498 text * xa_ev xa_inc xa_note xa_seg xa_trig
 xv_reese 610 text * mul64 xa_inc xa_note xa_seg

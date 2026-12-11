@@ -477,6 +477,8 @@ static int32_t xa_ev(uint32_t age, uint32_t bq4)        /* e(a, b)'s line, 1 - m
 #define XS(a) ((a) < (1u << 24) ? (a) : 1u << 24)
 static uint32_t xa_hz2inc(uint32_t hzq8, int32_t ratio) { return (uint32_t)(umul64(hzq8 * 380u + (hzq8 * 111u >> 8), (uint32_t)ratio) >> 16); }
 
+#define XA_D3S 15150569u                                /* (v1.9.0) D#3 at A 440, a sample's phase: REF01's arp and bass (its
+                                                         * own 15046994 was 12 cents flat, under the songs' other voices) */
 /* -- REF06's: the kick, a sine swept p0 / (1 + p1 x 100 A) + p2 Hz, its line e(A, p3 / 16)^.5 x 1.2 (p0 3000, p1 12, p2 45,
  * p3 112); its age for the sidechain */
 static void xv_kick06(xa_vc_t *c)
@@ -684,7 +686,7 @@ static void xv_arp01(xa_vc_t *c)
             nt = xa_note(c, ((rr >> 1) & ~4095u) | 0u, 0);   /* (the note of the echo's place) */
             ntk = (uint32_t)(nt + 128);
             if (an[k] != ntk) {
-                uint32_t f = xa_inc(c, 15046994u, nt);
+                uint32_t f = xa_inc(c, XA_D3S, nt);
                 an[k] = ntk; ai[k * 3u] = f;
                 ai[k * 3u + 1u] = (uint32_t)(umul64(f, 65210u) >> 16);
                 ai[k * 3u + 2u] = (uint32_t)(umul64(f, 65865u) >> 16);
@@ -707,7 +709,7 @@ static void xv_bass01(xa_vc_t *c)
         int32_t nt = xa_note(c, XT(c, i), 0), am, b8;
         ntk = (uint32_t)(nt + 128);
         if (*bn != ntk) {
-            uint32_t f = xa_inc(c, 15046994u, nt);
+            uint32_t f = xa_inc(c, XA_D3S, nt);
             *bn = ntk; bi[0] = f >> 3;
             bi[1] = (uint32_t)(umul64(f, 65864u) >> 18);
             bi[2] = (uint32_t)(umul64(f, 65208u) >> 18);
@@ -852,12 +854,17 @@ static void xv_mel02(xa_vc_t *c)
     int32_t *f = (int32_t *)&c->w[0];                   /* m1 m2 r0 r1; [4 .. 11] its notes decoded (32, a byte each, -128
                                                          * none), [12] for which key (+ 1) */
     uint32_t i, e, j, k;
-    if (c->w[12] != (uint32_t)(uint8_t)c->s->tr + 1u) {   /* (the notes decoded, once a key) */
+    if (c->w[12] != (uint32_t)(uint8_t)c->s->tr + 1u) {   /* (the notes decoded, once a key: as written, each step's own;
+                                                         * v1.9.0: the play's harmony and its slowing at the lookup below,
+                                                         * as xa_note has them for the pad and the bass) */
+        uint32_t vy = c->vy;
         c->w[12] = (uint32_t)(uint8_t)c->s->tr + 1u;
+        c->vy = 0;
         for (k = 0; k < 32u; k++) {
-            int32_t nt = k < c->r->ln ? xa_note(c, (k << c->r->rn) << 12, 0) : -128;
+            int32_t nt = k < c->r->ln ? xa_note(c, ((k << c->r->rn) << c->s->hr) << 12, 0) : -128;
             c->w[4 + k / 4u] = (c->w[4 + k / 4u] & ~(255u << (k % 4u * 8u))) | (uint32_t)(uint8_t)nt << (k % 4u * 8u);
         }
+        c->vy = vy;
     }
     for (i = 0; i < c->n; i = e) {
         uint32_t ti = XT(c, i), Tq = ti << 3 | (XF(c, i) >> 13 & 7u), D1 = (uint32_t)(umul64(c->rt, 47984u) >> 16), D2 = (uint32_t)(umul64(c->rt, 191930u) >> 16), a, b, nn = 0;
@@ -871,8 +878,11 @@ static void xv_mel02(xa_vc_t *c)
                     int32_t w = XA_MTW[(k * 5u + a) * 4u + b], nt;
                     if (dq >= Tq) continue;
                     Tp = Tq - dq;
-                    nt = (int32_t)(int8_t)(c->w[4 + (((((Tp >> 3) >> 12) >> c->r->rn) & (c->r->ln - 1u)) >> 2)] >> (((((Tp >> 3) >> 12) >> c->r->rn) & 3u) * 8u));
+                    m = (((Tp >> 3) >> 12) >> c->s->hr) >> c->r->rn;   /* (v1.9.0: the step slowed as the chords are;
+                                                         * was not: the hook over the wrong chord, G over G#) */
+                    nt = (int32_t)(int8_t)(c->w[4 + ((m & (c->r->ln - 1u)) >> 2)] >> ((m & 3u) * 8u));
                     if (nt < -64) continue;
+                    if (c->vy) nt += xa_vnote(c, Tp >> 3, 0);   /* (v1.9.0: the play's harmony, as the pad's and the bass's) */
                     sq = (65535u - (Tp & 0xFFFFu)) >> 10;
                     w = w * (int32_t)(XA_SQRT[sq] + ((XA_SQRT[sq + 1u < 65u ? sq + 1u : 64u] - XA_SQRT[sq]) * (int32_t)((65535u - (Tp & 0xFFFFu)) & 1023u) >> 10)) >> 15;
                     for (m = 0; m < nn && nv[m] != nt; m++) {}
@@ -1249,9 +1259,9 @@ static const xa_song_t XA_SONGS[] = {
         XR_(XV_KICK06, 0, 4, "1000", 0, 1, 0, 0, 64, 3000, 12, 45, 112),
         XR_(XV_SNARE06, 0, 8, "00001000", 0, 1, 0, 0, 64, 2000, 100, 80, 160),
         XR_(XV_HAT, 0, 4, "0121", 0, 1, 0, 0, 64, 882, 0, 8490, 6554),
-        XR_(XV_BASS06, 0, 1, 0, 0, 64, "aaaaaaaaaaaaaaa6666666666668888833333333555555556666666666688888", 0, 64, 2253, 153, 0, 0),
+        XR_(XV_BASS06, 0, 1, 0, 0, 64, "aaaaaaaaaaaaaaa6666666666668888833333333555555556666666666688888", 0, 64, 2199, 153, 0, 0),
         XR_(XV_LEAD06, 1, 64, "0000110101010101000011010101011100001101010101010000110100000000", 1, 64,
-            "aaaahaaff88dd6655555haaff88ddihaaaaahaaff88dd6655555h88aaaaaaaaa", 0, 64, 18023, 0, 0, 0),
+            "aaaahaaff88dd6655555haaff88ddihaaaaahaaff88dd6655555h88aaaaaaaaa", 0, 64, 17595, 0, 0, 0),
         XR_NONE, XR_NONE}},
     {"REF01", 127, 4, 0x07u, XO_01, 64, {0, 0, 0}, {
         XR_(XV_KICK01, 1, 2, "10", 0, 1, 0, 0, 64, 0, 0, 0, 0),
@@ -1412,7 +1422,7 @@ static uint32_t xa_vbase(const xa_role_t *r)          /* a voice's note 0, its p
 {
     switch (r->v) {
     case XV_LEAD06: case XV_BASS06: case XV_BASS02: return (uint32_t)r->p[0] << 10;
-    case XV_ARP01: case XV_BASS01: return 15046994u;
+    case XV_ARP01: case XV_BASS01: return XA_D3S;
     case XV_808: case XV_REESE: return 3110u << 10;
     case XV_EP: case XV_PLUCK: case XV_SUPER: case XV_ORGAN: return 12441u << 10;
     default: return 0;
