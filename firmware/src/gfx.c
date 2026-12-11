@@ -159,9 +159,17 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
     return (uint16_t)out;
 }
 
+/* (v1.8.1, the owner: RADIO on track 1, "I'm happy with this palette ... I'd bring it to DRUM-W") DRUM-W's pages in track
+ * 1's violet whichever track it is on: THEME (the header's ball, the tab's pill, the knobs' balls, values' curves) and
+ * SEL the look's first track colour towards the palette's violet knob (KNOB 4: lilac, violet), so that its words
+ * read on the background and INK reads on it. ux_dw: 1 while it is on; palette_set ends it */
+static uint8_t ux_dw __attribute__((section(".pool"), aligned(4)));
+static uint8_t ux_pi __attribute__((section(".pool"), aligned(4)));
 static void palette_set(uint32_t i)
 {
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
+    ux_pi = (uint8_t)(i % NPALETTES);
+    ux_dw = 0;
     memcpy(&ux.bg, p->c, sizeof p->c);           /* the stored twelve */
     ux.k = UI_KNOBS[i % NPALETTES];
     ux.look = &UI_LOOKS[UI_PAL_LOOK[i % NPALETTES]];
@@ -170,6 +178,22 @@ static void palette_set(uint32_t i)
     ux.lane = ux_mix(ux.surf, ux.theme, 10);
     ux.grid = ux_mix(ux.surf, ux.text, 6);
     ux.gen++;                                    /* the text ramps change with the palette */
+}
+/* DRUM-W's look on (on) or the palette's own; 1: it changed (the screen to be drawn again) */
+static int ux_dw_look(int on)
+{
+    uint16_t c;
+    if (!on == !ux_dw)
+        return 0;
+    palette_set(ux_pi);
+    if (on) {
+        c = ux_mix(TRK_COL[0], T_K(3u), 45);
+        ux.theme = ux.sel = c;
+        ux.tint = ux_mix(ux.bg, c, UX_LIGHT() ? 12 : 16);
+        ux.lane = ux_mix(ux.surf, ux.theme, 10);
+        ux_dw = 1;
+    }
+    return 1;
 }
 
 /* settings store a tagged id, UI_PAL_TAG + what the palette is saved as (UI_PAL_STORED: the place its nearest one had

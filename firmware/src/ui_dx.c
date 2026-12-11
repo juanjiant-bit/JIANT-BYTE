@@ -169,7 +169,7 @@ static void dw_mod_box(const dw_lane_t *D, int lfo, int32_t x, int32_t y, int32_
 static const char DW_PADS[] = "KICK\0SNARE\0CLAP\0HAT C\0HAT O\0TOM\0RIM\0BELL";   /* (v1.1b5: packed, str_nth) */
 static const char *dw_tname(uint32_t ta) { return ta >= DW_REF ? str_nth(N_DWREF, ta - DW_REF) : wt_tname(ta); }   /* (v1.8.1: REF's voices) */
 #define DW_PAD(k) str_nth(DW_PADS, (unsigned)(k))
-static const char DW_LPS[] = "WT POS\0MORPH\0DECAY\0STRIKE\0ATTACK\0FOLD\0GAIN\0CUTOFF";   /* (PLAY's, COLOR's:
+static const char DW_LPS[] __attribute__((aligned(4))) = "WT POS\0MORPH\0DECAY\0STRIKE\0ATTACK\0FOLD\0GAIN\0CUTOFF";   /* (PLAY's, COLOR's:
                                                          * the kit's, DW_PL DW_CO) */
 #define DW_LP(k) str_nth(DW_LPS, (unsigned)(k))
 static const uint8_t DW_PL[4] = {P_E2, P_E0, P_E3, P_E5}, DW_CO[4] = {P_E1, P_E6, P_E7, P_FCUT};
@@ -500,10 +500,13 @@ static void dw_def(uint32_t k, int32_t *d, int32_t g)
         d[j] = d[j] < 24 ? 24 : d[j];
     }
 }
-/* its colour: blue at rest, else the ramp from lo by its glow, times m / 64 */
+/* (v1.8.1, the owner: RADIO's look, "bring it to DRUM-W") its colour: at rest its own on the heat ramp, as RADIO's TERRAIN
+ * (KICK, BELL .. : DW_HUE; the KICK's rings inwards along it: m / 64), a hit lights it towards TEXT from lo by its glow */
+static const uint8_t DW_HUE[8] = {0, 205, 150, 50, 80, 235, 115, 175};
 static uint16_t dw_hot(uint32_t k, int32_t lo, int32_t m)
 {
-    return dw_e[k] > 10u ? heat_col((lo + (int32_t)dw_e[k] * (256 - lo) / 255) * m >> 6) : HUD_BL;
+    uint16_t c = heat_col(DW_HUE[k] + (64 - m) * 2);
+    return dw_e[k] > 10u ? ux_mix(c, T_TEXT, (lo + (int32_t)dw_e[k] * (256 - lo) / 255) * 70 >> 8) : c;
 }
 /* its point at angle a (65536 a turn), stretched as vertex j */
 static void dw_pt(const dw_el_t *e, int32_t *p, uint32_t a, uint32_t j)
@@ -536,7 +539,11 @@ static const int8_t DW_HAND[44] = {-8, 28, -20, -4, -20, -4, -20, -32, -20, -32,
                                    26, -24};
 /* the pieces' names (pad, x: centred under it in AF_X, the capitals' top) */
 static const char DW_NMS[] = "KICK\0SNARE\0CLAP\0HAT\0TOM\0RIM\0" "BELL";
+#if UI_LEGIBLE                                          /* (v1.8.1: KICK higher, the knobs' tags bigger) */
+static const uint8_t DW_NM[21] = {0, 109, 159, 1, 53, 103, 2, 95, 49, 3, 20, 61, 5, 143, 73, 6, 187, 93, 7, 198, 43};
+#else
 static const uint8_t DW_NM[21] = {0, 109, 166, 1, 53, 103, 2, 95, 49, 3, 20, 61, 5, 143, 73, 6, 187, 93, 7, 198, 43};
+#endif
 static void dw_play_panel(void)
 {
     int32_t k, j, f, I, th;
@@ -546,7 +553,7 @@ static void dw_play_panel(void)
     char v[8];
     dw_glow();
     for (k = 0; k < 3; k++)                              /* the stands: the HATs', BELL's, RIM's */
-        cv_line(DW_ST[k], DW_ST[k + 3], DW_ST[k], 168, 0x110Fu);
+        cv_line(DW_ST[k], DW_ST[k + 3], DW_ST[k], 168, UX_LIGHT() ? T_LINE : 0x110Fu);
     f = dw_e[0];
     I = dw_inf(0, 38, -100);
     e.x = 120; e.y = 124;
@@ -613,8 +620,21 @@ static void dw_play_panel(void)
     for (k = 0; k < 21; k += 3) {                        /* the names, lit while they sound */
         uint32_t p = DW_NM[k], on = dw_e[p] > 76u;
         cv_text_on(DW_NM[k + 1], DW_NM[k + 2] - AF_X_CAP_Y, &AF_X, str_nth(DW_NMS, (uint32_t)k / 3u),
-                   on ? heat_col(192) : 0x5BBFu, T_BG);
+                   on ? T_TEXT : heat_col(DW_HUE[p]), T_BG);
     }
+#if UI_LEGIBLE                                           /* (v1.8.1, the owner: "everything as big as possible") the
+                                                         * knobs' tags in B, their values in M */
+    cv_rect(0, 171, 240, 30, T_BG);                      /* (the pieces swollen: under the knobs, cut) */
+    for (k = 0; k < 4; k++) {                            /* the knobs: FEEDBK MORPH DECAY STRIKE */
+        int32_t x = 4 + k * 59, hot = ui.hot_t && ui.hot_col == (uint32_t)k;
+        uint16_t bg = hot ? HUD_YE : T_THEME;
+        const char *lp = DW_LP(k);
+        cv_rect(x, 172, text_w(&AF_B, lp) + 4, 14, bg);
+        cv_text_on(x + 2, 174 - AF_B_CAP_Y, &AF_B, lp, hot ? 0x0000u : T_INK, bg);
+        fmt_int(v, TSEL->p[DW_PL[k]]);
+        cv_text_on(x + 2, 189 - AF_M_CAP_Y, &AF_M, v, T_TEXT, T_BG);
+    }
+#else
     cv_rect(0, 176, 240, 25, T_BG);                      /* (the pieces swollen: under the knobs, cut) */
     for (k = 0; k < 4; k++) {                            /* the knobs: FEEDBK MORPH DECAY STRIKE */
         int32_t x = 4 + k * 59, hot = ui.hot_t && ui.hot_col == (uint32_t)k;
@@ -622,6 +642,7 @@ static void dw_play_panel(void)
         fmt_int(v, TSEL->p[DW_PL[k]]);
         cv_text_on(x + 2, 190 - AF_S_CAP_Y, &AF_S, v, T_TEXT, T_BG);
     }
+#endif
 }
 /* SHAPE: one turn of A and B joined by the STRUCT, as the voice joins them (B at its RATIO) */
 static void dw_shape_box(const dw_lane_t *D, int32_t x, int32_t y)

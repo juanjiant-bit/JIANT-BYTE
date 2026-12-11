@@ -224,6 +224,8 @@ static void c_refkit(intptr_t a)
     if (a) dx_kit[a].a[DXP_PITCH] = dx_kit[a].b[DXP_PITCH] = 72;
     g_pre = a ? "drumref3" : "drumref";
 }
+/* (v1.8.1) a project's long name: the header holds what fits, the footer says it whole */
+static void c_longname(intptr_t a) { (void)a; base(); engine(ENGI_WAVE, -1); acid(); str_cpy(proj_name, "MIDNIGHT DUB", 13); g_pre = "longname"; }
 /* (v1.5.0) the ARP on: UP, E(5,8), 2 octaves, a Cm7 latched (HOLD), its MOD on T+D+P at 75 % (STEP); the layer OCT+ held */
 static void c_arp(intptr_t a)
 {
@@ -410,6 +412,7 @@ int main(int argc, char **argv)
     context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
     context(c_refkit, 0, sec_list, 1 << SEC_EDIT);   /* (v1.8.1) DRUM-W's REF KIT */
     context(c_refkit, 3, sec_list, 1 << SEC_EDIT);
+    context(c_longname, 0, sec_list, 1 << SEC_GLO);   /* (v1.8.1) the header's name cut, whole on the footer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
     context(c_engine, 5, xa_shots, 0);         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */

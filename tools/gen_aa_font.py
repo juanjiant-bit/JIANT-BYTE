@@ -98,10 +98,9 @@ def preset(name):
         faces = [(n, fat, fat_px[n][0], rng, ex, fat_px[n][1], ph) if n in fat_px else (n, fo, px, rng, ex, t, ph)
                  for n, fo, px, rng, ex, t, ph in faces]
         f = FONTS.parent / "assets" / "fonts" / "pixel" / "fixed_5x8.bdf"
-        # (legible mock-ups) B: the top's words (tabs, card labels, the header's centre) in a bold face, capitals
-        # 8 px: Inter Tight Bold 11 px (LEGIBLE_B overrides: font@wght:px)
-        bf, _, bpx = os.environ.get("LEGIBLE_B", str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf") +
-                                    "@700:11").rpartition(":")
+        # (v1.8.1, the owner: "the text at the top is too small to read") B: the top's words (the cards' labels, the
+        # header's OCT, the footer) in a bold face, capitals 10 px: Inter Tight Bold 13 px
+        bf, bpx = str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf") + "@700", 13
         return faces + [("F", "bdf:" + str(f), 8, (32, 126), [0x2026], 0.0, 1),
                         ("B", bf, int(bpx), (32, 95), UI_EXTRAS, 0.02, PHASES)]
     if name == "byte-pixel":                   # (JIANT BYTE) the demoscene's pixel faces (assets/fonts/pixel: public domain)

@@ -237,6 +237,9 @@ static void sound_name(const track_t *t, char *b);
 /* (BYTE, the owner: "each track its own colour, the thermal palette's: 1 yellow 2 orange 3 red 4 magenta 5 violet 6 blue";
  * the top bar: TRACK N / its engine, upper case, in its colour) */
 static uint8_t head_trk;                               /* (the title a track's: its bar) */
+#if UI_LEGIBLE
+static char head_full[20] __attribute__((section(".pool"), aligned(4)));   /* (v1.8.1) the header's name where it is cut, else "" */
+#endif
 static uint16_t head_title(char *b)
 {
     head_trk = 0;
@@ -306,18 +309,22 @@ static int32_t head_group(void)
         str_cpy(b, song.octave > 0 ? "+" : "", sizeof b);
         fmt_cat(b, song.octave);
 #if UI_LEGIBLE
-#define HG_F AF_B
+#define HG_F AF_B                                      /* (v1.8.1) OCT in B, its number in M */
 #define HG_Y (HEAD_MID - AF_B_CAP_H / 2 - AF_B_CAP_Y)
+#define HG_V AF_M
+#define HG_VY HEAD_BMY
 #else
 #define HG_F AF_S
 #define HG_Y HEAD_SY
+#define HG_V AF_S
+#define HG_VY HEAD_SY
 #endif
-        x0 = x = HEAD_GRP_R - (text_w(&HG_F, "OCT") + 4 + text_w(&HG_F, b));
+        x0 = x = HEAD_GRP_R - (text_w(&HG_F, "OCT") + 4 + text_w(&HG_V, b));
         GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
         x = cv_text(x, HG_Y, &HG_F, "OCT", T_TEXT) + 4;
     }
     GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
-    cv_text(x, chain.running ? HEAD_SY : HG_Y, chain.running ? &AF_S : &HG_F, b, T_THEME);
+    cv_text(x, chain.running ? HEAD_SY : HG_VY, chain.running ? &AF_S : &HG_V, b, T_THEME);
     return x0;
 }
 static void draw_head(void)
@@ -354,6 +361,9 @@ static void draw_head(void)
         return;
     }
     ui.head_sig = sig;
+#if UI_LEGIBLE
+    head_full[0] = 0;
+#endif
     cv_begin(240, H_HEAD, T_BG);
     if (!ui.menu) {                                     /* (0.8.9) the track's box, as the 0.6 had it */
         char n[2] = {(char)('1' + song.sel % NTRK), 0};
@@ -381,12 +391,14 @@ static void draw_head(void)
     if (!msg && (chain.running || song.octave))
         r = head_group() - 6;
     if (!msg) {                                        /* the centre's words on x 120, between the BPM and the right */
-#if UI_LEGIBLE                                         /* (legible) the engine alone (the ball says the track), INK:
-                                                         * B; 3: M, the project's name without its number */
-        const aafont_t *hf = UI_LEGIBLE >= 3 ? &AF_M : &AF_B;
+#if UI_LEGIBLE                                         /* (v1.8.1, the owner: "everything as big as possible") the
+                                                         * engine alone (the ball says the track), or the project's
+                                                         * name without its number, in M, TEXT; where it is cut, the
+                                                         * footer says it whole (draw_crumbs: head_full) */
+        const aafont_t *hf = &AF_M;
         const char *t = head_trk ? ttl + 10 : ttl;
-        if (UI_LEGIBLE >= 3 && !head_trk && t[0] == 'P') { while (*t && *t != ' ') t++; if (*t) t++; }
-#define HEAD_CY (UI_LEGIBLE >= 3 ? HEAD_MID - AF_M_CAP_H / 2 - AF_M_CAP_Y : HEAD_MID - AF_B_CAP_H / 2 - AF_B_CAP_Y)
+        if (!head_trk && t[0] == 'P') { while (*t && *t != ' ') t++; if (*t) t++; }
+#define HEAD_CY (HEAD_MID - AF_M_CAP_H / 2 - AF_M_CAP_Y)
 #else
         const aafont_t *hf = &AF_X;
         const char *t = ttl;
@@ -395,9 +407,17 @@ static void draw_head(void)
         int32_t w = text_w(hf, t), x = 120 - HALF_UP(w), l = lx + 8;
         if (x + w > r) x = r - w;
         if (x < l) x = l;
+#if UI_LEGIBLE
+        if (x + w > r) {                               /* cut: what fits, no dots; the whole on the footer */
+            str_cpy(head_full, t, sizeof head_full);
+            cv_clip_text(x, HEAD_CY, hf, t, T_TEXT, T_BG, r - x);
+        } else
+#endif
+        {
         GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
         cv_free_text(x, HEAD_CY, hf, t, UI_LEGIBLE ? T_TEXT : head_trk ? T_MID : tc, T_BG, r - x);   /* (v1.4.3, synthesis: the words quiet, the
                                                          * track's colour its ball's and its tab's; was the owner's bar) */
+        }
     } else if (centre) {                               /* right of the BPM, over the right slot */
         int32_t x = lx + 9 > 142 ? lx + 9 : 142;
         head_msg(x, 236 - x);
@@ -714,8 +734,10 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             /* the label: a lens page's the pixel mono (capitals rows 4..9), else S; MENU > LARGE on a list page or a
              * layer: the same. A parameter MOTION drives, an armed action: THEME */
 #if UI_LEGIBLE
-            const aafont_t *lf = &AF_B;                 /* (legible) bold, capitals rows 2 .. 9, INK */
-            int32_t ly = 2 - AF_B_CAP_Y;
+            /* (v1.8.1, the owner: "everything as big as possible") B, bold, capitals rows 2 .. 11, INK; a label B
+             * cannot hold whole: S (capitals rows 2 .. 10), never smaller */
+            const aafont_t *lf = text_w(&AF_B, label) <= COL_W - 6 ? &AF_B : &AF_S;
+            int32_t ly = 2 - (lf == &AF_B ? AF_B_CAP_Y : AF_S_CAP_Y);
             int kt = lz && text_w(lf, label) <= COL_W - 24;
             if (lc == T_MID) lc = T_TEXT;
 #else
@@ -845,7 +867,7 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
     (void)tr;
     cv_begin(240, LT_H, T_BG);
     (void)d; (void)at;
-#if UI_LEGIBLE >= 2
+#if UI_LEGIBLE
     if (n && !(ui_prefs & PREF_LARGE)) {                /* (legible) TITLE: the group shown alone, in M; a dot a group */
         int32_t dx = 236 - (int32_t)(n - 1u) * 8 - 12;
         cv_text(4, CAP_IN(M, LT_H), &AF_M, nm[lv], T_TEXT);
@@ -1023,7 +1045,7 @@ static int32_t crumb_count(char *b)
     if (n < 2u)
         return 0;
     fmt_frac(b, (int32_t)k + 1, (int32_t)n);
-    return text_w(&AF_X, b);
+    return text_w(UI_LEGIBLE ? &AF_B : &AF_X, b);
 }
 /* (0.9.9-seq2g: the 0.6's footer back, as the owner asked) the 16 steps of the bar the cursor is in, on every page: a step
  * with a note (DRUM: any lane hitting there) a lit bar (THEME; accented ACCENT), an empty one a stub (a tie MID), under
@@ -1142,13 +1164,23 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
     char b[48];
     uint32_t i, k = 0;
     int32_t x, x0;
+#if UI_LEGIBLE                                         /* (v1.8.1) a lens footer in B, its capitals rows 2 .. 11 (its
+                                                         * descenders inside the 15 rows) */
+    const aafont_t *f = lz_on() ? &AF_B : &AF_S;
+#define LZF AF_B
+#define LZF_DY (AF_X_CAP_Y - AF_B_CAP_Y - 2)
+    if (lz_on())
+        y += LZF_DY;
+#else
     const aafont_t *f = lz_on() ? &AF_X : &AF_S;        /* (0.8.5: a lens page, the mock-up's small mono) */
+#define LZF AF_X
+#endif
     if (help_line(b)) {                                 /* (V10.7.33) HELP on: the page's keys */
         GFX_HOOK_ALIGN(0, y + AF_X_CAP_Y, 0, y + AF_X_CAP_Y + AF_X_CAP_H, AL_V, "footer help on its line");
         cv_clip_text(6, y, &AF_X, b, T_THEME, T_BG, 228);
         return;
     }
-    x0 = f == &AF_X ? 6 : 8;                            /* (minimal: a lens footer the page's name alone; seq2g's steps
+    x0 = f == &LZF ? 6 : 8;                            /* (minimal: a lens footer the page's name alone; seq2g's steps
                                                          * strip gone, SEQ's pages show the steps) */
     foot_crumbs(b, sizeof b);
     for (i = 0; b[i]; i++)                              /* (the last part: after the last dot) */
@@ -1156,20 +1188,26 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
             k = i + 2u;
     if (k > str_len(b))
         k = 0;
-    if (f == &AF_X)
-        GFX_HOOK_ALIGN(0, y + AF_X_CAP_Y, 0, y + AF_X_CAP_Y + AF_X_CAP_H, AL_V, "footer breadcrumb on its line");
+    if (f == &LZF)
+        GFX_HOOK_ALIGN(0, y + (UI_LEGIBLE ? AF_B_CAP_Y : AF_X_CAP_Y), 0, y + (UI_LEGIBLE ? AF_B_CAP_Y + AF_B_CAP_H : AF_X_CAP_Y + AF_X_CAP_H), AL_V, "footer breadcrumb on its line");
     else
         GFX_HOOK_ALIGN(0, y + AF_S_CAP_Y, 0, y + AF_S_CAP_Y + AF_S_CAP_H, AL_V, "footer breadcrumb on its line");
     if (cw)
     {
-        if (f == &AF_X) {                               /* (minimal: the page's place, plain, quiet) */
+        if (f == &LZF) {                                /* (minimal: the page's place, plain, quiet) */
             cv_text_r(234, y, f, cnt, T_DIM, T_BG);
         } else
             cv_text_r(234, y, f, cnt, fg, T_BG);
     }
     if (clip_tag(ct))
         mx = cv_text_r(mx, y, f, ct, T_THEME, T_BG) - 6;   /* (seq2h) the clipboard's [n] */
-    if (f == &AF_X && k) {                              /* (seq2g) a lens footer: the page's name alone after the steps
+#if UI_LEGIBLE
+    if (f == &LZF && head_full[0]) {                    /* (v1.8.1, the owner) the header's name cut there: whole here */
+        cv_free_text(x0, y, f, head_full, T_TEXT, T_BG, mx - x0);
+        return;
+    }
+#endif
+    if (f == &LZF && k) {                              /* (seq2g) a lens footer: the page's name alone after the steps
                                                          * (TEXT, as `last` if that is not DIM) */
         /* (BYTE, the owner's MIGAS) no box: a mark in the track's colour, the section dim, the page in TEXT */
         uint16_t tc = head_trk ? TRK_COL[song.sel % 6u] : T_THEME;
@@ -1245,6 +1283,9 @@ static void draw_foot(void)
     }
     sig += (uint32_t)accw * 977u + (uint32_t)clip.n * 7919u;   /* (seq2h) the clipboard's [n] */
     sig += kon ? str_hash(0x4B4Eu, kl) : 0u;           /* (bigtext) the knob's line */
+#if UI_LEGIBLE
+    sig += str_hash(0x46u, head_full) * 5u;             /* (v1.8.1) the header's name, whole */
+#endif
     if (!ui.force && sig == ui.foot_sig)
         return;
     ui.foot_sig = sig;
@@ -1264,7 +1305,11 @@ static void draw_foot(void)
         (void)foot_strip(12, 1, 0);
     }
     if (kon)                                          /* (bigtext) the knob just turned, with its page's name */
+#if UI_LEGIBLE
+        cv_free_text(lz ? 6 : 8, lz ? ry + LZF_DY : ry, lz ? &AF_B : &AF_X, kl, T_TEXT, T_BG, 226);
+#else
         cv_free_text(8, ry, &AF_X, kl, T_TEXT, T_BG, 226);
+#endif
     else
         draw_crumbs(ry, T_TEXT, accw ? T_ACCENT : T_TEXT);   /* (0.8.5) row 2: the breadcrumb (the track's engine and
                                                          * sound: the header's centre) */
@@ -2376,6 +2421,10 @@ static void ui_draw_page(uint32_t counting)
 }
 static void ui_draw_body(uint32_t counting)
 {
+    if (ux_dw_look(!ui.home && !ui.menu && !name_on() && trk_eng(TSEL) == ENGI_DRUM)) {   /* (v1.8.1) DRUM-W: violet */
+        ui.force = 1;
+        ui.head_sig = ~0u;
+    }
     if (ui.hint_pg && ui.hint_pg != (ui.home ? 255u : ui.page + 1u)) {   /* (0.9.0) a layer's hint: its own page's only */
         ui.hint_pg = 0;
         ui.msg_t = 0;

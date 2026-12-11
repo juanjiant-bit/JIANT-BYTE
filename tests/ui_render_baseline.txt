@@ -127,7 +127,7 @@
 12 LINT voice hidden in part by a later draw
 12 LINT voice overlaps
 0 TOTAL alignment off
-668 TOTAL ellipsised free texts
+644 TOTAL ellipsised free texts
 7 TOTAL inks on their own colour
 469 TOTAL inks under contrast
 2751 TOTAL lint findings
@@ -137,7 +137,6 @@
 1 free message_key
 3 free mixer
 1 free save_project
-1 free song_named
 1 free toast_env
 1 free toast_mutate_hint
 11 ink key_chord
