@@ -417,11 +417,13 @@ BTAPP_FN static void pz_frame(void)
             pz_poster(nm, cx, cnt);
     }
 #if GFX_HOOKS
-    cv_ghost = pz_k == 2u;                              /* (the poster's visual's words: not drawn, the host's checks not to
+    cv_ghost = pz_k == 2u && !(pz_live && trk_eng(TSEL) == ENGI_RADIO);   /* (the poster's visual's words: not drawn, the
+                                                         * host's checks not to
                                                          * them; pz_send ends it) */
 #endif
     gfx_big = (uint8_t)(pz_k == 1u || pz_live);        /* (round 2) a panel at rest or live: its own layout where it has one */
-    if (pz_k == 2u && !big_t) {                         /* (round 2: the live poster's too, whole size: its words the tiny
+    if (pz_k == 2u && !big_t && !(pz_live && trk_eng(TSEL) == ENGI_RADIO)) {   /* (round 3: RADIO's live poster keeps
+                                                         * its words, whole size: its noise of characters, its TUNING) */                         /* (round 2: the live poster's too, whole size: its words the tiny
                                                          * ones the owner minds, and its tab over the top left) */                       /* the visual halved drawn here, without its words: at half size
                                                          * they ran into each other and off its edge (the shapes say it).
                                                          * Their glyphs land in nw, not on the canvas; ui_draw_page's
@@ -678,9 +680,128 @@ C2_IN static int pz_fx_rest_c2(const track_t *t, const page_t *pg)
 }
 BTAPP_FN static int pz_fx_rest(const track_t *t, const page_t *pg)
 {
-    int r;
     gfx_big = 2;                                        /* (the pictures' own words as B: gfx.c GFX_BIG) */
-    r = pz_fx_rest_c2(t, pg);
-    gfx_big = 1;
-    return r;
+    return pz_fx_rest_c2(t, pg);
+}
+
+/* ----------------------------------------------------------------------- the pages at rest (round 3) --- */
+/* ENV, ENV 2 at rest (ui_graph.c graph_adsr's shape, its four knobs' A D S R): the shape over the panel's width, its
+ * values over it two by two, each its letter in THEME and its value 16 px (they lay at the shape's corners and ran into
+ * each other) */
+C2_IN static void pz_env(const track_t *t, const page_t *pg)
+{
+    static const char L4[4][2] C2_RO = {"A", "D", "S", "R"};
+    int32_t a = 4 + t->p[pg->id[0]] * 34 / 127, d = 6 + t->p[pg->id[1]] * 34 / 127, r = 6 + t->p[pg->id[3]] * 40 / 127;
+    int32_t sus = t->p[pg->id[2]] * 1000 / 127, sl, n, i, q, e, py = 0, bot = 132, H = 82, x0 = 10, W = 220;
+    uint16_t tc = TRK_COL[(uint32_t)(t - trk) % 6u];
+    sl = 150 - a - d - r;
+    if (sl < 8) sl = 8;
+    n = a + d + sl + r;
+    for (i = 0; i <= n; i += 3) cv_pset(x0 + i * W / n, bot + 2, T_LINE);
+    for (i = 0, e = 32768; i <= n; i++) {               /* a level a column, as graph_adsr's, stretched to W */
+        int32_t lv, y, x = x0 + i * W / n;
+        if (i <= a) lv = i * 1000 / (a ? a : 1);
+        else if (i <= a + d) { e = (e * (32768 - 150733 / d)) >> 15; lv = sus + ((1000 - sus) * e >> 15); }
+        else if (i <= a + d + sl) { lv = sus; e = 32768; }
+        else { e = (e * (32768 - 150733 / r)) >> 15; lv = sus * e >> 15; }
+        y = bot - lv * H / 1000;
+        if (i) cv_line_t(x0 + (i - 1) * W / n, py, x, y, tc, 2);
+        py = y;
+    }
+    for (q = 0; q < 4; q++) {
+        const char *u = "";
+        char vb[12];
+        int32_t x = 10 + (q & 1) * 114, y = 6 + (q >> 1) * 20, lw;   /* (two by two: A D, S R; over the shape, clear of a toast) */
+        param_format(track_desc(t, pg->id[q]), t->p[pg->id[q]], vb, &u);
+        str_cat(vb, u, sizeof vb - str_len(vb));
+        lw = pz_text(x, y, L4[q], PZ_SM, T_THEME, T_BG, 0) + 6;
+        pz_text(x + lw, y, vb, pz_fit(vb, 106 - lw, PZ_SM, 208), T_TEXT, T_BG, 0);
+    }
+}
+/* EDIT > PLAY / ALLOC at rest (ui_lzedit.c graph_voice_lz's, in B): the eight voices' levels as rows over the panel's
+ * width, no numbers (at B they ran into each other: the row's place says which), its count, mode and GLIDE in B */
+C2_IN static void pz_voice(const track_t *t, const page_t *pg)
+{
+    uint32_t i, nv = trk_nvoice(t) ? trk_nvoice(t) : NVOICE, active = 0;
+    int32_t glide = t->p[P_GLIDE], py = 0, x;
+    const char *u = "";
+    char b[40];
+    for (i = 0; i < NVOICE; i++) active += t->v[i].active && t->v[i].stage != 4u;
+    fmt_int(b, (int32_t)active); str_cat(b, " ACTIVE / ", 40 - str_len(b));
+    fmt_cat(b, (int32_t)nv); str_cat(b, " MAX", 40 - str_len(b));
+    ed_cap(10, 6, b, T_TEXT);
+    for (i = 0; i < NVOICE; i++) {
+        int32_t y = 21 + (int32_t)i * 9, lv = 0, c, nc;
+        if (t->v[i].stage && t->v[i].stage < 4u)
+            lv = (int32_t)(((int64_t)t->v[i].env * 196) >> 24);
+        nc = lv * 37 / 196;
+        for (c = 0; c < 37; c++)
+            cv_rect(10 + c * 6, y, 4, 7, c < nc ? heat_col(60 + c * 190 / 36) : i < nv ? T_LINE : T_SURF);
+    }
+    param_format(track_desc(t, P_VOICE), t->p[P_VOICE], b, &u);
+    str_cat(b, pg->id[0] == P_ALLOC ? " \xB7 ALLOC " : " \xB7 PRIO ", 40 - str_len(b));
+    param_format(track_desc(t, pg->id[0] == P_ALLOC ? P_ALLOC : P_PRIO), t->p[pg->id[0] == P_ALLOC ? P_ALLOC : P_PRIO],
+                 b + str_len(b), &u);
+    ed_cap(10, 98, b, T_TEXT);
+    str_cpy(b, "GLIDE ", 40);
+    param_format(track_desc(t, P_GLIDE), t->p[P_GLIDE], b + 6, &u);
+    str_cat(b, u, 40 - str_len(b));
+    ed_cap(10, 118, b, T_TEXT);
+    for (x = 0; x <= 104; x++) {                        /* the glide: low note to high, as slow as GLIDE */
+        int32_t tm = glide ? x * 127 * 6 / (glide * 4 + 1) : 1000, k = tm > 255 ? 255 : tm;
+        int32_t y = x < 16 ? 130 : 130 - 22 * (k * (255 - (255 - k) * (255 - k) / 255)) / 65025;
+        if (x)
+            cv_line_t(122 + x - 1, py, 122 + x, y, TRK_COL[(uint32_t)(t - trk) % 6u], 2);
+        py = y;
+    }
+}
+/* (round 3, the owner: every rest page as FX's: the picture over the panel, every word B or larger, nothing floating) a
+ * lens page at rest or on the live poster (ui_graph.c draw_graph, gfx_big set): its words promoted to B (gfx.c
+ * GFX_BIG), its family's picture as the lens draws it, or its own layout here. 0: the page's own path (promoted too) */
+C2_IN static int pz_lz_rest_c2(const track_t *t, const page_t *pg)
+{
+    if (ui.home || !lz_on())
+        return 0;
+    switch (lz_fam()) {
+    case LZ_FX:
+        cv_oy = 0;
+        if (!pz_fx_rest_c2(t, pg))
+            graph_fx_lz(t, pg);
+        return 1;
+    case LZ_EDIT:
+        cv_oy = 0;
+        if (pg->id[0] == P_VOICE || pg->id[0] == P_ALLOC) {
+            pz_voice(t, pg);
+            return 1;
+        }
+        return graph_edit_lz(t, pg) ? 1 : 2;           /* (2: DRUM-W's pages, its own path, its words B too) */
+    case LZ_ENV:
+        cv_oy = 0;
+        if (pg->graph == GR_ADSR) {
+            pz_env(t, pg);
+            return 1;
+        }
+        return graph_env_lz(t, pg) ? 1 : 2;
+    case LZ_MOD: cv_oy = 0; return graph_mod_lz(t, pg);
+    case LZ_KEY: cv_oy = 0; return graph_key_lz(t, pg);
+    case LZ_GLO:
+        if (pg->id[0] != G_TRKS)
+            return 0;
+        cv_oy = 0;
+        graph_system();
+        return 1;
+    default:
+        return 0;
+    }
+}
+BTAPP_FN static int pz_lz_rest(const track_t *t, const page_t *pg)
+{
+    int r;
+    gfx_big = 2;                                        /* (the panel's own words as B: gfx.c GFX_BIG) */
+    r = pz_lz_rest_c2(t, pg);
+    if (r == 1)
+        return 1;
+    if (!r)
+        gfx_big = 1;                                    /* (a page not laid out here: its words as they were) */
+    return 0;
 }

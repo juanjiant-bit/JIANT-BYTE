@@ -2511,6 +2511,7 @@ static void ui_draw_body(uint32_t counting)
     if (pz_k)                                           /* (v1.9.0) the poster: its words, the header at rest */
         pz_frame();
     else {
+        gfx_big = 0;                                    /* (round 3: the pages' own layout, not the rest one) */
         if (ui.force)
             draw_frame();
         draw_head();

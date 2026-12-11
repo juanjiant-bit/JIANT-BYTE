@@ -1068,6 +1068,13 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
                              uint32_t flags)
 {
     int32_t b[4], pen;
+    if (GFX_BIG(f)) {                                /* (round 3, the owner: "drop words rather than shrink them") a word
+                                                      * made B that would lie over one already there, or past the strip's
+                                                      * side, left out */
+        pen = text_run(x, y, f, s, 0, b);
+        if (b[2] > (int32_t)cv_w || b[0] < 0 || cv_txt_in(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy))
+            return x + ((pen + 8) >> 4);
+    }
     pen = text_run(x, y, f, s, ramp(fg, bg), b);
     cv_txt_note(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy);
     if (GFX_HOOKS && !cv_ghost && b[2] > b[0]) {

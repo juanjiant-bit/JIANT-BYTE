@@ -1749,6 +1749,7 @@ static __attribute__((noinline)) void panel_send(uint32_t y)
     cv_blit_cells(0, y);
 }
 static void hold_banner(void);
+static int pz_lz_rest(const track_t *t, const page_t *pg);   /* (round 3, ui_poster.c) */
 static uint32_t hold_banner_key(void);
 static void draw_graph(void)
 {
@@ -1786,7 +1787,8 @@ static void draw_graph(void)
         if (drift_on())
             graph_drift();
         cv_oy = GOY;                                     /* graphs on a 100 px scale */
-        if (strip_kind() != SK_NONE) {            /* MENU > LARGE: the strip */
+        if (gfx_big && pz_lz_rest(t, pg)) {               /* (v1.9.0 round 3) at rest / live: the page's own layout */
+        } else if (strip_kind() != SK_NONE) {            /* MENU > LARGE: the strip */
             uint32_t k = strip_kind();
             cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
             graph_ht = LG_H_GRAPH - 6;
