@@ -39,8 +39,9 @@ static uint16_t eu_zs[NTRK];                            /* (V10.24) the anchor's
  * HITS STEPS or ROTATE are turned, its notes always */
 static uint8_t eu_src[NTRK][64] __attribute__((section(".pool"), aligned(4)));
 /* (V10.31) EUCLID reversible: the last sequence taken, whole (every step's notes, chords, velocities, components,
- * micro timing), its LENGTH; HITS (a kit: DENSITY) back to 0, or every setting neutral again (VARY and MODES 0, the
- * sequence's own rhythm), puts it back as it was. One track at a time (RAM): taking another's keeps this one's EUCLID */
+ * micro timing), its LENGTH: (JIANT FM V10.9.08) what EUCLID modifies (eu_mod), every value back where it was: it as it
+ * was (V10.31's HITS 0 for it gone: 0 is no hits now). One track at a time (RAM): another's taken, this one's is what
+ * it has then */
 typedef struct { int16_t slen; step_t st[NSTEP]; } eu_bk_t;
 static eu_bk_t eu_bk __attribute__((section(".eu_keep")));
 static uint8_t eu_bk_k = 0xFF;                          /* the track eu_bk holds (0xFF: none) */
@@ -81,66 +82,43 @@ static void eu_kit(eu_t *e)
 static void eu_from_src(uint32_t k, eu_t *e)
 {
     uint32_t i, l, dr = drum_track(&trk[k]) != 0, n = e->rl;
-    e->rs = 0;
     for (l = 0; l < (dr ? NLANE : 1u); l++) {
         uint32_t c = 0;
         for (i = 0; i < n; i++) c += dr ? (eu_src[k][i] >> l) & 1u : eu_src[k][i] > 1u;
         e->l[l].h = (uint8_t)c; e->l[l].n = (uint8_t)n; e->l[l].r = 0;
-        if (c) e->rs |= (uint16_t)(1u << l);
     }
-    e->a.n = (uint8_t)n;
+    e->a.n = (uint8_t)n; e->a.r = 0; e->a.h = 100;      /* (V10.9.08: a kit's ALL HITS a share of its own, 100 %) */
 }
-static void eu_take(uint32_t k, eu_t *e)
+/* (V10.9.08) eu_src of track k's first len steps (the rest none); its hits */
+static __attribute__((noinline)) uint32_t eu_grab(uint32_t k, uint32_t len)
 {
     const track_t *t = &trk[k];
-    uint32_t i, len = (uint32_t)clamp(t->p[P_SLEN], 2, 64), sg = steps_sig(t), dr = drum_track(t) != 0, h = 0;
-    if (sg == e->sg) return;
-    e->sg = sg; e->rl = 0; e->rs = 0; e->ctr = 0; e->own = 0;
+    uint32_t i, dr = drum_track(t) != 0, h = 0;
     for (i = 0; i < 64u; i++) {
         const step_t *s = &t->step[i];
         uint32_t v = 0;
-        if (i < len && !(pat_last[k] && sg == pat_sig[k]))
+        if (i < len)
             v = dr ? step_lanes_of(t,s) & 0xFFu : s->time == ST_NOTE && s->n ? (uint32_t)clamp(s->note[0], 2, 127) | (s->n > 1u ? 0x80u : 0u)
               : i && s->time == ST_TIE && eu_src[k][i - 1u] ? 1u : 0u;
         eu_src[k][i] = (uint8_t)v;
         h += dr ? v != 0u : v > 1u;
     }
+    return h;
+}
+static void eu_take(uint32_t k, eu_t *e)
+{
+    const track_t *t = &trk[k];
+    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 2, 64), sg = steps_sig(t), h;
+    if (sg == e->sg) return;
+    e->sg = sg; e->rl = 0; e->ctr = 0; e->own = 0;
+    h = eu_grab(k, pat_last[k] && sg == pat_sig[k] ? 0u : len);
     if (!h) { if (eu_bk_k == k) eu_bk_k = 0xFF; return; }
     memcpy(eu_bk.st, t->step, sizeof eu_bk.st);         /* (V10.31) the whole of it, to put back */
     eu_bk.slen = t->p[P_SLEN];
     eu_bk_k = (uint8_t)k;
     e->rl = (uint8_t)len; e->own = 1;
     eu_from_src(k, e);
-    e->rsm = e->rs;
     eu_anchor(k);
-}
-/* (V10.31) track k's sequence as it was before EUCLID (eu_bk), when it holds it; 1 done */
-static int eu_back(uint32_t k, eu_t *e)
-{
-    track_t *t = &trk[k % NTRK];
-    if (!e->own) return 0;
-    if (eu_bk_k != k % NTRK) {                           /* (another track's kept now: the rhythm and the notes taken,
-                                                         * at rest; the steps' finer detail is not kept) */
-        eu_from_src(k % NTRK, e);
-        e->vary = 0; memset(e->m, 0, sizeof e->m);
-        ui_message("YOUR SEQUENCE BACK");
-        return 0;
-    }
-    load_begin(t, LOAD_PAT);
-    memcpy(t->step, eu_bk.st, sizeof t->step);
-    t->p[P_SLEN] = eu_bk.slen;
-    load_end(t);
-    pat_sig[k % NTRK] = ~steps_sig(t);
-    e->sg = ~steps_sig(t);                               /* (taken again: HITS / STEPS / the lanes as the sequence's) */
-    eu_take(k % NTRK, e);
-    ui_message("YOUR SEQUENCE BACK");
-    ui.force = 1;
-    return 1;
-}
-/* every setting at rest on a taken sequence: its own rhythm (all its lanes), VARY and MODES 0 */
-static int eu_rest(const eu_t *e)
-{
-    return e->own && e->rl && e->rs == e->rsm && !e->vary && !e->m[0] && !e->m[1] && !e->m[2] && !e->m[3] && !e->role;
 }
 /* track k's settings, made the first time: (V10.28) all at 0 (a kit: DENSITY 0, no lanes; a melody: no HITS), so
  * EUCLID builds from nothing, or from the sequence the track has (eu_take) */
@@ -154,6 +132,8 @@ static eu_t *eu_of(uint32_t k)
         eu_kit(e);
         eu_anchor(k);
     }
+    if (e->own && eu_bk_k != k && k == song.sel) e->sg = ~e->sg;   /* (V10.9.08: its
+                                                         * sequence kept for another track: what it has now taken) */
     eu_take(k % NTRK, e);
     return e;
 }
@@ -265,7 +245,7 @@ static __attribute__((noinline)) void eu_drums(track_t *t, eu_t *e, uint32_t onl
     for (l = only ? only - 1u : 0u; l < (only ? only : NLANE); l++) {
         const eul_t *L = &e->l[l];
         eul_t acc = {(uint8_t)(L->h * e->m[0] / 100u + (e->m[0] && L->h ? 1u : 0u)), L->n, (uint8_t)(L->r + 1u)};
-        uint32_t c, nc, v = e->m[3], fill = 0, rs = e->rl && ((e->rs >> l) & 1u);
+        uint32_t c, nc, v = e->m[3], fill = 0, rs = e->own;   /* (V10.9.08: a user's, its rhythm) */
         if (!L->h || !(n = L->n)) continue;
         nc = (len + n - 1u) / n;
         for (i = 0; i < len; i++) {
@@ -336,7 +316,7 @@ static __attribute__((noinline)) void eu_melody(uint32_t k, track_t *t, eu_t *e)
     uint8_t on[64], ln[64], pc[12], sq[64];
     int8_t mem[64] = {0};                                   /* (V10.16) the first turn's degrees, hit by hit: the motif */
     const uint8_t *src = eu_src[k % NTRK];
-    uint32_t rs = e->rl && (e->rs & 1u), ns = 0, nh = 0;
+    uint32_t rs = e->own, ns = 0, nh = 0;
     uint32_t n = rs ? e->rl : e->l[0].n ? e->l[0].n : 16u, i, c, np = 0, g = 0, cy, nc = eu_turns(n, e->vary), o, j, vc;
     int32_t ctr = 0, base, deg = 0;
     for (i = 0; e->own && i < 64u; i++)                  /* (V10.28) the recorded notes, in order */
@@ -448,17 +428,75 @@ static __attribute__((noinline)) void eu_melody(uint32_t k, track_t *t, eu_t *e)
     }
 }
 
+/* (JIANT FM V10.9.08, the owner: "EUCLID a modifier of the sequence, not an extra engine that does not read it") a
+ * sequence of the user's (eu_take): EUCLID works on it, from it as it was taken (eu_bk) each time. STEPS its length
+ * (shorter: cut, longer: it repeats), ROTATE its steps later, the notes and every detail kept (a kit: the whole's, any
+ * lane picked); HITS fewer: hits taken out evenly (the first kept), more: one in the middle of the widest gap, a copy of
+ * the hit opening it (a kit's ALL: HITS% a share of every lane's, 100 its own). Each value back: the sequence as it was.
+ * MODES, VARY and ROLE then work on what that made. (BYTE: eu_mod and eu_fit in the second code segment, eu_gen its
+ * gate: the segment missing, EUCLID generates from the sequence as before) */
+#define eu_md(k, e) ((e)->own && eu_bk_k == (k))
+static uint32_t eu_lv(const track_t *t, const step_t *s, uint32_t l)   /* lane l's hit (1 + its mode), l NLANE a note */
+{
+    return l >= NLANE ? s->time == ST_NOTE && s->n : (step_lanes_of(t, s) >> l) & 1u ? 1u + step_lmode(s, l) : 0u;
+}
+C2_IN static __attribute__((noinline)) void eu_fit(track_t *t, uint32_t n, uint32_t l, uint8_t *hp, uint32_t pct)
+{
+    uint8_t p[64];
+    uint32_t c = 0, i, j, d, tg = *hp;
+    for (i = 0; i < n; i++)
+        if (eu_lv(t, &t->step[i], l)) p[c++] = (uint8_t)i;
+    tg = tg == 0xFFu ? c : tg == 0xFEu ? (c * pct + 50u) / 100u : tg;   /* (0xFF: its own; 0xFE: ALL's share) */
+    tg = tg > n ? n : tg;
+    *hp = (uint8_t)tg;
+    for (j = d = 0; tg < c && j < c; j++) {              /* fewer: taken out evenly, the first kept */
+        if (d < tg && j == d * c / tg) { d++; continue; }
+        if (l < NLANE) grid_hit(t, p[j], l, 0);
+        else for (i = p[j]; i == p[j] || (i < n && t->step[i].time == ST_TIE); i++) step_clear(&t->step[i]);
+    }
+    for (; c < tg && (c || l < NLANE); c++) {           /* more: each in the middle of the widest gap, a copy of the hit
+                                                         * that opens it (a lane with none: a plain hit on the first step) */
+        uint32_t at = 0, w = 0, f = n, z = n;
+        for (i = 0; i < n; i++)
+            if (eu_lv(t, &t->step[i], l)) {
+                if (z < n && i - z > w) w = i - z, at = z;
+                if (f == n) f = i;
+                z = i;
+            }
+        if (z < n && n - z + f > w) w = n - z + f, at = z;
+        i = (at + w / 2u) % n;
+        if (l >= NLANE) t->step[i] = t->step[at];
+        else grid_hit_set(t, i, l, z < n ? eu_lv(t, &t->step[at], l) : 1u);
+    }
+}
+C2_FN static void eu_mod(track_t *t, eu_t *e)
+{
+    uint32_t dr = drum_track(t) != 0, ol = (uint32_t)clamp(eu_bk.slen, 1, 64), i;
+    eul_t *A = dr ? &e->a : &e->l[0];
+    uint32_t n = A->n;
+    memcpy(t->step, eu_bk.st, sizeof eu_bk.st);         /* (past its length as it was: a sequencer's) */
+    for (i = 0; i < n; i++) t->step[(i + A->r) % n] = eu_bk.st[i % ol];
+    t->p[P_SLEN] = (int16_t)n;
+    for (i = 0; dr && i < NLANE; i++) { e->l[i].n = (uint8_t)n; eu_fit(t, n, i, &e->l[i].h, e->a.h); }
+    if (!dr) eu_fit(t, n, NLANE, &A->h, 100);
+}
+
 /* the pattern of track k written again from its settings */
-static void eu_gen(uint32_t k, uint32_t hand)
+static __attribute__((noinline)) void eu_gen(uint32_t k, uint32_t hand)
 {
     track_t *t = &trk[k % NTRK];
     eu_t *e = eu_of(k);
     if (hand && fm1_ms - eu_ms > 2000u) undo_mark();     /* (a new gesture: an UNDO point; MUTATE's turns none) */
     eu_ms = hand ? fm1_ms : eu_ms;
-    if (e->own && (eu_rest(e) || (drum_track(t) ? !(e->lane % (NLANE + 1u)) && !e->a.h : !e->l[0].h)) && eu_back(k, e))
-        return;                                          /* (V10.31) at rest, or HITS / DENSITY 0: the sequence as it was */
     load_begin(t, LOAD_PAT);
+    if (eu_md(k, e) && bt_hw_seg()) {                                   /* (V10.9.08) a user's sequence: modified, then MODES VARY ROLE
+                                                         * on what that made */
+        eu_mod(t, e);
+        if (!(e->vary | e->m[0] | e->m[1] | e->m[2] | e->m[3] | e->role)) goto done;
+        eu_grab(k, e->rl = (uint8_t)t->p[P_SLEN]);
+    }
     if (drum_track(t)) eu_drums(t, e, e->lane % (NLANE + 1u)); else eu_melody(k, t, e);
+done:
     load_end(t);
     pat_sig[k % NTRK] = ~steps_sig(t);                   /* (the user's steps now) */
     e->sg = steps_sig(t);                                /* (V10.28: its own, not taken again) */
@@ -480,11 +518,13 @@ static const param_desc_t *eu_desc(uint32_t k, int16_t **valp)
     uint32_t al = dr && !(e->lane % (NLANE + 1u));
     eul_t *L = al ? &e->a : &e->l[dr ? (e->lane + NLANE) % (NLANE + 1u) : 0];
     k %= EK_N;
+    uint32_t md = eu_md(song.sel, e);
+    const eul_t *W = md && dr ? &e->a : L;               /* (V10.9.08: a kit's STEPS and ROTATE the whole's) */
     eu_d.fmt = F_INT; eu_d.min = 0; eu_d.def = 0; eu_d.names = 0;
-    if (k == EK_HITS && al) { eu_d.label = "DENSITY"; eu_d.max = 8; eu_v[k] = L->h; }
-    else if (k == EK_HITS) { eu_d.label = "HITS"; eu_d.max = L->n; eu_v[k] = L->h; }
-    else if (k == EK_STEPS) { eu_d.label = "STEPS"; eu_d.min = 2; eu_d.max = 64; eu_v[k] = L->n; }
-    else if (k == EK_ROT) { eu_d.label = "ROTATE"; eu_d.max = L->n > 1u ? L->n - 1 : 0; eu_v[k] = L->r; }
+    if (k == EK_HITS && al) { eu_d.label = md ? "HITS%" : "DENSITY"; eu_d.max = md ? 200 : 8; eu_v[k] = L->h; }
+    else if (k == EK_HITS) { eu_d.label = "HITS"; eu_d.max = W->n; eu_v[k] = L->h; }
+    else if (k == EK_STEPS) { eu_d.label = "STEPS"; eu_d.min = 2; eu_d.max = 64; eu_v[k] = W->n; }
+    else if (k == EK_ROT) { eu_d.label = "ROTATE"; eu_d.max = W->n > 1u ? W->n - 1 : 0; eu_v[k] = W->r; }
     else if (k == EK_K4 && dr) { eu_d.label = "LANE"; eu_d.fmt = F_ENUM; eu_d.max = NLANE; eu_d.names = LN; eu_v[k] = e->lane; }
     else if (k == EK_K4) { eu_d.label = "ROLE"; eu_d.fmt = F_ENUM; eu_d.max = 3; eu_d.names = RO; eu_v[k] = e->role; }   /* (V10.8.35, the
                                                          * owner: what the track plays, up front; VARY on MELODY) */
@@ -504,17 +544,25 @@ static void eu_put(uint32_t k, int32_t v)
     eu_t *e = eu_of(song.sel);
     uint32_t dr = drum_track(TSEL) != 0;
     uint32_t al = dr && !(e->lane % (NLANE + 1u));
-    eul_t *L = al ? &e->a : &e->l[dr ? (e->lane + NLANE) % (NLANE + 1u) : 0];
+    eul_t *L = al ? &e->a : &e->l[dr ? (e->lane + NLANE) % (NLANE + 1u) : 0], *W;
+    uint32_t md, i;
     if (k == EK_K4 && dr) { e->lane = (uint8_t)clamp(v, 0, NLANE); ui.force = 1; return; }
-    if (k == EK_HITS) L->h = (uint8_t)clamp(v, 0, al ? 8 : L->n);
-    else if (k == EK_STEPS) { L->n = (uint8_t)clamp(v, 2, 64); if (!al && L->h > L->n) L->h = L->n; if (L->r >= L->n) L->r = 0; }
-    else if (k == EK_ROT) L->r = (uint8_t)clamp(v, 0, L->n - 1);
+    md = eu_md(song.sel, e);                             /* (V10.9.08) a modifier of the user's sequence: a kit's
+                                                         * STEPS and ROTATE the whole's (any lane picked), ALL's HITS a
+                                                         * share of each lane's own (%), STEPS each lane's own hits again */
+    W = md && dr ? &e->a : L;
+    if (k == EK_HITS) { L->h = (uint8_t)clamp(v, 0, al ? (md ? 200 : 8) : W->n); for (i = 0; md && al && i < NLANE; i++) e->l[i].h = 0xFE; }
+    else if (k == EK_STEPS) {
+        W->n = (uint8_t)clamp(v, 2, 64); W->r %= W->n;
+        if (!al && L->h > L->n) L->h = L->n;
+        for (i = 0; md && i < NLANE; i++) e->l[i].h = 0xFF;
+        if (md) e->a.h = 100;
+    }
+    else if (k == EK_ROT) W->r = (uint8_t)clamp(v, 0, W->n - 1);
     else if (k == EK_K4) e->role = (uint8_t)clamp(v, 0, 3);
     else if (!dr && k == EK_M0 + 3u) e->vary = (uint8_t)clamp(v, 0, 100);
     else e->m[(k - EK_M0) % EU_M] = (uint8_t)clamp(v, 0, 100);
-    if (al && k < EK_K4) eu_kit(e);                      /* (ALL: the kit again, of DENSITY, STEPS, ROTATE) */
-    if (k < EK_K4) e->rs &= (uint16_t)(al ? 0u : ~(1u << (dr ? (e->lane + NLANE) % (NLANE + 1u) : 0u)));   /* (V10.28: the
-                                                         * euclid's rhythm now, the notes still the recorded ones) */
+    if (al && k < EK_K4 && !md) eu_kit(e);               /* (ALL: the kit again, of DENSITY, STEPS, ROTATE) */
     if (song_busy_say()) return;
     eu_anchor(song.sel);                                 /* (V10.16) what is dialled: MUTATE's anchor */
     eu_gen(song.sel, 1);
@@ -540,10 +588,12 @@ static void eu_mutate(uint32_t k, eu_t *e)
         do e->xm = (uint16_t)eu_rnd(); while (__builtin_popcount(e->xm) < 4 || __builtin_popcount(e->xm) > 12);
     }
     if (L->n) {
-        if (eu_ch(p)) L->h = (uint8_t)clamp((int32_t)L->h + (eu_ch(50) ? d : -d), al || !dr ? 1 : 0, al ? 8 : L->n);
+        uint32_t md = eu_md(k, e);                       /* (V10.9.08: a user's sequence: ALL's share kept, a lane's
+                                                         * ROTATE the whole's) */
+        if (eu_ch(p) && !(al && md)) L->h = (uint8_t)clamp((int32_t)L->h + (eu_ch(50) ? d : -d), al || !dr ? 1 : 0, al ? 8 : L->n);
+        if (md && dr) L = &e->a;
         if (eu_ch(p)) L->r = (uint8_t)((L->r + eu_rnd() % (1u + p * L->n / 200u)) % L->n);
-        if (al) eu_kit(e);
-        e->rs &= (uint16_t)(al ? 0u : ~(1u << (dr ? sl - 1u : 0u)));
+        if (al && !md) eu_kit(e);
     }
     for (i = 0; i < 3u; i++) {                           /* (a melody's CONTOUR RANGE MOTIF, a kit's ACCENT GHOST RATCHET) */
         static const uint8_t MX[2][3] = {{6, 15, 4}, {100, 100, 100}};
@@ -624,7 +674,7 @@ static __attribute__((noinline)) void graph_euclid(const track_t *t)
         for (i = 1; i < NELEM(SCALE_MASK) && SCALE_MASK[i] != e->mask; i++) {}
         if (i < NELEM(SCALE_MASK))
             cv_text_in(90, cy + 1, 60, &AF_X, PN_AT(N_SCALE, i), T_TEXT, T_SURF);
-        if (e->own) str_cpy(b, e->rl && (e->rs & 1u) ? "YOUR SEQ" : "YOUR NOTES", sizeof b);
+        if (e->own) str_cpy(b, "YOUR SEQ", sizeof b);
         else if (e->src == 0u) str_cpy(b, "SCL", sizeof b);
         else if (e->src == 7u) str_cpy(b, "NEW KEY", sizeof b);
         else { str_cpy(b, "FROM T1", sizeof b); b[6] = (char)('0' + e->src); }

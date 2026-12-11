@@ -232,7 +232,7 @@ static void dw_panel(void)
     for (k = 0; k < 8u; k++) {                           /* the pads */
         int32_t px = 6 + (int32_t)k * 29, s2 = (dw_live[k] & 0x8000) != 0;
         cv_rect(px, 104, 26, 14, s2 ? heat_col(200) : T_SURF);
-        if (k == ln) cv_frame(px, 104, 26, 14, T_ACCENT);
+        if (k == ln && !gfx_zb) cv_frame(px, 104, 26, 14, T_ACCENT);   /* (the poster's visual: no words, no box) */
         cv_text(px + 4, 107 - AF_S_CAP_Y, &AF_S, DX_LANE_ABBR[k], k == ln ? T_TEXT : T_DIM);
     }
 }

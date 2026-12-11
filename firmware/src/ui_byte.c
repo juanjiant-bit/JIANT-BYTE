@@ -180,7 +180,8 @@ static int hud_tick(uint32_t who)                       /* the sweep a step on (
 static int32_t hud_tag(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
     int32_t w = text_w(&AF_X, s) + 4;
-    cv_rect(x, y, w, 11, bg);
+    if (!gfx_zb)                                     /* (v1.9.0: the poster's visual has no words, nor their plates) */
+        cv_rect(x, y, w, 11, bg);
     cv_text_on(x + 2, y + 1 - AF_X_CAP_Y, &AF_X, s, fg, bg);
     return w;
 }

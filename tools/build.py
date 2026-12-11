@@ -989,6 +989,7 @@ C2_GATES = {
     "proj_hive_in": "project.c: (v1.4.4) an old project's HIVE parts (eng_hive.c hv_convert) after bt_hw_seg(), else as they are",
     "up_load": "upreset.c: (v1.4.4) an old HIVE sound (eng_hive.c hv_convert) after bt_hw_seg(), else as it is",
     "mg_go": "gen_mini.c: (v1.4.8) HOME's idea (mg_make) after bt_hw_seg(), else seg_missing()",
+    "eu_gen": "ui_euclid.c: EUCLID on a user's sequence (eu_mod, JIANT FM V10.9.08) after bt_hw_seg(), else generated",
 }
 
 

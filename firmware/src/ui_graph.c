@@ -1592,11 +1592,13 @@ static __attribute__((noinline)) void page_big(const char *a, const char *b)
 /* .. its name large, the scope lower under it (GLOBAL, KEY SPLIT, the pages without a graph: was the scope alone) */
 static __attribute__((noinline)) void graph_named(const page_t *pg, uint16_t c)
 {
-    page_big(pg->title, 0);
+    int32_t y = (int32_t)cv_h / 2 + (pz_k ? 0 : 18);    /* (v1.9.0: the poster names the page itself) */
+    if (!pz_k)
+        page_big(pg->title, 0);
     if (pg->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_WAVE)   /* (v1.7.0: WAVE's table pages as they were) */
-        scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28, c);
+        scope_at(PANEL_X0, PANEL_W, y, 28, c);
     else                                                 /* (v1.7.0) PHOSPHOR */
-        sh_phosphor(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28);
+        sh_phosphor(PANEL_X0, PANEL_W, y, 28);
 }
 /* (codex/anim) a stroke of the scope, as hot as it is loud (its end's height) */
 static __attribute__((noinline)) void scope_seg(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t cy, int32_t a)
@@ -1731,8 +1733,13 @@ static __attribute__((noinline)) void graph_psq(void)
 /* (codex/anim) the panel sent where it changed (gfx.c cv_blit_cells: a being swimming, not the water round it; was all of
  * it each frame: 33600 px, ~45 ms of the SPI at 12 MHz); under load whole (a frame each 50 / 100 ms outlasts the transfer,
  * and the cells' hashes would be work taken from the sound) */
+static void pz_send(void);
 static __attribute__((noinline)) void panel_send(uint32_t y)
 {
+    if (pz_k == 2u) {                                /* (v1.9.0) the poster: the panel halved, top right */
+        pz_send();
+        return;
+    }
     if (ui_hold) {
         cv_blit(0, y);
         return;

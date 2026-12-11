@@ -3429,7 +3429,7 @@ static void ui_input_frame(void)
         if ((held = lock_held()) != 0u) {               /* a step held on STEP: KNOB k locks (parameter locks) */
             lock_turn(k, s, held);
             ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40, ui.knob_ms = fm1_ms;
+            ui.hot_t = 40, ui.knob_ms = pz_ms = fm1_ms | 1u;
             continue;
         }
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
@@ -3438,7 +3438,7 @@ static void ui_input_frame(void)
             || FIT_PAGE(pg) || SPLIT_PAGE(pg) || pg->graph == GR_SONG || pg->graph == GR_DXSND || pg->graph == GR_SWARM || pg->graph == GR_FOCUS || STAGE_PAGE(pg) ||
             pg->graph == GR_LIVE || pg->graph == GR_PUNCH) {   /* (not an empty column) */
             ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40, ui.knob_ms = fm1_ms;
+            ui.hot_t = 40, ui.knob_ms = pz_ms = fm1_ms | 1u;   /* (v1.9.0: the poster, PZ_MS) */
         }
         if (!ui.home && !ui.menu && !ui.confirm) {      /* (JIANT FM V10.7.60) its meaning in the header */
             const param_desc_t *hd = page_desc(pg, k, &hv);

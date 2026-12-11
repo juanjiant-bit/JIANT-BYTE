@@ -873,43 +873,84 @@ static int test_euclid_src(void)
     for (i = n = c = 0; i < 16u; i++) { n += (step_lanes(&d->step[i]) & ~((1u << DV_KICK) | (1u << DV_SNARE))) != 0u; c += (step_lanes(&d->step[i]) >> DV_SNARE) & 1u; }
     ok &= n == 0u && c == 2u && d->p[P_SLEN] == 16;
     bad += check("V10.28 a recorded kit: its lanes only, VARY moves its hits (as many)", ok);
-    {   /* (V10.31) reversible: back to rest, or HITS / DENSITY 0, puts the sequence back whole */
+    {   /* (V10.31) reversible; (V10.9.08, the owner) EUCLID a modifier of the user's sequence: ROTATE turns its steps,
+         * STEPS cuts or repeats it, HITS takes out or copies hits; every value back: the sequence as it was */
         step_t was[NSTEP];
+        uint32_t r;
         song.sel = 1; frame(); go_title("EUCLID"); frame();
         for (i = 0; i < NSTEP; i++) step_clear(&m->step[i]);
         for (i = 0; i < 4u; i++) { step_t *q = &m->step[i * 4u]; q->time = ST_NOTE; q->n = i ? 1 : 3; q->vel = (uint8_t)(60 + i * 20); q->note[0] = NT[i]; q->note[1] = 67; q->note[2] = 71; }
         ST_MICRO_SET(&m->step[4], 9);
+        m->step[9].time = ST_TIE;
         m->p[P_SLEN] = 16;
         memcpy(was, m->step, sizeof was);
         eu_put(EK_M0 + 3u, 30); frame();
         ok = memcmp(was, m->step, sizeof was) != 0;
         eu_put(EK_M0 + 3u, 0); frame();
-        ok &= !memcmp(was, m->step, sizeof was) && m->p[P_SLEN] == 16 && msg_is("YOUR SEQUENCE BACK");
-        eu_put(EK_HITS, 7); frame(); eu_put(EK_M0 + 1u, 60); frame();
-        ok &= memcmp(was, m->step, sizeof was) != 0;
-        eu_put(EK_HITS, 0); frame();
+        ok &= !memcmp(was, m->step, sizeof was) && m->p[P_SLEN] == 16;
+        bad += check("V10.31 EUCLID reversible on a melody: VARY back to 0, the sequence back whole (chords, velocities, micro)", ok);
+        eu_put(EK_ROT, 3); frame();
+        for (i = 0, ok = m->p[P_SLEN] == 16; i < 16u; i++) ok &= !memcmp(&m->step[(i + 3u) % 16u], &was[i], sizeof was[i]);
+        eu_put(EK_ROT, 0); frame();
+        ok &= !memcmp(was, m->step, sizeof was);
+        bad += check("V10.9.08 EUCLID ROTATE on a recorded melody: its steps turned whole (notes, chords, holds, micro), 0 back", ok);
+        eu_put(EK_HITS, 2); frame();
+        for (i = n = 0; i < 16u; i++) n += m->step[i].time == ST_NOTE;
+        ok = n == 2u && !memcmp(&m->step[0], &was[0], sizeof was[0]) && !memcmp(&m->step[8], &was[8], sizeof was[0]) && m->step[9].time == ST_TIE;
+        eu_put(EK_HITS, 6); frame();
+        for (i = n = c = 0; i < 16u; i++) if (m->step[i].time == ST_NOTE) { n++; c += memchr(NT, m->step[i].note[0], 4) != 0; }
+        ok &= n == 6u && c == 6u;
+        for (i = 0; i < 16u; i++) ok &= m->step[i].time != ST_NOTE || !memcmp(&m->step[i], &was[i], sizeof was[i]) || i % 4u;   /* (its own kept) */
+        eu_put(EK_HITS, 0); frame();                     /* (BYTE: HITS 0 no hits, not the sequence back) */
+        for (i = n = 0; i < 16u; i++) n += m->step[i].time == ST_NOTE || m->step[i].time == ST_TIE;
+        ok &= n == 0u && m->p[P_SLEN] == 16;
+        eu_put(EK_HITS, 4); frame();
         ok &= !memcmp(was, m->step, sizeof was) && eu[1].l[0].h == 4u;
-        bad += check("V10.31 EUCLID reversible on a melody: VARY back to 0, or HITS 0, the sequence back whole (chords, velocities, micro)", ok);
+        bad += check("V10.9.08 EUCLID HITS on a recorded melody: fewer taken out evenly, more copies of the note before, 0 none, 4 back", ok);
+        eu_put(EK_STEPS, 8); frame();
+        ok = m->p[P_SLEN] == 8 && !memcmp(was, m->step, 8 * sizeof was[0]) && eu[1].l[0].h == 2u;
+        eu_put(EK_STEPS, 32); frame();
+        for (i = 0, ok &= m->p[P_SLEN] == 32; i < 32u; i++) ok &= !memcmp(&m->step[i], &was[i % 16u], sizeof was[0]);
+        eu_put(EK_STEPS, 16); frame();
+        ok &= !memcmp(was, m->step, sizeof was) && eu[1].l[0].h == 4u;
+        bad += check("V10.9.08 EUCLID STEPS on a recorded melody: shorter cut, longer repeated, 16 back", ok);
         song.sel = 0; frame(); go_title("EUCLID"); frame();
         for (i = 0; i < NSTEP; i++) step_clear(&d->step[i]);
         for (i = 0; i < 16u; i += 4u) grid_hit(d, i, (i % 8u) ? DV_SNARE : DV_KICK, 1);
         grid_hit(d, 2, DV_HATC, 1); grid_hit(d, 10, DV_HATC, 1);
         d->p[P_SLEN] = 16;
         memcpy(was, d->step, sizeof was);
-        eu_put(EK_HITS, 6); frame();                 /* DENSITY 6: a whole kit */
-        ok = memcmp(was, d->step, sizeof was) != 0;
-        eu_put(EK_HITS, 0); frame();
+        eu[0].lane = 0; eu_put(EK_M0 + 3u, 0); frame();   /* (VARY 0: EUCLID modifies alone) */
+        memcpy(was, d->step, sizeof was);
+        eu_put(EK_ROT, 4); frame();
+        for (i = 0, ok = 1; i < 16u; i++) ok &= step_lanes(&d->step[(i + 4u) % 16u]) == step_lanes(&was[i]);
+        eu_put(EK_ROT, 0); frame();
         ok &= !memcmp(was, d->step, sizeof was);
-        bad += check("V10.31 EUCLID reversible on a kit: DENSITY 0 puts the recorded kit back", ok);
+        eu_put(EK_HITS, 50); frame();                    /* ALL: HITS%, half of each lane's */
+        for (r = 0; r < 3u; r++) {
+            static const uint8_t LN[3] = {DV_KICK, DV_SNARE, DV_HATC};
+            for (i = n = 0; i < 16u; i++) n += (step_lanes(&d->step[i]) >> LN[r]) & 1u;
+            ok &= n == 1u;
+        }
+        eu_put(EK_HITS, 100); frame();
+        ok &= !memcmp(was, d->step, sizeof was);
+        eu[0].lane = 1u + DV_SNARE;
+        eu_put(EK_HITS, 4); frame();
+        for (i = n = c = 0; i < 16u; i++) { n += (step_lanes(&d->step[i]) >> DV_SNARE) & 1u; c += (step_lanes(&d->step[i]) & ~(1u << DV_SNARE)) != (step_lanes(&was[i]) & ~(1u << DV_SNARE)); }
+        ok &= n == 4u && c == 0u;
+        eu_put(EK_HITS, 2); frame();
+        ok &= !memcmp(was, d->step, sizeof was);
+        eu[0].lane = 0;
+        bad += check("V10.9.08 EUCLID on a recorded kit: ROTATE turns it, ALL's HITS% a share of each lane, a lane's HITS its own; back whole", ok);
         song.sel = 1; frame(); go_title("EUCLID"); frame();
         m->step[0].note[0] = 62; eu_put(EK_M0 + 3u, 10); frame();   /* (the melody taken again: the kit's whole copy gone) */
         ok = eu_bk_k == 1u;
         song.sel = 0; frame(); go_title("EUCLID"); frame();
-        eu_put(EK_HITS, 5); frame();
-        eu_put(EK_HITS, 0); frame();
-        for (i = n = 0; i < 16u; i++) n += step_lanes(&d->step[i]) != step_lanes(&was[i]);
-        ok &= n == 0u && d->p[P_SLEN] == 16;
-        bad += check("V10.31 .. the kit's copy taken by another track: DENSITY 0 still brings its hits back (from what EUCLID took)", ok);
+        ok &= eu_bk_k == 0u;
+        eu_put(EK_ROT, 5); frame();
+        eu_put(EK_ROT, 0); frame();
+        ok &= !memcmp(was, d->step, sizeof was) && d->p[P_SLEN] == 16;
+        bad += check("V10.9.08 .. the kit's copy taken by another track: back on the kit, EUCLID takes what it has", ok);
     }
     memset(eu, 0, sizeof eu);
     return bad;

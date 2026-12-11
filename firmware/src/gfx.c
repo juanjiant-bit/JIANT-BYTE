@@ -735,10 +735,20 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
     return v;
 }
 
+/* (v1.9.0) a glyph's coverage wanted, not drawn (ui_poster.c pz_text, which scales it): set, cv_alpha / cv_alpha_hc
+ * write its nibbles there, ZB_W a row, and draw nothing */
+#define ZB_W 32u
+static uint8_t *gfx_zb __attribute__((section(".pool.pz"), aligned(4)));   /* (v1.9.0: after the pool, the sound's RAM where it was) */
 /* w x h nibbles, rows back to back, at canvas (x, y) */
 static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint16_t *rv)
 {
     uint32_t k = 0, gx, gy;
+    if (gfx_zb) {
+        for (gy = 0; gy < h; gy++)
+            for (gx = 0; gx < w; gx++, k++)
+                gfx_zb[gy * ZB_W + gx] = (uint8_t)((d[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u);
+        return;
+    }
     y += cv_oy;
     if (y >= cv_by + (int32_t)cv_bh || y + (int32_t)h <= cv_by) {   /* (devcpu3) outside the band */
         GFX_HOOK_PIXELS(w * h);
@@ -797,7 +807,7 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
     uint32_t gy, v = 0, run = 0, acc = 0, nb = 0;
     int32_t lo = cv_cy0 > cv_by ? cv_cy0 : cv_by, hi = cv_cy1 < cv_by + (int32_t)cv_bh ? cv_cy1 : cv_by + (int32_t)cv_bh;
     y += cv_oy;
-    if (!cv_turn && (y >= hi || y + (int32_t)h <= lo)) {   /* (devcpu3) none of its rows in the clip, the band: not decoded */
+    if (!cv_turn && !gfx_zb && (y >= hi || y + (int32_t)h <= lo)) {   /* (devcpu3) none of its rows in the clip, the band: not decoded */
         GFX_HOOK_PIXELS(w * h);
         return;
     }
@@ -806,7 +816,7 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
         uint16_t *row = py < cv_cy0 || py >= cv_cy1 || (uint32_t)(py - cv_by) >= cv_bh ? 0 :
                         cv_px + (uint32_t)(py - cv_by) * cv_w;
         uint32_t gx = 0;
-        if (!cv_turn && py >= hi)                    /* (the rest below it) */
+        if (!cv_turn && !gfx_zb && py >= hi)         /* (the rest below it) */
             break;
         while (gx < w) {
             uint32_t n;
@@ -837,7 +847,11 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
                 run = (s >> 4) + 1u;
             }
             n = run < w - gx ? run : w - gx;
-            if (v && cv_turn) {               /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
+            if (gfx_zb) {                        /* (v1.9.0) the coverage kept (pz_text) */
+                uint32_t k;
+                for (k = 0; k < n; k++)
+                    gfx_zb[gy * ZB_W + gx + k] = (uint8_t)v;
+            } else if (v && cv_turn) {        /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
                 uint32_t k;
                 for (k = 0; k < n; k++) {
                     int32_t px = x + (int32_t)gy, py = y - (int32_t)(gx + k);
@@ -941,10 +955,18 @@ static int32_t kern(const aafont_t *f, uint32_t a, uint32_t b)       /* 1/16 px 
 
 static uint32_t fold(const aafont_t *f, uint32_t c) { return c >= 'a' && c <= 'z' && f->last < 'a' ? c - 32u : c; }
 
+/* (v1.9.0 round 2) set while a page's panel is drawn at rest or on the live poster (ui_poster.c pz_frame; ui_draw_page's
+ * end clears it): such a panel's own layout where it has one (ui_lzfx.c graph_fx_lz, pz_fx_rest) */
+static uint8_t gfx_big __attribute__((section(".pool.pz")));
+/* .. 2 while such a panel's words are promoted (ui_poster.c: the FX pages at rest): S, X and F measured and drawn as B
+ * (the owner: "every small text at least the 13 px B face"), the capitals' top where the line put them */
+#define GFX_BIG(f) (gfx_big == 2u && ((f) == &AF_S || (f) == &AF_X || (f) == &AF_F))
 static int32_t text_w(const aafont_t *f, const char *s)
 {
     int32_t pen = 0;
     uint32_t prev = 0;
+    if (GFX_BIG(f))
+        f = &AF_B;
     for (; *s; s++) {
         uint32_t c = fold(f, (uint8_t)*s);
         if (prev)
@@ -959,6 +981,10 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
 {
     int32_t pen = 0, err = 0, x0 = 0x7FFF, y0 = 0x7FFF, x1 = -0x7FFF, y1 = -0x7FFF;
     uint32_t prev = 0;
+    if (GFX_BIG(f)) {
+        y += (f == &AF_S ? AF_S_CAP_Y : AF_X_CAP_Y - 1) - AF_B_CAP_Y;   /* (X, F: a row up, B's capitals in X's plates) */
+        f = &AF_B;
+    }
     for (; *s; s++) {
         uint32_t c = fold(f, (uint8_t)*s), gi;
         aag_t gv;

@@ -33,6 +33,8 @@ static void base(void)                          /* today's power-on (not the FM 
 {
     uint32_t k;
     ui_power_on();
+    pz_hold = !getenv("UI_GOLDEN_CYCLE");       /* (v1.9.0 round 2) at rest the value large held, not going round (the
+                                                 * check never sets it) */
     load_depth++;
     for (k = 0; k < NTRK; k++) { power_sound_of(&trk[k], k); trk[k].engine = trk[k].eng_req; }
     load_depth--;
@@ -84,14 +86,17 @@ static uint64_t screen_hash(void)               /* FNV-1a 64 over the panel's pi
     }
     return h;
 }
+static int g_raw;                               /* (round 2) the screen captured as it is (s_boot) */
 static void capture(const char *name)           /* (in the child) the frame drawn whole, its hash, its PPM */
 {
     char line[96];
     uint32_t i;
-    for (i = 0; i < 240u * 240u; i++) host_screen[i] = 0xA55Au;   /* (what a strip leaves undrawn shows) */
-    dc_stale = 1;                               /* (every cell sent: gfx.c dc_frame) */
-    ui.force = 1;
-    ui_draw();
+    if (!g_raw) {                               /* (round 2: the splash, as drawn, no UI frame over it) */
+        for (i = 0; i < 240u * 240u; i++) host_screen[i] = 0xA55Au;   /* (what a strip leaves undrawn shows) */
+        dc_stale = 1;                           /* (every cell sent: gfx.c dc_frame) */
+        ui.force = 1;
+        ui_draw();
+    }
     snprintf(line, sizeof line, "%s %016llx\n", name, (unsigned long long)screen_hash());
     if (write(1, line, strlen(line)) < 0) _exit(3);
     if (g_dir) {
@@ -151,7 +156,13 @@ static void shot(const char *raw, shot_fn fn, intptr_t arg)
     fflush(stdout);
     p = fork();
     if (p < 0) { perror("fork"); exit(2); }
-    if (!p) { fn(arg); capture(name); fflush(stdout); _exit(0); }
+    if (!p) {
+        fn(arg);
+        if (getenv("UI_GOLDEN_TURN")) {         /* (v1.9.0, screenshots only: --png) KNOB 1 turned and back: the poster */
+            turn(EN_K1, 1); frames(32); turn(EN_K1, -1); frames(64);
+        }
+        capture(name); fflush(stdout); _exit(0);
+    }
     waitpid(p, &st, 0);
     if (!WIFEXITED(st) || WEXITSTATUS(st)) { fprintf(stderr, "ui_golden: %s crashed (%d)\n", name, st); g_fail = 1; }
 }
@@ -356,6 +367,9 @@ static void xa_shots(intptr_t a) { (void)a; shot("radio_on_radio", s_xa, 0); sho
 /* .. HOME > SCOPE playing: a DRUM part's COLLIDER (a), a WAVE part's PHOSPHOR */
 static void s_show_home(intptr_t a) { (void)a; acid(); song.playing = 1; ui.home = 1; ui.hlv = 1; play_ms(1200); }
 static void show_shots(intptr_t a) { shot(a ? "show_home_phosphor" : "show_home_collider", s_show_home, 0); }
+/* (v1.9.0 round 2) the power-on splash, its last frame (the version, the name) */
+static void s_boot(intptr_t a) { (void)a; g_raw = 1; spl_frame(SPL_END, 0); }
+static void boot_shots(intptr_t a) { (void)a; shot("boot", s_boot, 0); }
 
 /* MENU > LARGE */
 static void c_large(intptr_t a) { (void)a; base(); acid(); ui_prefs |= PREF_LARGE; g_pre = "large"; }
@@ -420,6 +434,7 @@ int main(int argc, char **argv)
     context(c_engine, 1, show_shots, 1);
     /* MENU > LARGE */
     context(c_large, 0, large_shots, 0);
+    context(c_home, 0, boot_shots, 0);           /* (v1.9.0 round 2) the splash */
     /* the eight palettes */
     for (i = 0; i < NPALETTES; i++) context(c_palette, (intptr_t)i, pal_shots, (intptr_t)i);
     return g_fail;

@@ -467,6 +467,8 @@ static VNI int vis_screen(uint32_t counting)
     }
     if (vis_ov & 8u) {
         vis_ov &= ~8u;
+        pz_ms = 0;                                      /* (v1.9.0) a knob turned on VIS: the page back at rest, not the
+                                                         * poster (here, not in pz_mode: the sound's tables after it) */
         ui.force = 1;
         ui.head_sig = ui.graph_sig = ui.foot_sig = ~0u;
     }

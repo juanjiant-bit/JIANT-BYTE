@@ -379,9 +379,12 @@ static void fx_dots(uint32_t n, uint32_t k, const char *a, const char *b)
     (void)a; (void)b;                                  /* (its name stood at the right, "FX . T1", "SLICER . SL BUS 2": the
                                                         * header, the tabs and the breadcrumb say it) */
 }
+static int pz_fx_rest(const track_t *t, const page_t *pg);   /* (round 2, ui_poster.c) at rest: the panel full */
 static __attribute__((noinline)) void graph_fx_lz(const track_t *t, const page_t *pg)
 {
     uint32_t lv = fx_level();
+    if (gfx_big && pz_fx_rest(t, pg))                   /* (set only behind bt_hw_seg: pz_frame) */
+        return;
     if (lv == FXL_TRACK) {
         int32_t k = fx_trk_k(ui.page);
         char tn[3] = {'T', (char)('1' + song.sel % NTRK), 0};
