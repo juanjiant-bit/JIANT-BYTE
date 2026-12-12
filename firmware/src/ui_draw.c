@@ -512,7 +512,7 @@ static uint32_t large_band(uint32_t kind)               /* 1: the cards drawn as
 {
     return kind == LK_TALL || (kind == LK_LABEL && lz_on() && !ui.layer && !ui.menu && !name_on());
 }
-static const aafont_t *lg_face(const char *v, int32_t room)   /* the biggest face that has v and fits it in room */
+static __attribute__((noinline)) const aafont_t *lg_face(const char *v, int32_t room)   /* the biggest face that has v and fits it in room */
 {
     if (large_face_has(v) && ink_w(&AF_L, v) <= room) return &AF_L;
     if (face_has(&AF_V, v) && ink_w(&AF_V, v) <= room) return &AF_V;

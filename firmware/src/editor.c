@@ -243,7 +243,7 @@ static uint32_t ed_uip_state(uint32_t *h)                 /* the push's fields (
         ed_uip_str(ui.col[c], 11u, h);
     return h ? *h : 0u;
 }
-static __attribute__((noinline)) int ed_ui_push(uint32_t *n)
+C2_IN static __attribute__((noinline)) int ed_ui_push(uint32_t *n)   /* (v1.9.2: in the second segment, as ed_perf, its caller) */
 {
     uint32_t b = fm1_in.buttons & 0x3FFFu, d = (b ^ ed_w.ui_bt) | (ui_btn_edges & ~ed_w.ui_bt & 0x3FFFu), id, h;
     ui_btn_edges = 0;

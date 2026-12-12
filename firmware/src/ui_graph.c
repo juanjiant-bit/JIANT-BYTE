@@ -58,7 +58,7 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
     return y1 > y0 ? heat_col(24 + (y1 - y) * 232 / (y1 - y0)) : c;
 }
 #include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
-#include "ui_show.c"                                 /* (v1.7.0) the panel's show: COLLIDER ORBIT TERRAIN PHOSPHOR GLITCH VOXEL TUNNEL */
+#include "ui_show.c"                                 /* (v1.7.0) the panel's show: COLLIDER ORBIT TERRAIN PHOSPHOR GLITCH VOXEL (v1.9.2: TUNNEL gone, the owner: "busy") */
 #include "ui_byte.c"                                 /* (JIANT BYTE) the formula on the screen, the beings born from it */
 #include "ui_engvis.c"                               /* (0.9.4) VOICE's head, ANIMAL's creature, DRUM-X's kit */
 
@@ -563,7 +563,6 @@ static void graph_roll(const track_t *t, uint16_t c)
         cv_rect(PR_CX(i), PR_Y0, 1, ybot - PR_Y0, T_LINE);
     if (ncol < 16u)                                   /* past LEN: dark */
         cv_rect(PR_CX(ncol), PR_Y0, PR_RX + PR_RW - PR_CX(ncol), ybot - PR_Y0, T_BG);
-    sh_tunnel(PR_RX, PR_Y0, PR_RW, ybot - PR_Y0, song.playing ? (int32_t)t->seq_idx : -1);   /* (v1.7.0) TUNNEL behind */
     pr_keys(t, held);                                 /* (0.9.9-seq2b) the keys at the left (was: a key held, its row
                                                        * marked at the roll's left) */
     for (i = 0; i < ncol; i++) {                      /* the notes */
@@ -627,6 +626,53 @@ static void graph_roll(const track_t *t, uint16_t c)
                 cv_frame(k ? x - 1 : x + 1, y, k ? PR_CWI(si - base) + 1 : PR_CWI(si - base) - 1, PR_RH, T_ACCENT);
             }
         }
+    }
+}
+static const aafont_t *lg_face(const char *v, int32_t room);   /* (ui_draw.c) */
+static int32_t lg_cap_y(const aafont_t *f);
+/* (v1.9.2) s in the biggest face that has it and fits w, centred in x .. x + w, its capitals' top at y (on T_BG) */
+static __attribute__((noinline)) void big_in(int32_t x, int32_t y, int32_t w, const char *s, uint16_t fg)
+{
+    const aafont_t *f = lg_face(s, w);
+    cv_text_in(x, y - lg_cap_y(f), w, f, s, fg, T_BG);
+}
+/* (v1.9.2, the owner: "a clear big step view") SEQ > STEP on a melodic track: the 16 steps of the bar shown as big cells,
+ * two rows of 8: a note's cell lit in the track's colour as high as its velocity (an accent to the top), a TIE's carried
+ * on dimmer, a REST dark, past LEN nothing; the step playing outlined in the highlight, the selected one framed white;
+ * the selected step's NOTE, TIME and VEL large under them. No roll, no keys, no tunnel, no bars' strip */
+static __attribute__((noinline)) void graph_steps(const track_t *t)
+{
+    static const char TN[] = "NOTE\0TIE\0REST";
+    static const char *const LB[3] = {"NOTE", "TIME", "VEL"};
+    uint32_t i, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), base = (pr_follow_bar(t), ui.bank * 16u), play = pr_head_step(t, 0);
+    const step_t *st = &seq_steps(t)[ui.cursor % NSTEP];
+    uint16_t tc = TRK_COL[trk_index(t) % 6u];
+    char v[3][8];
+    for (i = 0; i < 16u; i++) {
+        uint32_t si = base + i, s = si < len ? pr_src(t, si, len) : NSTEP;
+        int32_t x = 4 + (int32_t)(i % 8u) * 29, y = 4 + (int32_t)(i / 8u) * 36, vh;
+        if (si >= len)
+            continue;
+        cv_rrect(x, y, 27, 32, 3, T_RAISE, T_BG);
+        if (s != NSTEP) {                           /* (a TIE: the note it carries, dimmer) */
+            const step_t *q = &seq_steps(t)[s];
+            vh = q->flags & SF_ACCENT ? 32 : 6 + q->vel * 26 / 127;
+            cv_rrect(x, y + 32 - vh, 27, vh, vh > 6 ? 3 : 0, s == si ? tc : ux_mix(tc, T_RAISE, 55), T_RAISE);
+        }
+        if (song.playing && si == play)
+            cv_frame(x - 1, y - 1, 29, 34, HUD_YE);
+        if (si == ui.cursor) {
+            cv_frame(x - 2, y - 2, 31, 36, T_TEXT);
+            cv_frame(x - 1, y - 1, 29, 34, T_TEXT);
+        }
+    }
+    if (step_on(st) && st->n) note_name(v[0], st->note[0]); else str_cpy(v[0], "--", 8);
+    i = st->time == ST_NOTE && st->n ? note_len(t, ui.cursor, len) : 1u;
+    if (i > 1u) { fmt_int(v[1], (int32_t)i); str_cat(v[1], " ST", 8); } else str_cpy(v[1], str_nth(TN, st->time % 3u), 8);
+    if (st->flags & SF_ACCENT) str_cpy(v[2], "ACC", 8); else fmt_int(v[2], st->vel);
+    for (i = 0; i < 3u; i++) {
+        big_in(4 + (int32_t)i * 78, 78, 74, LB[i], T_DIM);
+        big_in(4 + (int32_t)i * 78, 96, 74, v[i], i ? T_TEXT : tc);
     }
 }
 /* SEQ > STEP on a DRUM track: the grid, 8 lanes x the 16 steps of the page shown. Lanes by their two-letter
@@ -1388,85 +1434,77 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
         cv_rrect(5, TSS_MY, m < 3 ? 3 : m, 3, 1, T_MID, T_RAISE);
     cv_blit((uint32_t)CARD_X(c - trk_base4()), graph_y());
 }
-/* (JIANT 0.6) the JIANT style's mixer: the six tracks side by side, 38 px each. The track's cushion (armed: a dot,
- * red recording), the sound's name (muted: MUTE), LEVEL as the thermal column with the meter brighter over it, its dB
- * beside it, PAN (from the middle) and the REV send as the two bars under it */
+/* (v1.9.2, the owner: "big, fewer, refined") GLO > MIXER: six tall faders side by side, 38 px each, a track each in its
+ * colour: its number large on top (the selected one on its colour, armed a dot), the live level filling the fader,
+ * LEVEL a cap across it; muted dim, asleep grey. No dB, pan or rows per strip: the selected track's name, PAN (one
+ * marker) and dB large over them (tk_head). SENDS: tk_head draws the panel whole */
 #define T6_W 38
 #define T6_X(c) (3 + 39 * (int32_t)(c))
-static __attribute__((noinline)) void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
-                       int32_t rv, const char *b)
+#define TK_HH 26                                     /* the head over the faders */
+#define TK_Y (lz_on() ? graph_y() + 9u : Y_GRAPH)
+static __attribute__((noinline)) void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl)
 {
-    char v[8];
-    int32_t k, lv = (int32_t)lvl * 14 / 127, mt = ts.meter[c] * 14 / TS_MH, pw = T6_W - 8;
-    uint16_t lc = hot == 1u ? T_ACCENT : lvl ? (mute ? T_DIM : T_TEXT) : T_DIM;
-    cv_begin(T6_W, H_GRAPH, T_BG);
-    cv_rect(0, 0, T6_W, H_GRAPH, T_SURF);               /* (BYTE, the owner's CHANNELS HUD) its number a tag in its colour */
-    {
-        uint16_t nb = mute == 2u ? T_LINE : trk_num_col(c, sel);
-        char nn[2] = {(char)('1' + c), 0};
-        cv_rect(3, 4, 13, 14, nb);
-        cv_text_on(6, 5 + (14 - AF_S_CAP_H) / 2 - AF_S_CAP_Y, &AF_S, nn, mute != 2u ? TRK_INK(c) : 0x0000u, nb);
-    }
-    if (sel) {                                       /* (the one chosen: yellow corners) */
-        cv_rect(0, 0, 3, 1, HUD_YE); cv_rect(0, 0, 1, 3, HUD_YE); cv_rect(T6_W - 3, 0, 3, 1, HUD_YE); cv_rect(T6_W - 1, 0, 1, 3, HUD_YE);
-        cv_rect(0, H_GRAPH - 1, 3, 1, HUD_YE); cv_rect(0, H_GRAPH - 3, 1, 3, HUD_YE);
-        cv_rect(T6_W - 3, H_GRAPH - 1, 3, 1, HUD_YE); cv_rect(T6_W - 1, H_GRAPH - 3, 1, 3, HUD_YE);
-    }
+    int32_t fh = H_GRAPH - TK_HH - 28, lv = (int32_t)lvl * fh / 127, mt = mute ? 0 : ts.meter[c] * fh / TS_MH;
+    uint16_t tc = mute == 2u ? T_LINE : mute ? T_DIM : TRK_COL[c % 6u], nb = sel ? tc : T_BG;
+    char nn[2] = {(char)('1' + c), 0};
+    cv_begin(T6_W, H_GRAPH - TK_HH, T_BG);
+    cv_rect(0, 0, T6_W, 22, nb);
+    cv_text_in(0, 3 - AF_L_CAP_Y, T6_W, &AF_L, nn, sel ? TRK_INK(c) : tc, nb);
     if (st == 1u || st == 2u)                        /* armed: a dot (recording: red) */
-        cv_rrect(T6_W - 11, 10, 6, 6, 3, st == 1u ? T_REC : T_ACCENT, T_SURF);
-    if (mute == 2u)                                  /* asleep (TRACKS 4) */
-        cv_text_in(2, 22, T6_W - 4, &AF_S, "OFF", T_DIM, T_SURF);
-    else {                                           /* (0.6.24) the sound's name cut to the column (its first word, as
-                                                      * many letters as fit, no "..."); muted: in MUTE's colour, still
-                                                      * there (it said MUTE instead: which sound, gone) */
-        char sn[13];
-        uint32_t n;
-        for (n = 0; b[n] && b[n] != ' ' && n < 12u; n++)
-            sn[n] = b[n];
-        sn[n] = 0;
-        while (n > 1u && text_w(&AF_S, sn) > T6_W - 7)
-            sn[--n] = 0;
-        cv_text_on(4, 22, &AF_S, sn, mute ? T_ACCENT : T_TEXT, T_SURF);
-    }
-    if (cur_page()->id[0] == P_CHOR) {               /* (0.8.5) GLO > MIX > SENDS: CHORUS DLY REV as bars (codex/coherence:
-                                                         * the sends only, DIST on FX's own page) */
-        static const char *const SN[3] = {"C", "D", "R"};
-        for (k = 0; k < 3; k++) {
-            int32_t v = trk[c].p[P_CHOR + (uint32_t)k] * 60 / 127;   /* (P_CHOR P_DLY P_REV: in a row) */
-            int32_t q;                               /* (BYTE: cells) */
-            for (q = 0; q < 12; q++)
-                cv_rect(4 + k * 10, 95 - q * 5, 8, 4, q * 5 < v ? (mute ? T_DIM : sel && hot == (uint32_t)k + 1u ? HUD_YE : heat_col(40 + q * 18)) : T_LINE);
-            cv_text(5 + k * 10, 106 - AF_X_CAP_Y, &AF_X, SN[k], T_TEXT);
-        }
-        cv_blit((uint32_t)T6_X(c), lz_on() ? graph_y() + 9u : Y_GRAPH);
+        cv_rrect(T6_W - 8, 2, 6, 6, 3, st == 1u ? T_REC : T_ACCENT, nb);
+    cv_rrect(10, 26, 18, fh, 4, T_RAISE, T_BG);      /* the fader: LEVEL dim in its colour, the live level over it */
+    if (lv > 0 && mute != 2u)
+        cv_rrect(10, 26 + fh - lv, 18, lv, lv > 8 ? 4 : 0, ux_mix(tc, T_RAISE, 40), T_RAISE);
+    if (mt > 0)
+        cv_rrect(10, 26 + fh - mt, 18, mt, mt > 8 ? 4 : 0, tc, T_RAISE);
+    if (lvl && mute != 2u)                           /* LEVEL: the cap */
+        cv_rect(6, 25 + fh - lv, 26, 3, hot == 1u ? HUD_YE : T_TEXT);
+    cv_blit((uint32_t)T6_X(c), TK_Y + TK_HH);
+}
+/* the head: the selected track's name large in its colour; MIXER: its PAN a marker on a line, its dB large; SENDS: under
+ * it the track's CHORUS DELAY REVERB as three tall bars, their % large */
+static __attribute__((noinline)) void tk_head(uint32_t sends)
+{
+    static uint32_t sig0;
+    static const char *const SN[3] = {"CHORUS", "DELAY", "REVERB"};
+    const track_t *t = TSEL;
+    uint32_t c = song.sel % NTRK, k, hot = ui.hot_t ? ui.hot_col + 1u : 0u, lvl = trk_level(c);
+    int32_t pan = clamp(t->p[P_PAN], -64, 63);
+    const char *u = "";
+    char b[16], v[12];
+    trk_short_name(c, b);
+    k = str_hash(1u + sends * 7u + hot * 131u + c * 31u, b) + lvl * 7919u + (uint32_t)(pan + 64) * 104729u +
+        (uint32_t)t->p[P_CHOR] * 3u + (uint32_t)t->p[P_DLY] * 389u + (uint32_t)t->p[P_REV] * 6151u;
+    if (!ui.force && k == sig0)
         return;
-    }
-    for (k = 0; k < 14; k++) {                       /* LEVEL: the meter a matrix, cold at the bottom, hot at the top */
-        int32_t sy = 95 - k * 4;
-        uint16_t sc = heat_col(20 + k * 220 / 13);
-        sc = mute ? (k < mt ? T_DIM : T_LINE) : k < mt ? sc : T_LINE;
-        cv_rect(4, sy, 12, 3, sc);
-    }
-    if (lvl) {                                       /* the fader: a yellow line, its dB beside it */
-        int32_t fy = 98 - lv * 4;
-        cv_rect(2, fy, 16, 1, mute ? T_DIM : HUD_YE);
-    }
-    if (lvl) {
-        int32_t d = LEVEL_DB_X10_AT(lvl);
-        fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
-    } else {
+    sig0 = k;
+    cv_begin(234, TK_HH, T_BG);
+    big_in(2, 3, 104, b, TRK_COL[c % 6u]);
+    if (!sends) {
+        cv_rect(112, 11, 48, 1, T_LINE);             /* PAN: a line, its middle, one marker */
+        cv_rect(136, 6, 1, 11, T_MID);
+        cv_rect(134 + pan * 24 / 64, 2, 5, 19, hot == 2u ? HUD_YE : TRK_COL[c % 6u]);
         str_cpy(v, "OFF", sizeof v);
+        if (lvl) {
+            fmt_fix(v, LEVEL_DB_X10_AT(lvl), 1);
+            str_cat(v, " DB", sizeof v);
+        }
+        big_in(162, 3, 70, v, hot == 1u ? HUD_YE : T_TEXT);
     }
-    cv_text_in(17, 44, T6_W - 18, &AF_S, v, hot == 1u ? HUD_YE : lvl && !mute ? HUD_YE : T_DIM, T_SURF);
-    cv_text_in(17, 58, T6_W - 18, &AF_S, "dB", T_DIM, T_SURF);
-    (void)lc;
-    for (k = 0; k < pw; k += 3) cv_pset(4 + k, 105, T_LINE);   /* PAN: a dotted line, a dot in its colour */
-    cv_rect(4 + pw / 2, 103, 1, 5, T_MID);
-    cv_rect(4 + pw / 2 + pan * (pw / 2) / 64 - 1, 102, 3, 7, mute ? T_DIM : hot == 2u ? HUD_YE : TRK_COL[c % 6u]);
-    for (k = 0; k < pw / 4; k++)                     /* the REV send: cells */
-        cv_rect(4 + k * 4, 113, 3, 3, k * 4 < rv * pw / 127 ? (mute ? T_DIM : heat_col(40 + k * 12)) : T_LINE);   /* (codex/coherence: on SENDS'
-                                                         * knobs, MIXER's KNOB 3 MUTE) */
-    cv_blit((uint32_t)T6_X(c), lz_on() ? graph_y() + 9u : Y_GRAPH);   /* (0.8.5: GLO's lens, the panel under the cards) */
+    cv_blit(3, TK_Y);
+    for (k = 0; sends && k < 3u; k++) {              /* (P_CHOR P_DLY P_REV: in a row) */
+        int32_t pv = clamp(t->p[P_CHOR + k], 0, 127), fh = pv * 50 / 127;
+        uint16_t hc = hot == k + 1u ? HUD_YE : T_TEXT;
+        cv_begin(76, H_GRAPH - TK_HH, T_BG);
+        cv_text_in(0, 2 - AF_M_CAP_Y, 76, &AF_M, SN[k], hc, T_BG);   /* (one face for the three) */
+        cv_rrect(16, 22, 44, 50, 5, T_RAISE, T_BG);
+        if (fh > 0)
+            cv_rrect(16, 72 - fh, 44, fh, fh > 10 ? 5 : 0, hot == k + 1u ? HUD_YE : TRK_COL[c % 6u], T_RAISE);
+        param_format(track_desc(t, P_CHOR + k), pv, v, &u);
+        str_cat(v, u, sizeof v);
+        big_in(0, 78, 76, v, hc);
+        cv_blit(3u + k * 78u, TK_Y + TK_HH);
+    }
 }
 static __attribute__((noinline)) void draw_tracks(void)
 {
@@ -1510,65 +1548,11 @@ static __attribute__((noinline)) void draw_tracks(void)
             track_strip(c, sel, st, mute, arm, hot, lvl, b);
             continue;
         }
-        if (six) {
-            track_col6(c, sel, st, mute, hot, lvl, pan, rv, b);
-            continue;
-        }
-        cv_begin(CARD_W, H_GRAPH, T_BG);
-        cv_rrect(0, 0, CARD_W, H_GRAPH, 5, T_SURF, T_BG);
-        cv_trk(4, 5, 16, c, trk_num_col(c, sel), T_SURF);
-        if (st)
-            GFX_HOOK_ALIGN(0, 5, 0, 21, AL_V, "mixer badge on the cushion's line");
-        if (st == 1u || st == 2u)                    /* REC (recording) / ARM (armed, stopped) */
-            cv_keycap(53 - kc_w(st == 1u ? KC_REC : KC_ARM), 6, st == 1u ? KC_REC : KC_ARM, st == 1u ? T_REC : T_ACCENT,
-                      T_INK, T_SURF);
-        else if (st)                                 /* muted */
-            cv_keycap(53 - kc_w(KC_MUTE), 6, KC_MUTE, T_KEY, T_INK, T_SURF);
-        if (mute && arm)                             /* armed and muted: MUTE in place of the name */
-            GFX_HOOK_ALIGN(0, 21 + AF_S_CAP_Y, 0, 21 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,
-                           "mixer MUTE badge on the name's line");
-        if (mute && arm)                             /* (on the name's capitals) */
-            cv_keycap(5, 21 + AF_S_CAP_Y + HALF_UP(AF_S_CAP_H - KC_H), KC_MUTE, T_KEY, T_INK, T_SURF);
-        else
-            cv_free_text(5, 21, &AF_S, b, mute ? T_DIM : T_TEXT, T_SURF, CARD_W - 10);
-        {   /* (the JIANT style: track_col6) */
-        {   /* LEVEL: the knob, its dB inside (OFF at 0), and the meter of the output */
-            char v[8];
-            knob(KB_X, KB_Y, KNOB_BIG_R, KNOB_BIG_COV, KNOB_BIG_ANG, (int32_t)lvl, 0, 127, hot == 1u ? T_ACCENT : vc);
-            if (lvl) {
-                int32_t d = LEVEL_DB_X10_AT(lvl);
-                fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
-                GFX_HOOK_ALIGN(KB_X, 0, KB_X + 2 * KNOB_BIG_R, 0, AL_H, "mixer level text centred across");
-                cv_text_in(KB_X, KB_Y + KNOB_BIG_R + 5, 2 * KNOB_BIG_R, &AF_S, "dB", T_TEXT, T_SURF);
-            } else {
-                str_cpy(v, "OFF", sizeof v);
-            }
-            GFX_HOOK_ALIGN(KB_X, KB_Y, KB_X + 2 * KNOB_BIG_R, KB_Y + 2 * KNOB_BIG_R, AL_HV, "mixer level value in its knob");
-            cv_text_in(KB_X, KB_Y + CAP_IN(S, 2 * KNOB_BIG_R), 2 * KNOB_BIG_R, &AF_S, v, hot == 1u ? T_ACCENT : lvl ? vc : T_DIM, T_SURF);
-            cv_rrect(45, TS_MY, 4, TS_MH, 2, T_RAISE, T_SURF);
-            if (ts.meter[c])
-                cv_rrect(45, TS_MY + TS_MH - 1 - ts.meter[c], 4, ts.meter[c] + 1, ts.meter[c] >= 4 ? 2 : 0, T_MID, T_RAISE);
-        }
-        {   /* PAN (from the centre) and the REV send: captions, knobs, values */
-            char v[8];
-            uint16_t pc = hot == 2u ? T_ACCENT : vc, rc = hot == 3u ? T_ACCENT : vc;
-            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
-            cv_text_in(15 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "PAN", T_TEXT, T_SURF);   /* (by their ink) */
-            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
-            cv_text_in(42 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "REV", T_TEXT, T_SURF);
-            knob(15 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, pan, -64, 63, pc);
-            knob(42 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, rv, 0, 127, rc);
-            v[0] = '+';                              /* the cards' numbers, without the % */
-            fmt_int(pan > 0 ? v + 1 : v, pan * 100 / 64);
-            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
-            cv_text_in(15 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, pc, T_SURF);
-            fmt_int(v, (rv * 100 + 63) / 127);
-            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
-            cv_text_in(42 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, rc, T_SURF);
-        }
-        }
-        cv_blit((uint32_t)CARD_X(c - b4), Y_GRAPH);
+        if (cur_page()->id[0] != P_CHOR)            /* (v1.9.2: the four cards of before gone; six = !sk) */
+            track_col6(c, sel, st, mute, hot, lvl);
     }
+    if (six)
+        tk_head(cur_page()->id[0] == P_CHOR);
 }
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
@@ -1832,6 +1816,8 @@ static void draw_graph(void)
             cv_oy = 0;
             if (kit_grid(t))
                 graph_grid(t, c);
+            else if (pg->graph == GR_ROLL && !pg->id[0])   /* (v1.9.2) STEP: the big cells */
+                graph_steps(t);
             else
                 graph_roll(t, c);
             seq_overlay(t, pg);
@@ -1871,6 +1857,8 @@ static void draw_graph(void)
                 cv_oy = 0;
                 if (kit_grid(t))
                     graph_grid(t, c);
+                else if (pg->graph == GR_ROLL && !pg->id[0])
+                    graph_steps(t);
                 else
                     graph_roll(t, c);
                 break;

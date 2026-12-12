@@ -8,7 +8,6 @@
  *   PHOSPHOR  the scopes (HOME > SCOPE, the pages without a picture): the trace with its last five, on a green grid
  *   GLITCH    ALIEN: the dial turned, ~0.5 s of a character mosaic and colour bands, TUNING and the station
  *   VOXEL     ALIEN's CHOP: the selected capture as a chroma-split dot cloud
- *   TUNNEL    SEQ's roll: a vector tunnel behind the notes, stepping with the playhead
  * The load: under ui.c's ui_hold the details thin (sh_lod 1: fewer trails, rows, glyphs; 2 or ANIM OFF: still, the
  * least); the panel's own pace (draw_graph) slows them too. State: sh (~400 B), one buffer shared by the pictures that
  * keep a history (PHOSPHOR's traces, TERRAIN's rows): the one on screen claims it. Included by ui_graph.c */
@@ -297,18 +296,3 @@ static SH_NI void sh_voxel(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t 
         }
 }
 
-/* ------------------------------------------------------------------------------------------- TUNNEL --- */
-/* behind SEQ's roll (x, y, w, h): rings coming nearer a step at a time (st: the step playing, -1 stopped) */
-static const uint8_t SH_TS[11] = {255, 213, 177, 147, 123, 102, 85, 71, 59, 49, 41};
-static SH_NI void sh_tunnel(int32_t x, int32_t y, int32_t w, int32_t h, int32_t st)
-{
-    int32_t k, cx = x + w / 2, cy = y + h / 2, u = st < 0 ? 0 : (st & 3) * 64;
-    uint32_t lod = sh_lod();
-    for (k = 0; k < 10; k += lod ? 2 : 1) {
-        int32_t s = SH_TS[k] - ((SH_TS[k] - SH_TS[k + 1]) * u >> 8), rw = (w / 2) * s >> 8, rh = (h / 2) * s >> 8;
-        int32_t off = og_sin((uint32_t)(k * 3900 + (st < 0 ? 0 : st) * 2000)) * 5 >> 15;
-        cv_frame(cx - rw + off, cy - rh, 2 * rw, 2 * rh, sh_fade(SH_CY, 30 - k * 2));
-    }
-    for (k = -2; k <= 2; k++)                           /* the floor's lines to the vanishing point */
-        if (k) cv_line(cx + k * w / 4, y + h - 1, cx + k * w / 40, cy + h / 10, sh_fade(SH_CY, 22));
-}
