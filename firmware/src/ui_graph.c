@@ -1812,11 +1812,10 @@ static void draw_graph(void)
         hold_banner();                                   /* (BYTE, as JIANT FM V10.8.9) a key held: what it plays, large */
         if (pz_k)                                        /* (v1.9.3) the page's words over it (ui_poster.c) */
             pz_over((int32_t)graph_y());
-        else if (toast_on())                    /* (0.9.5) a toast: a small pill near the panel's foot, over the page,
-                                                          * which goes on drawing and moving behind it (0.8.5 .. 0.9.4: the
-                                                          * panel cleared, the message boxed alone in it) */
-            toast_pill();                                /* (round 4: not on the poster, which says the value large;
-                                                          * its words left out there, an empty pill was left over it) */
+        if ((!pz_k || !pz_fs) && toast_on())             /* (0.9.5) a toast: a small pill near the panel's foot, over the
+                                                          * page, which goes on drawing and moving behind it, clear of its
+                                                          * words; (v1.9.3) a whole-screen picture: pz_over's, no pill */
+            toast_pill();
         else
             toast_at[0] = toast_at[2] = 0;
         panel_send(graph_y());

@@ -3426,6 +3426,9 @@ static void ui_input_frame(void)
             macro_turn(k, s, accel(EN_K1 + k, s, 127));   /* (JIANT BYTE: left past 0, an equation) */
             continue;
         }
+        if (pz_k)                                       /* (v1.9.3) under the knob display: any page's knob turned, its
+                                                         * value large (SAVE's, the lists' own knobs too) */
+            ui.hot_col = (uint8_t)k, pz_ms = fm1_ms | 1u;
         if (ui.entry_open && !ui.home && cur_page()->graph == GR_ROLL && !grid_on() && lock_held() &&
             (k == 0u || (ui.ent_arp && k < 3u))) {      /* (0.6.37) a chord being entered: KNOB 1 its LEN (ARP: RES), */
             ent_knob(k, s);                             /* 2 ORDER, 3 OCT; the others still lock */

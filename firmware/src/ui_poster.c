@@ -40,22 +40,15 @@ BTAPP_FN static void pz_card(uint32_t c, const char *l, const char *v, const cha
     str_cat(ui.col[c], pz_c[c].u, 8);
 }
 
-/* the mode of this frame (ui.c pz_k): a value page, LARGE off, no menu, layer, dialog, NAME, count-in */
+/* the mode of this frame (ui.c pz_k): (v1.9.3, the owner: "the whole system") every page whose knobs edit its
+ * parameters; not under MENU > LARGE, the menu, a layer's map, a dialog, NAME, the count-in, the power-on's boxes */
 /* (v1.9.2: the page's tests in the Bluetooth segment, out of the app slot; pz_mode calls it once bt_hw_seg() said so) */
 BTAPP_FN static uint32_t pz_mode_k(uint32_t counting)
 {
     const page_t *pg = cur_page();
     uint32_t g = pg->graph;
-    if (ui.uboot || ui.segbox || ui.menu || counting || dlg_on() || name_on() || ly_drawn() || mac_latch || dw_full() ||
-        (ui_prefs & PREF_LARGE))
-        return 0;
-    if (g == GR_ROLL && !pg->id[0] && !kit_grid(TSEL))   /* (v1.9.3) STEP: its cells under the words */
-        g = GR_NONE;
-    else if (ui.home ? ui.hlv == 3u :
-        g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_PATS || g == GR_SONG || g == GR_ROLL || g == GR_CHANCE ||
-        g == GR_COMP || g == GR_EVENTS || g == GR_LIVE || g == GR_PUNCH || g == GR_EUCLID || g == GR_CLAY ||
-        g == GR_TRACKGEN || g == GR_SHAPE || g == GR_TOOLS || pg->fam == FAM_SAVE || seq_roll_view(pg) ||
-        !page_visible(ui.page))
+    if (ui.uboot || ui.segbox || ui.menu || counting || dlg_on() || name_on() || ly_drawn() || mac_latch ||
+        (ui_prefs & PREF_LARGE) || (!ui.home && !page_visible(ui.page)))
         return 0;
     pz_fs = (uint8_t)(!ui.home && (pg->fam == FAM_EDIT && g != GR_FOCUS && pg->id[0] != P_VOICE && pg->id[0] != P_ALLOC &&
                                   pg->id[0] != P_FTYPE && pg->id[0] - ID_XC0 >= 4u));   /* (the picture the whole screen) */
@@ -253,7 +246,7 @@ BTAPP_FN static void pz_over(int32_t oy)
             cv_rect(x + text_w(&AF_S, "1") + 2, 18 - AF_S_CAP_H / 2 - 1, 2, 2, song.playing ? T_THEME : T_MID);
         }
     }
-    if (toast_on() && pz_k == 1u && a < 62 && z > 28) {   /* a toast (a preset's, an engine's name): under the top line,
+    if (toast_on() && pz_k == 1u && pz_fs && a < 62 && z > 28) {   /* (between the words: the page's pill, ui_graph.c) */   /* a toast (a preset's, an engine's name): under the top line,
                                                          * the bulky face, no pill; a knob turned: its value large says
                                                          * it */
         cv_oy = -oy;
@@ -303,7 +296,7 @@ BTAPP_FN static void pz_over(int32_t oy)
 BTAPP_FN static void pz_frame(void)
 {
     uint32_t k, sig = ux.gen * 3u + pz_k * 7u + (ui.hot_col & 3u) * 131u + song.playing * 5u + song.sel * 313u +
-                      (uint32_t)song.g[G_BPM] * 101u + pz_fs * 11u + (toast_on() && pz_k == 1u ? str_hash(9u, ui.msg) : 0u);
+                      (uint32_t)song.g[G_BPM] * 101u + pz_fs * 11u + (toast_on() && pz_k == 1u && pz_fs ? str_hash(9u, ui.msg) : 0u);
     for (k = 0; k < 4u; k++)
         pz_c[k].l[0] = pz_c[k].v[0] = pz_c[k].u[0] = 0;
     pz_cap = 1;                                         /* the cards: what they say */
@@ -764,8 +757,9 @@ C2_IN static int pz_lz_rest_c2(const track_t *t, const page_t *pg)
         pz_ports();
         return 1;
     }
-    if (ui.home || !lz_on())
-        return 2;                                       /* (HOME, the pages without a lens: their own path, its words B) */
+    if (ui.home || !lz_on())                            /* (HOME, the pages without a lens: their own path, its words B;
+                                                         * v1.9.3 HOME > TRACKS its own words) */
+        return ui.home && ui.hlv == 3u ? 0 : 2;
     switch (lz_fam()) {
     case LZ_FX:
         cv_oy = 0;
@@ -805,8 +799,9 @@ C2_IN static int pz_lz_rest_c2(const track_t *t, const page_t *pg)
         cv_oy = 0;
         graph_system();
         return 1;
-    default:
-        return 2;
+    default:                                            /* (v1.9.3: SEQ's, SAVE's, the lists' and grids' pages under the
+                                                         * words: their own path, their words as they were) */
+        return 0;
     }
 }
 BTAPP_FN static int pz_lz_rest(const track_t *t, const page_t *pg)
