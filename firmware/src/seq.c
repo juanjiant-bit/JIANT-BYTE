@@ -1756,6 +1756,7 @@ static void key_next(uint32_t k, track_t *t)
     }
     kb_on[k]++;
 }
+static int clay_pk(uint32_t k);                     /* (clay.c, v1.9.2: DRONE CLAY's keys the punch-ins on its track) */
 static int clay_kb(uint32_t k, track_t *t, int op);   /* (clay.c: FUNC KEYS first; DRONE CLAY ON, KEYS ON: a key strikes its MOD too) */
 static void key_on(uint32_t k, track_t *t)
 {
@@ -1878,6 +1879,12 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
                     perf_press(perf_key(k), 1);
                 continue;
             }
+            if (!song.grid && clay_pk(k)) {       /* (v1.9.2, JIANT FM V10.9.15) DRONE CLAY ON, KEYS ON: a punch-in on
+                                                   * its track, let go as a layer's key */
+                kb_note[k] = KB_SILENT;
+                kb_layer |= 1u << k;
+                continue;
+            }
             if (song.grid >= 2u) {                /* NAME (ui_name.c): every key types, none sounds; (p2) 3: GLO > LIVE
                                                    * KEYS, the keys its board (seq_live.c, ui_live.c) */
                 kb_note[k] = KB_SILENT;
@@ -1902,6 +1909,7 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
         } else {
             if ((kb_layer >> k) & 1u) {
                 kb_layer &= ~(1u << k);
+                pfx_ck &= ~PF_BIT(perf_key(k));   /* (v1.9.2: CLAY's punch-in, if it was) */
                 perf_press(perf_key(k), 0);
                 continue;
             }

@@ -369,6 +369,19 @@ static int clay_keys(const track_t *t)
     uint32_t tr = trk_index(t);
     return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t) && t->eng_req != ENGI_RADIO;
 }
+/* (v1.9.2, JIANT FM V10.9.15, the owner: "punch in, light and strong: oct up down, fills, stutters") DRONE CLAY ON
+ * and KEYS ON: D4 OCT- and E4 OCT+ (pfx.c PF_CLAY) are those punch-ins on the CLAY track alone while held, no note; the
+ * other keys play and strike its MOD as before. KEY SPLIT: none. 1: taken (seq.c keyboard_change) */
+static __attribute__((noinline)) int clay_pk(uint32_t k)
+{
+    uint32_t e = perf_key(k);
+    if (SPLIT_ON || !(PF_CLAY >> e & 1u) || !clay_keys(&trk[song.sel % NTRK]))
+        return 0;
+    pfx_ct = song.sel;
+    pfx_ck |= PF_BIT(e);
+    pfx_any = 1;                                        /* (pfx.c pfx_block: not idle) */
+    return 1;
+}
 static void clay_kev(uint32_t tr, uint32_t kind, uint32_t a, uint32_t b, uint32_t held)
 {
     clay_ke.tr = (uint8_t)tr; clay_ke.kind = (uint8_t)kind; clay_ke.a = (uint8_t)a; clay_ke.b = (uint8_t)b;

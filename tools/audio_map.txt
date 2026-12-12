@@ -43,7 +43,7 @@ arp_put 338 bt clamp
 arp_ratch 104 text arp_off arp_strike
 arp_silence 44 text arp_chord_off seq_note_off
 arp_step_on 1298 text arp_grid_start arp_off arp_par arp_ratch arp_strike arpc_dest_bits arpc_start arpc_step div_samples ev_at fvm_run fvm_want hm_ext hm_move hm_on hm_shift kit_grid memset rec_on rng seq_src step_set_ratchet
-arp_strike 142 text * rec_note seq_note_on tvel
+arp_strike 142 text rec_note seq_note_on tvel
 arpc_dest_bits 40 text
 arpc_hit 60 text ac_eu ac_legacy ac_mod ac_steps
 arpc_start 58 text ac_mod ac_steps
@@ -204,6 +204,7 @@ clay_names 62 text clay_tab
 clay_off 112 hot_text mod_track_desc
 clay_on 30 text
 clay_pack 46 text
+clay_pk 98 text clay_keys perf_key
 clay_sh 36 text
 clay_step 90 text
 clay_stop 120 text seq_note_off
@@ -963,7 +964,7 @@ key_black 28 text
 key_next 400 text drum_oct_note dxo_on midi_local_held midi_out_event_at
 key_off 170 text clay_kb drum_oct_note dxo_off input_off midi_local_held mo_koff
 key_place 46 text key_black
-keyboard_change 846 text ! chord_build_mode clay_kb kb_lat kb_map key_black key_next key_place perf_key perf_press rec_note rec_on
+keyboard_change 902 text ! chord_build_mode clay_kb clay_pk kb_lat kb_map key_black key_next key_place perf_key perf_press rec_note rec_on
 keys_mode 38 text ckeys_on grid_on name_on psq_on skeys_on
 keys_pg 56 text cur_page
 kh_ink 48 text kc_w text_ink
@@ -1395,7 +1396,7 @@ pf_goff 84 text
 pf_hash 26 text
 pf_mix 28 text
 pfx_bits 80 text
-pfx_block 616 hot_text div_samples lofi_sync pfx_hush pfx_sound psq_block
+pfx_block 638 hot_text div_samples lofi_sync pfx_hush pfx_sound psq_block
 pfx_end 172 hot_text
 pfx_hush 44 text seq_note_off
 pfx_sound 378 hot_text div_samples
@@ -1510,7 +1511,8 @@ pz_isqrt 42 bt
 pz_live_rows 446 bt cv_band_begin cv_bands cv_blit cv_rect graph_h pz_bar pz_fit pz_text
 pz_lz_rest 34 bt pz_lz_rest_c2
 pz_lz_rest_c2 4056 c2 bt_get bt_vname clamp cv_clip_text cv_frame cv_line_t cv_pset0 cv_rect cv_text ed_resp enum_rank fmt_cat fmt_int focus_k focus_slot ft_of graph_edit_lz graph_fx_lz graph_key_lz graph_mod_lz graph_system heat_col lz_fam lz_on memset og_cos og_sin page_desc param_format pz_fit pz_fx_rest_c2 pz_tag pz_text ratio_d sh_rain str_cat str_cpy str_len str_nth track_desc trk_engp trk_nvoice ub_compile ub_run ub_text ux_mix
-pz_mode 310 text bt_hw_seg dw_full page_visible seq_roll_view
+pz_mode 106 text bt_hw_seg pz_mode_k
+pz_mode_k 208 bt cur_page dlg_on dw_full ly_drawn name_on page_visible seq_roll_view
 pz_poster 1036 bt cv_band_begin cv_bands cv_blit cv_rect cv_rrect fmt_cat fmt_int graph_h pz_fit pz_live_rows pz_text pz_wrap seq_counting str_cat str_cpy ux_mix
 pz_rest 848 bt cv_band_begin cv_bands cv_blit cv_rect graph_h pz_fit pz_text pz_wrap
 pz_save 4 bt

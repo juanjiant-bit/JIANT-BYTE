@@ -52,25 +52,30 @@ BTAPP_FN static void pz_card(uint32_t c, const char *l, const char *v, const cha
 }
 
 /* the mode of this frame (ui.c pz_k): a value page, LARGE off, no menu, layer, dialog, NAME, count-in */
-static __attribute__((noinline)) void pz_mode(uint32_t counting)
+/* (v1.9.2: the page's tests in the Bluetooth segment, out of the app slot; pz_mode calls it once bt_hw_seg() said so) */
+BTAPP_FN static uint32_t pz_mode_k(uint32_t counting)
 {
     const page_t *pg = cur_page();
-    uint32_t g = pg->graph, key = ui.page + ui.home * 997u + ui.hlv * 7919u, k;
+    uint32_t g = pg->graph;
+    if (ui.uboot || ui.segbox || ui.menu || counting || dlg_on() || name_on() || ly_drawn() || mac_latch || dw_full() ||
+        (ui_prefs & PREF_LARGE))
+        return 0;
+    if (ui.home ? ui.hlv == 3u :
+        g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_PATS || g == GR_SONG || g == GR_ROLL || g == GR_CHANCE ||
+        g == GR_COMP || g == GR_EVENTS || g == GR_LIVE || g == GR_TRK || g == GR_PUNCH || g == GR_EUCLID || g == GR_CLAY ||
+        g == GR_TRACKGEN || g == GR_SHAPE || g == GR_TOOLS || pg->fam == FAM_SAVE || seq_roll_view(pg) ||
+        !page_visible(ui.page))
+        return 0;
+    return pz_ms && fm1_ms - pz_ms + 1u <= PZ_MS ? 2u : 1u;   /* (round 5: ui_input.c sets pz_ms = fm1_ms | 1, a ms ahead
+                                                         * on an even ms: the turn's own frame came out at rest, the
+                                                         * next as the poster, a flicker each step) */
+}
+static __attribute__((noinline)) void pz_mode(uint32_t counting)
+{
+    uint32_t key = ui.page + ui.home * 997u + ui.hlv * 7919u, k;
     if (key != pz_key)                                  /* (a new page: at rest) */
         pz_key = key, pz_ms = 0;
-    if (ui.uboot || ui.segbox || ui.menu || counting || dlg_on() || name_on() || ly_drawn() || mac_latch || dw_full() ||
-        (ui_prefs & PREF_LARGE) || !bt_hw_seg())
-        k = 0;
-    else if (ui.home ? ui.hlv == 3u :
-             g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_PATS || g == GR_SONG || g == GR_ROLL || g == GR_CHANCE ||
-             g == GR_COMP || g == GR_EVENTS || g == GR_LIVE || g == GR_TRK || g == GR_PUNCH || g == GR_EUCLID || g == GR_CLAY ||
-             g == GR_TRACKGEN || g == GR_SHAPE || g == GR_TOOLS || pg->fam == FAM_SAVE || seq_roll_view(pg) ||
-             !page_visible(ui.page))
-        k = 0;
-    else
-        k = pz_ms && fm1_ms - pz_ms + 1u <= PZ_MS ? 2u : 1u;   /* (round 5: ui_input.c sets pz_ms = fm1_ms | 1, a ms
-                                                         * ahead on an even ms: the turn's own frame came out at rest,
-                                                         * the next as the poster, a flicker each step) */
+    k = bt_hw_seg() ? pz_mode_k(counting) : 0u;
     if (k != pz_k) {
         pz_k = (uint8_t)k;
         ui.force = 1;
