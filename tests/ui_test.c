@@ -5617,15 +5617,11 @@ static int test_shift_page(void)
  * pixel (the bar's middle: the column's, its row's second) is a bar colour, against the notes the step sounds (its own; a TIE: the note
  * before's; a REST: none) */
 static int pr_is_bar(uint32_t x, uint32_t y)
-{
+{                                                   /* (v1.9.3) a note's bar: none of the roll's ground (its rows' and
+                                                     * beats' lines, the cursor's column, the playhead's glow) */
     uint16_t c = swap16(host_screen[y * 240u + x]);
-    uint32_t n;
-    if (c == T_THEME || c == T_ACCENT || c == T_TEXT)
-        return 1;
-    for (n = 0; n < 12u; n++)                      /* (the thermal ramp: a note its pitch class's heat, an accent toward white) */
-        if (c == note_col(n) || c == ux_mix(note_col(n), T_TEXT, 55))
-            return 1;
-    return c == heat_col(243) || c == heat_col(146) || c == heat_col(115);
+    return c != T_BG && c != T_LINE && c != T_MID && c != ux_mix(T_LINE, T_BG, 55) && c != ux_mix(T_THEME, T_BG, 78) &&
+           c != ux_mix(T_ACCENT, T_BG, 75) && c != ux_mix(T_ACCENT, T_BG, 50) && c != T_ACCENT;
 }
 static int pr_columns_match(const track_t *t, uint32_t *nbars)
 {
@@ -5912,9 +5908,9 @@ static int test_step_rec(void)
     return bad;
 }
 
-static uint16_t key_px(int32_t r, int32_t dx)            /* (seq2b) the keys' pixel of row r from the top, dx into it */
+static uint16_t key_px(int32_t r, int32_t dx)            /* (v1.9.3) the roll's pixel of row r from the top, dx into it */
 {
-    return r >= 0 && r < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)r * PR_RH + 1u) * 240u + (uint32_t)(PR_KX + dx)]) : 0;
+    return r >= 0 && r < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)r * PR_RH + 1u) * 240u + (uint32_t)(PR_RX + dx)]) : 0;
 }
 static int test_piano_roll(void)
 {
@@ -5960,32 +5956,14 @@ static int test_piano_roll(void)
     nb = 0;
     bad += check("  after the follow the bars match again", pr_columns_match(t, &nb));
     song.rec = 1;                                                     /* (#133: armed, the key writes the step) */
-    key_down(7); frames(200);                                         /* a key held: its row lit on the strip */
-    {
-        int32_t r = (int32_t)proll.lo + PR_ROWS - 1 - (int32_t)kb_snd[7][0];
-        uint16_t c = r >= 0 && r < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)r * PR_RH + 1u) * 240u + PR_KX + 1]) : 0;
-        int32_t rs = (int32_t)proll.lo + PR_ROWS - 1 - (int32_t)t->step[ui.cursor].note[0];   /* (seq2b) the held step's note */
-        uint16_t cs = rs >= 0 && rs < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)rs * PR_RH + 1u) * 240u + PR_KX + 6]) : 0;
-        bad += check("  a key held: its row marked at the roll's left in the accent (seq2b: its key on the keyboard)", kb_on[7] && c == T_ACCENT);
-        bad += check("  seq2b: the keyboard lights the held step's note in the accent", ui.entry_open && lock_held() &&
-                     t->step[ui.cursor].n && cs == T_ACCENT);
-    }
+    key_down(7); frames(200);                                         /* a key held (v1.9.3: the keys' strip gone) */
     key_up(7); frames(100);
     song.rec = 0;
-    {   /* (0.9.9-seq2b) the keys at the roll's left: stopped, the cursor's step's note TEXT, another key plain, the root's
-         * tooth; playing, a line a playhead in its colour and each head's note lit on the keys in it; drawn again a step at
-         * a time, not a frame at a time */
-        uint32_t ti = song.sel % NTRK, k, sig, okk = 1, okl = 1;
-        int32_t yl = (int32_t)graph_y() + PR_Y0 + PR_ROWS * PR_RH / 2, r, root = -1;
-#define KEYPX(n, dx) key_px((int32_t)proll.lo + PR_ROWS - 1 - (int32_t)(n), dx)
+    {   /* (0.9.9-seq2b; v1.9.3: the keys' strip gone) playing, a line a playhead in its colour (the sequencer's 2 px in a
+         * glow); drawn again a step at a time, not a frame at a time */
+        uint32_t ti = song.sel % NTRK, k, sig, okl = 1;
+        int32_t yl = (int32_t)graph_y() + PR_Y0 + PR_ROWS * PR_RH / 2;
         cursor_set(20); frame();
-        memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
-        ok = t->step[20].n && KEYPX(t->step[20].note[0], 6) == T_TEXT &&
-             KEYPX(t->step[20].note[0] - 1, 6) == (PR_KB[(t->step[20].note[0] - 1) % 12] ? T_BG : T_MID);
-        for (r = 0; r < PR_ROWS && root < 0; r++)
-            if (((int32_t)proll.lo + PR_ROWS - 1 - r - t->p[P_ROOT] + 120) % 12 == 0) root = r;
-        ok &= root >= 0 && key_px(root, -3) == T_THEME && key_px(root < PR_ROWS - 1 ? root + 1 : root - 1, -3) != T_THEME;
-        bad += check("  seq2b keys: stopped, the cursor's step's note lit TEXT, the others plain (white MID, black BG), the root's tooth", ok);
         memset(fg_set, 0, sizeof fg_set);
         fg_set[ti][0].rate = 5; fg_set[ti][1].rate = 3; fg_set[ti][2].rate = 7;
         fg_head[ti][0].idx = 22; fg_head[ti][1].idx = 24; fg_head[ti][2].idx = 26;
@@ -5995,13 +5973,8 @@ static int test_piano_roll(void)
             uint32_t st = pr_head_step(t, k);
             int32_t x = PR_CX(st % 16u) + (k ? (PR_CWI(st % 16u) + 1) * (int32_t)k / 4 : 0);
             okl &= st / 16u == 1u && swap16(host_screen[(uint32_t)yl * 240u + (uint32_t)x]) == pr_head_col(k);
-            if (!k)
-                okk &= KEYPX(t->step[st].note[0], 6) == T_ACCENT;
-            else if (k == 1u && t->step[st].note[0] != t->step[pr_head_step(t, 0)].note[0])
-                okk &= KEYPX(t->step[st].note[0], 6) == pr_head_col(1);
         }
         bad += check("  seq2b playing: a line a playhead (the sequencer's ACCENT, FUGUE's 2..4 their colours) in its column", okl);
-        bad += check("  seq2b playing: the note each playhead sounds lit on the keys in its colour", okk);
         frame(); sig = ui.graph_sig; frame(); frame();
         ok = ui.graph_sig == sig;
         fg_head[ti][1].idx = 25; frame();
@@ -6010,7 +5983,6 @@ static int test_piano_roll(void)
         ok &= ui.graph_sig != sig;
         bad += check("  seq2b: the roll drawn again when a playhead steps, not frame by frame", ok);
         song.playing = 0; memset(fg_set, 0, sizeof fg_set);
-#undef KEYPX
     }
     return bad;
 }
@@ -7782,7 +7754,8 @@ static int test_lente(void)
     bad += check("seq2 SEQ: enters at STEP (1/13, eight tabs); LENGTH the roll (seq2b), RHYTHM, TRACK under its tab, COMP the roll, COMP 2 after it", ok);
     bad += check("seq2 SEQ: one chain of 13 by SELECT (no wrap); a SEQ tap the next tab's first, round",
                  chain_walk(B_SEQ, CH, 13, TP, 7));
-    {   /* (0.9.9-seq2b) every page of the chain the same picture: the bars' strip, the roll with its keys */
+    {   /* (0.9.9-seq2b) every page of the chain the same picture: the roll (v1.9.3: its bar's line at its left; the bars'
+         * strip and the keys gone) */
         static const char *const TI[11] = {"STEP", "PATTERN", "TRACK", "EUCLID", "MODES", "MUTATE", "PLAYHEADS", "STRETCH",
                                            "STEP COND", "COND 2", "AUTO LIST"};   /* (V10.7.32 LOCKS: its list, no roll) */
         ui_power_on(); TSEL->p[P_SLEN] = 64;
@@ -7791,12 +7764,11 @@ static int test_lente(void)
         for (q = 0; q < 11u; q++) {
             go_title(TI[q]); frame();
             memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
-            ok &= str_eq(cur_page()->title, TI[q]) && seq_roll_view(cur_page()) && lens_strip() &&
-                  key_px(PR_ROWS / 2, 6) != T_SURF && key_px(PR_ROWS / 2, 6) != 0u ||
+            ok &= str_eq(cur_page()->title, TI[q]) && seq_roll_view(cur_page()) && key_px(PR_ROWS / 2, 0) == T_MID ||
                   (cur_page()->graph == GR_EUCLID && !seq_roll_view(cur_page())) ||   /* (V10.6: EUCLID / MODES / MUTATE their ring) */
                   (cur_page()->graph == GR_EVENTS && !seq_roll_view(cur_page()) && !lens_strip());   /* (LOCKS: its list) */
         }
-        bad += check("seq2b SEQ: every page of the chain draws the roll, its keys and the bars' strip (its knobs its own)", ok);
+        bad += check("seq2b SEQ: every page of the chain draws the roll (its knobs its own)", ok);
     }
     /* the memory: the section's (not the track's) */
     ui_power_on(); TSEL->p[P_SLEN] = 64;

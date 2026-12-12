@@ -363,6 +363,25 @@ static void s_xa(intptr_t pg)
 /* .. ALIEN's dial turned to another station: GLITCH, 0.1 s into its 0.5 */
 static void s_xa_tune(intptr_t a) { (void)a; s_xa(0); play_ms(64); trk[song.sel].p[P_E0] += 40; play_ms(100); }
 static void xa_shots(intptr_t a) { (void)a; shot("radio_on_radio", s_xa, 0); shot("radio_on_chop", s_xa, 1); shot("radio_on_capture", s_xa, 2); shot("radio_on_harm", s_xa, 3); shot("radio_on_tuning", s_xa_tune, 0); }
+/* (v1.9.3) the roll's pages with a melody (ACID, A minor) and a chord (step 3: A C E; step 9: G B D F, its TIE), the
+ * playhead running, the cursor on the chord: STEP (under the words), NOTE, STEP COND, COND 2, PLAYHEADS */
+static void s_roll(intptr_t a)
+{
+    static const char *const PG[5] = {"STEP", "NOTE", "STEP COND", "COND 2", "PLAYHEADS"};
+    step_t *s = TSEL->step;
+    s[2].time = ST_NOTE; s[2].n = 3; s[2].note[0] = 57; s[2].note[1] = 60; s[2].note[2] = 64;
+    s[8].time = ST_NOTE; s[8].n = 4; s[8].note[0] = 55; s[8].note[1] = 59; s[8].note[2] = 62; s[8].note[3] = 65;
+    s[9].time = ST_TIE;
+    TSEL->p[P_VOICE] = V_POLY;
+    nav_go(SEC_SEQ, 0, 1); go_title(PG[a % 5]); ui.cursor = 2;
+    song.playing = 1; play_ms(1100);
+}
+static void roll_shots(intptr_t a)
+{
+    (void)a;
+    shot("roll_step", s_roll, 0); shot("roll_note", s_roll, 1); shot("roll_step_cond", s_roll, 2);
+    shot("roll_cond_2", s_roll, 3); shot("roll_playheads", s_roll, 4);
+}
 /* .. HOME > SCOPE playing: a DRUM part's COLLIDER (a), a WAVE part's PHOSPHOR */
 static void s_show_home(intptr_t a) { (void)a; acid(); song.playing = 1; ui.home = 1; ui.hlv = 1; play_ms(1200); }
 static void show_shots(intptr_t a) { shot(a ? "show_home_phosphor" : "show_home_collider", s_show_home, 0); }
@@ -429,7 +448,8 @@ int main(int argc, char **argv)
     context(c_longname, 0, sec_list, 1 << SEC_GLO);   /* (v1.8.1) the header's name cut, whole on the footer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
-    context(c_engine, 5, xa_shots, 0);         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */
+    context(c_engine, 5, xa_shots, 0);
+    context(c_wave, 0, roll_shots, 0);             /* (v1.9.3) the roll's pages: a melody, chords, the playhead */         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */
     context(c_engine, 0, show_shots, 0);       /* (v1.7.0 "more show") HOME > SCOPE: COLLIDER (DRUM), PHOSPHOR (WAVE) */
     context(c_engine, 1, show_shots, 1);
     /* MENU > LARGE */
