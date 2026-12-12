@@ -1,9 +1,14 @@
 [
  {
+  "version": "BYTE v1.9.0-c078642",
+  "file": "JIANT-B1T3-v1.9.0-c078642.fwsc",
+  "sha256": "5d57cebd8445f41d9e93cfa5c0744fdbc955558159beb2555c136ed1b2b9c6db",
+  "commit": "c07864288dddb0bf0b1f23d2df3749697165fc48"
+ },
+ {
   "version": "BYTE v1.8.1-b8a99dc",
   "file": "JIANT-B1T3-v1.8.1-b8a99dc.fwsc",
-  "sha256": "0d8af32dd2d4d1d94f9658f8f56bf72bba45e448fedddb38a3e4513a3949e1d7",
-  "commit": "b8a99dc8746d3836ffdf165075adcd769a0ca43a"
+  "sha256": "0d8af32dd2d4d1d94f9658f8f56bf72bba45e448fedddb38a3e4513a3949e1d7"
  },
  {
   "version": "BYTE v1.8.0-eeb558c",
@@ -24,11 +29,6 @@
   "version": "BYTE v1.6.0-a8b7e9b",
   "file": "JIANT-B1T3-v1.6.0-a8b7e9b.fwsc",
   "sha256": "f40424d28d7a57696d7e39a508de33fe6bf77c5d0cf0cb6985f72d6bea9aa74b"
- },
- {
-  "version": "BYTE v1.5.1-45814de",
-  "file": "JIANT-B1T3-v1.5.1-45814de.fwsc",
-  "sha256": "bd32402da3c6be2e41f9e5b12787825bd392b4efb9965c78778b8f4e54da7717"
  },
  {
   "version": "BYTE v1.3-d856547",
