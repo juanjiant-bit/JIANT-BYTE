@@ -363,23 +363,6 @@ static void s_xa(intptr_t pg)
 /* .. ALIEN's dial turned to another station: GLITCH, 0.1 s into its 0.5 */
 static void s_xa_tune(intptr_t a) { (void)a; s_xa(0); play_ms(64); trk[song.sel].p[P_E0] += 40; play_ms(100); }
 static void xa_shots(intptr_t a) { (void)a; shot("radio_on_radio", s_xa, 0); shot("radio_on_chop", s_xa, 1); shot("radio_on_capture", s_xa, 2); shot("radio_on_harm", s_xa, 3); shot("radio_on_tuning", s_xa_tune, 0); }
-/* (v1.9.3) SEQ > STEP: a note a step, chords stacked (C E G; G A C E accented; D A soft), a TIE, RESTs, the playhead
- * running, the cursor on the chord */
-static void s_step_chords(intptr_t a)
-{
-    step_t *s = TSEL->step;
-    uint32_t i;
-    (void)a;
-    for (i = 3; i < 16u; i += 5) { s[i].time = ST_REST; s[i].n = 0; }
-    s[2].time = ST_NOTE; s[2].n = 3; s[2].note[0] = 67; s[2].note[1] = 60; s[2].note[2] = 64;
-    s[6].time = ST_NOTE; s[6].n = 4; s[6].note[0] = 57; s[6].note[1] = 60; s[6].note[2] = 64; s[6].note[3] = 55;
-    s[6].flags |= SF_ACCENT;
-    s[7].time = ST_TIE;
-    s[11].time = ST_NOTE; s[11].n = 2; s[11].note[0] = 62; s[11].note[1] = 69; s[11].vel = 40; s[11].flags &= (uint8_t)~SF_ACCENT;
-    nav_go(SEC_SEQ, 0, 1); go_title("STEP"); ui.cursor = 2;
-    song.playing = 1; play_ms(1100);
-}
-static void step_shots(intptr_t a) { (void)a; shot("wave_seq_step_chords", s_step_chords, 0); }
 /* .. HOME > SCOPE playing: a DRUM part's COLLIDER (a), a WAVE part's PHOSPHOR */
 static void s_show_home(intptr_t a) { (void)a; acid(); song.playing = 1; ui.home = 1; ui.hlv = 1; play_ms(1200); }
 static void show_shots(intptr_t a) { shot(a ? "show_home_phosphor" : "show_home_collider", s_show_home, 0); }
@@ -446,8 +429,7 @@ int main(int argc, char **argv)
     context(c_longname, 0, sec_list, 1 << SEC_GLO);   /* (v1.8.1) the header's name cut, whole on the footer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
-    context(c_engine, 5, xa_shots, 0);
-    context(c_wave, 0, step_shots, 0);             /* (v1.9.3) SEQ > STEP's notes coloured, chords stacked */         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */
+    context(c_engine, 5, xa_shots, 0);         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */
     context(c_engine, 0, show_shots, 0);       /* (v1.7.0 "more show") HOME > SCOPE: COLLIDER (DRUM), PHOSPHOR (WAVE) */
     context(c_engine, 1, show_shots, 1);
     /* MENU > LARGE */
