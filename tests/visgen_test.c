@@ -161,11 +161,11 @@ static void fullscreen(void)
     check(".. and gone after a moment", fm1_ms - (vis_ov & ~15u) >= 1300u);
     nav_go(SEC_HOME, HE_MACROS, 0);
     run_ms(200);
-    c = fb_hash(0, 34);
+    c = fb_hash(0, 24);                                 /* (v1.9.3: the top line, the page's words over its picture) */
     nav_go(SEC_HOME, HE_MACROS, 0);
     ui.force = 1;
     run_ms(200);
-    check(".. away (MACROS): the page drawn whole again", c == fb_hash(0, 34) && b != c);
+    check(".. away (MACROS): the page drawn whole again", c == fb_hash(0, 24) && b != c);
 }
 static void saver(void)
 {

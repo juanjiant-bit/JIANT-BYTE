@@ -207,7 +207,8 @@ static SH_NI void sh_terrain(int32_t x, int32_t y, int32_t w, int32_t h)
 
 /* ------------------------------------------------------------------------------------------- ORBIT --- */
 /* ARP: cols steps (cn a note, cv its note, ca accented), now the step playing (-1: stopped); held: n notes nn; hdr E(h,n) ROT */
-static SH_NI void sh_orbit(const uint8_t *cn, const uint8_t *cv, const uint8_t *ca, uint32_t cols, int32_t now,
+/* (v1.9.3: in the Bluetooth segment, as its one caller ui_lzpage.c graph_arp) */
+BTAPP_FN static SH_NI void sh_orbit(const uint8_t *cn, const uint8_t *cv, const uint8_t *ca, uint32_t cols, int32_t now,
                            uint32_t lo, uint32_t hi, const uint8_t *nn, uint32_t n, const char *hdr)
 {
     uint32_t i, k, lod = sh_lod(), tr = lod ? 1u : 3u;

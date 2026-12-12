@@ -2444,6 +2444,7 @@ static void ui_draw_page(uint32_t counting)
 static void ui_draw_body(uint32_t counting)
 {
     pz_mode(counting);                                  /* (v1.9.0) the poster's mode: 0 the page's own layout */
+    gfx_big = 0;                                        /* (v1.9.3: every path from plain words; pz_frame sets its own) */
     if (ux_dw_look(!ui.home && !ui.menu && !name_on() && trk_eng(TSEL) == ENGI_DRUM)) {   /* (v1.8.1) DRUM-W: violet */
         ui.force = 1;
         ui.head_sig = ~0u;
@@ -2515,7 +2516,6 @@ static void ui_draw_body(uint32_t counting)
     if (pz_k)                                           /* (v1.9.0) the poster: its words, the header at rest */
         pz_frame();
     else {
-        gfx_big = 0;                                    /* (round 3: the pages' own layout, not the rest one) */
         if (ui.force)
             draw_frame();
         draw_head();

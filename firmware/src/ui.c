@@ -684,18 +684,22 @@ static uint32_t card_y(void) { return dw_full() ? DWF_Y : lz_on() ? LZ_CARD_Y : 
 static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
 static uint32_t foot_h(void) { return lz_on() ? LZ_FOOT_H : H_FOOT; }
 static uint32_t card_h(void) { return dw_full() ? 0u : large_kind() == LK_TALL ? LG_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
-/* (v1.9.0, the owner's pick: ui_poster.c) 0 the pages' layout above; 1 at rest: the visual large (the panel at PZ_GY, its
- * rows as ever); 2 a knob just turned: the poster (the panel drawn as ever, halved into its top right) */
+/* (v1.9.3, the owner's "option A": ui_poster.c, JIANT FM's knob display) 0 the pages' layout above; 1 at rest, 2 a knob
+ * just turned: the page's words over its picture (the top line, the foot). pz_fs: the picture the whole screen, else
+ * rows 24 .. 173 between the words */
 static uint8_t pz_k __attribute__((section(".pool.pz"), aligned(4)));
-#define PZ_GY 50u
+static uint8_t pz_fs __attribute__((section(".pool.pz")));
+static uint32_t pz_sig __attribute__((section(".pool.pz"), aligned(4)));   /* (the words' signature: draw_graph's) */
 static uint32_t graph_y(void)
 {
     if (pz_k)
-        return pz_k == 1u ? PZ_GY : 0u;
+        return pz_fs ? 0u : 24u;
     return dw_full() ? DWF_Y : large_kind() == LK_TALL ? (lz_on() ? LZ_LG_Y_GRAPH : LG_Y_GRAPH) : lz_on() ? LZ_GRAPH_Y : Y_GRAPH;
 }
 static uint32_t graph_h(void)
 {
+    if (pz_k)
+        return pz_fs ? 240u : 150u;
     return dw_full() ? LZ_FOOT_Y - DWF_Y : large_kind() == LK_TALL ? LG_H_GRAPH : lz_on() ? LZ_GRAPH_H : H_GRAPH;
 }
 static int face_has(const aafont_t *f, const char *s)   /* every glyph of s in a sparse face (L; V, the figures') */

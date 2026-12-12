@@ -50,7 +50,8 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     if (on) sh_terrain(xx, y + 26, w, h - 26 - 18);
 pads:
     for (k = 0; k < XA_NCAP; k++) {                     /* the 16 slots: pads */
-        int32_t bx = xx + 2 + (int32_t)k * ((w - 4) / 16), bw = (w - 4) / 16 - 2, by = y + h - 14;
+        int32_t bx = xx + 2 + (int32_t)k * ((w - 4) / 16), bw = (w - 4) / 16 - 2, by = (pz_k && pz_fs ? 160 : y + h) - 14;   /* (v1.9.3:
+                                                         * over the foot's words) */
         uint32_t full = xa_valid(xa_cap(tr, k)), lit = (xa.play >> k & 1u) && (anim_fr & 4u);
         if (lit) cv_rect(bx, by, bw, 12, T_THEME);
         else if (full) cv_rect(bx, by + 2, bw, 8, T_MID);

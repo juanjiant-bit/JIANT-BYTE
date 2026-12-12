@@ -33,8 +33,6 @@ static void base(void)                          /* today's power-on (not the FM 
 {
     uint32_t k;
     ui_power_on();
-    pz_hold = !getenv("UI_GOLDEN_CYCLE");       /* (v1.9.0 round 2) at rest the value large held, not going round (the
-                                                 * check never sets it) */
     load_depth++;
     for (k = 0; k < NTRK; k++) { power_sound_of(&trk[k], k); trk[k].engine = trk[k].eng_req; }
     load_depth--;

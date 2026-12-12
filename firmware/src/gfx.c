@@ -958,6 +958,8 @@ static uint32_t fold(const aafont_t *f, uint32_t c) { return c >= 'a' && c <= 'z
 /* (v1.9.0 round 2) set while a page's panel is drawn at rest or on the live poster (ui_poster.c pz_frame; ui_draw_page's
  * end clears it): such a panel's own layout where it has one (ui_lzfx.c graph_fx_lz, pz_fx_rest) */
 static uint8_t gfx_big __attribute__((section(".pool.pz")));
+static uint8_t gfx_cut __attribute__((section(".pool.pz")));   /* (v1.9.3) a whole-screen picture under the page's words: its
+                                                         * own words out of the top line's rows and the foot's (ui_poster.c) */
 /* .. 2 while such a panel's words are promoted (ui_poster.c: the FX pages at rest): S, X and F measured and drawn as B
  * (the owner: "every small text at least the 13 px B face"), the capitals' top where the line put them */
 #define GFX_BIG(f) (gfx_big == 2u && ((f) == &AF_S || (f) == &AF_X || (f) == &AF_F))
@@ -1068,11 +1070,12 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
                              uint32_t flags)
 {
     int32_t b[4], pen;
-    if (GFX_BIG(f)) {                                /* (round 3, the owner: "drop words rather than shrink them") a word
+    if (GFX_BIG(f) || gfx_cut) {                     /* (round 3, the owner: "drop words rather than shrink them") a word
                                                       * made B that would lie over one already there, or past the strip's
-                                                      * side, left out */
+                                                      * side, left out; (v1.9.3) one in the top line's or the foot's rows */
         pen = text_run(x, y, f, s, 0, b);
-        if (b[2] > (int32_t)cv_w || b[0] < 0 || cv_txt_in(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy))
+        if (gfx_cut ? b[1] + cv_oy < 24 || b[3] + cv_oy > 174 :
+            b[2] > (int32_t)cv_w || b[0] < 0 || cv_txt_in(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy))
             return x + ((pen + 8) >> 4);
     }
     pen = text_run(x, y, f, s, ramp(fg, bg), b);

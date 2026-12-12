@@ -190,7 +190,7 @@ static void hud_lane(int32_t x, int32_t y, int32_t w, int32_t h)   /* a lane's f
     int32_t i;
     cv_rect(x, y, w, 1, T_SURF); cv_rect(x, y + h - 1, w, 1, T_SURF);
     for (i = x; i < x + w; i += 3) cv_rect(i, y + h / 2, 1, 1, T_LINE);
-    for (i = x; i < x + w; i += w / 6) cv_rect(i, y + h - 4, 1, 3, T_DIM);
+    for (i = x; w >= 6 && i < x + w; i += w / 6) cv_rect(i, y + h - 4, 1, 3, T_DIM);   /* (v1.9.3: a lane too narrow: none) */
 }
 static void hud_cursor(int32_t x, int32_t y, int32_t h, int32_t v)   /* the yellow cursor, its value (0 .. 99) beside */
 {
@@ -219,7 +219,8 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
     enum { NP = 64u };
     uint32_t tq[NP], i, k, pos = (uint32_t)clamp(t->p[P_E1], 0, 127), si = anim_fr % NP;
     uint8_t v[NP];
-    int32_t R = ht / 2 - 4, cx = x + R + 8, cy = y + ht / 2, rx = x + 2 * R + 22;
+    int32_t R = ht / 2 - 4 < 56 ? ht / 2 - 4 : 56, cx = x + R + 8, cy = y + ht / 2, rx = x + 2 * R + 22;   /* (v1.9.3: the
+                                                         * whole screen: its lane beside it kept) */
     char b[12];
     (void)wd;
     for (i = 0; i < 48u; i += 2u)                       /* its range, dotted; the axes */

@@ -647,25 +647,28 @@ static __attribute__((noinline)) void graph_steps(const track_t *t)
     uint32_t i, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), base = (pr_follow_bar(t), ui.bank * 16u), play = pr_head_step(t, 0);
     const step_t *st = &seq_steps(t)[ui.cursor % NSTEP];
     uint16_t tc = TRK_COL[trk_index(t) % 6u];
+    int32_t ch = pz_k ? 68 : 32;                        /* (v1.9.3: under the words, the cells taller, the values theirs) */
     char v[3][8];
     for (i = 0; i < 16u; i++) {
         uint32_t si = base + i, s = si < len ? pr_src(t, si, len) : NSTEP;
-        int32_t x = 4 + (int32_t)(i % 8u) * 29, y = 4 + (int32_t)(i / 8u) * 36, vh;
+        int32_t x = 4 + (int32_t)(i % 8u) * 29, y = 4 + (int32_t)(i / 8u) * (ch + 4), vh;
         if (si >= len)
             continue;
-        cv_rrect(x, y, 27, 32, 3, T_RAISE, T_BG);
+        cv_rrect(x, y, 27, ch, 3, T_RAISE, T_BG);
         if (s != NSTEP) {                           /* (a TIE: the note it carries, dimmer) */
             const step_t *q = &seq_steps(t)[s];
-            vh = q->flags & SF_ACCENT ? 32 : 6 + q->vel * 26 / 127;
-            cv_rrect(x, y + 32 - vh, 27, vh, vh > 6 ? 3 : 0, s == si ? tc : ux_mix(tc, T_RAISE, 55), T_RAISE);
+            vh = q->flags & SF_ACCENT ? ch : 6 + q->vel * (ch - 6) / 127;
+            cv_rrect(x, y + ch - vh, 27, vh, vh > 6 ? 3 : 0, s == si ? tc : ux_mix(tc, T_RAISE, 55), T_RAISE);
         }
         if (song.playing && si == play)
-            cv_frame(x - 1, y - 1, 29, 34, HUD_YE);
+            cv_frame(x - 1, y - 1, 29, ch + 2, HUD_YE);
         if (si == ui.cursor) {
-            cv_frame(x - 2, y - 2, 31, 36, T_TEXT);
-            cv_frame(x - 1, y - 1, 29, 34, T_TEXT);
+            cv_frame(x - 2, y - 2, 31, ch + 4, T_TEXT);
+            cv_frame(x - 1, y - 1, 29, ch + 2, T_TEXT);
         }
     }
+    if (pz_k)
+        return;
     if (step_on(st) && st->n) note_name(v[0], st->note[0]); else str_cpy(v[0], "--", 8);
     i = st->time == ST_NOTE && st->n ? note_len(t, ui.cursor, len) : 1u;
     if (i > 1u) { fmt_int(v[1], (int32_t)i); str_cat(v[1], " ST", 8); } else str_cpy(v[1], str_nth(TN, st->time % 3u), 8);
@@ -1717,13 +1720,9 @@ static __attribute__((noinline)) void graph_psq(void)
 /* (codex/anim) the panel sent where it changed (gfx.c cv_blit_cells: a being swimming, not the water round it; was all of
  * it each frame: 33600 px, ~45 ms of the SPI at 12 MHz); under load whole (a frame each 50 / 100 ms outlasts the transfer,
  * and the cells' hashes would be work taken from the sound) */
-static void pz_send(void);
+static void pz_over(int32_t oy);                    /* (v1.9.3, ui_poster.c) the page's words over its picture */
 static __attribute__((noinline)) void panel_send(uint32_t y)
 {
-    if (pz_k == 2u) {                                /* (v1.9.0) the poster: the panel halved, top right */
-        pz_send();
-        return;
-    }
     if (ui_hold) {
         cv_blit(0, y);
         return;
@@ -1746,7 +1745,7 @@ static void draw_graph(void)
         draw_tracks();
         return;
     }
-    sig = graph_signature() ^ hold_banner_key() * 2654435761u;
+    sig = graph_signature() ^ hold_banner_key() * 2654435761u ^ (pz_k ? pz_sig : 0u);   /* (v1.9.3: its words over it) */
     if (!ui.force && sig == ui.graph_sig)
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
@@ -1772,6 +1771,7 @@ static void draw_graph(void)
         if (drift_on())
             graph_drift();
         cv_oy = GOY;                                     /* graphs on a 100 px scale */
+        gfx_cut = (uint8_t)(pz_k && pz_fs);              /* (v1.9.3) its own words out of the top line and the foot */
         if (gfx_big && pz_lz_rest(t, pg)) {               /* (v1.9.0 round 3) at rest / live: the page's own layout */
         } else if (strip_kind() != SK_NONE) {            /* MENU > LARGE: the strip */
             uint32_t k = strip_kind();
@@ -1896,8 +1896,11 @@ static void draw_graph(void)
         }
         cv_oy = 0;
         ux.surf = surf;
+        gfx_cut = 0;
         hold_banner();                                   /* (BYTE, as JIANT FM V10.8.9) a key held: what it plays, large */
-        if (toast_on() && pz_k != 2u)                    /* (0.9.5) a toast: a small pill near the panel's foot, over the page,
+        if (pz_k)                                        /* (v1.9.3) the page's words over it (ui_poster.c) */
+            pz_over((int32_t)graph_y());
+        else if (toast_on())                    /* (0.9.5) a toast: a small pill near the panel's foot, over the page,
                                                           * which goes on drawing and moving behind it (0.8.5 .. 0.9.4: the
                                                           * panel cleared, the message boxed alone in it) */
             toast_pill();                                /* (round 4: not on the poster, which says the value large;
