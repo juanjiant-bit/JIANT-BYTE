@@ -382,6 +382,9 @@ static const param_desc_t CLEN_DESC = {"C.LEN", F_STEPS, 0, 64, 0, 0};   /* (0.6
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 /* (V10.6) SEQ > EUCLID / MODES' knobs (ui_euclid.c: ids ID_EU0 + EK_*, the views of the selected track's settings) */
 #define ID_EU0 0xF0u
+#define ID_XC0 0xBCu                                    /* (v1.9.0) RADIO's CAPTURE: START STEP LENGTH; + 3 HARM (alien_smp.c
+                                                         * xc_desc) */
+static const param_desc_t *xc_desc(uint32_t k, int16_t **valp);
 #define ID_AR0 0x90u                                    /* (v1.5.0) the ARP's new knobs (arp_desc): ID_AR0 + AX_* */
 #define ID_CL0 0xC0u                                    /* (BYTE) DRONE CLAY's CLAY_NF and its MOD (eng_form.c CL_*, CL_SEL; clay.c clay_desc) */
 _Static_assert(ID_CL0 + CL_KEYS < 0xE0u && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and EQ's");
@@ -1240,6 +1243,11 @@ static const page_t PAGES[] = {
     /* (v14h .. v1.5.0) ALIEN's capture pages CAPTURA, CAP EDIT: gone with its voices (v1.6.0; their rows kept) */
     {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, P_ARATE, 0xFF, P_APROB}},
     {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_AOCT, P_ASWING, P_AGATE}},
+    {"CAPTURE", FAM_EDIT, SC_TRACK, GR_NONE, {ID_XC0, ID_XC0 + 1u, ID_XC0 + 2u, P_E4}},   /* (v1.9.0) RADIO's: START STEP
+                                                         * LENGTH of the loop, SLOT where a white stores it (alien_smp.c
+                                                         * xa_cpoll, xc_desc; ui.c page_visible: RADIO's alone) */
+    {"HARM", FAM_EDIT, SC_TRACK, GR_NONE, {ID_XC0 + 3u, 0xFF, 0xFF, 0xFF}},   /* (v1.9.0) RADIO's HARM: FOLLOW (the project's
+                                                         * ROOT and SCALE) or FREE (each play its own key) */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1430,6 +1438,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &fp_kp[song.sel % NTRK][FK_SPEED];
         return &MATH_SPEED;
     }
+    if (id - ID_XC0 < 4u)                               /* (v1.9.0) RADIO's CAPTURE, HARM (alien_smp.c) */
+        return xc_desc(id - ID_XC0, valp);
     if (id >= ID_CL0 && id <= ID_CL0 + CL_KEYS)          /* (BYTE) DRONE CLAY's (clay.c clay_page_desc) */
         return clay_page_desc(TSEL, id - ID_CL0, valp);
     *valp = &TSEL->p[id];

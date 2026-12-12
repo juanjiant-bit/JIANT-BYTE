@@ -1211,6 +1211,9 @@ def check(img, syms, dis, rt):
                                for f, n, d, h in mul64[:8]) + (" ..." if len(mul64) > 8 else ""))
     else:
         notes.append("no 64-bit multiply inlined beside a load (src/core.h mul64 helpers; felucca-bsp docs/CPU.md)")
+    radio = [f for f, n, d, h in mul64 if re.match(r"(xa|xv)_", f)]
+    if radio:                           # (v1.8.2) RADIO's voices run per sample for minutes: none of the fault's sites there
+        errors.append(f"RADIO (alien_smp.c) with a 64-bit multiply inlined beside a load (core.h mul64): {radio}")
     dbl = [n for n in SOFT_DOUBLE if re.search(r"\s" + n + r"$", syms, re.M)]
     if dbl:                             # (0.9.9-stab) the pi32v2 has no double: a soft one is a slow mistake (fm1-base's check)
         errors.append(f"soft-double routines linked (a double crept in): {dbl}")

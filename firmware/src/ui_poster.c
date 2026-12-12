@@ -972,6 +972,65 @@ BTAPP_FN static int pz_lz_rest(const track_t *t, const page_t *pg)
         gfx_big = 1;                                    /* (a page not laid out here: its words as they were) */
     return 0;
 }
+/* ------------------------------------------------------------------------- RADIO's CAPTURE, HARM --- */
+/* (v1.9.0, alien_smp_ui.c xa_draw) RADIO's CAPTURE at rest and on the live poster: the station and where it plays 16 px
+ * (right of the tab when live), the song as a strip (its sections' edges, the loop START .. START + LENGTH lit, the
+ * playhead), the loop's bounds large, what a key does 16 px: a white stores the loop in SLOT, a black plays it */
+BTAPP_FN static void pz_bs(char *s, uint32_t t16) { fmt_cat(s, (int32_t)(t16 >> 4) + 1); str_cat(s, ".", 48u - str_len(s)); fmt_cat(s, (int32_t)(t16 & 15u) + 1); }
+BTAPP_FN static void pz_xcap(const xa_in_t *r, uint32_t on, uint32_t sel, int32_t xx, int32_t y, int32_t w)
+{
+    char s[48];
+    uint32_t bars = r->f.bars ? r->f.bars : 1u, s16 = (uint32_t)(xc_v[0] - 1) * 16u + (uint32_t)(xc_v[1] - 1), li = (uint32_t)clamp(xc_v[2], 0, 7), k, b = 0;
+    uint32_t e16 = s16 + (1u << li), now = (r->t >> 12) % (bars * 16u);
+    int32_t lx = xx + (pz_live ? PZ_TAB_W + 4 : 4), sw = xx + w - 4 - lx, sy = y + 24, x0, x1;
+    if (!on) {
+        pz_text(lx, y + 4, "RADIO OFF", PZ_Q, T_MID, T_BG, 0);
+        pz_text(xx + (w - pz_text(0, 0, "BAND ON TO CAPTURE", PZ_Q, 0, 0, 0)) / 2, y + 50, "BAND ON TO CAPTURE", PZ_Q, T_TEXT, T_BG, 0);
+        return;
+    }
+    str_cpy(s, XA_GNAME_OF(r->gen), sizeof s); str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->dial + 1);
+    pz_text(lx, y + 4, s, PZ_Q, T_THEME, T_BG, 0);
+    str_cpy(s, "LIVE ", sizeof s); pz_bs(s, now);
+    pz_text(xx + w - 4 - pz_text(0, 0, s, PZ_Q, 0, 0, 0), y + 4, s, PZ_Q, T_TEXT, T_BG, 0);
+    cv_rect(lx, sy + 6, sw, 2, T_LINE);                 /* the song: its sections' edges */
+    for (k = 0; k < r->f.n; k++) { cv_rect(lx + (int32_t)(b * (uint32_t)sw / bars), sy + 2, 1, 10, T_MID); b += r->f.len[k]; }
+    x0 = lx + (int32_t)(s16 * (uint32_t)sw / (bars * 16u)); x1 = lx + (int32_t)(e16 * (uint32_t)sw / (bars * 16u));
+    if (x1 > lx + sw) x1 = lx + sw;
+    cv_rect(x0, sy, x1 - x0 > 2 ? x1 - x0 : 2, 14, T_THEME);   /* the loop */
+    cv_rect(lx + (int32_t)(now * (uint32_t)sw / (bars * 16u)), sy - 3, 2, 20, T_TEXT);   /* the playhead */
+    str_cpy(s, "", sizeof s); pz_bs(s, s16); str_cat(s, " - ", sizeof s - str_len(s)); pz_bs(s, e16);
+    k = (uint32_t)pz_fit(s, w - 16, 512, PZ_Q);
+    pz_text(xx + (w - pz_text(0, 0, s, (int32_t)k, 0, 0, 0)) / 2, y + 46, s, (int32_t)k, T_TEXT, T_BG, 0);
+    str_cpy(s, "WHITE: STORE IN ", sizeof s); fmt_cat(s, (int32_t)sel + 1);
+    pz_text(xx + (w - pz_text(0, 0, s, PZ_Q, 0, 0, 0)) / 2, y + 84, s, PZ_Q, T_THEME, T_BG, 0);
+    pz_text(xx + (w - pz_text(0, 0, "BLACK: LISTEN", PZ_Q, 0, 0, 0)) / 2, y + 104, "BLACK: LISTEN", PZ_Q, T_MID, T_BG, 0);
+}
+/* (v1.9.0) RADIO's HARM (in the second segment; its words through the Bluetooth one's pz_text, as pz_voice's): FOLLOW or FREE large, then 16 px the key it follows (the project's ROOT and SCALE) or that each
+ * song keeps its own, and the key the station plays in now */
+C2_IN static void pz_xharm(const track_t *t, const xa_in_t *r, uint32_t on, int32_t xx, int32_t y, int32_t w)
+{
+    static const char NN[] C2_RO = "C C#D D#E F F#G G#A A#B ";
+    char s[48], n[3];
+    const char *hv = xa.hfree ? "FREE" : "FOLLOW";
+    int32_t q = pz_fit(hv, pz_live ? w - 2 * (PZ_TAB_W + 6) : w - 16, 768, PZ_Q);
+    uint32_t i;
+    pz_text(xx + (w - pz_text(0, 0, hv, q, 0, 0, 0)) / 2, y + 12, hv, q, T_THEME, T_BG, 0);
+    if (xa.hfree) str_cpy(s, "EACH SONG ITS OWN KEY", sizeof s);
+    else {
+        i = (uint32_t)clamp(t->p[P_ROOT], 0, 11) * 2u; n[0] = NN[i]; n[1] = NN[i + 1u] == ' ' ? 0 : NN[i + 1u]; n[2] = 0;
+        str_cpy(s, "PROJECT ", sizeof s); str_cat(s, n, sizeof s - str_len(s));
+        str_cat(s, " ", sizeof s - str_len(s)); str_cat(s, desc_nm(&TP[P_SCALE], clamp(t->p[P_SCALE], 0, N_SCALE_N - 1)), sizeof s - str_len(s));
+    }
+    q = pz_fit(s, w - 8, 320, 208);
+    pz_text(xx + (w - pz_text(0, 0, s, q, 0, 0, 0)) / 2, y + 74, s, q, T_TEXT, T_BG, 0);
+    if (on) {
+        i = ((uint32_t)(XA_SONGS[r->gen % XA_NS].rsv[1] >> 4) + 12u + (uint32_t)(int32_t)r->tr) % 12u * 2u;
+        n[0] = NN[i]; n[1] = NN[i + 1u] == ' ' ? 0 : NN[i + 1u]; n[2] = 0;
+        str_cpy(s, XA_GNAME_OF(r->gen), sizeof s); str_cat(s, " IN ", sizeof s - str_len(s)); str_cat(s, n, sizeof s - str_len(s));
+    } else str_cpy(s, "RADIO OFF", sizeof s);
+    q = pz_fit(s, w - 8, 320, 208);
+    pz_text(xx + (w - pz_text(0, 0, s, q, 0, 0, 0)) / 2, y + 104, s, q, on ? T_MID : T_DIM, T_BG, 0);
+}
 /* -------------------------------------------------------------------------------- SAVE (round 4) --- */
 /* (round 4, the owner: "too many tiny things": fewer, bigger) SAVE's lens panels, drawn here when the segment is this
  * build's (ui_graph.c draw_graph; else ui_lzsave.c's): USER a page of eight slots as large tiles (4 x 2, the page the

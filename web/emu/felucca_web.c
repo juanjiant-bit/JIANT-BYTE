@@ -708,6 +708,11 @@ EXPORT void web_test_alien(void)
 EXPORT uint32_t web_al_caps(uint32_t tr) { return xa_caps_mask(tr % NTRK); }   /* (v1.8.0) the RADIO part's captures */
 EXPORT int32_t web_al_radio(uint32_t tr) { return xa_in[0].on && xa.tr == tr % NTRK; }   /* (v1.8.0) its station playing */
 EXPORT uint32_t web_al_play(void) { return xa.play; }
+EXPORT const uint8_t *web_al_cap(uint32_t k) { return (const uint8_t *)xa_cap(0, k); }   /* (v1.9.0) a capture, its 12 B */
+EXPORT uint32_t web_al_pos(void) { return xa_in[0].t >> 12; }   /* (v1.9.0) the radio's place, 16ths */
+EXPORT uint32_t web_al_harm(void) { return xa.hfree | (uint32_t)xa.key << 8; }   /* (v1.9.0) HARM, the key it follows */
+EXPORT uint32_t web_al_tr(void) { return (uint32_t)(uint8_t)xa_in[0].tr | (uint32_t)xa_in[0].gen << 8; }   /* .. the play's key, its song */
+EXPORT uint32_t web_al_song(uint32_t g) { const xa_song_t *s = &XA_SONGS[g % XA_NS]; return s->rsv[0] | (uint32_t)s->rsv[1] << 8 | (uint32_t)s->trs << 16; }
 EXPORT int32_t web_octave(void) { return song.octave; }
 EXPORT uint32_t web_as_sig(void) { return autosave_sig(); }   /* (v141) what the autosave watches */
 EXPORT void web_ui_busy(uint32_t ms) { web_ui_stall = ms; }   /* (v141) the main loop held ms (as a long frame on the FM-1) */

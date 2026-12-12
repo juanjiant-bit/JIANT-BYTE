@@ -402,5 +402,49 @@ int main(int argc, char **argv)
         xcheck(down, "  the load gone: back to 0 after its hold, the roles back");
         xcheck(jg <= jn + jn / 4, "  no click: its steps no larger than the song's own");
     }
+    {                                                   /* (v1.9.0) HARM: FOLLOW (the project's ROOT and SCALE) / FREE */
+        static xa_in_t hs;
+        static const uint8_t SCS[3] = {1, 2, 0};        /* MAJ MIN CHR */
+        uint32_t g, r, q, fit = 1, ton = 1, diat = 0, mv = 1, frees = 1, pitch;
+        xa_cap_t *c;
+        int32_t semi;
+        uint32_t sl, ns;
+        for (g = 0; g < XA_NS; g++) {
+            const xa_song_t *sg = &XA_SONGS[g];
+            uint32_t m = sg->rsv[0] | (sg->rsv[1] & 15u) << 8, tn = sg->rsv[1] >> 4, best;
+            for (q = 0; q < 3u; q++)
+                for (r = 0; r < 12u; r++) {
+                    uint32_t sc = SCALE_MASK[SCS[q]] & 0xFFFu, u, o;
+                    xa.key = (uint16_t)((((sc << r) | (sc >> (12u - r))) & 0xFFFu) | r << 12);
+                    hs.gen = (uint8_t)g; hs.sid = 77u + g * 13u + r; xa_key(&hs);
+                    u = (uint32_t)(hs.tr + 12) % 12u; o = xa_out(m, u, xa.key & 0xFFFu);
+                    for (best = 12u, u = 0; u < 12u; u++) best = xa_out(m, u, xa.key & 0xFFFu) < best ? xa_out(m, u, xa.key & 0xFFFu) : best;
+                    fit &= o == best;                    /* (the fewest notes out of the scale) */
+                    if (SCS[q] == 0u) ton &= (tn + (uint32_t)(hs.tr + 12)) % 12u == r;   /* (CHR: the tonic on the ROOT) */
+                    if (SCS[q] == 2u && !o) diat++;
+                    if (!o && hs.hok != 0x1Fu) {         /* (a move it refuses: one that leaves the scale) */
+                        for (u = 0; u < 5u; u++)
+                            if (!(hs.hok >> u & 1u)) mv &= xa_out(m, (uint32_t)((int32_t)(hs.tr + 24) + (int32_t[]){5, -2, -4, -1, 2}[u]) % 12u, xa.key & 0xFFFu) > 0u;
+                    }
+                }
+            xa.key = 0; hs.sid = 1234u + g; xa_key(&hs);  /* FREE: one of the song's keys, every move */
+            for (q = 0; q < 8u && XA_TRS[q] != hs.tr; q++) {}
+            frees &= q < 8u && (sg->trs >> q & 1u) && hs.hok == 0x1Fu;
+        }
+        printf("asmp: HARM FOLLOW, MIN: %u of %u songs x 12 roots wholly in the scale\n", diat, XA_NS * 12u);
+        xcheck(fit, "HARM FOLLOW: every song, every ROOT, MAJ MIN CHR: the key with the fewest notes out of the scale");
+        xcheck(ton, "  CHR: the song's tonic on the ROOT");
+        xcheck(mv, "  the play's harmony and motif moves: only those leaving the scale refused");
+        xcheck(frees, "HARM FREE: each play one of its song's keys, every move (as before)");
+        alien_part();                                   /* PITCH: the ROOT's key the capture as it was (FOLLOW), C3's (FREE) */
+        c = xa_cap(0, 0); memset(c, 0, sizeof *c); c->sid = 5; c->bl = 0x80u | 1u; xa_cap_seal(c);
+        trk[0].p[P_E4] = 1; trk[0].p[P_E5] = 3; trk[0].p[P_ROOT] = 2;
+        xa.hfree = 0; xa_map(&trk[0], 50u, &sl, &ns, &semi); pitch = semi == 0;
+        xa_map(&trk[0], 62u, &sl, &ns, &semi); pitch &= semi == 12;
+        trk[0].p[P_ROOT] = 9; xa_map(&trk[0], 45u, &sl, &ns, &semi); pitch &= semi == 0;   /* (A: below C, the nearest) */
+        xa.hfree = 1; trk[0].p[P_ROOT] = 2; xa_map(&trk[0], 48u, &sl, &ns, &semi); pitch &= semi == 0;
+        xa.hfree = 0;
+        xcheck(pitch, "PITCH: HARM FOLLOW the ROOT's key plays the capture as it was (D3, A2), FREE C3");
+    }
     return bad ? 1 : 0;
 }

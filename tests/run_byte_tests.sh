@@ -35,6 +35,16 @@ rm -f "$OUT/ui_test_alone"
 echo "BYTE: ui_test.c builds alone"
 "$OUT/asmp" density > "$OUT/asmp_density.log" 2>&1 || { cat "$OUT/asmp_density.log"; exit 1; }   # (v1.8.0) not frantic: chords 2 bars or longer
 tail -n 1 "$OUT/asmp_density.log"
+# (v1.8.2) RADIO's soak: the default part 15 minutes, every band's stations and transitions, captures and chops, the
+# governor's levels, its page drawn; under ASan and UBSan where the compiler has them (the wrapping arithmetic of the
+# formulas, signed overflow and negative shifts, is the device's and left out)
+SAN="-fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=undefined"
+echo 'int main(void){return 0;}' > "$OUT/san.c"
+"${CC:-cc}" $SAN -o "$OUT/san" "$OUT/san.c" > /dev/null 2>&1 && "$OUT/san" || SAN=""
+"${CC:-cc}" -std=gnu99 -O1 -g -w $SAN -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/radio_soak" tests/radio_soak_test.c -lm
+"$OUT/radio_soak" 15 > "$OUT/radio_soak.log" 2>&1 || { tail -n 40 "$OUT/radio_soak.log"; exit 1; }
+tail -n 1 "$OUT/radio_soak.log"
+rm -f "$OUT/radio_soak" "$OUT/san" "$OUT/san.c"
 "${CC:-cc}" -std=gnu99 -O1 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" \
     tests/ui_render.c -lm
 mkdir -p "$OUT/ui_render_out/ppm"

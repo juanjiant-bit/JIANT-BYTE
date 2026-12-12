@@ -4,6 +4,11 @@
  * look: the header (the station: its genre and number, the band; the dial's frequency), the song (its section, its bar),
  * the waveform of what the radio plays (a sample a block, xa.wav), and the 16 slots as pads: filled with a capture, lit
  * while it sounds, the selected one framed. No RAM: all from the radio's state */
+/* (v1.9.0) CAPTURE (where the station plays, the song as a strip with the loop lit, the loop's bounds large, what a key
+ * does here) and HARM (FOLLOW or FREE large, the key followed, the station's), every word 16 px or larger: ui_poster.c
+ * pz_xcap (the Bluetooth segment), pz_xharm (the second); this runs only once bt_hw_seg() said both are this build's */
+BTAPP_FN static void pz_xcap(const xa_in_t *r, uint32_t on, uint32_t sel, int32_t xx, int32_t y, int32_t w);
+C2_IN static void pz_xharm(const track_t *t, const xa_in_t *r, uint32_t on, int32_t xx, int32_t y, int32_t w);
 C2_FN static void xa_draw(const track_t *t, const int32_t *A)
 {
     uint32_t tr = (uint32_t)(t - trk) % NTRK, k, sb, on = xa.tr == tr && xa.band && xa_in[0].on, sel = (uint32_t)clamp(t->p[P_E4] - 1, 0, 15);
@@ -15,6 +20,14 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     str_cat(s, " ", sizeof s - str_len(s));
     fmt_fix(s + str_len(s), 875 + (int32_t)((t->p[P_E0] + 128) & 255), 1);
     if (sh_glitch(t, A, s)) return;
+    if (cur_page()->id[0] == ID_XC0 + 3u) {             /* (v1.9.0) HARM */
+        pz_xharm(t, r, on, xx, y, w);
+        return;
+    }
+    if (cur_page()->id[0] == ID_XC0) {                  /* (v1.9.0) CAPTURE */
+        pz_xcap(r, on, sel, xx, y, w);
+        goto pads;
+    }
     if (cur_page()->id[0] == P_E4) {                    /* (v1.7.0) CHOP: VOXEL, the selected capture's cloud */
         const xa_cap_t *c = xa_cap(tr, sel);
         uint32_t lv = (xa.play >> sel & 1u) ? (uint32_t)(uint8_t)xa.wav[xa.wi & 31u] : 0u;
