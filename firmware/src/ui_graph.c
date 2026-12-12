@@ -640,6 +640,8 @@ static __attribute__((noinline)) void big_in(int32_t x, int32_t y, int32_t w, co
  * two rows of 8: a note's cell lit in the track's colour as high as its velocity (an accent to the top), a TIE's carried
  * on dimmer, a REST dark, past LEN nothing; the step playing outlined in the highlight, the selected one framed white;
  * the selected step's NOTE, TIME and VEL large under them. No roll, no keys, no tunnel, no bars' strip */
+/* (v1.9.3) a note's colour by its pitch class, C .. B round the wheel (red .. magenta), mid tones read on dark and white */
+static const uint16_t PC_COL[12] = {0xEA27, 0xF345, 0xF4C3, 0xE583, 0xADC3, 0x4DE9, 0x25D1, 0x1D99, 0x2C7D, 0x4B1D, 0x8ABC, 0xD277};
 static __attribute__((noinline)) void graph_steps(const track_t *t)
 {
     static const char TN[] = "NOTE\0TIE\0REST";
@@ -651,14 +653,26 @@ static __attribute__((noinline)) void graph_steps(const track_t *t)
     char v[3][8];
     for (i = 0; i < 16u; i++) {
         uint32_t si = base + i, s = si < len ? pr_src(t, si, len) : NSTEP;
-        int32_t x = 4 + (int32_t)(i % 8u) * 29, y = 4 + (int32_t)(i / 8u) * (ch + 4), vh;
+        int32_t x = 4 + (int32_t)(i % 8u) * 29, y = 4 + (int32_t)(i / 8u) * (ch + 4);
         if (si >= len)
             continue;
         cv_rrect(x, y, 27, ch, 3, T_RAISE, T_BG);
-        if (s != NSTEP) {                           /* (a TIE: the note it carries, dimmer) */
+        if (s != NSTEP) {                           /* (v1.9.3, the owner: "too minimal") its notes stacked by pitch, the
+                                                     * lowest at the bottom, a bar each in its pitch class's colour, as
+                                                     * wide as the step's velocity (0: 96, an accent the cell's width),
+                                                     * the cell's height shared; a TIE's dimmer; hits alone: one bar */
             const step_t *q = &seq_steps(t)[s];
-            vh = q->flags & SF_ACCENT ? ch : 6 + q->vel * (ch - 6) / 127;
-            cv_rrect(x, y + ch - vh, 27, vh, vh > 6 ? 3 : 0, s == si ? tc : ux_mix(tc, T_RAISE, 55), T_RAISE);
+            uint8_t nn[4];
+            uint32_t n = q->n < 4u ? q->n : 4u, j, k;
+            int32_t bw = q->flags & SF_ACCENT ? 23 : 9 + (q->vel ? q->vel : 96) * 14 / 127, bh;
+            for (j = 0; j < n; j++)                 /* (lowest first: an insertion) */
+                for (nn[j] = q->note[j], k = j; k > 0 && nn[k - 1] > nn[k]; k--) { uint8_t m = nn[k]; nn[k] = nn[k - 1]; nn[k - 1] = m; }
+            bh = (ch - 4 - 2 * ((int32_t)(n ? n : 1u) - 1)) / (int32_t)(n ? n : 1u);
+            for (j = 0; j < (n ? n : 1u); j++) {
+                uint16_t nc = n ? PC_COL[nn[j] % 12u] : T_MID;
+                cv_rrect(x + 2 + (23 - bw) / 2, y + ch - 2 - (int32_t)(j + 1u) * bh - 2 * (int32_t)j, bw, bh, bh > 8 ? 3 : 1,
+                         s == si ? nc : ux_mix(nc, T_RAISE, 55), T_RAISE);
+            }
         }
         if (song.playing && si == play)
             cv_frame(x - 1, y - 1, 29, ch + 2, HUD_YE);
