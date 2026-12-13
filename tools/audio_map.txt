@@ -1513,7 +1513,7 @@ pz_mode 106 text bt_hw_seg pz_mode_k
 pz_mode_k 198 bt cur_page dlg_on dw_full ly_drawn name_on page_visible
 pz_name 234 bt cv_text cv_text_flags str_len text_fit text_w
 pz_over 1236 bt cur_page cv_rect cv_text fmt_int lz_on nav_group_name nav_groups nav_page_name pz_name pz_text str_cpy str_eq text_fit text_w toast_on trk_engp tsel_p
-pz_pic 958 bt graph_h graph_pic graph_y hold_banner lcd_sync panel_send pz_far pz_lerp pz_over pz_src swap16 toast_on toast_pill
+pz_pic 948 bt graph_h graph_pic graph_y hold_banner lcd_sync panel_send pz_far pz_lerp pz_over pz_src swap16 toast_on toast_pill
 pz_save 4 bt
 pz_save_c2 1614 c2 cv_frame cv_rect favorite_has fmt_cat fmt_int graph_project_name graph_project_used pl_at preset_at preset_pos pz_fit pz_text pz_wrap save_level str_cat str_cpy tsel_p up_name up_slot_label up_used
 pz_spl 976 bt cv_band_begin cv_bands cv_blit cv_rect og_cos og_sin pz_fit pz_isqrt pz_text spl_ease ux_mix
