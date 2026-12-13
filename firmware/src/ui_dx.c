@@ -633,7 +633,7 @@ static void dw_play_panel(void)
         cv_text_on(dw_x(DW_NM[k + 1]), dw_y(DW_NM[k + 2]) - AF_X_CAP_Y, &AF_X, str_nth(DW_NMS, (uint32_t)k / 3u),
                    on ? T_TEXT : heat_col(DW_HUE[p]), T_BG);
     }
-    if (pz_k)                                            /* (v1.9.3: the knobs the cards', ui_poster.c pz_cards: no
+    if (pz_k)                                            /* (v1.9.3: the knobs the foot's, ui_poster.c pz_over: no
                                                          * plates of their own) */
         return;
 #if UI_LEGIBLE                                           /* (v1.8.1, the owner: "everything as big as possible") the

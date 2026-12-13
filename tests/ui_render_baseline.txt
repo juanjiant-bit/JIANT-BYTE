@@ -125,7 +125,7 @@
 12 LINT voice hidden in part by a later draw
 12 LINT voice overlaps
 0 TOTAL alignment off
-536 TOTAL ellipsised free texts
+512 TOTAL ellipsised free texts
 7 TOTAL inks on their own colour
 469 TOTAL inks under contrast
 2679 TOTAL lint findings

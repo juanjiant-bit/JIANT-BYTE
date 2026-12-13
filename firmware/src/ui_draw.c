@@ -62,10 +62,7 @@ static void draw_load(int32_t x)
     char b[12];
     fmt_int(b, (int32_t)head_load());
 #if UI_LEGIBLE
-    if (pz_k)                                          /* (v1.9.3, the cards' pages: JIANT FM's, X) */
-        cv_text_r(x + 19, HEAD_MID - AF_X_CAP_H / 2 - AF_X_CAP_Y, &AF_X, b, T_THEME, T_BG);
-    else
-        cv_text_r(x + 19, HEAD_MID - AF_B_CAP_H / 2 - AF_B_CAP_Y, &AF_B, b, T_THEME, T_BG);
+    cv_text_r(x + 19, HEAD_MID - AF_B_CAP_H / 2 - AF_B_CAP_Y, &AF_B, b, T_THEME, T_BG);
 #else
     cv_text_r(x + 19, HEAD_MID - AF_X_CAP_H / 2 - AF_X_CAP_Y, &AF_X, b, T_THEME, T_BG);
 #endif
@@ -322,12 +319,6 @@ static int32_t head_group(void)
 #define HG_V AF_S
 #define HG_VY HEAD_SY
 #endif
-        if (pz_k) {                                    /* (v1.9.3 the cards' pages: JIANT FM's, S, OCT MID) */
-            x0 = x = HEAD_GRP_R - (text_w(&AF_S, "OCT") + 4 + text_w(&AF_S, b));
-            x = cv_text(x, HEAD_SY, &AF_S, "OCT", T_MID) + 4;
-            cv_text(x, HEAD_SY, &AF_S, b, T_THEME);
-            return x0;
-        }
         x0 = x = HEAD_GRP_R - (text_w(&HG_F, "OCT") + 4 + text_w(&HG_V, b));
         GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
         x = cv_text(x, HG_Y, &HG_F, "OCT", T_TEXT) + 4;
@@ -347,7 +338,7 @@ static void draw_head(void)
                    (uint32_t)seq_counting() * 7u + (ui_prefs & PREF_BPM_LOCK) * 4099u +
                    (uint32_t)batt_shown() * 7777u + (chain.running ? (chain.row + 1u) * 104729u : 0u) +
                    head_load() * 0x9E3779B1u + str_hash(tc, ttl) * 3u;
-    int msg = (ui.msg_t && !(pz_k && toast_on())) || ly_drawn();   /* (v1.9.3 the cards' pages: a toast on the foot) */
+    int msg = ui.msg_t || ly_drawn();
     int centre = !msg || ui.bpm_t || ui.layer == LAYER_GLO;   /* the BPM being changed: it stays, the message right */
     int32_t lx, r = HEAD_LOAD_X - 6;
     if (song.g[G_BPM] != ui.roll_bpm) {
@@ -365,8 +356,6 @@ static void draw_head(void)
         if (ui.roll[ROLL_BPM].from[0]) {               /* rolling: the BPM's strip only (the rule under it again) */
             cv_begin((uint32_t)(g.sx1 - g.sx0), H_HEAD, T_BG);
             roll_text(ROLL_BPM, g.bx - g.sx0, HEAD_BMY, b, ui.bpm_t ? T_ACCENT : T_THEME, &AF_M);
-            if (pz_k)                                  /* (the rule under it again) */
-                cv_rect(0, HEAD_RULE_Y, g.sx1 - g.sx0, 1, T_LINE);
             cv_blit((uint32_t)g.sx0, Y_HEAD);
         }
         return;
@@ -378,11 +367,9 @@ static void draw_head(void)
     cv_begin(240, H_HEAD, T_BG);
     if (!ui.menu) {                                     /* (0.8.9) the track's box, as the 0.6 had it */
         char n[2] = {(char)('1' + song.sel % NTRK), 0};
-        uint16_t bc = pz_k ? TRK_COL[song.sel % 6u] : T_THEME;   /* (v1.9.3 the cards' pages: JIANT FM V10.8.94's ball,
-                                                         * the track's colour) */
-        disc(HEAD_TK_X + 6, HEAD_MID, 7, bc, T_BG);   /* (v1.4.3 EAR's ball; minimal: THEME, its number says the track) */
+        disc(HEAD_TK_X + 6, HEAD_MID, 7, T_THEME, T_BG);   /* (v1.4.3 EAR's ball; minimal: THEME, its number says the track) */
         GFX_HOOK_ALIGN(HEAD_TK_X, HEAD_MID - 6, HEAD_TK_X + 13, HEAD_MID + 7, AL_HV, "header track number in its box");
-        cv_text_in(HEAD_TK_X, HEAD_XY, 13, &AF_X, n, pz_k ? TRK_INK(song.sel) : T_INK, bc);
+        cv_text_in(HEAD_TK_X, HEAD_XY, 13, &AF_X, n, T_INK, T_THEME);
     }
     head_transport();
     if (!ui.roll[ROLL_BPM].from[0])
@@ -403,14 +390,7 @@ static void draw_head(void)
     }
     if (!msg && (chain.running || song.octave))
         r = head_group() - 6;
-    if (!msg && pz_k) {                                /* (v1.9.3) the cards' pages: JIANT FM V10.9.07's centre, the
-                                                         * words small (X) and quiet (MID) on x 120 */
-        int32_t w = text_w(&AF_X, ttl), x = 120 - HALF_UP(w), l = lx + 8;
-        if (x + w > r) x = r - w;
-        if (x < l) x = l;
-        GFX_HOOK_ALIGN(0, 0, 0, HEAD_RULE_Y, AL_V, "header text on its middle");
-        cv_clip_text(x, HEAD_XY, &AF_X, ttl, T_MID, T_BG, r - x);   /* (cut where it must: the foot names the page) */
-    } else if (!msg) {                                 /* the centre's words on x 120, between the BPM and the right
+    if (!msg && !pz_k) {                               /* the centre's words on x 120, between the BPM and the right
                                                          * (v1.9.0: the poster's at rest under the header, larger) */
 #if UI_LEGIBLE                                         /* (v1.8.1, the owner: "everything as big as possible") the
                                                          * engine alone (the ball says the track), or the project's
@@ -449,10 +429,7 @@ static void draw_head(void)
         draw_battery(HEAD_BAT_X);
         draw_load(HEAD_LOAD_X);
     }
-    /* (v1.4.3, synthesis) no rule, no boxes: the header's words on the black; (v1.9.3) the cards' pages: JIANT FM
-     * V10.9.07's rule under it, LINE */
-    if (pz_k)
-        cv_rect(0, HEAD_RULE_Y, 240, 1, T_LINE);
+    /* (v1.4.3, synthesis) no rule, no boxes: the header's words on the black */
     cv_blit(0, Y_HEAD);
 }
 /* full redraw: the strips (header, cards, panel, footer) cover the rest; only the BG between them is filled.
@@ -648,15 +625,13 @@ static void djf_curve(int32_t x, int32_t y, int32_t w, int32_t rows, int32_t v, 
     }
 }
 static uint8_t pz_cap __attribute__((section(".pool.pz"), aligned(4)));                                  /* (v1.9.0) 1: draw_columns only says what the cards hold */
-static void pz_card(uint32_t c, const char *l, const char *v, const char *u, uint16_t vc, int32_t kid, int32_t r);
+static void pz_card(uint32_t c, const char *l, const char *v, const char *u, uint16_t vc, int32_t kid);
 static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
                         int32_t ratio, uint32_t icon)
 {
     if (pz_cap) {                                       /* (v1.9.0) the poster's: what the card says, drawn by ui_poster.c */
         uint32_t kn;
-        card_bip = (uint8_t)(ratio >= 0 && ratio == ratio_last.r && ratio_last.bip);   /* (its heat: from the middle) */
-        card_mot_next = (uint8_t)(card_mot_next || card_arm_next);   /* (its name THEME: MOTION drives it, armed) */
-        pz_card(c, label, val, unit, vc, kc_tag(val, &kn), ratio);
+        pz_card(c, label, val, unit, vc, kc_tag(val, &kn));
         ratio_last.bip = 0;
         fmt_named = card_mot_next = card_arm_next = card_free_next = 0;
         card_curve_next = 0;
@@ -907,33 +882,8 @@ static void tabs_paint(uint32_t n, uint32_t lv, const char *const *nm, const cha
     (void)tr;
     cv_begin(240, LT_H, T_BG);
     (void)d; (void)at;
-    if (pz_k) {                                         /* (v1.9.3, the cards' pages: JIANT FM V10.9.07's tabs) spread
-                                                         * evenly, their names X, MID; the one shown a pill round its name
-                                                         * and its dots, THEME, its words INK; a dot a page under each */
-        for (l = 0; l < n; l++) {
-            int32_t x = TAB_X(l, n), w = TAB_X(l + 1u, n) - 2 - x, nd = cnt ? cnt[l] : 0, dx = x + HALF_UP(w - (nd * 4 - 2));
-            const char *s = nm[l];
-            uint16_t bg = l == lv ? lit : T_BG;
-            if (tab && tab[l] && text_w(&AF_X, s) > w - 8)
-                s = tab[l];
-            if (l == lv) {
-                int32_t pw = text_w(&AF_X, s) + 14;
-                if (pw < nd * 4 + 10)
-                    pw = nd * 4 + 10;
-                if (pw > w)
-                    pw = w;
-                pill(x + HALF_UP(w - pw), 0, pw, LT_H, bg, T_BG);
-            }
-            GFX_HOOK_ALIGN(x, 0, x + w, LT_H, AL_HV, "group tab name centred in its tab");
-            cv_text_in(x, CAP_IN(X, LT_H), w, &AF_X, s, l == lv ? ink : T_MID, bg);
-            for (d = 0; d < (uint32_t)nd; d++)
-                cv_rect(dx + (int32_t)d * 4, LT_H - 2, 2, 1, l != lv ? T_DIM : d == at ? ink : ux_mix(lit, ink, 40));
-        }
-        cv_blit(0, LT_Y);
-        return;
-    }
 #if UI_LEGIBLE
-    if (n && !(ui_prefs & PREF_LARGE) && !pz_k) {       /* (legible) TITLE: the group shown alone, in M; a dot a group */
+    if (n && !(ui_prefs & PREF_LARGE)) {                /* (legible) TITLE: the group shown alone, in M; a dot a group */
         int32_t dx = 236 - (int32_t)(n - 1u) * 8 - 12;
         cv_text(4, CAP_IN(M, LT_H), &AF_M, nm[lv], T_TEXT);
         for (l = 0; l < n; l++) {
@@ -1027,15 +977,13 @@ static void draw_tabs(void)
                    n * 7919u + (song.sel + 1u) * 101u * (head_trk + 1u);
     for (k = 0; k < n; k++)
         sig = (sig ^ str_hash(cnt[k], nm[k])) * 16777619u;
-    if ((dw_full() && !pz_k) || (!ui.force && sig == drawn))   /* (v1.9.3: the cards' pages, JIANT FM's row: every
-                                                         * group, the one shown a pill) */
+    if (dw_full() || (!ui.force && sig == drawn))
         return;
     drawn = sig;
     k = ui_prefs & PREF_LARGE ? 0u : tab_first(n, lv);   /* (more than TAB_SHOWN groups: those round the one lit; LARGE:
                                                          * the one lit alone, of all) */
     tabs_paint(n > TAB_SHOWN && !(ui_prefs & PREF_LARGE) ? TAB_SHOWN : n, lv - k, nm + k, tab + k, cnt + k, at);
-    if (n > TAB_SHOWN && !(ui_prefs & PREF_LARGE) && !pz_k) {                       /* .. and a mark at the side where more lie
-                                                         * (v1.9.3 the cards' pages: none, the foot says n/N) */
+    if (n > TAB_SHOWN && !(ui_prefs & PREF_LARGE)) {                                /* .. and a mark at the side where more lie */
         if (k)
             lcd_fill(0, LT_Y + 4, 2, 6, T_DIM);
         if (k + TAB_SHOWN < n)
@@ -1448,7 +1396,7 @@ static void draw_columns(void)
     uint32_t c;
     char val[12];
     const char *unit;
-    if (dw_full() && !pz_cap)                           /* (DRUM-W's PLAY: its knobs at the kit's foot; v1.9.3 the cards) */
+    if (dw_full())                                      /* (DRUM-W's PLAY: its knobs at the kit's foot) */
         return;
     (void)motion_mask(song.sel, card_mot_mask);       /* (PLAY OFF: no scan) */
     if (home_macros()) {                                /* (0.8.5) HOME's MACROS: M1..M4, 0..100 % (V10.7.24: dim without a
@@ -2493,15 +2441,6 @@ static void ui_draw_page(uint32_t counting)
     hint_tick();
     ui_draw_body(counting);
 }
-/* (v1.9.3) the cards' pages: their words (ui_poster.c pz_frame), the group tabs between the top line and the cards */
-static __attribute__((noinline)) void pz_draw(void)
-{
-    draw_head();                                        /* (JIANT FM V10.9.07's status line: ball, transport, BPM, the
-                                                         * engine small, the load, the battery) */
-    pz_frame();
-    if (lz_on())
-        draw_tabs();
-}
 static void ui_draw_body(uint32_t counting)
 {
     pz_mode(counting);                                  /* (v1.9.0) the poster's mode: 0 the page's own layout */
@@ -2574,9 +2513,8 @@ static void ui_draw_body(uint32_t counting)
     }
     cursor_fix();
     felucca_dbg.stage = 3;
-    if (pz_k)                                           /* (v1.9.3) JIANT FM's cards: the top line, the tabs, the cards,
-                                                         * the foot */
-        pz_draw();
+    if (pz_k)                                           /* (v1.9.0) the poster: its words, the header at rest */
+        pz_frame();
     else {
         if (ui.force)
             draw_frame();

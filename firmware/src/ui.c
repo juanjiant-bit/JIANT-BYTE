@@ -684,30 +684,24 @@ static uint32_t card_y(void) { return dw_full() ? DWF_Y : lz_on() ? LZ_CARD_Y : 
 static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
 static uint32_t foot_h(void) { return lz_on() ? LZ_FOOT_H : H_FOOT; }
 static uint32_t card_h(void) { return dw_full() ? 0u : large_kind() == LK_TALL ? LG_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
-/* (v1.9.3, ui_poster.c, JIANT FM V10.9.07's cards: Juan, "the numbers as in JIANT FM"; "more like FM's latest": its
- * geometry, row for row) 0 the pages' layout above; 1 at rest, 2 a knob just turned (its card outlined 2 px): the header
- * (rows 0 .. PZ_TOP - 1, ui_draw.c draw_head: FM's status line), the group tabs (LT_Y, LT_H), the four cards (PZ_CS ..
- * PZ_PIC - 1), the page's picture (PZ_PIC .. PZ_FOOT - 1), the foot (the steps, the page and its place).
- * pz_fs: kept 0 (the picture never under the words) */
-#define PZ_TOP 24u                                      /* the header's rows (H_HEAD) */
-#define PZ_CS 39u                                       /* the cards' strip: rows 39 .. 83, the cards 42 .. 79 */
-#define PZ_CY 3                                         /* (the cards' top in the strip: FM's LZ_CARD_Y 42) */
-#define PZ_CH 38                                        /* (a card's height: FM's LZ_CARD_H) */
-#define PZ_PIC 84u                                      /* the picture: rows 84 .. 223 (FM's LZ_GRAPH_Y, LZ_GRAPH_H) */
-#define PZ_FOOT 224u                                    /* the foot's first row */
+/* (v1.9.3, the owner's "option A": ui_poster.c, JIANT FM's knob display) 0 the pages' layout above; 1 at rest, 2 a knob
+ * just turned: the page's words over its picture (the top line, the foot). pz_fs: the picture the whole screen, else
+ * rows 24 .. 173 between the words */
 static uint8_t pz_k __attribute__((section(".pool.pz"), aligned(4)));
 static uint8_t pz_fs __attribute__((section(".pool.pz")));
 static uint32_t pz_sig __attribute__((section(".pool.pz"), aligned(4)));   /* (the words' signature: draw_graph's) */
 static uint32_t graph_y(void)
 {
-    if (pz_k)
-        return pz_fs ? 0u : PZ_PIC;
+    if (pz_k)                                           /* (v1.9.3, JIANT FM V10.9.17 vis_full: the beings the whole
+                                                         * screen, every other picture in the band between the top line
+                                                         * and the foot's values, rows 26 .. 173) */
+        return pz_fs ? 0u : 26u;
     return dw_full() ? DWF_Y : large_kind() == LK_TALL ? (lz_on() ? LZ_LG_Y_GRAPH : LG_Y_GRAPH) : lz_on() ? LZ_GRAPH_Y : Y_GRAPH;
 }
 static uint32_t graph_h(void)
 {
     if (pz_k)
-        return pz_fs ? 240u : PZ_FOOT - PZ_PIC;
+        return pz_fs ? 240u : 148u;
     return dw_full() ? LZ_FOOT_Y - DWF_Y : large_kind() == LK_TALL ? LG_H_GRAPH : lz_on() ? LZ_GRAPH_H : H_GRAPH;
 }
 static int face_has(const aafont_t *f, const char *s)   /* every glyph of s in a sparse face (L; V, the figures') */

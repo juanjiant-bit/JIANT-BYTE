@@ -283,7 +283,8 @@ static void ob_sat(uint32_t c, int32_t x, int32_t y, int32_t bot)
         cv_rect(x + b - 2, y + b, 3, 1, T_TEXT); cv_rect(x + b, y + b - 2, 1, 3, T_TEXT);
     }
     tg[0] = (char)('1' + c); tg[1] = ' '; str_cpy(tg + 2, ENGINES[trk_eng(&trk[c])]->name, 10);
-    tx = 166; ty = 12 + (int32_t)c * 12;               /* (the tags a column: a leader from each, bent) */
+    tx = 166; ty = 12 + (int32_t)c * 12 + (pz_fs ? 22 : 0);   /* (the tags a column: a leader from each, bent; v1.9.3
+                                                         * the whole screen: under the top line's title) */
     (void)bot;
     cv_line(x, y, tx - 12, ty + 5, ux_mix(T_BG, tc, 55));
     cv_line(tx - 12, ty + 5, tx, ty + 5, ux_mix(T_BG, tc, 55));
