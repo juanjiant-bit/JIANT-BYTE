@@ -96,6 +96,40 @@ int main(void)
         OK(rp_get(RP_COUNTIN) == 1u, "v1.9.3 COUNT-IN: fresh settings 1 BAR");
         rp_put(RP_COUNTIN, 0);
     }
+    {   /* (v1.9.3, JIANT FM V10.9.18, the owner: "rutear las salidas MIDI: el canal 1 al 10 para mi JD-Xi") GLO > MIDI OUT:
+         * KNOB 1 the track, KNOB 2 its channel, saved with the settings (TRIO's retired row, 0 in older settings: its own);
+         * what leaves on the track's channel goes out on it (usb.c mo_route), the clock and the other tracks as they were.
+         * Its ids (0xE8, 0xE9) answered before page_desc's SC_GLOBAL branch: not song.g's (FM's hang) */
+        int16_t *vp = 0;
+        const param_desc_t *d;
+        uint32_t i, n = 0, seen = 0;
+        eng(ENGI_WAVE); memset(MO_ROW, 0, NTRK); moc_ui[0] = 1; frame();
+        OK(mo_route(0x09u | 0x92u << 8 | 60u << 16 | 100u << 24) == (0x09u | 0x92u << 8 | 60u << 16 | 100u << 24),
+           "v1.9.3 MIDI OUT: older settings, every track on its own channel");
+        ui.home = 1; press(B_GLO); frames(4);
+        for (i = 0; i < 24u && !seen; i++) { turn(EN_SELECT, 1); frames(40); seen = str_eq(cur_page()->title, "MIDI OUT"); }
+        OK(seen && cur_page()->fam == FAM_GLO && str_eq(nav_page_name(), "MIDI OUT"), "v1.9.3 GLO > MIDI OUT in GLO's chain (SELECT)");
+        d = page_desc(cur_page(), 0, &vp);
+        OK(d && vp == &moc_ui[0] && str_eq(d->label, "TRACK") && page_desc(cur_page(), 1, &vp) && vp == &moc_ui[1] &&
+           page_desc(cur_page(), 1, &vp)->max == 16, "v1.9.3 MIDI OUT's knobs TRACK and MIDI CH, not song.g[0xE8]");
+        OK(moc_ui[0] == 1 && moc_ui[1] == 1, "v1.9.3 MIDI OUT: T1 on 1 (%d %d)", moc_ui[0], moc_ui[1]);
+        turn(EN_K2, 9); frames(40);                       /* T1 -> channel 10 */
+        OK(moc_ui[1] == 10 && MO_ROW[0] == 10u && mo_ch[0] == 10u, "v1.9.3 KNOB 2: T1 on 10, saved (%u)", (unsigned)MO_ROW[0]);
+        OK(mo_route(0x09u | 0x90u << 8 | 36u << 16 | 100u << 24) == (0x09u | 0x99u << 8 | 36u << 16 | 100u << 24) &&
+           mo_route(0x08u | 0x80u << 8 | 36u << 16) == (0x08u | 0x89u << 8 | 36u << 16) &&
+           mo_route(0x0Bu | 0xB0u << 8 | 74u << 16 | 5u << 24) == (0x0Bu | 0xB9u << 8 | 74u << 16 | 5u << 24),
+           "v1.9.3 T1's notes and CCs out on 10");
+        OK(mo_route(0x0Bu | 0xB1u << 8 | 7u << 16) == (0x0Bu | 0xB1u << 8 | 7u << 16) &&
+           mo_route(0x0Fu | 0xF8u << 8) == (0x0Fu | 0xF8u << 8) && mo_route(0x0Bu | 0xBFu << 8 | 99u << 16) == (0x0Bu | 0xBFu << 8 | 99u << 16),
+           "v1.9.3 T2, the clock, channel 16 (ALL's globals) as they were");
+        turn(EN_K1, 1); frames(40);
+        OK(moc_ui[0] == 2 && moc_ui[1] == 2, "v1.9.3 KNOB 1: T2, its own channel shown (%d)", moc_ui[1]);
+        turn(EN_K1, -1); frames(40); turn(EN_K2, -9); frames(40);
+        OK(MO_ROW[0] == 1u && mo_route(0x09u | 0x90u << 8) == (0x09u | 0x90u << 8), "v1.9.3 T1 back on 1");
+        for (i = 0; i < NPAGES; i++) n += str_eq(PAGES[i].title, "MIDI OUT");
+        OK(n == 1u && favorites.factory[ENGI_TRIO][0] == 0u && MO_ROW + NTRK <= BT_TUNE, "v1.9.3 one page; TRIO's bytes 8..13, under PROX's");
+        memset(MO_ROW, 0, NTRK); frame();
+    }
     printf("nav: %s\n", nt_bad ? "FAIL" : "all ok");
     return nt_bad != 0;
 }

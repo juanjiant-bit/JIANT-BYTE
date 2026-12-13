@@ -76,7 +76,7 @@ big_in 56 text cv_text_in lg_cap_y lg_face
 big_say 46 text str_cpy
 black_held 60 text key_black key_place
 ble_aes128 342 bt ble_cpy ble_xt
-ble_app_midi_peek 126 bt
+ble_app_midi_peek 138 bt mo_route
 ble_app_midi_pop 12 bt
 ble_app_state 80 bt ble_connected ble_midi_ready
 ble_att_midi_packet 472 bt att_midi_in bm_data_len bm_emit bm_sx_put
@@ -477,7 +477,7 @@ ed_v 32 c2 clamp ed_b
 ed_val 32 c2 tsel_p
 ed_wt_u14 22 c2 ed_b
 edit_first 40 text nav_ch nv_page page_first
-edit_param 4296 text accel act_cols amode_turn arp_pg arp_put bt_hw_seg chain_busy comp_knob confirm_open cur_page cursor_set dx_knob eu_anchor eu_every eu_gen eu_kit eu_of ev_knob ev_len excite_turn fit_span fit_ui_edit focus_knob gate_pg knob_cap lfo_fade_restart load_put memset micro_edit mo_knob mod_dst_offer mod_src_turn motion_djf_set ndg_end ndg_note page_desc param_turn part_row pl_at pl_engine pl_turn psq_knob rp_apply save_level save_on scene_capture settings_save shape_apply song_busy_say song_end_row song_idx_touch step_edit str_cpy sw_ui_knob tl_order tl_rot tl_take track_select trackgen_knob_bt tsel_p ui_message undo_mark
+edit_param 4322 text accel act_cols amode_turn arp_pg arp_put bt_hw_seg chain_busy comp_knob confirm_open cur_page cursor_set dx_knob eu_anchor eu_every eu_gen eu_kit eu_of ev_knob ev_len excite_turn fit_span fit_ui_edit focus_knob gate_pg knob_cap lfo_fade_restart load_put memset micro_edit mo_knob mod_dst_offer mod_src_turn motion_djf_set ndg_end ndg_note page_desc param_turn part_row pl_at pl_engine pl_turn psq_knob rp_apply save_level save_on scene_capture settings_save shape_apply song_busy_say song_end_row song_idx_touch step_edit str_cpy sw_ui_knob tl_order tl_rot tl_take track_select trackgen_knob_bt tsel_p ui_message undo_mark
 edit_recallable 12 text project_recall_slot
 empty_column 22 text
 enc_drop 18 text panel_enc
@@ -502,14 +502,14 @@ eu_ch 30 text eu_rnd
 eu_deg 42 text
 eu_drums 850 text eu_ch eu_hit eu_turns eu_vary eu_vc grid_acc grid_hit grid_hit_set memcpy step_clear step_lanes_of
 eu_every 86 text eu_anchor eu_of
-eu_fit 388 c2 eu_lv grid_hit grid_hit_set memcpy step_clear
+eu_fit 386 c2 eu_lv grid_hit grid_hit_set memcpy step_clear
 eu_gen 272 text bt_hw_seg eu_drums eu_grab eu_melody eu_mod eu_of load_begin load_end steps_sig undo_mark
 eu_grab 188 text step_lanes_of
 eu_harm 488 text memset
 eu_hit 56 text
 eu_key 564 text eu_rnd memset scale_mask
 eu_kit 146 text
-eu_lv 50 text step_lanes_of step_lmode
+eu_lv 50 c2 step_lanes_of step_lmode
 eu_melody 2256 text eu_ch eu_deg eu_harm eu_hit eu_key eu_rnd eu_turns eu_up eu_vary eu_vc memset seed_fuse step_clear
 eu_mod 188 c2 clamp drum_track eu_fit memcpy
 eu_mutate 640 text eu_ch eu_gen eu_kit eu_rnd memcpy
@@ -641,7 +641,7 @@ fm1_rfc_vc_res 20 bt fm1_rfc_get
 fm1_rfc_vga_gain 118 bt fm1_rfc_bit fm1_rfc_rmw
 fm1_rfspi 96 bt
 fm1_ticks 10 text
-fm1_timer5_irq 5748 text e0_chunk e0_send ep4_tx fm1__an_start fm1__an_take fm1__anim_frame fm1__sr_bits midi_enqueue sie_rd sie_wr uac_ep4_reset uac_rate_set uac_stream uin_ep_config uin_rx uin_stream uin_take vel_note_on vel_tick
+fm1_timer5_irq 5790 text e0_chunk e0_send ep4_tx fm1__an_start fm1__an_take fm1__anim_frame fm1__sr_bits midi_enqueue mo_route sie_rd sie_wr uac_ep4_reset uac_rate_set uac_stream uin_ep_config uin_rx uin_stream uin_take vel_note_on vel_tick
 fm1_wdt_feed 10 text
 fmt_cat 20 text str_len
 fmt_fix 108 text
@@ -767,7 +767,7 @@ gen_pads 1686 bt clamp dhold gch gchord gchord_at gchord_root_pc gci gclub gnote
 gen_pick 1416 bt clamp gch gfam_prog glatin gminor gplan gprog_fam gprog_ok gr grr memcpy
 gen_riff 288 c2 dstep_tie gba_vary gnd gnote gz_get memcpy
 gen_role 90 bt gen_texture
-gen_sound 1860 c2 apply_preset_to clamp gch gi_v11 gnear gr grg grr semi_pick semi_snap set_engine_of track_desc
+gen_sound 1882 c2 apply_preset_to clamp gch gi_v11 gnear gr grg grr semi_pick set_engine_of track_desc
 gen_texture 174 bt dhold gch gchord gnote gseed gtone
 genv_mod 352 text arp_mod life_mod
 gfam_prog 82 bt gch glatin gprog_ok gr
@@ -781,12 +781,12 @@ gkick 24 text
 gkick_of 66 text
 gl_add 110 text
 gl_cad 208 text gl_ct gl_near
-gl_clash 60 text gchord_root_pc gl_ct gpc
+gl_clash 60 c2 gchord_root_pc gl_ct gpc
 gl_ct 28 text gchord_pcs gpc
 gl_near 120 text gl_ct gl_pal
 gl_pal 44 text
 gl_pitch 8 text
-gl_write 1280 c2 dhold galt gchord gchord_pcs gl_clash gl_ct gl_near gl_pal gl_pitch gnote gpc gpcm gtone
+gl_write 1274 c2 dhold galt gchord gchord_pcs gl_clash gl_ct gl_near gl_pal gl_pitch gnote gpc gpcm gtone
 glane_rat 14 text
 glatin 38 text
 glide_q8 26 text
@@ -797,7 +797,7 @@ glyph 68 text glyph_at
 glyph_at 58 text
 gminor 20 text
 gnd 82 text
-gnear 38 text grr
+gnear 30 c2 clamp grr
 gnote 118 text
 go_home 38 text
 gpc 56 text
@@ -1184,6 +1184,7 @@ mo_knob 122 text motion_param nrpn_g_ok
 mo_knobs 258 text mo_send track_desc
 mo_koff 80 text midi_out_event_at
 mo_plays 82 text drum_muted_t
+mo_route 44 text
 mo_send 18 text
 mod_begin 1064 hot_text ! clay_mod mod_track_desc mod_tsrc mod_voice_add ms_tick
 mod_dst_name 50 text bt_hw_seg
@@ -1328,7 +1329,7 @@ ott_defaults 20 text ott_put
 ott_lin 44 text
 ott_put 66 text
 page_big 140 text cv_clip_text cv_text face_has text_w
-page_desc 1372 text arp_desc bt_hw_seg clay_desc eu_of gate_pg page_desc_v track_desc tsel_p
+page_desc 1396 text arp_desc bt_hw_seg clay_desc eu_of gate_pg page_desc_v track_desc tsel_p
 page_desc_v 416 text
 page_entered 262 text cur_page ev_fix fx_mod_of fx_trk_k lock_page_ok
 page_first 28 text
@@ -1568,7 +1569,7 @@ room_zero 58 text !
 row_copy 188 text memset
 row_src 60 text
 row_var 46 text
-rp_apply 110 text rp_get
+rp_apply 164 text memcpy rp_get
 rp_get 56 text
 rp_put 72 text
 save_level 4 text
@@ -1608,7 +1609,6 @@ sel_poll 212 bt cp_held cp_say
 sel_set 50 bt
 semi_pick 42 text
 semi_q16 46 text
-semi_snap 42 text
 seq_anchor 342 text * div_samples step_samples
 seq_col 50 text
 seq_counting 18 text
@@ -1653,7 +1653,7 @@ sh_orbit 744 bt cv_line cv_pset0 og_node og_sin sh_c sh_ell sh_fade sh_h sh_lod
 sh_phosphor 684 text cv_line cv_line_t cv_rect sh_c sh_claim ux_mix
 sh_rain 64 text ux_mix
 sh_terrain 830 text cv_line cv_line_t cv_rect sh_bands sh_claim sh_rain ux_mix
-sh_voxel 600 text cv_rect sh_c
+sh_voxel 430 c2 cv_rect og_sin sh_c sh_h sh_lod
 shape_apply 410 text fmt_cat fmt_int memcpy motion_guard shp_k shp_rep song_busy_say steps_sig str_cat str_cpy tl_reshape tl_take tsel_p ui_message undo_mark
 shed_check 180 text load_half
 shed_voice 352 text lowest_held trk_vmode voice_core_drum voice_held voice_kill
@@ -1960,7 +1960,7 @@ vel_row 22 text
 vel_take 74 text
 vel_tick 56 text vel_take
 vh_always 102 text
-vk_heat 72 text
+vk_heat 66 c2 clamp
 voice_begin 276 text drum_note_lane voice_start
 voice_block 2098 hot_text ! drift_noise fn_voice mod_voice mul64 voice_half
 voice_cap 34 text voice_cap0

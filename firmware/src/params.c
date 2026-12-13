@@ -645,7 +645,7 @@ static int32_t semi_pick(uint32_t r, int32_t lo, int32_t hi)
     int32_t v = SEMI_OK[r % 9u];
     return v < lo || v > hi ? 0 : v;
 }
-static int32_t semi_snap(int32_t v)
+C2_IN static int32_t semi_snap(int32_t v)   /* (v1.9.3: the second segment's, as GEN's gen_sound) */
 {
     static const int8_t C[11] = {0, 5, -5, 7, -7, 12, -12, 19, -19, 24, -24};   /* (19: GLASS KEYS' octave and fifth) */
     uint32_t i;
@@ -894,6 +894,16 @@ static int16_t trks_ui;
 static const char *const N_LOAD[] = {"ECO", "LITE", "FULL"};
 static const param_desc_t LOAD_DESC = PE("LOAD", N_LOAD, 2);
 static int16_t load_ui;
+/* (v1.9.3, JIANT FM V10.9.18, the owner: "rutear las salidas MIDI: el canal 1 al 10 para mi JD-Xi") GLO > MIDI OUT: each
+ * track's MIDI OUT channel, 0 its own (T1 1 .. T6 6, as ever), else 1..16; the device's setting (ui.c MO_ROW, saved).
+ * What goes out by USB and Bluetooth moves to it as it is sent (usb.c mo_route: ep1_tx, bt_seg.c), never in the sound's
+ * code. moc_ui: the page's views, the track (1..6) and its channel (ui.c rp_apply); ids in RAILS' row (page_desc: before
+ * the SC_GLOBAL branch, which would read song.g[0xE8]) */
+#define ID_MO0 0xE8u
+uint8_t mo_ch[NTRK];
+static int16_t moc_ui[2] = {1, 1};
+static const param_desc_t MOC_DESC[2] = {PD("TRACK", F_INT, 1, NTRK, 1), PD("MIDI CH", F_INT, 1, 16, 1)};   /* (tools/build.py
+                                                         * NEW_TABLES: out of .rodata, the sound's tables where they were) */
 /* (0.9.18) the LFO's MODE TRIG / FREE (LFO KNOB 3) and its PHASE (LFO 2 KNOB 1): views of P_LPHASE, whose -1 has been FREE
  * since 0.6.51 (stored as ever: every project and preset opens as it was). page_desc reads them into lmode_ui / lphase_ui,
  * a turn writes P_LPHASE back (ui_input.c lfo_view_put). FREE keeps no phase: the one TRIG had stays in lfo_ph_mem
@@ -1185,8 +1195,9 @@ static const page_t PAGES[] = {
     {"GLOBAL ENVELOPE", FAM_GLO, SC_GLOBAL, GR_NONE, {ID_GE0, ID_GE0 + 1u, ID_GE0 + 2u, ID_GE0 + 3u}},   /* (FM V10.8.89)
                                                          * GLO > ENVELOPE, in KEYS' row (gone with FELUCCA_LIVE; the index
                                                          * kept): (p2, main 0.9.11) GLO > LIVE's keys */
-    {"" /* RAILS */, FAM_GLO, SC_GLOBAL, GR_LIVE_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* .. the six sequences as rails, four knobs
-                                                         * (codex/coherence: KEYS RAILS, were MANO RIELES) */
+    {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_NONE, {ID_MO0, ID_MO0 + 1u, 0xFF, 0xFF}},   /* (v1.9.3, FM V10.9.18) each track's
+                                                         * MIDI OUT channel, in RAILS' row (gone: the six sequences as
+                                                         * rails, codex/coherence: KEYS RAILS, were MANO RIELES) */
     {"TIMELINE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (add15) the song as lanes (was ARRANGE 2): a row's tracks, the section each
                                                          * plays from (song_chain.c row_src; ui_input.c song_trk_knob) */
     {"ENV 2", FAM_ENV, SC_TRACK, GR_ADSR, {P_E2ATK, P_E2DEC, P_E2SUS, P_E2REL}},   /* (V10.22) a second ADSR, a MOD
@@ -1403,6 +1414,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id - ID_OT0 < OT_N + 4u || id - ID_GE0 < 4u)  /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE; GLOBAL ENV;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp, song.sel % NTRK);
+    if (id - ID_MO0 < 2u) {                           /* (v1.9.3) GLO > MIDI OUT: TRACK, MIDI CH (ui.c rp_apply) */
+        *valp = &moc_ui[id - ID_MO0];
+        return &MOC_DESC[id - ID_MO0];
+    }
     if (id == G_LOADP) {                              /* (0.6.30) the same */
         *valp = &load_ui;
         return &LOAD_DESC;
