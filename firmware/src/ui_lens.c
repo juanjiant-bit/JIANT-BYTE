@@ -2,8 +2,8 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.9.2) The navigation, as the approved mock-up (navegacion.html): six rules, the same in every section.
  *   1 SELECT walks the section's pages as one chain (no levels, no zoom), stopping at its first and last page.
- *   2 The section's button: from another section, the page last shown there; already inside, the first page of the
- *     next group (round).
+ *   2 The section's button: from another section, its first page (v1.9.3, FM V10.9.16; was the page last shown; HOME
+ *     and SAVE still the page left); already inside, the first page of the next group (round).
  *   3 PRESETS loads presets: the sounds everywhere, the patterns in SEQ (the PHRASES loader), the genre in GEN; never a
  *     page, a track or a module (ui_input.c presets_turn).
  *   4 A page that picks something picks it with KNOB 1 (the step, the bar, the slot, the kit's sound ..); the track is
@@ -390,7 +390,10 @@ static void nav_button(uint32_t sec)
         return;
     }
     if (nav_sec() != sec || (sec != SEC_HOME && ui.home)) {
-        nav_go(sec, nav_mem(nav_key(sec)), 1);
+        nav_go(sec, sec == SEC_HOME || sec == SEC_SAVE ? nav_mem(nav_key(sec)) : NAV_DEF[nav_key(sec)], 1);   /* (v1.9.3, FM
+                                                         * V10.9.16, the owner: "cambias de seccion, las paginas vuelven a
+                                                         * la 1": its first page; HOME and SAVE the page left, SAVE . OCT+ .
+                                                         * OCT+ saves the sound) */
         return;
     }
     e = nav_cur();

@@ -181,6 +181,16 @@ static const int16_t USB_GAIN[5] = {4096, 2048, 1024, 512, 256};   /* Q12: 0 -6 
 /* (JIANT 0.6.44) the settings brought up to date at power-on (main.c; 0.6.58 the browser emulator too, web/emu, where
  * the punch-in FX had no LATCH): FX LATCH ON by default, once; (0.6.64) OFF again, once, so who turns it ON after
  * keeps it so */
+/* (v1.9.3, FM V10.9.16, the owner: "count in siempre activado por defecto en 1 bar") COUNT-IN 1 BAR, once; later choices
+ * persist (its own function: prefs_update is inlined into fm1_main, whose run ends at the sound's pinned code) */
+static __attribute__((noinline)) void prefs_cin(void)
+{
+    if (prefs_rev < 11u) {
+        favorites.factory[15][28] = (uint8_t)((favorites.factory[15][28] & ~0x30u) | 0x10u);
+        prefs_rev = 11u;
+        settings_save();
+    }
+}
 static void prefs_update(void)
 {
     if (prefs_rev < 2u) {                              /* (0.6.64) FX LATCH OFF again (the punch-in effects momentary:
@@ -233,6 +243,7 @@ static void prefs_update(void)
         prefs_rev = 10u;
         settings_save();
     }
+    prefs_cin();
 }
 /* MENU > AUDIO CLICK, CLICK LEVEL, COUNT-IN (1.1, Discussion #131; click.c, seq.c): two bits each in another byte no
  * engine uses, saved with the settings: bits 0-1 CLICK (OFF REC ON), 2-3 CLICK LEVEL (stored 0 MID, 1 LOW, 2 HIGH),
@@ -1401,7 +1412,7 @@ static void big_say(const char *s, const char *s2)
     str_cpy(big_s2, s2, sizeof big_s2);
     big_t = 50;
 }
-/* a section's button (rule 2, ui_lens.c nav_button): its page last shown; on it, the next group's first */
+/* a section's button (rule 2, ui_lens.c nav_button): its first page (HOME SAVE: the page left); on it, the next group's first */
 static void open_family(uint32_t fam) { nav_button(sec_of_fam(fam)); }
 
 static void go_home(void)

@@ -45,6 +45,57 @@ int main(void)
         turn(EN_ALGO, -1); frames(20);
         OK(song.sel == 0 && str_eq(cur_page()->title, "EDIT 1"), "back to WAVE: EDIT 1 (%s)", cur_page()->title);
     }
+    {   /* (v1.9.3, JIANT FM V10.9.16, the owner: "cambias de seccion, las paginas vuelven a la 1") a section's button from
+         * another section: its first page, not the one left; HOME and SAVE the page left (SAVE . OCT+ . OCT+) */
+        eng(ENGI_WAVE); ui.home = 1; press(B_EDIT); frames(4); go_title("FILTER"); frames(4);
+        ui.home = 1; frames(4); press(B_EDIT); frames(4);
+        OK(str_eq(cur_page()->title, "EDIT 1"), "v1.9.3 EDIT from HOME: EDIT 1, not FILTER left (%s)", cur_page()->title);
+        go_title("RHYTHM"); frames(4); press(B_EDIT); frames(4); press(B_SEQ); frames(4);
+        OK(str_eq(cur_page()->title, "STEP"), "v1.9.3 SEQ from EDIT: STEP, not RHYTHM left (%s)", cur_page()->title);
+        go_title("REVERB"); frames(4); press(B_SEQ); frames(4); press(B_FX); frames(4);
+        OK(str_eq(cur_page()->title, "FX"), "v1.9.3 FX from SEQ: its first (SENDS), not REVERB (%s)", cur_page()->title);
+        go_title("SYSTEM"); frames(4); press(B_FX); frames(4); press(B_GLO); frames(4);
+        OK(str_eq(cur_page()->title, "MIXER"), "v1.9.3 GLO from FX: MIXER, not SYSTEM (%s)", cur_page()->title);
+        go_title("MOD"); frames(4); press(B_SCL); frames(4);
+        OK(str_eq(cur_page()->title, "SCL") && str_eq(nav_group_name(0), "SCALE"), "v1.9.3 SCL from ARP: its first, SCALE (%s)", cur_page()->title);
+        press(B_ARP); frames(4);
+        OK(str_eq(cur_page()->title, "ARP"), "v1.9.3 ARP from SCL: ARP, not MOD left (%s)", cur_page()->title);
+        go_title("USER"); frames(4); press(B_EDIT); frames(4); open_family(FAM_SAVE); frames(4);
+        OK(str_eq(cur_page()->title, "USER") && ui.act == 4u, "v1.9.3 SAVE from EDIT: still the page left, USER, its SAVE armed (%s)", cur_page()->title);
+        nav_go(SEC_HOME, HE_ARRANGE, 1); frames(4); press(B_EDIT); frames(4); nav_button(SEC_HOME); frames(4);
+        OK(str_eq(cur_page()->title, "ARRANGE"), "v1.9.3 HOME from EDIT: still the page left, ARRANGE (%s)", cur_page()->title);
+    }
+    {   /* (v1.9.3, JIANT FM V10.9.16, the owner: "el modo rec sin play funciona solamente en la pagina 1 del secuenciador")
+         * REC stopped: every SEQ page with the roll writes the cursor step as STEP; KNOB 1 the entry's LEN there too */
+        track_t *t;
+        eng(ENGI_WAVE); t = TSEL; t->p[P_VOICE] = V_POLY; track_defaults_steps(t);
+        ui.home = 1; press(B_SEQ); frames(4); go_title("RHYTHM"); frames(4);
+        cursor_set(8); frame();
+        OK(seq_roll_view(cur_page()) && cur_page()->graph != GR_ROLL, "v1.9.3 SEQ > RHYTHM draws the roll");
+        press(B_REC); frame();
+        OK(song.rec == 1u && !song.playing && msg_is("KEYS WRITE STEPS"), "v1.9.3 REC on RHYTHM: step recording (%s)", ui.msg);
+        key_down(7); frame();
+        {   int32_t l0 = ui.ent_len;
+            turn(EN_K1, 2); frame();
+            OK(ui.ent_len != l0, "v1.9.3 RHYTHM: KNOB 1 during the entry its LEN (%d -> %d)", (int)l0, (int)ui.ent_len);
+        }
+        key_up(7); frame();
+        OK(t->step[8].n == 1u && t->step[8].note[0] == kb_map(t, 7) && ui.cursor > 8u,
+           "v1.9.3 RHYTHM armed, stopped: a key writes the cursor step, the cursor moves on (%u)", (unsigned)ui.cursor);
+        go_title("DRONE CLAY"); frames(4);
+        OK(!roll_pg(), "v1.9.3 not on CLAY (its keys)");
+        song.rec = 0; frame();
+    }
+    {   /* (v1.9.3, JIANT FM V10.9.16, the owner: "count in siempre activado por defecto en 1 bar") COUNT-IN 1 BAR once
+         * (prefs_update 11); a choice made after it stays */
+        rp_put(RP_COUNTIN, 0); prefs_rev = 10u; prefs_update();
+        OK(rp_get(RP_COUNTIN) == 1u && prefs_rev == 11u, "v1.9.3 COUNT-IN: older settings to 1 BAR once");
+        rp_put(RP_COUNTIN, 0); prefs_update();
+        OK(rp_get(RP_COUNTIN) == 0u, "v1.9.3 COUNT-IN OFF chosen after: kept");
+        memset(favorites.factory[15], 0, sizeof favorites.factory[15]); prefs_update();
+        OK(rp_get(RP_COUNTIN) == 1u, "v1.9.3 COUNT-IN: fresh settings 1 BAR");
+        rp_put(RP_COUNTIN, 0);
+    }
     printf("nav: %s\n", nt_bad ? "FAIL" : "all ok");
     return nt_bad != 0;
 }
