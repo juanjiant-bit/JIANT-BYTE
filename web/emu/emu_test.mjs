@@ -165,16 +165,16 @@ check("a fresh instance with the kept sectors has it; one without does not",
   d.turn(EN.SELECT, 24);                                     // (the last page: EQ; SELECT stops there)
   d.render(400);
   const curve = (x) => {                                     // column x: the curve's row (its topmost bright pixel; the
-    const fb = d.screen();                                   // drift's dim dots, the page's dots at 30 not counted): (v1.9.3) the panel between
-    for (let y = 36; y <= 171; y++) {                       // the top line and the foot's words (ui_poster.c), 24 .. 173,
-      const v = fb[y * 240 + x], w = (v & 255) << 8 | v >> 8;   // at rest and with a knob turned alike
+    const fb = d.screen();                                   // drift's dim dots, the page's dots at 30 not counted): (v1.9.3) the picture under
+    for (let y = 98; y <= 221; y++) {                       // the cards (ui_poster.c: rows 86 .. 223, its dots' row left
+      const v = fb[y * 240 + x], w = (v & 255) << 8 | v >> 8;   // out), at rest and with a knob turned alike
       if (Math.max((w >> 11 & 31) * 8, (w >> 5 & 63) * 4, (w & 31) * 8) >= 200) return y;
     }
     return -1;
   };
   const at = () => [curve(20), curve(200)];                  // (LOW's shelf, HIGH's)
   const flat = at();
-  d.turn(EN.K1, 5);                                          // LOW +5 dB, nothing sounding: its value large at the foot
+  d.turn(EN.K1, 5);                                          // LOW +5 dB, nothing sounding: its card outlined 2 px
   d.render(400);
   const half = at();
   d.turn(EN.K1, 5);                                          // +10: the curve drawn again

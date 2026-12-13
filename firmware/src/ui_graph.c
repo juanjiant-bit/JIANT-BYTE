@@ -1636,7 +1636,6 @@ static __attribute__((noinline)) void graph_psq(void)
 /* (codex/anim) the panel sent where it changed (gfx.c cv_blit_cells: a being swimming, not the water round it; was all of
  * it each frame: 33600 px, ~45 ms of the SPI at 12 MHz); under load whole (a frame each 50 / 100 ms outlasts the transfer,
  * and the cells' hashes would be work taken from the sound) */
-static void pz_over(int32_t oy);                    /* (v1.9.3, ui_poster.c) the page's words over its picture */
 static __attribute__((noinline)) void panel_send(uint32_t y)
 {
     if (ui_hold) {
@@ -1661,7 +1660,7 @@ static void draw_graph(void)
         draw_tracks();
         return;
     }
-    sig = graph_signature() ^ hold_banner_key() * 2654435761u ^ (pz_k ? pz_sig : 0u);   /* (v1.9.3: its words over it) */
+    sig = graph_signature() ^ hold_banner_key() * 2654435761u ^ (pz_k ? pz_sig : 0u);   /* (v1.9.3: the cards' values: the picture follows them) */
     if (!ui.force && sig == ui.graph_sig)
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
@@ -1810,11 +1809,9 @@ static void draw_graph(void)
         ux.surf = surf;
         gfx_cut = 0;
         hold_banner();                                   /* (BYTE, as JIANT FM V10.8.9) a key held: what it plays, large */
-        if (pz_k)                                        /* (v1.9.3) the page's words over it (ui_poster.c) */
-            pz_over((int32_t)graph_y());
-        if ((!pz_k || !pz_fs) && toast_on())             /* (0.9.5) a toast: a small pill near the panel's foot, over the
+        if (!pz_k && toast_on())             /* (0.9.5) a toast: a small pill near the panel's foot, over the
                                                           * page, which goes on drawing and moving behind it, clear of its
-                                                          * words; (v1.9.3) a whole-screen picture: pz_over's, no pill */
+                                                          * words; (v1.9.3) the cards' pages: on their foot, no pill */
             toast_pill();
         else
             toast_at[0] = toast_at[2] = 0;

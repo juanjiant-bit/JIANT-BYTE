@@ -1,31 +1,28 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* (v1.9.3, the owner's decision, "option A": JIANT FM V10.9.13's knob display, ui_draw.c draw_vis_over / vis_name) the
- * value pages, included by ui_draw.c: the page's picture large, over it the page's words (pz_over):
- *   the top line (rows 0 .. 23): the engine's name in L (the project's pages: the page's), the page's group in THEME on
- *   the right, between them the track and the BPM small (THEME playing, MID stopped) where they fit; a toast (the
- *   preset's, the engine's name) under it at y 44 in the bulky names' face, no pill;
- *   the foot (rows 174 .. 239): the four knobs' names always, each in its column (x 6 + 60 c, 52 px), M spaced 2 (else
- *   S spaced 2, 1, else S cut: pz_name), the knob last turned THEME, the others MID; at rest each value small over its
- *   name (M, its unit S), the four at once; a knob turned (pz_k 2, PZ_MS after the last turn) its value large over the
- *   names (L scaled to 4x M's capitals, else 3x, 2x, to fit 236 px), its unit in M THEME, its name 2x M in THEME where
- *   it fits with the value 3x at least, else M cut.
- * The engines' sound pages (pz_fs): the picture the whole screen, the words over it (its own words left out of
- * the top line's and the foot's rows: gfx.c gfx_cut); the pages with a layout of their own (FX, ENV, PLAY, FILTER,
- * FOCUS, CAPTURE, HARM, GLO, ARP, STEP, MIXER .., HOME): the picture in rows 24 .. 173 between them. The lists, grids and
- * editors (SAVE, SEQ's roll and grid but STEP, the menu, the layers, the dialogs, NAME) and MENU > LARGE keep their own
- * layout. The large words are L (Inter Tight) scaled from its cells, bilinear (pz_text): no new face in the flash.
- * Drawn in the Bluetooth segment (BTAPP_FN); without it (a torn install) the pages keep their own layout */
-#define PZ_MS 3000u                                     /* the knob's value large this long after the last turn */
+/* (v1.9.3, Juan: "the numbers as in JIANT FM"; JIANT FM V10.9.07's cards, a player: every value in sight reads better) the
+ * value pages, included by ui_draw.c, laid out as JIANT FM's (ui.c PZ_*):
+ *   the top line (rows 0 .. 25): the engine's name in L (the project's pages: the page's), the track and the BPM small
+ *   (THEME playing, MID stopped) where they fit, the section on the right in THEME;
+ *   the group tabs (rows 26 .. 38, ui_draw.c draw_tabs: the section's groups, the one shown a pill);
+ *   the four cards (rows 40 .. 83, 57 px at x 3 + 59 c): each outlined in its value's colour (THEME; a state DIM), the
+ *   knob last turned (pz_k 2, PZ_MS after the turn) 2 px; its name top left in B (else S, else cut), its value large
+ *   (L scaled, 20 px capitals down to 10) in THEME with its unit beside it, or in the name (RATE . HZ) where it has no
+ *   room there; the gauge under it. Every value always in sight, a knob turned or not;
+ *   the page's picture (rows 86 .. 223), nothing over it;
+ *   the foot (rows 224 .. 239): the page's name in B, its place n/N at the right; a toast there instead, ACCENT.
+ * The lists, grids and editors (SAVE, SEQ's roll and grid but STEP, the menu, the layers, the dialogs, NAME) and
+ * MENU > LARGE keep their own layout. The large words are L (Inter Tight) scaled from its cells, bilinear (pz_text): no
+ * new face in the flash. Drawn in the Bluetooth segment (BTAPP_FN); without it (a torn install) the pages keep their
+ * own layout */
+#define PZ_MS 3000u                                     /* the knob's card outlined 2 px this long after the last turn */
 #define PZ_Q 256                                        /* pz_text's scale: L's capitals, 16 px */
 #define PZ_SM 256
-#define PZ_TOP 24                                       /* the top line's rows */
-#define PZ_FOOT 174                                     /* the foot's first row */
 #define PZ_RAM __attribute__((section(".pool.pz"), aligned(4)))   /* (after the pool: the sound's RAM where it was) */
 static uint32_t pz_ms PZ_RAM, pz_key PZ_RAM;   /* (pz_sig: ui.c) */
-static struct { char l[12], v[16], u[8]; uint16_t vc; } pz_c[4] PZ_RAM;
+static struct { char l[12], v[16], u[8]; uint16_t vc; int16_t r; } pz_c[4] PZ_RAM;
 
-BTAPP_FN static void pz_card(uint32_t c, const char *l, const char *v, const char *u, uint16_t vc, int32_t kid)
+BTAPP_FN static void pz_card(uint32_t c, const char *l, const char *v, const char *u, uint16_t vc, int32_t kid, int32_t r)
 {
     if (c >= 4u)
         return;
@@ -33,6 +30,7 @@ BTAPP_FN static void pz_card(uint32_t c, const char *l, const char *v, const cha
     str_cpy(pz_c[c].v, kid >= 0 ? KC[kid].label : v, sizeof pz_c[c].v);
     str_cpy(pz_c[c].u, str_eq(u, l) ? "" : u, sizeof pz_c[c].u);
     pz_c[c].vc = vc == T_DIM ? T_DIM : T_TEXT;
+    pz_c[c].r = (int16_t)(r < 0 ? -1 : r > 1000 ? 1000 : r);
     str_cpy(ui.col[c], l, 12);                          /* (the card's key as draw_column keeps it: what the tests read) */
     str_cat(ui.col[c], "|", 2);
     str_cat(ui.col[c], v, 14);
@@ -178,142 +176,147 @@ BTAPP_FN static uint32_t pz_wrap(int32_t x, int32_t y, int32_t w, const char *s,
 }
 
 /* ----------------------------------------------------------------------------------------- the words --- */
-/* (FM vis_name, the owner: "bulkier, spaced, read from further away") s at x, its capitals' foot at y: M spaced 2 where it
- * fits mw, else S spaced 2, 1, 0, else S cut */
-BTAPP_FN static void pz_name(int32_t x, int32_t y, const char *s, uint16_t fg, int32_t mw)
+/* the top line (its strip, rows 0 .. PZ_TOP - 1) */
+BTAPP_FN static void pz_top(void)
 {
-    const aafont_t *f = &AF_M;
-    char ch[2] = {0, 0}, t[24];
-    int32_t sp = 2, n = (int32_t)str_len(s) - 1;
-    if (text_w(f, s) + sp * n > mw)
-        f = &AF_S;
-    if (text_w(f, s) + sp * n > mw)
-        sp = 1;
-    if (text_w(f, s) + sp * n > mw)
-        sp = 0;                                         /* (a long toast: S as the pill had it, before cutting) */
-    if (text_w(f, s) + sp * n > mw) {
-        text_fit(t, sizeof t, s, &AF_S, mw);
-        cv_text(x, y - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, fg);
-        return;
-    }
-    y -= f == &AF_M ? AF_M_CAP_H + AF_M_CAP_Y : AF_S_CAP_H + AF_S_CAP_Y;
-    if (!sp) {                                          /* (unspaced: whole, its kerning) */
-        cv_text_flags(x, y, f, s, fg, cv_bg, 16u);
-        return;
-    }
-    for (; *s; s++) {                                   /* (16: over a picture its cells redraw, on purpose: the host's
-                                                         * checks) */
-        ch[0] = *s;
-        x = cv_text_flags(x, y, f, ch, fg, cv_bg, 16u) + sp;
-    }
-}
-/* the words over the band drawn, oy its strip's row on the screen (ui_graph.c draw_graph: the page's bands; pz_frame:
- * the top line's and the foot's own when the picture lies between them) */
-BTAPP_FN static void pz_over(int32_t oy)
-{
-    int32_t a = oy + cv_by, z = a + (int32_t)cv_bh, x, w, oo = cv_oy;
-    uint32_t c, h = ui.hot_col & 3u;
-    uint8_t gb = gfx_big;
+    const page_t *pg = cur_page();
+    /* the section, THEME, on the right (its groups: the tabs under it); nav_sec's test here, nav_sec runs from RAM, out
+     * of this segment's reach */
+    const char *g = !lz_on() ? "" : str_nth(SEC_NAME, ui.home || song_pg(ui.page) ? SEC_HOME :
+                                                      sec_of_fam(PAGES[ui.page].fam));
+    const aafont_t *f;
+    int32_t x, w;
     char t[24];
-    gfx_big = 0;
-    if (a < PZ_TOP) {                                   /* the top line */
-        const page_t *pg = cur_page();
-        const char *g = "";
-        const aafont_t *f;
-        cv_oy = -oy;
-        if (lz_on() && !ui.home) {                      /* the page's group, THEME, on the right */
-            uint8_t cnt[8], gi[8];
-            uint32_t lv, at, i, m;
-            nav_groups(cnt, gi, &lv, &at, &i, &m);
-            g = nav_group_name(gi[lv]);
-        }
-        f = face_has(&AF_L, g) ? &AF_L : &AF_M;
-        x = 232 - text_w(f, g);
-        cv_text(x, 18 - lg_cap_y(f) - (f == &AF_L ? AF_L_CAP_H : AF_M_CAP_H), f, g, T_THEME);
-        if (!ui.home && pg->fam != FAM_GLO && pg->fam != FAM_TRK && pg->fam != FAM_SAVE)
-            str_cpy(t, trk_engp(TSEL)->name, sizeof t);   /* the engine's name; the project's pages: the page's */
-        else
-            str_cpy(t, lz_on() ? nav_page_name() : pg->title, sizeof t);
-        f = face_has(&AF_L, t) && text_w(&AF_L, t) <= x - 18 ? &AF_L : &AF_M;
-        text_fit(t, sizeof t, t, f, x - 18);
-        w = x - 18 < 48 ? 8 : cv_text(8, 18 - lg_cap_y(f) - (f == &AF_L ? AF_L_CAP_H : AF_M_CAP_H), f, t, T_TEXT);
-        t[0] = (char)('1' + song.sel % NTRK);           /* the track and the BPM, small, a dot between them */
-        t[1] = ' ';
-        t[2] = ' ';
-        fmt_int(t + 3, song.g[G_BPM]);
-        if (w + 10 + text_w(&AF_S, t) <= x - 10) {
-            x = w + (x - w - text_w(&AF_S, t)) / 2;
-            cv_text(x, 18 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, song.playing ? T_THEME : T_MID);
-            cv_rect(x + text_w(&AF_S, "1") + 2, 18 - AF_S_CAP_H / 2 - 1, 2, 2, song.playing ? T_THEME : T_MID);
-        }
+    f = face_has(&AF_L, g) ? &AF_L : &AF_M;
+    x = 232 - text_w(f, g);
+    cv_text(x, 18 - lg_cap_y(f) - (f == &AF_L ? AF_L_CAP_H : AF_M_CAP_H), f, g, T_THEME);
+    if (!ui.home && pg->fam != FAM_GLO && pg->fam != FAM_TRK && pg->fam != FAM_SAVE)
+        str_cpy(t, trk_engp(TSEL)->name, sizeof t);    /* the engine's name; the project's pages: the page's */
+    else
+        str_cpy(t, lz_on() ? nav_page_name() : pg->title, sizeof t);
+    f = face_has(&AF_L, t) && text_w(&AF_L, t) <= x - 18 ? &AF_L : &AF_M;
+    text_fit(t, sizeof t, t, f, x - 18);
+    w = x - 18 < 48 ? 8 : cv_text(8, 18 - lg_cap_y(f) - (f == &AF_L ? AF_L_CAP_H : AF_M_CAP_H), f, t, T_TEXT);
+    t[0] = (char)('1' + song.sel % NTRK);               /* the track and the BPM, small, a dot between them */
+    t[1] = ' ';
+    t[2] = ' ';
+    fmt_int(t + 3, song.g[G_BPM]);
+    if (w + 10 + text_w(&AF_S, t) <= x - 10) {
+        x = w + (x - w - text_w(&AF_S, t)) / 2;
+        cv_text(x, 18 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, song.playing ? T_THEME : T_MID);
+        cv_rect(x + text_w(&AF_S, "1") + 2, 18 - AF_S_CAP_H / 2 - 1, 2, 2, song.playing ? T_THEME : T_MID);
     }
-    if (toast_on() && pz_k == 1u && pz_fs && a < 62 && z > 28) {   /* (between the words: the page's pill, ui_graph.c) */   /* a toast (a preset's, an engine's name): under the top line,
-                                                         * the bulky face, no pill; a knob turned: its value large says
-                                                         * it */
-        cv_oy = -oy;
-        pz_name(8, 44, ui.msg, T_ACCENT, 224);
-    }
-    if (z > PZ_FOOT) {                                  /* the foot */
-        cv_oy = PZ_FOOT - oy;
-        for (c = 0; c < 4u; c++) {
-            x = (int32_t)c * 60 + 6;
-            if (!pz_c[c].l[0])
-                continue;
-            pz_name(x, 64, pz_c[c].l, c == h ? T_THEME : T_MID, 52);
-            if (pz_k == 1u) {                           /* at rest: the values over them, small */
-                text_fit(t, sizeof t, pz_c[c].v, &AF_M, 52);
-                w = cv_text(x, 46 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, pz_c[c].vc);
-                if (w + 2 + text_w(&AF_S, pz_c[c].u) <= x + 54)
-                    cv_text(w + 2, 46 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, pz_c[c].u, T_MID);
-            }
-        }
-        if (pz_k == 2u && (pz_c[h].l[0] || pz_c[h].v[0])) {   /* a knob turned: its value large over the names */
-            int32_t q, vw = 0, uw = text_w(&AF_M, pz_c[h].u) + 26, l2 = pz_text(0, 0, pz_c[h].l, 384, 0, 0, 0), two = 1;
-            for (;;) {                                  /* (4x M's capitals, else 3x, 2x; its name 2x where the value
-                                                         * fits 3x at least, else M) */
-                for (q = 768; q > 384 && (vw = pz_text(0, 0, pz_c[h].v, q, 0, 0, 0)) + uw + (two ? l2 : 0) > 236; q -= 192)
-                    ;
-                vw = pz_text(0, 0, pz_c[h].v, q, 0, 0, 0);
-                if (!two || (q >= 576 && vw + uw + l2 <= 236))
-                    break;
-                two = 0;
-                l2 = text_w(&AF_M, pz_c[h].l);
-            }
-            pz_text(6, 48 - q / 16, pz_c[h].v, q, pz_c[h].vc, T_BG, 0);
-            x = cv_text(vw + 14, 48 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, pz_c[h].u, T_THEME) + (pz_c[h].u[0] ? 8 : 0);
-            if (two)
-                pz_text(x, 48 - 24, pz_c[h].l, 384, T_THEME, T_BG, 0);
-            else {
-                text_fit(t, sizeof t, pz_c[h].l, &AF_M, 236 - x);
-                cv_text(x, 48 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_THEME);
-            }
-        }
-    }
-    cv_oy = oo;
-    gfx_big = gb;
 }
-/* this frame's words (the picture: draw_graph, after): the cards' words kept; the top line and the foot drawn here when
- * the picture lies between them, else with it (draw_graph, its signature pz_sig) */
+/* the four cards (their strip, rows PZ_CS .. PZ_PIC - 1) */
+BTAPP_FN static void pz_cards(void)
+{
+    uint32_t c, h = ui.hot_col & 3u;
+    for (c = 0; c < 4u; c++) {
+        const char *l = pz_c[c].l, *v = pz_c[c].v, *u = pz_c[c].u;
+        int32_t x = 3 + 59 * (int32_t)c, y = PZ_CY, iw = 49, dim = pz_c[c].vc == T_DIM, r = pz_c[c].r, q, vw, uw, uin = 0;
+        uint16_t vc = dim ? T_DIM : T_THEME, oc = dim ? T_LINE : pz_k == 2u && c == h ? T_THEME : ux_mix(T_BG, T_THEME, 70);
+        const aafont_t *f;
+        char t[16];
+        if (!l[0] && !v[0])
+            continue;
+        cv_frame(x, y, 57, PZ_CH, oc);                  /* outlined in its value's colour; the knob turned 2 px */
+        if (pz_k == 2u && c == h)
+            cv_frame(x + 1, y + 1, 55, PZ_CH - 2, oc);
+        uw = u[0] ? text_w(&AF_S, u) + 3 : 0;           /* the value: 16 px capitals with its unit beside it, else the
+                                                         * unit into the name and the value alone, 20 px down to 10 */
+        q = pz_fit(v, iw - uw, 320, 160);
+        vw = pz_text(0, 0, v, q, 0, 0, 0);
+        if (u[0] && (q < 224 || vw + uw > iw)) {
+            uin = 1;
+            q = pz_fit(v, iw, 320, 160);
+            vw = pz_text(0, 0, v, q, 0, 0, 0);
+        }
+        if (vw <= iw + 1)
+            pz_text(x + 4, y + 36 - q / 16, v, q, vc, T_BG, 0);
+        else {                                          /* (a long name: B, cut) */
+            text_fit(t, sizeof t, v, &AF_B, iw);
+            vw = cv_text(x + 4, y + 36 - AF_B_CAP_H - AF_B_CAP_Y, &AF_B, t, vc) - x - 4;
+        }
+        if (u[0] && !uin)
+            cv_text(x + 6 + vw, y + 36 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, u, T_MID);
+        uw = uin ? text_w(&AF_B, u) + 5 : 0;            /* the name: B where it fits (with the unit), else S, else cut */
+        f = text_w(&AF_B, l) + uw <= iw ? &AF_B : &AF_S;
+        if (f == &AF_S)
+            uw = uin ? text_w(&AF_S, u) + 5 : 0;
+        text_fit(t, sizeof t, l, f, iw - uw);
+        q = cv_text(x + 4, y + 4 + (f == &AF_B ? 0 : 1) - (f == &AF_B ? AF_B_CAP_Y : AF_S_CAP_Y), f, t, dim ? T_MID : T_TEXT);
+        if (uin) {                                      /* (RATE . HZ) */
+            cv_rect(q + 1, y + 8, 2, 2, T_MID);
+            cv_text(q + 5, y + 4 + (f == &AF_B ? 0 : 1) - (f == &AF_B ? AF_B_CAP_Y : AF_S_CAP_Y), f, u, T_MID);
+        }
+        if (r >= 0) {                                   /* the gauge */
+            cv_rect(x + 4, y + 38, iw, 3, T_LINE);
+            cv_rect(x + 4, y + 38, r * iw / 1000 < 2 ? 2 : r * iw / 1000, 3, vc);
+        }
+    }
+}
+/* the foot (its strip, rows PZ_FOOT .. 239): the page's name, its place n/N */
+BTAPP_FN static void pz_foot(void)
+{
+    const page_t *pg = cur_page();
+    char t[24], n[8];
+    int32_t nw = 0, y = (int32_t)(240u - PZ_FOOT - AF_B_CAP_H) / 2 - AF_B_CAP_Y;
+    n[0] = 0;
+    if (lz_on()) {
+        uint8_t cnt[12], gi[12];
+        uint32_t g, p, k, m;
+        (void)nav_groups(cnt, gi, &g, &p, &k, &m);
+        if (m > 1u) {
+            fmt_frac(n, (int32_t)k + 1, (int32_t)m);
+            nw = text_w(&AF_B, n);
+        }
+    }
+    if (toast_on()) {                                   /* a toast (a preset's name, a knob's): here, ACCENT, not over
+                                                         * the picture */
+        char f[40];
+        text_fit(f, sizeof f, ui.msg, &AF_B, 228);
+        cv_text(6, y, &AF_B, f, T_ACCENT);
+        return;
+    }
+    str_cpy(t, lz_on() ? nav_page_name() : pg->title, sizeof t);
+    text_fit(t, sizeof t, t, &AF_B, 216 - nw);
+    cv_text(6, y, &AF_B, t, T_TEXT);
+    if (n[0])
+        cv_text(234 - nw, y, &AF_B, n, T_MID);
+}
+/* this frame's words (the picture: draw_graph, after): the cards' words kept; the top line, the cards and the foot
+ * drawn when they change (draw_graph redraws the picture on their signature, pz_sig: its values) */
 BTAPP_FN static void pz_frame(void)
 {
     uint32_t k, sig = ux.gen * 3u + pz_k * 7u + (ui.hot_col & 3u) * 131u + song.playing * 5u + song.sel * 313u +
-                      (uint32_t)song.g[G_BPM] * 101u + pz_fs * 11u + (toast_on() && pz_k == 1u && pz_fs ? str_hash(9u, ui.msg) : 0u);
+                      (uint32_t)song.g[G_BPM] * 101u + lz_on() * 11u + (toast_on() ? str_hash(9u, ui.msg) : 0u);
     for (k = 0; k < 4u; k++)
         pz_c[k].l[0] = pz_c[k].v[0] = pz_c[k].u[0] = 0;
     pz_cap = 1;                                         /* the cards: what they say */
     draw_columns();
     pz_cap = 0;
     for (k = 0; k < 4u; k++)
-        sig = str_hash(str_hash(str_hash(sig * 31u + pz_c[k].vc, pz_c[k].l), pz_c[k].v), pz_c[k].u);
-    if (!pz_fs && (ui.force || sig != pz_sig)) {
+        sig = str_hash(str_hash(str_hash(sig * 31u + pz_c[k].vc + (uint32_t)(pz_c[k].r + 1) * 7u, pz_c[k].l), pz_c[k].v),
+                       pz_c[k].u);
+    if (ui.force || sig != pz_sig) {
+        uint8_t gb = gfx_big;
+        gfx_big = 0;
+        cv_oy = 0;
         CV_BANDS(240, PZ_TOP, T_BG) {
-            pz_over(0);
+            pz_top();
             cv_blit(0, 0);
         }
-        CV_BANDS(240, 240 - PZ_FOOT, T_BG) {
-            pz_over(PZ_FOOT);
+        CV_BANDS(240, PZ_PIC - PZ_CS, T_BG) {
+            pz_cards();
+            cv_blit(0, PZ_CS);
+        }
+        CV_BANDS(240, 240u - PZ_FOOT, T_BG) {
+            pz_foot();
             cv_blit(0, PZ_FOOT);
         }
+        if (ui.force && !lz_on())                       /* (no tabs: their rows the background) */
+            lcd_fill(0, PZ_TOP, 240, PZ_CS - PZ_TOP, T_BG);
+        gfx_big = gb;
     }
     pz_sig = sig;
     gfx_big = 1;                                        /* (round 2) the panel's own layout where it has one */
