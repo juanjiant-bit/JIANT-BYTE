@@ -333,6 +333,122 @@ BTAPP_FN static void pz_frame(void)
     gfx_big = 1;                                        /* (round 2) the panel's own layout where it has one */
 }
 
+/* ------------------------------------------------------------------------------- the picture, placed --- */
+/* (v1.9.3, Juan: "some animations are stuck against the top of the screen with room below, and in general I would make
+ * them a little smaller, so they do not stick out at the sides") the knob display's picture (ui_graph.c graph_pic) drawn
+ * at its size into a band of the canvas, then set 7/8 its size (13/16 the whole screen's; PZ_S, bilinear) about the screen's middle column (x 0
+ * .. 239 -> 15 .. 224, 23 .. 216: a margin at either side) and moved up or down so that what it draws sits in the middle of its
+ * area: the band's (rows 26 .. 173), or between the title and the values (row 100) on the whole screen. Its middle is
+ * the rows holding 4 pixels or more unlike the background (the drift's grains and a thin line's single pixels left
+ * out), measured on each frame drawn: the next one moved by it when it is more than 2 px off (a new page: drawn again at
+ * once). The words (the top line, the foot, a toast, a held key's banner) over it at their size */
+#define PZ_S (pz_fs ? 208 : 224)                        /* the picture's scale, 1/256: 7/8 in the band, 13/16 the whole
+                                                         * screen (a being under the words, clear of the title) */
+#define PZ_DB (pz_fs ? 56u : 64u)                       /* the screen's rows a band: its source (64 * 256 / 224, 56 * 256 /
+                                                         * 208, + 3) in the canvas's 76 */
+static int32_t pz_off PZ_RAM, pz_okey PZ_RAM;           /* the picture's top row on its area (source row 0), its page */
+BTAPP_FN static int pz_far(uint16_t p)                  /* a canvas pixel unlike the background: a channel 30 % off */
+{
+    uint32_t a = swap16(p), b = T_BG, d;
+    d = (a >> 11) > (b >> 11) ? (a >> 11) - (b >> 11) : (b >> 11) - (a >> 11);
+    if (d * 10u > 31u * 3u) return 1;
+    d = ((a >> 5) & 63u) > ((b >> 5) & 63u) ? ((a >> 5) & 63u) - ((b >> 5) & 63u) : ((b >> 5) & 63u) - ((a >> 5) & 63u);
+    if (d * 10u > 63u * 3u) return 1;
+    d = (a & 31u) > (b & 31u) ? (a & 31u) - (b & 31u) : (b & 31u) - (a & 31u);
+    return d * 10u > 31u * 3u;
+}
+BTAPP_FN static uint32_t pz_lerp(uint32_t a, uint32_t b, uint32_t w)   /* two RGB565 (spread: 0x07E0F81F), w 0 .. 32 */
+{
+    return (a * (32u - w) + b * w) >> 5 & 0x07E0F81Fu;
+}
+BTAPP_FN static uint32_t pz_src(int32_t x, int32_t y, uint32_t rs, uint32_t re)   /* a source pixel, spread (else the
+                                                         * background) */
+{
+    uint32_t p = (uint32_t)x < 240u && (uint32_t)y >= rs && (uint32_t)y < re ? swap16(cv_px[(uint32_t)(y - (int32_t)rs) * 240u +
+                                                                                            (uint32_t)x]) : T_BG;
+    return (p | p << 16) & 0x07E0F81Fu;
+}
+BTAPP_FN static void pz_pic(const page_t *pg, const track_t *t, uint16_t c)
+{
+    uint32_t H = graph_h(), y0 = graph_y(), key = ui.page + ui.home * 997u + ui.hlv * 7919u + pz_fs * 31u + song.sel * 131u;
+    int32_t dc = pz_fs ? 100 : (int32_t)H / 2, pass;
+    uint16_t row[240];
+    if (key != pz_okey) {                               /* (a new page: its picture's middle where the area's is) */
+        pz_okey = key;
+        pz_off = ((int32_t)H - (int32_t)H * PZ_S / 256) / 2;
+    }
+    for (pass = 0; pass < 2; pass++) {
+        int32_t lo = 9999, hi = -1, d0, j, jj, c0, x;
+        uint32_t k = 0, i;
+        for (d0 = 0; d0 < (int32_t)H; d0 += (int32_t)PZ_DB, k++) {
+            int32_t n = (int32_t)H - d0 < (int32_t)PZ_DB ? (int32_t)H - d0 : (int32_t)PZ_DB;
+            int32_t rs = (d0 - pz_off) * 256 / PZ_S - 1, re = (d0 + n - 1 - pz_off) * 256 / PZ_S + 2;
+            uint16_t bg = swap16(T_BG);
+            if (rs < 0) rs = 0;
+            if (re > (int32_t)H) re = (int32_t)H;
+            if (re < rs) re = rs;
+            lcd_sync();                                 /* (the last blit may still read cv_px) */
+            cv_band = (uint8_t)(k + (uint32_t)pass);    /* (drawn again: not band 0, the host's checks see it once) */
+            if (!k && !pass)
+                GFX_HOOK_BEGIN();
+            cv_w = 240u;
+            cv_h = H;
+            cv_by = rs;
+            cv_bh = (uint32_t)(re - rs);
+            cv_cy0 = 0;
+            cv_cy1 = (int16_t)H;
+            cv_bg = T_BG;
+            cv_ntxt = 0;
+            for (i = 0; i < 240u * cv_bh; i++)
+                cv_px[i] = bg;
+            if (re > rs)
+                graph_pic(pg, t, c);                    /* (at its size: its rows rs .. re - 1) */
+            for (c0 = -1, j = 0; j < n; j++)            /* (in place: the rows whose source lies above them first, from
+                                                         * the last up, then the rest down: no source row overwritten
+                                                         * before it is read) */
+                if ((((d0 + j - pz_off) * 65536 / PZ_S) >> 8) - rs < j)
+                    c0 = j;
+            for (jj = 0; jj < n; jj++) {                /* the band's screen rows from them, 7/8, bilinear */
+                int32_t sy, yy, many = 0;
+                j = jj <= c0 ? c0 - jj : jj;
+                sy = (d0 + j - pz_off) * 65536 / PZ_S;
+                yy = sy >> 8;
+                uint32_t fy = ((uint32_t)sy & 255u) >> 3;
+                for (x = 0; x < 240; x++) {
+                    int32_t sx = (x - 120) * 65536 / PZ_S + 120 * 256, xx = sx >> 8;
+                    uint32_t fx = ((uint32_t)sx & 255u) >> 3, p;
+                    p = pz_lerp(pz_lerp(pz_src(xx, yy, (uint32_t)rs, (uint32_t)re), pz_src(xx + 1, yy, (uint32_t)rs, (uint32_t)re), fx),
+                                pz_lerp(pz_src(xx, yy + 1, (uint32_t)rs, (uint32_t)re), pz_src(xx + 1, yy + 1, (uint32_t)rs, (uint32_t)re), fx), fy);
+                    row[x] = swap16((uint16_t)(p | p >> 16));
+                    many += pz_far(row[x]);
+                }
+                for (x = 0; x < 240; x++)               /* (a row's own copy first: its source may be this row) */
+                    cv_px[(uint32_t)j * 240u + (uint32_t)x] = row[x];
+                if (many >= 4) {
+                    if (d0 + j < lo) lo = d0 + j;
+                    if (d0 + j > hi) hi = d0 + j;
+                }
+            }
+            cv_by = d0;                                 /* the words: on the screen's rows */
+            cv_bh = (uint32_t)n;
+            hold_banner();
+            pz_over((int32_t)y0);
+            if (!pz_fs && toast_on())
+                toast_pill();
+            else
+                toast_at[0] = toast_at[2] = 0;
+            panel_send(y0);
+        }
+        if (hi < 0 || (dc - (lo + hi) / 2 <= 2 && (lo + hi) / 2 - dc <= 2))
+            break;
+        pz_off += dc - (lo + hi) / 2;                   /* (the next frame in the middle; a new page: now) */
+        if (pz_off > (int32_t)H / 2) pz_off = (int32_t)H / 2;
+        if (pz_off < -(int32_t)H / 2) pz_off = -(int32_t)H / 2;
+        if (!ui.force)
+            break;
+    }
+}
+
 /* ------------------------------------------------------------------------------------- the splash --- */
 /* (round 2, the owner: "the boot animation must fill the whole screen") ui_draw.c spl_frame's ORBIT at the screen's
  * size: the sphere assembled point by point as it turns (R 76, 260 points), the six tracks' satellites flying in to

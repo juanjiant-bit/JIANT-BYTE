@@ -6,6 +6,9 @@
  * top line, rows 0 .. PZ_TOP - 1, and the foot, rows PZ_FOOT .. 239: pz_frame's two blits) draws in those rows, but a
  * dim background (no channel over 30 %): the picture stays in rows PZ_TOP .. PZ_FOOT - 1, out of the title's and the
  * values' and names' rows. The pages drawn whole (pz_fs 1, the words over the picture) are counted, and must be some.
+ * (v1.9.3, Juan: "the animations stuck to the top, sticking out at the sides") on a band page at rest its picture (rows
+ * PZ_TOP .. PZ_FOOT - 1 of the screen) touches no column under 4 or over 235 and its rows holding 4 bright pixels or
+ * more are centred on the band's middle within 8 px (ui_poster.c pz_pic).
  * Every engine's EDIT pages, DRUM-W's and its REF KIT's, a WAVE part's sections (HOME FX SEQ GLO ENV LFO SCL ARP SAVE),
  * each at rest and with KNOB 1 turned (its value large). Runs from tests/run_byte_tests.sh. */
 #include <stdint.h>
@@ -46,12 +49,42 @@ static void ov_check(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
                      x, y, w, h, n);
     }
 }
+static uint32_t ov_placed;
+/* the band's picture as the screen holds it: its sides clear, its middle the band's */
+static void ov_place(const char *where)
+{
+    int32_t y, x, lo = -1, hi = -1, side = 0;
+    for (y = PZ_TOP; y < PZ_FOOT; y++) {
+        int32_t n = 0;
+        for (x = 0; x < 240; x++)
+            if (!ov_dim(host_screen[y * 240 + x])) {
+                n++;
+                if (x < 4 || x > 235)
+                    side++;
+            }
+        if (n >= 4) {
+            if (lo < 0) lo = y;
+            hi = y;
+        }
+    }
+    ov_placed++;
+    if (side) {
+        printf("overlay_rows: %s: the picture at the screen's side (%d px in columns 0 .. 3, 236 .. 239)\n", where, side);
+        ov_bad++;
+    } else if (lo >= 0 && (lo + hi - (PZ_TOP + PZ_FOOT - 1) > 16 || (PZ_TOP + PZ_FOOT - 1) - (lo + hi) > 16)) {
+        printf("overlay_rows: %s: the picture off the band's middle (rows %d .. %d, %d px)\n", where, lo, hi,
+               (lo + hi - (int32_t)(PZ_TOP + PZ_FOOT - 1)) / 2);
+        ov_bad++;
+    }
+}
 static void ov_page(const char *where)
 {
     ov_where = where;
     ov_seen = 0;
     ov_isfull = 0;
     frames(300);
+    if (pz_k && !pz_fs && !ui.menu && !ui.layer && !ui.msg_t)
+        ov_place(where);
     turn(EN_K1, 1); frames(48);
     turn(EN_K1, -1); frames(64);
     ov_pages++;
@@ -103,6 +136,7 @@ int main(void)
         return 1;
     }
     printf("overlay_rows: %u pages, at rest and a knob turned: %u in the band (nothing but the knob display in rows 0 .. "
-           "%u and %u .. 239), %u whole under the words ok\n", ov_pages, ov_band, PZ_TOP - 1, PZ_FOOT, ov_full);
+           "%u and %u .. 239; %u pictures clear of the sides and in the band's middle), %u whole under the words ok\n", ov_pages,
+           ov_band, PZ_TOP - 1, PZ_FOOT, ov_placed, ov_full);
     return 0;
 }
