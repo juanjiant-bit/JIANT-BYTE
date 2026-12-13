@@ -41,6 +41,6 @@ const page_ = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
 check("the worklet hands it to the page (its ninth LED level)", /ex\.web_hi_keys \? ex\.web_hi_keys\(\) : 0\]/.test(wk));
 check("the page draws it (drawLights' hiK: .hi, brighter than .mid, a lit key lit)",
       /midK = 0, hiK = 0\]/.test(page_) && /classList\.toggle\("hi", !!\(hiK & \(1 << i\)\)\)/.test(page_) &&
-      /\.hi:not\(\.lit\) \.slit \{ fill: #c4c4c8; \}/.test(page_) && /\.mid \.slit \{ fill: #9a9a9e; \}/.test(page_));
+      /\.hi:not\(\.lit\) \.slit \{ fill: #c4c4c8; \}/.test(page_) && /\.mid \.slit \{ fill: #a99bc0; \}/.test(page_));
 console.log(`leds: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);
