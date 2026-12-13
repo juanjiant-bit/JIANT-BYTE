@@ -371,12 +371,14 @@ BTAPP_FN static uint32_t pz_src(int32_t x, int32_t y, uint32_t rs, uint32_t re) 
 BTAPP_FN static void pz_pic(const page_t *pg, const track_t *t, uint16_t c)
 {
     uint32_t H = graph_h(), y0 = graph_y(), key = ui.page + ui.home * 997u + ui.hlv * 7919u + pz_fs * 31u + song.sel * 131u;
-    int32_t dc = pz_fs ? 100 : (int32_t)H / 2, pass;
+    int32_t dc = pz_fs ? 100 : (int32_t)H / 2, pass, meas;
     uint16_t row[240];
     if (key != pz_okey) {                               /* (a new page: its picture's middle where the area's is) */
         pz_okey = key;
         pz_off = ((int32_t)H - (int32_t)H * PZ_S / 256) / 2;
     }
+    meas = ui.force;                                    /* (a new page: looked at once first, then drawn: each pixel
+                                                         * sent once a frame) */
     for (pass = 0; pass < 2; pass++) {
         int32_t lo = 9999, hi = -1, d0, j, jj, c0, x;
         uint32_t k = 0, i;
@@ -388,8 +390,8 @@ BTAPP_FN static void pz_pic(const page_t *pg, const track_t *t, uint16_t c)
             if (re > (int32_t)H) re = (int32_t)H;
             if (re < rs) re = rs;
             lcd_sync();                                 /* (the last blit may still read cv_px) */
-            cv_band = (uint8_t)(k + (uint32_t)pass);    /* (drawn again: not band 0, the host's checks see it once) */
-            if (!k && !pass)
+            cv_band = (uint8_t)(k + (uint32_t)meas);    /* (looked at: not band 0, the host's checks see the drawing) */
+            if (!k && !meas)
                 GFX_HOOK_BEGIN();
             cv_w = 240u;
             cv_h = H;
@@ -429,6 +431,8 @@ BTAPP_FN static void pz_pic(const page_t *pg, const track_t *t, uint16_t c)
                     if (d0 + j > hi) hi = d0 + j;
                 }
             }
+            if (meas)                                   /* (a new page's first look: measured, not sent) */
+                continue;
             cv_by = d0;                                 /* the words: on the screen's rows */
             cv_bh = (uint32_t)n;
             hold_banner();
@@ -439,13 +443,14 @@ BTAPP_FN static void pz_pic(const page_t *pg, const track_t *t, uint16_t c)
                 toast_at[0] = toast_at[2] = 0;
             panel_send(y0);
         }
-        if (hi < 0 || (dc - (lo + hi) / 2 <= 2 && (lo + hi) / 2 - dc <= 2))
+        if (hi >= 0 && (dc - (lo + hi) / 2 > 2 || (lo + hi) / 2 - dc > 2)) {
+            pz_off += dc - (lo + hi) / 2;               /* (the next frame in the middle; a new page: this one) */
+            if (pz_off > (int32_t)H / 2) pz_off = (int32_t)H / 2;
+            if (pz_off < -(int32_t)H / 2) pz_off = -(int32_t)H / 2;
+        }
+        if (!meas)
             break;
-        pz_off += dc - (lo + hi) / 2;                   /* (the next frame in the middle; a new page: now) */
-        if (pz_off > (int32_t)H / 2) pz_off = (int32_t)H / 2;
-        if (pz_off < -(int32_t)H / 2) pz_off = -(int32_t)H / 2;
-        if (!ui.force)
-            break;
+        meas = 0;
     }
 }
 
