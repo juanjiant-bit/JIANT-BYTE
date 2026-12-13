@@ -61,7 +61,8 @@ UI_PRESET = "byte-readable"            # the firmware's faces (tools/build.py; t
 L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 FAT_ROUND = "~0.035/100"               # (v1.4.3, JIANT EAR's ear-play) Inter Black's rounding: blurred 0.035 em, cut at 100/255
 V_CHARS = " %+-./0123456789"
-T_CHARS = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"   # (the title's, T)
+T_CHARS = "-0ABCDEFGHIJKLMNOPQRSTUVWXYZ"   # (the title's, T: the groups' and engines' names; no other figure, 361 B
+                                          # of the slot: a title with one falls back to L for it, pz_face)
 
 
 def preset(name):
@@ -103,7 +104,7 @@ def preset(name):
         # header's OCT, the footer) in a bold face, capitals 10 px: Inter Tight Bold 13 px
         bf, bpx = str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf") + "@700", 13
         # (v1.9.3, Juan: JIANT FM Studio's screen) T: the knob display's title, JIANT FM's L (Michroma, thin and wide),
-        # 12 px, its capitals, figures and the dash only (ui_poster.c pz_text scales it to FM's 13 px capitals)
+        # 12 px, its capitals, the dash and 0 only (ui_poster.c pz_text scales it to FM's 13 px capitals)
         return faces + [("F", "bdf:" + str(f), 8, (32, 126), [0x2026], 0.0, 1),
                         ("B", bf, int(bpx), (32, 95), UI_EXTRAS, 0.02, PHASES),
                         ("T", str(FONTS.parent / "assets" / "fonts" / "Michroma-Regular.ttf"), 12, (32, 32),
