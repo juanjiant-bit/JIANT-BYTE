@@ -663,9 +663,26 @@ static void trk_knob(uint32_t k, int32_t s)
 }
 
 /* SEQ > STEP's piano roll (not the DRUM grid, whose white keys stay its steps): where step recording writes */
+/* (v1.9.3, FM V10.9.16, the owner: "el modo rec sin play funciona solamente en la pagina 1 del secuenciador, deberia
+ * funcionar en todas las que tengan piano roll") STEP or any SEQ page that draws the roll (seq_roll_view; not CLAY) */
+static __attribute__((noinline)) int roll_pg(void)
+{
+    const page_t *p = cur_page();
+    return p->graph == GR_ROLL || (seq_roll_view(p) && p->graph != GR_CLAY && !kit_grid(TSEL));   /* (a kit: its grid's
+                                                         * keys on STEP alone, as before) */
+}
 static int roll_on(void)
 {
-    return !ui.home && !ui.menu && !ui.confirm && song.seq_mode && cur_page()->graph == GR_ROLL && !kit_grid(TSEL);
+    return !ui.home && !ui.menu && !ui.confirm && song.seq_mode && roll_pg() && !kit_grid(TSEL);
+}
+/* (v1.9.3) a chord being entered at the cursor on a page with the roll (lock_held's roll case, there on STEP alone: its
+ * locks and their picture stay STEP's): KNOB 1 its LEN, ARP's RES */
+static int live_rec_sel(void);
+static int ent_held(void)
+{
+    return ui.entry_open && !ui.home && !ui.menu && !ui.confirm && !ui.layer && !name_on() && song.seq_mode &&
+           roll_pg() && !grid_on() && !live_rec_sel() && (fm1_in.notes & ~kb_layer) &&
+           ui.cursor < (uint32_t)TSEL->p[P_SLEN];
 }
 
 /* REC tap on every page: arm / disarm recording on the selected track without navigating; arming while stopped
@@ -3318,7 +3335,7 @@ static void ui_input_frame(void)
                 rec_clear_auto(b);
                 break;
             }
-            if (b == B_ARP && ui.entry_open && !ui.home && cur_page()->graph == GR_ROLL) {
+            if (b == B_ARP && ui.entry_open && !ui.home && roll_pg()) {   /* (v1.9.3: every page with the roll) */
                 ui.ent_arp ^= 1u;                       /* (0.6.37) a chord held in step recording: arpeggiate it */
                 ent_message();
                 break;
@@ -3381,7 +3398,7 @@ static void ui_input_frame(void)
         tl_keys(notes);
     } else if (song.grid && song.grid != 3u) {         /* (p2: 3, LIVE's KEYS: its board, ui_live.c) */
         grid_keys(notes);
-    } else if (song.seq_mode && cur_page()->graph == GR_ROLL) {   /* STEP (not CHANCE: its knobs only) */
+    } else if (song.seq_mode && roll_pg()) {   /* STEP and every page with the roll (v1.9.3; not CHANCE: its knobs only) */
         if (live_rec_sel() || !((song.rec >> song.sel) & 1u))   /* armed and playing: the keys record live, not
                                                          * into the cursor step too; not armed (1.2, #133): they
                                                          * only play, being on STEP writes nothing */
@@ -3429,7 +3446,7 @@ static void ui_input_frame(void)
         if (pz_k)                                       /* (v1.9.3) under the knob display: any page's knob turned, its
                                                          * value large (SAVE's, the lists' own knobs too) */
             ui.hot_col = (uint8_t)k, pz_ms = fm1_ms | 1u;
-        if (ui.entry_open && !ui.home && cur_page()->graph == GR_ROLL && !grid_on() && lock_held() &&
+        if (ent_held() &&
             (k == 0u || (ui.ent_arp && k < 3u))) {      /* (0.6.37) a chord being entered: KNOB 1 its LEN (ARP: RES), */
             ent_knob(k, s);                             /* 2 ORDER, 3 OCT; the others still lock */
             continue;
