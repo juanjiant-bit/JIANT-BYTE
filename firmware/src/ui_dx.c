@@ -182,7 +182,9 @@ static void dw_panel(void)
     int32_t top = (int32_t)(DW_FR - 1u) * 256, lv = dw_live[ln], on = (lv & 0x8000) != 0, p0 = D->pos * top / 127;
     int32_t sp = on ? (lv & 0x7FFF) : p0;
     int32_t se = D->edst == DWD_POSA || D->edst == DWD_POS ? clamp(p0 + ((int32_t)D->eamt - 64) * 12, 0, top) : p0;
-    int32_t x0 = 8, y0 = 88, dx = 10, dy = 12, w = 104, a = 12;
+    int32_t H = (int32_t)graph_h(), ex = clamp(H - 122, 0, 40), x0 = 8, y0 = 84 + ex, dx = 10, dy = 12 + ex / 7, w = 104, a = 12 + ex / 7;
+    int32_t py = H - 17;                                 /* (v1.9.3: the panel's height, rows 24 .. 173: the pads at its
+                                                         * foot, the frames and B taller over them) */
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, DW_PAD(ln), T_ACCENT);
     cv_text(60, 4 - AF_S_CAP_Y, &AF_S, dw_tname(D->ta), T_TEXT);
     if (D->ta >= DW_REF) {                               /* (v1.8.1) a REF pad: the radio's voice, its song, its TUNE DECAY
@@ -192,13 +194,14 @@ static void dw_panel(void)
         static const uint8_t PI[3] = {DXP_PITCH, DXP_DECAY, DXP_COLOR};
         uint32_t r = D->ta - DW_REF;
         char val[8];
-        cv_text(8, 30 - AF_S_CAP_Y, &AF_S, "RADIO VOICE", T_DIM);
-        cv_text(8, 46 - AF_S_CAP_Y, &AF_L, r < 4u ? "REF06" : r < 7u ? "REF01" : "REF02", on ? heat_col(235) : T_THEME);
+        int32_t yc = (py - 14) / 2 + 8;                  /* (v1.9.3: the block centred over the pads) */
+        cv_text(8, yc - 20 - AF_S_CAP_Y, &AF_S, "RADIO VOICE", T_DIM);
+        cv_text(8, yc - 4 - AF_L_CAP_Y, &AF_L, r < 4u ? "REF06" : r < 7u ? "REF01" : "REF02", on ? heat_col(235) : T_THEME);
         for (k = 0; k < 3u; k++) {
-            int32_t x = (int32_t)v[PI[k]] - 64;
-            cv_text(160, 22 + (int32_t)k * 20 - AF_S_CAP_Y, &AF_S, str_nth("TUNE\0DECAY\0COLOR", k), T_DIM);
+            int32_t x = (int32_t)v[PI[k]] - 64, y = yc - 32 + (int32_t)k * 24;
+            cv_text(150, y + 2 - AF_S_CAP_Y, &AF_S, str_nth("TUNE\0DECAY\0COLOR", k), T_DIM);
             fmt_int(val, x);
-            cv_text(206, 22 + (int32_t)k * 20 - AF_S_CAP_Y, &AF_S, val, x ? T_ACCENT : T_TEXT);
+            cv_text_r(232, y - AF_M_CAP_Y, &AF_M, val, x ? T_ACCENT : T_TEXT, T_BG);
         }
     } else {
         for (k = DW_FR; k-- > 0;) {                          /* the frames, the far one first */
@@ -216,24 +219,25 @@ static void dw_panel(void)
         }
         if (pn == 23u) {                                    /* MOVE: the modulators */
             cv_text(160, 4 - AF_S_CAP_Y, &AF_S, str_nth(N_DWD, D->edst % DWD_N), T_ACCENT);
-            dw_mod_box(D, 0, 160, 16, on);
-            cv_text(160, 54 - AF_S_CAP_Y, &AF_S, str_nth(N_DWD, D->ldst % DWD_N), T_ACCENT);
-            dw_mod_box(D, 1, 160, 66, on);
+            dw_mod_box(D, 0, 160, 16 + ex / 4, on);
+            cv_text(160, 54 + ex / 2 - AF_S_CAP_Y, &AF_S, str_nth(N_DWD, D->ldst % DWD_N), T_ACCENT);
+            dw_mod_box(D, 1, 160, 66 + ex * 3 / 4, on);
         } else if (D->bamt) {                                /* B, at its place, by the STRUCT */
-            int32_t bp = clamp(D->bpos * top / 127 + (on ? sp - p0 : 0), 0, top);
+            int32_t bp = clamp(D->bpos * top / 127 + (on ? sp - p0 : 0), 0, top), bh = 34 + ex;
             cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), T_ACCENT);
             cv_text(160, 36 - AF_S_CAP_Y, &AF_S, wt_tname(D->tb), T_TEXT);
-            cv_rect(160, 48, 74, 34, T_SURF);
+            cv_rect(160, 48, 74, bh, T_SURF);
             dw_frame(m, D->tb, bp);
-            dw_wave_line(m, 165, 65, 64, 15 * D->bamt / 127 + 2, heat_col(90 + D->bamt), 1);
+            dw_wave_line(m, 165, 48 + bh / 2, 64, (15 * D->bamt / 127 + 2) * bh / 34, heat_col(90 + D->bamt), 1);
         } else
             cv_text(160, 36 - AF_S_CAP_Y, &AF_S, "B OFF", T_DIM);
     }
-    for (k = 0; k < 8u; k++) {                           /* the pads */
+    for (k = 0; k < 8u; k++) {                           /* the pads (v1.9.3, the owner: no boxes; the one edited
+                                                         * underlined, the ones sounding hot, their names in B) */
         int32_t px = 6 + (int32_t)k * 29, s2 = (dw_live[k] & 0x8000) != 0;
-        cv_rect(px, 104, 26, 14, s2 ? heat_col(200) : T_SURF);
-        if (k == ln && !gfx_zb) cv_frame(px, 104, 26, 14, T_ACCENT);   /* (the poster's visual: no words, no box) */
-        cv_text(px + 4, 107 - AF_S_CAP_Y, &AF_S, DX_LANE_ABBR[k], k == ln ? T_TEXT : T_DIM);
+        cv_text(px + 13 - (int32_t)text_w(&AF_B, DX_LANE_ABBR[k]) / 2, py - AF_B_CAP_Y, &AF_B, DX_LANE_ABBR[k],
+                s2 ? heat_col(235) : k == ln ? T_TEXT : T_DIM);
+        if (k == ln && !gfx_zb) cv_rect(px + 3, py + 13, 20, 2, T_ACCENT);
     }
 }
 
@@ -539,11 +543,16 @@ static const int8_t DW_HAND[44] = {-8, 28, -20, -4, -20, -4, -20, -32, -20, -32,
                                    26, -24};
 /* the pieces' names (pad, x: centred under it in AF_X, the capitals' top) */
 static const char DW_NMS[] = "KICK\0SNARE\0CLAP\0HAT\0TOM\0RIM\0" "BELL";
-#if UI_LEGIBLE                                          /* (v1.8.1: KICK higher, the knobs' tags bigger) */
-static const uint8_t DW_NM[21] = {0, 109, 159, 1, 53, 103, 2, 95, 49, 3, 20, 61, 5, 143, 73, 6, 187, 93, 7, 198, 43};
+#if UI_LEGIBLE                                          /* (v1.8.1: KICK higher, the knobs' tags bigger; v1.9.3: KICK in its rings) */
+static const uint8_t DW_NM[21] = {0, 109, 121, 1, 53, 103, 2, 95, 49, 3, 20, 61, 5, 143, 73, 6, 187, 93, 7, 198, 43};
 #else
-static const uint8_t DW_NM[21] = {0, 109, 166, 1, 53, 103, 2, 95, 49, 3, 20, 61, 5, 143, 73, 6, 187, 93, 7, 198, 43};
+static const uint8_t DW_NM[21] = {0, 109, 121, 1, 53, 103, 2, 95, 49, 3, 20, 61, 5, 143, 73, 6, 187, 93, 7, 198, 43};
 #endif
+/* (v1.9.3, the owner: the kit between the top line and the foot, rows 24 .. 173, centred, whole) the scene drawn at
+ * dw_s / 256 its size round x 120 (172 rows into the panel's height) */
+static int32_t dw_s;
+static int32_t dw_x(int32_t x) { return 120 + ((x - 120) * dw_s >> 8); }
+static int32_t dw_y(int32_t y) { return 1 + (y * dw_s >> 8); }
 static void dw_play_panel(void)
 {
     int32_t k, j, f, I, th;
@@ -551,12 +560,14 @@ static void dw_play_panel(void)
     dw_el_t e;
     uint16_t c;
     char v[8];
+    dw_s = pz_k ? ((int32_t)graph_h() - 2) * 256 / 172 : 256;
+    dw_s = dw_s > 256 ? 256 : dw_s;
     dw_glow();
     for (k = 0; k < 3; k++)                              /* the stands: the HATs', BELL's, RIM's */
-        cv_line(DW_ST[k], DW_ST[k + 3], DW_ST[k], 168, UX_LIGHT() ? T_LINE : 0x110Fu);
+        cv_line(dw_x(DW_ST[k]), dw_y(DW_ST[k + 3]), dw_x(DW_ST[k]), dw_y(168), UX_LIGHT() ? T_LINE : 0x110Fu);
     f = dw_e[0];
-    I = dw_inf(0, 38, -100);
-    e.x = 120; e.y = 124;
+    I = dw_inf(0, 38, -100) * dw_s >> 8;
+    e.x = dw_x(120); e.y = dw_y(124);
     for (k = 46; k > 8; k -= 10) {                       /* KICK: four rings round (120, 124) */
         e.R = e.ry = k * I;
         dw_def(0, e.d, 232 * k / 46);
@@ -567,10 +578,10 @@ static void dw_play_panel(void)
         uint32_t p = DW_CY[k];
         int32_t H, q[4];
         uint16_t fc;
-        f = dw_e[p]; I = dw_inf(p, 42, -108); th = 1 + f / 102; c = dw_hot(p, 77, 64);
-        e.x = DW_CY[k + 1]; e.R = DW_CY[k + 3] * I; e.ry = e.R * 82 >> 8;
+        f = dw_e[p]; I = dw_inf(p, 42, -108) * dw_s >> 8; th = 1 + f / 102; c = dw_hot(p, 77, 64);
+        e.x = dw_x(DW_CY[k + 1]); e.R = DW_CY[k + 3] * I; e.ry = e.R * 82 >> 8;
         H = DW_CY[k + 4] ? DW_CY[k + 4] * I >> 8 : 2;
-        e.y = DW_CY[k + 2] + H - (p == 4u ? (dw_inf(4, 30, 0) - 256) * 10 >> 8 : 0);
+        e.y = dw_y(DW_CY[k + 2]) + H - (p == 4u ? (dw_inf(4, 30, 0) - 256) * 10 >> 8 : 0);
         dw_def(p, e.d, 256);
         dw_ring(&e, 1u << 16 | 3u << 8 | 24u, c, th);   /* (24 segments, its lower half, from vertex 3) */
         for (j = 0; j <= 6; j++) {
@@ -590,8 +601,8 @@ static void dw_play_panel(void)
         dw_ring(&e, 24u, c, th);
     }
     {                                                    /* CLAP (mock-up clap): the hands close on the hit, a burst */
-        int32_t cl = dw_e[2] * 358 >> 8, g, i, tw, co, si;
-        f = dw_e[2]; I = dw_inf(2, 36, 0); th = 1 + f / 102; c = dw_hot(2, 77, 64);
+        int32_t cl = dw_e[2] * 358 >> 8, g, i, tw, co, si, cx = dw_x(108);
+        f = dw_e[2]; I = dw_inf(2, 36, 0) * dw_s >> 8; th = 1 + f / 102; c = dw_hot(2, 77, 64);
         cl = cl > 256 ? 256 : cl;
         g = (16 * (256 - cl) + 512) >> 7;                /* the gap, x2 */
         tw = cl * 90 / 256 - 90;                         /* the turn: -0.35 rad open .. 0 closed (Q8, as a shear) */
@@ -600,28 +611,31 @@ static void dw_play_panel(void)
                 int32_t p[4];
                 for (i = 0; i < 4; i += 2) {
                     int32_t x = DW_HAND[j + i], y = DW_HAND[j + i + 1];
-                    p[i] = 108 + (k * (g - x + (y * tw >> 8)) * I >> 9);
-                    p[i + 1] = 30 + ((y + (x * tw >> 8)) * I >> 9);
+                    p[i] = cx + (k * (g - x + (y * tw >> 8)) * I >> 9);
+                    p[i + 1] = dw_y(30) + ((y + (x * tw >> 8)) * I >> 9);
                 }
                 cv_line_t(p[0], p[1], p[2], p[3], c, th);
             }
         if (f > 64) {                                    /* the burst: ten rays from (0, -10), pushed by the springs */
             dw_def(2, e.d, 465);
-            tw = 30 - 10 * I / 256;
+            tw = dw_y(30) - 10 * I / 256;
             for (j = 0; j < 10; j++) {
-                int32_t dd = e.d[j] - 256, r = 14 + 30 * f * (256 + dd) / 65280;
+                int32_t dd = e.d[j] - 256, r = (14 + 30 * f * (256 + dd) / 65280) * dw_s >> 8, r0 = 14 * dw_s >> 8;
                 a = (uint32_t)(j * 6554 + dd * 20);
                 co = og_cos(a) * I >> 8; si = og_sin(a) * I >> 8;
-                cv_line_t(108 + (co * 14 >> 15), tw + (si * 14 >> 15), 108 + (co * r >> 15), tw + (si * r >> 15),
+                cv_line_t(cx + (co * r0 >> 15), tw + (si * r0 >> 15), cx + (co * r >> 15), tw + (si * r >> 15),
                           dw_hot(2, 154, 64), 1);
             }
         }
     }
     for (k = 0; k < 21; k += 3) {                        /* the names, lit while they sound */
         uint32_t p = DW_NM[k], on = dw_e[p] > 76u;
-        cv_text_on(DW_NM[k + 1], DW_NM[k + 2] - AF_X_CAP_Y, &AF_X, str_nth(DW_NMS, (uint32_t)k / 3u),
+        cv_text_on(dw_x(DW_NM[k + 1]), dw_y(DW_NM[k + 2]) - AF_X_CAP_Y, &AF_X, str_nth(DW_NMS, (uint32_t)k / 3u),
                    on ? T_TEXT : heat_col(DW_HUE[p]), T_BG);
     }
+    if (pz_k)                                            /* (v1.9.3: the knobs the foot's, ui_poster.c pz_over: no
+                                                         * plates of their own) */
+        return;
 #if UI_LEGIBLE                                           /* (v1.8.1, the owner: "everything as big as possible") the
                                                          * knobs' tags in B, their values in M */
     cv_rect(0, 171, 240, 30, T_BG);                      /* (the pieces swollen: under the knobs, cut) */
@@ -645,14 +659,14 @@ static void dw_play_panel(void)
 #endif
 }
 /* SHAPE: one turn of A and B joined by the STRUCT, as the voice joins them (B at its RATIO) */
-static void dw_shape_box(const dw_lane_t *D, int32_t x, int32_t y)
+static void dw_shape_box(const dw_lane_t *D, int32_t x, int32_t y, int32_t h)
 {
     int16_t ma[DW_N + 1u], mb[DW_N + 1u];
     int32_t top = (int32_t)(DW_FR - 1u) * 256, g = D->bamt * 258, i, px = 0, py = 0;
     uint32_t rq = DW_RAT[D->ratio % DW_NRAT];
     dw_frame_now((uint32_t)(D - dw_kit), ma);
     dw_frame(mb, D->tb, D->bpos * top / 127);
-    cv_rect(x, y, 74, 64, T_SURF);
+    cv_rect(x, y, 74, h, T_SURF);
     for (i = 0; i <= 70; i++) {
         uint32_t ph = (uint32_t)i * (0xFFFFFFFFu / 70u), p2 = (uint32_t)(((uint64_t)ph * rq) >> 12);
         int32_t a = DW_RD(ma, ph), b = DW_RD(mb, p2), o, bg = mulq15(b, g), z;
@@ -665,9 +679,13 @@ static void dw_shape_box(const dw_lane_t *D, int32_t x, int32_t y)
         default: o = a + bg; break;
         }
         o = clamp(o, -32767, 32767);
-        { int32_t nx = x + 2 + i, ny = y + 32 - o * 28 / 32768; if (i) cv_line_t(px, py, nx, ny, heat_col(140 + D->bamt), 2); px = nx; py = ny; }
+        { int32_t nx = x + 2 + i, ny = y + h / 2 - o * (h / 2 - 4) / 32768; if (i) cv_line_t(px, py, nx, ny, heat_col(140 + D->bamt), 2); px = nx; py = ny; }
     }
 }
+/* (v1.9.3, the owner: each page's picture as large as rows 24 .. 173 hold) a row of the panels drawn for 106 rows, in
+ * the panel's height (never smaller) */
+static int32_t dw_sy;
+static int32_t dw_ry(int32_t y) { return y * dw_sy >> 8; }
 /* BODY: the hit's pitch over 400 ms (its SWEEP falling to PITCH) hot, its level under it */
 static void dw_body_panel(const dx_lane_t *L, const uint8_t *v)
 {
@@ -676,13 +694,13 @@ static void dw_body_panel(const dx_lane_t *L, const uint8_t *v)
     (void)L;
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, DW_PAD(dx_ui_lane & 7u), heat_col(220));
     cv_text(150, 4 - AF_S_CAP_Y, &AF_S, "PITCH  LEVEL", T_DIM);
-    cv_rect(6, 16, 228, 84, T_SURF);
+    cv_rect(6, dw_ry(16), 228, dw_ry(100) - dw_ry(16), T_SURF);
     for (i = 0; i <= 226; i++) {
         uint32_t us = (uint32_t)i * 400000u / 226u;
         int32_t ep = (int32_t)(dx_pow2((uint32_t)clamp(4096 * 16 - (int32_t)((uint64_t)us * 4096u * 1443u / 1000u / (tp | 1u)), 0, 4096 * 16)) >> 16);   /* e^(-t/tp), Q16 */
         int32_t ea = (int32_t)(dx_pow2((uint32_t)clamp(4096 * 16 - (int32_t)((uint64_t)us * 4096u * 1443u / 1000u / (ta | 1u)), 0, 4096 * 16)) >> 16);
         int32_t semi = v[DXP_PITCH] * 12 / 16 + ((v[DXP_PMOD] * 6 * ep) >> 16) / 16;   /* (semitones above the bottom) */
-        int32_t ny = 96 - clamp(semi, 0, 120) * 76 / 120, ly = 96 - (ea * 70 >> 16);
+        int32_t ny = dw_ry(96 - clamp(semi, 0, 120) * 76 / 120), ly = dw_ry(96 - (ea * 70 >> 16));
         if (i) { cv_line_t(px, py, 7 + i, ny, heat_col(120 + (ep >> 9)), 2); cv_line(qx, qy, 7 + i, ly, ux_mix(T_SURF, T_DIM, 70)); }
         px = 7 + i; py = ny; qx = 7 + i; qy = ly;
     }
@@ -693,42 +711,47 @@ static void dw_noise_panel(const dx_lane_t *L, const dw_lane_t *D, const uint8_t
     int32_t i, px = 0, py = 0, f = (L->mode >> 2) & 3u, c = v[DXP_COLOR] * 226 / 127;
     static const int8_t TILT[5] = {0, -10, -20, 12, 0};
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, str_nth(N_DWN, D->noise % 5u), heat_col(220));
-    cv_rect(6, 16, 228, 84, T_SURF);
+    cv_rect(6, dw_ry(16), 228, dw_ry(100) - dw_ry(16), T_SURF);
     for (i = 0; i <= 226; i++) {
         int32_t d = (i - c) * 3, r = f == DXF_LP ? (d < 0 ? 0 : d) : f == DXF_HP ? (d > 0 ? 0 : -d) : (d < 0 ? -d : d) * (D->noise == DWN_RESON ? 1 : 2) / 2;
         int32_t ny = 30 + clamp(r, 0, 60) + TILT[D->noise % 5u] * (i - 113) / 226 - (D->noise == DWN_RESON && i > c - 6 && i < c + 6 ? 14 : 0);
         ny = clamp(ny, 18, 98);
+        ny = dw_ry(ny);
         if (i) cv_line_t(px, py, 7 + i, ny, heat_col(230 - clamp(r, 0, 60) * 2), 2);
         px = 7 + i; py = ny;
     }
-    cv_line(7 + c, 18, 7 + c, 98, heat_col(200));
+    cv_line(7 + c, dw_ry(18), 7 + c, dw_ry(98), heat_col(200));
 }
 /* COLOR: the kit's FOLD and GAIN (into the bus's knee) as the curve a hit goes through (in -> out) */
 static void dw_color_panel(void)
 {
     int32_t i, px = 0, py = 0, fold = TSEL->p[P_E6], drv = TSEL->p[P_E7];
+    int32_t y0 = dw_ry(14), yh = dw_ry(102) - y0, ym = y0 + yh / 2, w = dw_sy > 256 ? 108 : 56;   /* (v1.9.3: as
+                                                         * large as the panel's rows, centred) */
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, "FOLD > GAIN", heat_col(220));
-    cv_rect(62, 14, 116, 88, T_SURF);
-    cv_line(62, 58, 178, 58, ux_mix(T_SURF, T_DIM, 60));
-    for (i = 0; i <= 112; i++) {
-        int32_t x = (i - 56) * 585, g = 16 + ((fold * fold * 5) >> 10), z = clamp((x * g) >> 4, -5 * 16384, 5 * 16384), a;
+    cv_rect(120 - w - 2, y0, 2 * w + 4, yh, T_SURF);
+    cv_line(120 - w - 2, ym, 120 + w + 2, ym, ux_mix(T_SURF, T_DIM, 60));
+    for (i = 0; i <= 2 * w; i++) {
+        int32_t x = (i - w) * 32760 / w, g = 16 + ((fold * fold * 5) >> 10), z = clamp((x * g) >> 4, -5 * 16384, 5 * 16384), a;
         for (a = 0; a < 3; a++) z = z > 16384 ? 32768 - z : z < -16384 ? -32768 - z : z;
         if (drv) z = softclip(z * (128 + drv * 3) >> 7);   /* (x1 .. x4 into the knee) */
-        { int32_t nx = 64 + i, ny = 58 - z * 40 / 32768; if (i) cv_line_t(px, py, nx, ny, heat_col(100 + fold + drv / 2), 2); px = nx; py = ny; }
+        { int32_t nx = 120 - w + i, ny = clamp(ym - z * (yh / 2 - 4) / (dw_sy > 256 ? 16384 : 32768), y0 + 2, y0 + yh - 2); if (i) cv_line_t(px, py, nx, ny, heat_col(100 + fold + drv / 2), 2); px = nx; py = ny; }
     }
 }
 /* MIX: the eight levels hot as they are, the pad edited framed, the STEREO's spread under them */
 static void dw_mix_panel(uint32_t snd)                  /* (v1.2: snd, SEND's: each pad's amount, by its bus) */
 {
     uint32_t k;
+    int32_t bt = 6, bb = (int32_t)graph_h() - 22;         /* (v1.9.3: the bars from the panel's top to over their names, B) */
+    bb = bb < 94 ? 94 : bb;
     for (k = 0; k < 8u; k++) {
         uint32_t sn = dx_snd[k], b = DXS_BUS(sn);
-        int32_t x = 6 + (int32_t)k * 29, lv = snd ? (b ? DXS_AMT(sn) * 2 : 0) : TSEL->p[P_LN0 + k], h = lv * 80 / 127, on = (dw_live[k] & 0x8000) != 0;
-        cv_rect(x, 12, 24, 82, T_SURF);
-        cv_rect(x + 2, 92 - h, 20, h, snd ? (b == 3u ? heat_col(on ? 250 : 200) : b == 2u ? ux_mix(T_SURF, T_THEME, on ? 100 : 75) : heat_col(on ? 160 : 110)) : heat_col(on ? 245 : 60 + lv));
-        if (snd && b) cv_text(x + 8, 16 - AF_S_CAP_Y, &AF_S, str_nth("C\0D\0R", b - 1u), T_TEXT);
-        if (k == (dx_ui_lane & 7u)) cv_frame(x, 12, 24, 82, heat_col(220));
-        cv_text(x + 4, 98 - AF_S_CAP_Y, &AF_S, DX_LANE_ABBR[k], k == (dx_ui_lane & 7u) ? T_TEXT : T_DIM);
+        int32_t x = 6 + (int32_t)k * 29, lv = snd ? (b ? DXS_AMT(sn) * 2 : 0) : TSEL->p[P_LN0 + k], h = lv * (bb - bt - 4) / 127, on = (dw_live[k] & 0x8000) != 0;
+        cv_rect(x, bt, 24, bb - bt, T_SURF);
+        cv_rect(x + 2, bb - 2 - h, 20, h, snd ? (b == 3u ? heat_col(on ? 250 : 200) : b == 2u ? ux_mix(T_SURF, T_THEME, on ? 100 : 75) : heat_col(on ? 160 : 110)) : heat_col(on ? 245 : 60 + lv));
+        if (snd && b) cv_text(x + 8, bt + 4 - AF_S_CAP_Y, &AF_S, str_nth("C\0D\0R", b - 1u), T_TEXT);
+        if (k == (dx_ui_lane & 7u)) cv_frame(x, bt, 24, bb - bt, heat_col(220));
+        cv_text(x + 12 - (int32_t)text_w(&AF_B, DX_LANE_ABBR[k]) / 2, bb + 6 - AF_B_CAP_Y, &AF_B, DX_LANE_ABBR[k], k == (dx_ui_lane & 7u) ? T_TEXT : T_DIM);
     }
 }
 static void dw_panel2(uint32_t pn)
@@ -737,6 +760,8 @@ static void dw_panel2(uint32_t pn)
     const dw_lane_t *D = &dw_kit[dx_ui_lane & 7u];
     const uint8_t *v = dw_side() ? L->b : L->a;
     if (D->ta >= DW_REF && pn >= DWP_WAVE && pn <= DWP_NOISE) pn = DWP_WAVE;   /* (v1.8.1) a REF pad: the radio's voice */
+    dw_sy = (int32_t)graph_h() * 256 / 110;
+    dw_sy = dw_sy < 256 ? 256 : dw_sy;
     switch (pn) {
     case DWP_PLAY: dw_play_panel(); break;
     case DWP_BODY: dw_body_panel(L, v); break;
@@ -745,17 +770,20 @@ static void dw_panel2(uint32_t pn)
     case DWP_MIX: case DWP_SEND: case DWP_KICK: case DWP_CURVE: dw_mix_panel(pn == DWP_SEND); break;
     case DWP_SNARE: {                                   /* (v1.4b2) the snare's head: its body's ring, its wires' fizz */
         uint32_t k, w = dw_snr[2], b = dw_snr[0], on = (dw_live[1] & 0x8000) != 0;
-        cv_rect(6, 12, 228, 82, T_SURF);
+        cv_rect(6, dw_ry(12), 228, dw_ry(94) - dw_ry(12), T_SURF);
         for (k = 0; k < 16u; k++) {
-            int32_t hb = (int32_t)(b * (16u - k) * (16u - k) / 410u), hw = (int32_t)(w * (16u - k / 2u) / 26u);
-            cv_rect(10 + (int32_t)k * 7, 92 - hb, 5, hb, heat_col(on ? 240 : 150));
-            cv_rect(122 + (int32_t)k * 7, 92 - hw, 5, hw, ux_mix(T_SURF, T_THEME, on ? 100 : 70));
+            int32_t hb = dw_ry((int32_t)(b * (16u - k) * (16u - k) / 410u)), hw = dw_ry((int32_t)(w * (16u - k / 2u) / 26u));
+            cv_rect(10 + (int32_t)k * 7, dw_ry(92) - hb, 5, hb, heat_col(on ? 240 : 150));
+            cv_rect(122 + (int32_t)k * 7, dw_ry(92) - hw, 5, hw, ux_mix(T_SURF, T_THEME, on ? 100 : 70));
         }
         break;
     }
     default:
         dw_panel();                                     /* WAVE SHAPE MOVE: the table in depth */
-        if (pn == DWP_SHAPE) { cv_rect(160, 14, 76, 84, T_BG); cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), heat_col(220)); dw_shape_box(D, 160, 32); }
+        if (pn == DWP_SHAPE) {
+            int32_t H = (int32_t)graph_h(), bh = 64 + clamp(H - 122, 0, 40);
+            cv_rect(160, 14, 76, bh + 20, T_BG); cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), heat_col(220)); dw_shape_box(D, 160, 32, bh);
+        }
         break;
     }
 }

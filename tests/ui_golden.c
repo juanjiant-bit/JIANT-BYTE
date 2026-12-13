@@ -436,6 +436,7 @@ int main(int argc, char **argv)
     context(c_play, 0, sec_list, 1 << SEC_HOME);
     /* every engine's EDIT pages */
     for (i = 0; i < NELEM(ENGS); i++) context(c_engine, (intptr_t)i, sec_list, 1 << SEC_EDIT);
+    context(c_engine, 6, sec_list, 1 << SEC_SCL);      /* (v1.9.3) SCL on HIVE (ENGS[6]): the sphere in rows 24 .. 173 */
     /* SEQ: the melodic part's pages, the DRUM part's */
     context(c_seq, 0, sec_list, 1 << SEC_SEQ);
     context(c_seq, 1, sec_list, 1 << SEC_SEQ);

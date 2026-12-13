@@ -398,14 +398,15 @@ C2_FN static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
     if (hi <= lo) hi = lo + 1;
     cv_rect(x0, yb + 1, w, 1, T_MID);
     for (k = 0; k < n; k++) {
-        int32_t x = x0 + 2 + (rr[k] - lo) * (w - 6) / (hi - lo), lv = 0, gh = 30 + (int32_t)(n - k) * 50 / (int32_t)n, h;
+        int32_t x = x0 + 2 + (rr[k] - lo) * (w - 6) / (hi - lo), lv = 0, gh = big ? 70 + (int32_t)(n - k) * 150 / (int32_t)n : 30 + (int32_t)(n - k) * 50 / (int32_t)n, h;   /* (v1.9.3, the owner: the
+                                                         * page's picture the panel's height, quiet too) */
         if (mat == HM_STRING && s->magic == HV_MAGIC)
             lv = clamp(s->lv[k], 0, 32767) >> 4;        /* (no sqrt: the segment does not reach the RAM code's) */
         else if (d)
             lv = d->lev[k] * 2;
         lv = lv > 256 ? 256 : lv;
         h = (lv > gh ? lv : gh) * hh / 256;
-        cv_rect(x - 1, yb - h, 3, h + 1, lv > 8 ? heat_col(60 + lv * 190 / 256) : T_LINE);
+        cv_rect(x - 1 - big, yb - h, 3 + 2 * big, h + 1, lv > 8 ? heat_col(60 + lv * 190 / 256) : big ? ux_mix(T_LINE, heat_col(60 + (int32_t)k * 120 / (int32_t)n), 40) : T_LINE);
         if (lv > 8)                                      /* (its ring: a line down as long as DECAY) */
             og_line_a((x + 2) << 4, (yb - h) << 4, (x + 2 + dl * lv / 256) << 4, yb << 4, ux_mix(T_BG, heat_col(160), 60), 256);
     }

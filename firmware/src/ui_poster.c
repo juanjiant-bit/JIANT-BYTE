@@ -50,8 +50,9 @@ BTAPP_FN static uint32_t pz_mode_k(uint32_t counting)
     if (ui.uboot || ui.segbox || ui.menu || counting || dlg_on() || name_on() || ly_drawn() || mac_latch ||
         (ui_prefs & PREF_LARGE) || (!ui.home && !page_visible(ui.page)))
         return 0;
-    pz_fs = (uint8_t)(!ui.home && (pg->fam == FAM_EDIT && g != GR_FOCUS && pg->id[0] != P_VOICE && pg->id[0] != P_ALLOC &&
-                                  pg->id[0] != P_FTYPE && pg->id[0] - ID_XC0 >= 4u));   /* (the picture the whole screen) */
+    pz_fs = 0;                                          /* (v1.9.3, the owner: every picture between the top line and the
+                                                         * foot, rows 24 .. 173: none under the words) */
+    (void)g;
     return pz_ms && fm1_ms - pz_ms + 1u <= PZ_MS ? 2u : 1u;   /* (round 5: ui_input.c sets pz_ms = fm1_ms | 1, a ms ahead
                                                          * on an even ms: the turn's own frame came out at rest, the
                                                          * next as the poster, a flicker each step) */
