@@ -40,7 +40,7 @@ a { color: inherit; }
 .face.key { fill: #0c0c0d; stroke: var(--edge); stroke-width: 1.5; }
 .slit { fill: #3a3a3c; transition: fill .05s; }
 .dim .slit { fill: #77777b; }
-.lit .slit { fill: #ececee; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .6)); }
+.lit .slit { fill: #ff7a1a; filter: drop-shadow(0 0 4px rgba(255, 122, 26, .8)); }
 /* #119: what can be pressed breathes, dark .. ~60 % of lit and back (hal/fm1_input.h fm1_led_breath, ~1.1 s; MENU >
  * LEDS DIM LO ~30 %): the peaks between dark and lit at ~0.8 / ~0.58 on screen (the LED's share, gamma-encoded) */
 @keyframes breath-btn { 0%, 100% { fill: #3a3934; } 50% { fill: #d8cfb6; } }
@@ -57,8 +57,8 @@ a { color: inherit; }
   .breath .slit { fill: #a1a1a3; }
 }
 /* the DRUM grid's beats (hal/fm1_input.h fm1_led_mid): a steady level between the glow and lit, ~15 % (DIM LO ~10 %) */
-.mid .slit { fill: #9a9a9e; }
-.dimlo .mid .slit { fill: #8a8a8e; }
+.mid .slit { fill: #a99bc0; }
+.dimlo .mid .slit { fill: #948aa8; }
 /* (v1.9.3) DIM HI's brighter steady level (hal/fm1_input.h fm1_led_hi: lit on a third of the mid phases): the DRUM
    grid's beat starts and SCALE LEDS' root over the glow; a key lit stays lit */
 .hi:not(.lit) .slit { fill: #c4c4c8; }
@@ -201,7 +201,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.9.2 · <a href="build.json">7baecb1</a></small><br>
+  <small class="version">BYTE v1.9.3 · <a href="build.json">acffe49</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a> · <a href="../webapp/wavetables/">Wavetables</a></nav>
@@ -513,7 +513,7 @@ function drawScreen(fb) {
 // the power-on sweep (hal/fm1_led_anim.h): a level per LED, lit frames /64 (| 128: the glow under them), drawn as the
 // LED's share of lit between its dark (or glowing) colour and the lit one, mixed in linear light
 const lin = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
-const ANIM = { btn: [lin("#3a3934"), lin("#3a3934"), lin("#fff4d6")], slit: [lin("#3a3a3c"), lin("#77777b"), lin("#ececee")] };
+const ANIM = { btn: [lin("#3a3934"), lin("#3a3934"), lin("#fff4d6")], slit: [lin("#3a3a3c"), lin("#77777b"), lin("#ff7a1a")] };
 function animFill(kind, q) {
   const [dark, glow, lit] = ANIM[kind], s = Math.min(q & 127, 64) / 64, base = q & 128 ? glow : dark;
   const c = base.map((v, i) => Math.round(255 * (v + (lit[i] - v) * s) ** (1 / 2.2)));
