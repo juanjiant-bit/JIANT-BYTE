@@ -81,6 +81,7 @@ static uint8_t bs_conns, bs_linked;
 
 #include "bt_midi.h"
 extern struct bt_oq bt_oq;                     /* (src/usb.c: MIDI OUT's copy) */
+uint32_t mo_route(uint32_t pkt);               /* (v1.9.3, src/usb.c: GLO > MIDI OUT's channels) */
 void bt_midi_rx(uint32_t pkt);                 /* (src/bt.c: into the MIDI input ring) */
 
 static uint32_t bs_t, bs_ms, bs_frac;          /* milliseconds from TIMER4's ticks (24 a microsecond) */
@@ -106,6 +107,7 @@ BLE_API int ble_app_midi_peek(uint32_t *pkt, uint32_t *t_ms)
         now -= (uint32_t)d / 24000u;
     }
     *t_ms = now;
+    *pkt = mo_route(*pkt);                     /* (v1.9.3) GLO > MIDI OUT (src/usb.c) */
     return 1;
 }
 BLE_API void ble_app_midi_pop(void) { bt_oq_pop(&bt_oq); }

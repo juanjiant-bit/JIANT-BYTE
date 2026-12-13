@@ -139,7 +139,7 @@ static const ng_t CG_FX[] = {{"TRACK", "TRK"}, {"BUSES", "BUS"}, {"DELAY", "DLY"
 #if FELUCCA_LIVE
 static const nv_t CE_GLO[] = {NV("KEYS", 0, 0, 0), NV("RAILS", 0, 0, 0), NV("MIXER", 0, 1, 0), NV("BUS SENDS", 0, 1, 0),
                               NV("PUNCH SEQ", 0, 2, 3), NV("GLOBAL", 0, 3, 1),
-                              NV("SYSTEM", 0, 3, 2), NV("PORTS", 0, 3, 2)
+                              NV("SYSTEM", 0, 3, 2), NV("PORTS", 0, 3, 2), NV("MIDI OUT", 0, 3, 2)
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 3, 2), NV("KEY SPLIT 2", 0, 3, 2)
 #endif
@@ -149,7 +149,8 @@ static const nv_t CE_GLO[] = {NV("KEYS", 0, 0, 0), NV("RAILS", 0, 0, 0), NV("MIX
 static const nv_t CE_GLO[] = {NV("MIXER", 0, 0, 0), NV("BUS SENDS", 0, 0, 0),
                               NV("PUNCH SEQ", 0, 1, 3),   /* (BYTE) the punch-ins on the transport (pfx.c psq) */
                               NV("GLOBAL", 0, 2, 1),
-                              NV("SYSTEM", 0, 2, 2), NV("PORTS", 0, 2, 2)
+                              NV("SYSTEM", 0, 2, 2), NV("PORTS", 0, 2, 2), NV("MIDI OUT", 0, 2, 2)   /* (v1.9.3, FM
+                                                         * V10.9.18) each track's MIDI OUT channel */
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 2, 2), NV("KEY SPLIT 2", 0, 2, 2)   /* (V10.7.32: out, core.h) */
 #endif

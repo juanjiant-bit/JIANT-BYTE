@@ -276,8 +276,9 @@ static SH_NI int sh_glitch(const track_t *t, const int32_t *A, const char *stn)
 }
 
 /* -------------------------------------------------------------------------------------------- VOXEL --- */
-/* the capture's cloud (its seed: the station, the bar; lv: its level now, 0 silent) over A {x, y, w, h} */
-static SH_NI void sh_voxel(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t seed, int32_t lv)
+/* the capture's cloud (its seed: the station, the bar; lv: its level now, 0 silent) over A {x, y, w, h}; (v1.9.3, for GLO >
+ * MIDI OUT's flash) in the second code segment: only RADIO's xa_draw (alien_smp_ui.c, the segment's) draws it */
+C2_IN static SH_NI void sh_voxel(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t seed, int32_t lv)
 {
     int32_t i, j, cx = x + w / 2, cy = y + h / 2;
     uint32_t rot = ANIM_OFF() ? 0u : anim_fr * 300u, lod = sh_lod();

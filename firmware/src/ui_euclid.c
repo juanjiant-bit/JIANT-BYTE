@@ -440,7 +440,7 @@ static __attribute__((noinline)) void eu_melody(uint32_t k, track_t *t, eu_t *e)
  * MODES, VARY and ROLE then work on what that made. (BYTE: eu_mod and eu_fit in the second code segment, eu_gen its
  * gate: the segment missing, EUCLID generates from the sequence as before) */
 #define eu_md(k, e) ((e)->own && eu_bk_k == (k))
-static uint32_t eu_lv(const track_t *t, const step_t *s, uint32_t l)   /* lane l's hit (1 + its mode), l NLANE a note */
+C2_IN static uint32_t eu_lv(const track_t *t, const step_t *s, uint32_t l)   /* lane l's hit (1 + its mode), l NLANE a note */
 {
     return l >= NLANE ? s->time == ST_NOTE && s->n : (step_lanes_of(t, s) >> l) & 1u ? 1u + step_lmode(s, l) : 0u;
 }

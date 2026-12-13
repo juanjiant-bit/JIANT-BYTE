@@ -153,6 +153,7 @@ wave_glo_punch_seq 6ad6be9ef935e744
 wave_glo_global c3e62fdc1eae7849
 wave_glo_system 6c80d911d55feca7
 wave_glo_ports a76727d62c4227da
+wave_glo_midi_out b5d39e67b1bf84f1
 wave_glo_global_envelope c195392c81858a2c
 wave_env_env 043e0c5624583f66
 wave_env_env_dest 2acba9e71eafef4d
@@ -206,6 +207,7 @@ longname_glo_punch_seq 6ad6be9ef935e744
 longname_glo_global c3e62fdc1eae7849
 longname_glo_system 6c80d911d55feca7
 longname_glo_ports a76727d62c4227da
+longname_glo_midi_out b5d39e67b1bf84f1
 longname_glo_global_envelope c195392c81858a2c
 menu_display cbe8b7e106b570ee
 menu_control a3ac5016f8a14a65

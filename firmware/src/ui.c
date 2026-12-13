@@ -261,6 +261,9 @@ static void prefs_update(void)
 #define PREF_SIX (0x80u << 8)                  /* (JIANT 0.6.18) MENU > TRACKS 6: all six tracks play; clear (the
                                                 * default): 4, T5 and T6 asleep (voice.c trk_live) */
 enum { RP_CLICK, RP_LEVEL, RP_COUNTIN };
+#define MO_ROW (&favorites.factory[ENGI_TRIO][8])   /* (v1.9.3) GLO > MIDI OUT (params.c mo_ch): six bytes of TRIO's retired
+                                                * favourites row (bt.c: its presets were < 64, bytes 8..18 always 0), 0 in
+                                                * every older setting: each track on its own channel */
 static uint32_t rp_get(uint32_t f)                     /* a field as the MENU steps it: 0..2 */
 {
     uint32_t v = (ui_rec_prefs >> (2u * f)) & 3u;
@@ -276,6 +279,9 @@ static void rp_apply(void)                             /* the settings into clic
     sys_load = (uint8_t)(ui_load <= LOAD_ECO ? ui_load : LOAD_FULL);   /* (0.6.30) LOAD (voice.c) */
     trks_ui = trk_live == NTRK;                         /* (GLO > SYSTEM's TRACKS and LOAD show them) */
     load_ui = (int16_t)(LOAD_ECO - sys_load);
+    memcpy(mo_ch, MO_ROW, NTRK);                        /* (v1.9.3) GLO > MIDI OUT's channels (usb.c mo_route), the */
+    moc_ui[0] = (int16_t)((uint32_t)(moc_ui[0] - 1) % NTRK + 1u);   /* page's views */
+    moc_ui[1] = (int16_t)(mo_ch[moc_ui[0] - 1] ? mo_ch[moc_ui[0] - 1] : moc_ui[0]);
 }
 static void trks_put(uint32_t v)                       /* TRACKS: 0 four, 1 six */
 {

@@ -456,7 +456,7 @@ EXPORT uint32_t web_midi_take(void)
     uint32_t p;
     if (mo_r == mo_w)
         return 0;
-    p = midi_out_q[mo_r % MQ];
+    p = mo_route(midi_out_q[mo_r % MQ]);                  /* (v1.9.3) GLO > MIDI OUT's channels, as USB sends them */
     mo_r++;
     return p;
 }

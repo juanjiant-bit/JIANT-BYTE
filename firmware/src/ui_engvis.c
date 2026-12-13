@@ -114,7 +114,7 @@ static uint16_t vx_col(int32_t h)
     return ux_mix(VK_HC[k], VK_HC[k + 1u], (h - VK_HP[k]) * 100 / (VK_HP[k + 1u] - VK_HP[k]));
 }
 /* (0.9.7) HOME's beings (ui_lzhome.c, variant A): the same ramp on JIANT, every other palette as the beings (bg_col) */
-static uint16_t vk_heat(int32_t h)
+C2_IN static uint16_t vk_heat(int32_t h)   /* (v1.9.3: the second segment's, as vx_input) */
 {
     uint32_t k = 0;
     h = clamp(h, 0, 255);

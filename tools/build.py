@@ -521,7 +521,8 @@ def vis_fns():
 NEW_TABLES = {"ENG_INPUT", "N_AIN_SRC", "N_AIN_PLAY", "INPUT_PRESETS", "SW_FULL", "SW_DESC", "NONE_DESC", "AIN_SWARM",
               "AIN_THRU", "SW_SINE", "SW_RT", "SW_SLOT", "SW_XM", "sw_prep.SELF_ID", "sw_step.SINW", "sw_ui_cards_bt.LB",
               # (v1.9.3) T, the knob display's title face (JIANT FM's Michroma)
-              "AF_T", "AF_T_GH", "AF_T_GP", "AF_T_DATA", "AF_T_KI", "AF_T_KP", "AF_T_EX", "AF_T_HC"}
+              "AF_T", "AF_T_GH", "AF_T_GP", "AF_T_DATA", "AF_T_KI", "AF_T_KP", "AF_T_EX", "AF_T_HC",
+              "MOC_DESC"}   # (v1.9.3) GLO > MIDI OUT's knobs (params.c)
 
 
 def late_tables():
