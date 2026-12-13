@@ -94,9 +94,13 @@ def preset(name):
         # ear-play preset has them (aa_raster "~R/T"); M at EAR's 14 px, L at 20 px (Michroma 18's 14 px capitals, so
         # every place set for L still fits), V a card's number as before
         fat = str(FONTS.parent / "assets" / "fonts" / "Inter-Black.otf") + FAT_ROUND
-        fat_px = {"M": (14, 0.0), "L": (20, 0.0), "V": (19, 0.0)}
+        fat_px = {"M": (14, 0.0), "L": (20, 0.0)}
         faces = [(n, fat, fat_px[n][0], rng, ex, fat_px[n][1], ph) if n in fat_px else (n, fo, px, rng, ex, t, ph)
                  for n, fo, px, rng, ex, t, ph in faces]
+        # (v1.9.3, Juan: "more like JIANT FM V10.9.07") V, a card's number, JIANT FM V10.9.07's own: Inter Tight Bold
+        # 22 px (its capitals 16, as the round face's were: every place set for V keeps its rows)
+        faces = [(n, str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf") + "@700", 22, rng, ex, 0.0, ph)
+                 if n == "V" else (n, fo, px, rng, ex, t, ph) for n, fo, px, rng, ex, t, ph in faces]
         f = FONTS.parent / "assets" / "fonts" / "pixel" / "fixed_5x8.bdf"
         # (v1.8.1, the owner: "the text at the top is too small to read") B: the top's words (the cards' labels, the
         # header's OCT, the footer) in a bold face, capitals 10 px: Inter Tight Bold 13 px

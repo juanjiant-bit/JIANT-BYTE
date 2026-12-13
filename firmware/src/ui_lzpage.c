@@ -142,6 +142,8 @@ static void lfo_cap(const track_t *t, int32_t x, int32_t y, int mode)   /* "1.18
 {
     const char *u = "";
     char b[32], w[12];
+    if (mode && pz_k)                                   /* (v1.9.3, JIANT FM V10.9.07's pages: LFO's cards say it) */
+        return;
     param_format(&TP[P_LRATE], t->p[P_LRATE], b, &u);
     str_cat(b, u, 32 - str_len(b));
     str_cat(b, " \xB7 ", 32 - str_len(b));
@@ -345,7 +347,8 @@ BTAPP_FN static void graph_chord(const track_t *t)   /* (v1.5.0: the Bluetooth s
         for (k = 0; k < NVOICE; k++) snd |= t->v[k].active && t->v[k].gate;
         for (d = 0; d < c; d++) if (deg[d] == kd) pd = d;
         n = t->p[P_CHRD] ? chord_peek(t, key, pn) : 0u;
-        if (t->p[P_CHRD]) chord_label(pn, n, nm, 1); else str_cpy(nm, "OFF", sizeof nm);
+        if (t->p[P_CHRD]) chord_label(pn, n, nm, 1); else str_cpy(nm, pz_k ? "" : "OFF", sizeof nm);   /* (v1.9.3: OFF
+                                                         * the card's) */
         cv_text(10, 4 - AF_L_CAP_Y + 1, &AF_L, nm, snd ? HUD_YE : t->p[P_CHRD] ? tc : T_DIM);
         cv_free_text(10, 26 - AF_X_CAP_Y + 1, &AF_X, b, T_MID, cv_bg, 220);
         {   /* the keys: two octaves from the C under its lowest note */

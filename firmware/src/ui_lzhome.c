@@ -388,6 +388,8 @@ static void graph_eco(uint32_t lf)
         cv_text_r(234, 2, &AF_X, b, links ? T_ACCENT : T_DIM, T_SURF);
     else
         cv_text_r(234, 2, &AF_X, mac_latch ? "LATCH" : "HOLD LFO", mac_latch ? T_ACCENT : T_TEXT, T_SURF);
+    if (pz_k)                                           /* (v1.9.3, JIANT FM V10.9.07's pages: the header says it) */
+        return;
     fmt_int(b, song.g[G_BPM]);                          /* (V10.7.33, the owner) the tempo large: HOME held + PRESETS */
 #if FELUCCA_PIXEL
     cv_text_r(210, bot - 14, &AF_L, b, ui.bpm_t ? T_ACCENT : T_TEXT, T_SURF);

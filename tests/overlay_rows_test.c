@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-/* (v1.9.3, the owner: "inherited rectangles, plates and tags over the numbers"; JIANT FM V10.9.07's cards) on every page
- * the knob display covers (ui_poster.c: pz_k), nothing but the display's own strips draws outside the picture's rows
- * (PZ_PIC .. PZ_FOOT - 1): the top line (rows 0 .. PZ_TOP - 1), the group tabs (LT_Y, LT_H: draw_tabs), the cards
- * (PZ_CS .. PZ_PIC - 1) and the foot (PZ_FOOT .. 239), each pz_frame's (draw_tabs') blit; a dim background allowed.
+/* (v1.9.3, the owner: "inherited rectangles, plates and tags over the numbers"; JIANT FM V10.9.07's cards and, "more
+ * like FM's latest", its header, tabs and foot) on every page the knob display covers (ui_poster.c: pz_k), nothing but
+ * the display's own strips draws outside the picture's rows (PZ_PIC .. PZ_FOOT - 1): the header (rows 0 .. PZ_TOP - 1:
+ * draw_head's blit, its BPM's rolling columns too), the group tabs (LT_Y, LT_H: draw_tabs), the cards (PZ_CS .. PZ_PIC
+ * - 1) and the foot (PZ_FOOT .. 239: the steps, the page's name), each pz_frame's blit; a dim background allowed.
  * And the cards drawn on every such page (their strip sent at least once). Every engine's EDIT pages, DRUM-W's and its
  * REF KIT's, HIVE's SCL, a WAVE part's sections (HOME FX SEQ GLO ENV LFO SCL ARP SAVE), each at rest and with KNOB 1
  * turned. Runs from tests/run_byte_tests.sh. */
@@ -29,8 +30,10 @@ static void ov_check(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
         return;
     if (p && x == 0u && w == 240u && y == PZ_CS && y + h == PZ_PIC)
         ov_cards++;
-    if (p && x == 0u && w == 240u && ((y == 0u && h == PZ_TOP) || (y == LT_Y && h == LT_H) ||
-                                      (y == PZ_CS && y + h == PZ_PIC) || (y == PZ_FOOT && y + h == 240u)))
+    if (p && y == 0u && h == PZ_TOP)
+        return;                                         /* (the header, whole or its BPM's columns) */
+    if (p && x == 0u && w == 240u && ((y == LT_Y && h == LT_H) || (y == PZ_CS && y + h == PZ_PIC) ||
+                                      (y == PZ_FOOT && y + h == 240u)))
         return;                                         /* (the display's own strips) */
     if (!p && y >= LT_Y && y + h <= LT_Y + LT_H)        /* (draw_tabs' marks: more groups at that side) */
         return;

@@ -1408,7 +1408,8 @@ static __attribute__((noinline)) void tk_head(uint32_t sends)
             fmt_fix(v, LEVEL_DB_X10_AT(lvl), 1);
             str_cat(v, " DB", sizeof v);
         }
-        big_in(162, 3, 70, v, hot == 1u ? HUD_YE : T_TEXT);
+        if (!pz_k)                                   /* (v1.9.3: the cards' LEVEL) */
+            big_in(162, 3, 70, v, hot == 1u ? HUD_YE : T_TEXT);
     }
     cv_blit(3, TK_Y);
     for (k = 0; sends && k < 3u; k++) {              /* (P_CHOR P_DLY P_REV: in a row) */
@@ -1421,7 +1422,8 @@ static __attribute__((noinline)) void tk_head(uint32_t sends)
             cv_rrect(16, 72 - fh, 44, fh, fh > 10 ? 5 : 0, hot == k + 1u ? HUD_YE : TRK_COL[c % 6u], T_RAISE);
         param_format(track_desc(t, P_CHOR + k), pv, v, &u);
         str_cat(v, u, sizeof v);
-        big_in(0, 78, 76, v, hc);
+        if (!pz_k)                                   /* (v1.9.3: the cards' CHORUS DLY REV) */
+            big_in(0, 78, 76, v, hc);
         cv_blit(3u + k * 78u, TK_Y + TK_HH);
     }
 }
@@ -1488,6 +1490,12 @@ static void graph_scope(uint16_t c)
  * top left (L; M when L lacks a glyph or it is wider than 228 px), its state dim and small under it (b: 0 none) */
 static __attribute__((noinline)) void page_big(const char *a, const char *b)
 {
+    if (pz_k) {                                          /* (v1.9.3, JIANT FM V10.9.07's pages: the foot names the page;
+                                                         * its state alone, small, at the top left) */
+        if (b)
+            cv_clip_text(6, 2, &AF_X, b, T_DIM, T_SURF, 150);
+        return;
+    }
     cv_text(6, 2, large_face_has(a) && text_w(&AF_L, a) <= 228 ? &AF_L : &AF_M, a, T_TEXT);
     if (b)
         cv_clip_text(8, 34, &AF_X, b, T_DIM, T_SURF, 150);

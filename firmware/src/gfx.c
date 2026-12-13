@@ -547,6 +547,7 @@ static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
         }
     return (uint32_t)n;
 }
+static uint8_t cv_round;                         /* (v1.9.3) 1: cv_rrect's corners round under FELUCCA_PIXEL too */
 /* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (what lies
  * behind it): the flat look's cards, panels, rows, bars and buttons */
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
@@ -564,10 +565,11 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     }
 #if FELUCCA_PIXEL
     /* (JIANT BYTE) the demoscene's boxes: square, a pixel cut from each corner; (v1.4.3, look F, the census' boxes)
-     * square */
-    (void)i; (void)j; (void)under;
-    cv_rect(x, y, w, h, c);
-    return;
+     * square; (v1.9.3) JIANT FM V10.9.07's cards round (cv_round) */
+    if (!cv_round) {
+        cv_rect(x, y, w, h, c);
+        return;
+    }
 #endif
     /* ((JIANT 0.6.60 .. 0.8.8) JIANT's SURF was black: its boxes square; 0.8.9 the 0.6 colours, a near-black SURF:
      * rounded, as the mock-up) */
