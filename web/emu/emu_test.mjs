@@ -168,11 +168,11 @@ check("a fresh instance with the kept sectors has it; one without does not",
     const fb = d.screen();                                   // drift's dim dots, the page's dots at 30 not counted): (v1.9.3) the panel between
     for (let y = 36; y <= 171; y++) {                       // the top line and the foot's words (ui_poster.c), 24 .. 173,
       const v = fb[y * 240 + x], w = (v & 255) << 8 | v >> 8;   // at rest and with a knob turned alike
-      if (Math.max((w >> 11 & 31) * 8, (w >> 5 & 63) * 4, (w & 31) * 8) >= 200) return y;
+      if (Math.max((w >> 11 & 31) * 8, (w >> 5 & 63) * 4, (w & 31) * 8) >= 140) return y;   // ((v1.9.3) the curve drawn 7/8: its 1 px line blended, 140 ..)
     }
     return -1;
   };
-  const at = () => [curve(20), curve(200)];                  // (LOW's shelf, HIGH's)
+  const at = () => [curve(40), curve(200)];                  // (LOW's shelf, HIGH's; (v1.9.3) the picture 7/8 wide, x 15 .. 224)
   const flat = at();
   d.turn(EN.K1, 5);                                          // LOW +5 dB, nothing sounding: its value large at the foot
   d.render(400);
