@@ -286,6 +286,8 @@ function build(name) {
   svg.innerHTML = "";
   svg.setAttribute("viewBox", `0 0 ${L.w} ${L.h}`);
   device.style.aspectRatio = `${L.w} / ${L.h}`;
+  device.style.maxWidth = `calc((100dvh - 64px) * ${L.w} / ${L.h})`;   // (v1.9.3) the whole device fits the window's height
+  device.style.marginInline = "auto";
   for (const d of device.querySelectorAll(".hit")) d.remove();
   knobs.length = buttons.length = keys.length = 0;
   el("rect", { x: 4, y: 4, width: L.w - 8, height: L.h - 8, rx: 40, fill: "var(--body)" });
