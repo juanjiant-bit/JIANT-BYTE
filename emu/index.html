@@ -27,7 +27,9 @@ a { color: inherit; }
 .device svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .device canvas { position: absolute; image-rendering: crisp-edges; image-rendering: pixelated; background: #000; }
 .hit { position: absolute; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 10px; }
-.hit.knob { cursor: ns-resize; border-radius: 50%; }
+.hit.knob { cursor: grab; border-radius: 50%; }
+.hit.knob:active { cursor: grabbing; }
+.device svg g.turning > circle:nth-of-type(2) { stroke: var(--lit); stroke-width: 4; }
 .hit:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
 .face { transition: fill .05s; }
 .dim .face.btn { fill: #3a3934; }
@@ -57,6 +59,9 @@ a { color: inherit; }
 /* the DRUM grid's beats (hal/fm1_input.h fm1_led_mid): a steady level between the glow and lit, ~15 % (DIM LO ~10 %) */
 .mid .slit { fill: #9a9a9e; }
 .dimlo .mid .slit { fill: #8a8a8e; }
+/* (v1.9.3) DIM HI's brighter steady level (hal/fm1_input.h fm1_led_hi: lit on a third of the mid phases): the DRUM
+   grid's beat starts and SCALE LEDS' root over the glow; a key lit stays lit */
+.hi:not(.lit) .slit { fill: #c4c4c8; }
 .held .face { stroke: var(--lit); stroke-width: 3; }
 .latched .face { stroke: #79b8ff; stroke-width: 3; }
 .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px;
@@ -196,7 +201,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.9.2 · <a href="build.json">acfb450</a></small><br>
+  <small class="version">BYTE v1.9.2 · <a href="build.json">7baecb1</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a> · <a href="../webapp/wavetables/">Wavetables</a></nav>
@@ -222,6 +227,21 @@ const STORE = "felucca-emu-flash";
 const ROW1 = ["FX", "SCL", "ENV", "LFO", "EDIT", "GLO"], ROW2 = ["HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"];
 const KNOBS = ["MASTER", "SELECT", "PRESETS", "ALGORITHM", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"];
 const LAYOUTS = {
+  // (the new format) the screen alone on top, never touched; every control under it
+  deck: {
+    w: 1000, h: 1000, screen: [290, 24, 420],
+    knobs: [[80, 524, 32], [190, 524, 32], [300, 524, 32], [410, 524, 32], [590, 524, 38], [700, 524, 38], [810, 524, 38], [920, 524, 38]],
+    trays: [[30, 456, 940, 122], [30, 586, 940, 128]],
+    oct: [[50, 595, 120, 110], [830, 595, 120, 110]],
+    grid: [200, 595, 90, 50, 100, 60], keybed: [36, 726, 928, 256],
+  },
+  stack: {
+    w: 600, h: 1300, screen: [60, 36, 480],
+    knobs: [[90, 624, 34], [230, 624, 34], [370, 624, 34], [510, 624, 34], [90, 756, 40], [230, 756, 40], [370, 756, 40], [510, 756, 40]],
+    trays: [[14, 556, 572, 254], [14, 820, 572, 200]],
+    oct: [[164, 968, 128, 44], [308, 968, 128, 44]],
+    grid: [24, 828, 86, 60, 94, 70], keybed: [14, 1030, 572, 256],
+  },
   wide: {
     w: 1000, h: 624, screen: [292, 44, 256],
     knobs: [[105, 100, 24], [215, 100, 24], [105, 205, 24], [215, 205, 24], [610, 100, 22], [714, 100, 22], [818, 100, 22], [922, 100, 22]],
@@ -266,6 +286,8 @@ function build(name) {
   svg.innerHTML = "";
   svg.setAttribute("viewBox", `0 0 ${L.w} ${L.h}`);
   device.style.aspectRatio = `${L.w} / ${L.h}`;
+  device.style.maxWidth = `calc((100dvh - 64px) * ${L.w} / ${L.h})`;   // (v1.9.3) the whole device fits the window's height
+  device.style.marginInline = "auto";
   for (const d of device.querySelectorAll(".hit")) d.remove();
   knobs.length = buttons.length = keys.length = 0;
   el("rect", { x: 4, y: 4, width: L.w - 8, height: L.h - 8, rx: 40, fill: "var(--body)" });
@@ -275,13 +297,17 @@ function build(name) {
   const inset = ss / 32;                                         // the 240 x 240 panel inside its bezel
   Object.assign(canvas.style, { left: `${(sx + inset) / L.w * 100}%`, top: `${(sy + inset) / L.h * 100}%`,
                                 width: `${(ss - 2 * inset) / L.w * 100}%`, height: `${(ss - 2 * inset) / L.h * 100}%` });
+  const st = document.getElementById("start");                  // (BYTE) "Switch on" over the screen, not over the knobs
+  if (st) Object.assign(st.style, { inset: "auto", left: `${sx / L.w * 100}%`, top: `${sy / L.h * 100}%`,
+                                    width: `${ss / L.w * 100}%`, height: `${ss / L.h * 100}%` });
   KNOBS.forEach((n, i) => {
     const [x, y, r] = L.knobs[i], g = el("g", {});
     el("circle", { cx: x, cy: y, r: r + 5, fill: "var(--tray)" }, g);
     el("circle", { cx: x, cy: y, r, fill: "var(--part)", stroke: "var(--edge)", "stroke-width": 2 }, g);
-    const ind = n === "MASTER" ? el("line", { x1: x, y1: y - r + 5, x2: x, y2: y - r + 14, stroke: "var(--label)", "stroke-width": 3, "stroke-linecap": "round" }, g) : null;
+    const ind = el("line", { x1: x, y1: y - r + 6, x2: x, y2: y - r * 0.42, stroke: "var(--label)", "stroke-width": 4, "stroke-linecap": "round" }, g);
+    label(g, x - r - 9, y + 6, "\u2039", 18, SANS, "var(--edge)"); label(g, x + r + 9, y + 6, "\u203a", 18, SANS, "var(--edge)");
     label(g, x, y - r - 12, n, 16, DOT);
-    el("circle", { cx: x, cy: y, r: r + 12, fill: "transparent" }, g);
+    el("circle", { cx: x, cy: y, r: r + 22, fill: "transparent" }, g);
     knobs.push({ g, ind, x, y, name: n, role: n === "MASTER" ? "master" : EN[n] });
   });
   const button = ([x, y, w, h], n, sub) => {
@@ -402,16 +428,22 @@ function bindKnob(k) {
   k.hit.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     k.hit.setPointerCapture(e.pointerId);
-    drag = { y: e.clientY, acc: 0 };
+    const b = k.hit.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, acc: 0, moved: 0, t: performance.now(), side: e.clientX < b.left + b.width / 2 ? -1 : 1 };
+    k.g.classList.add("turning");
   });
   k.hit.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    drag.acc += drag.y - e.clientY;
-    drag.y = e.clientY;
-    const step = k.role === "master" ? 3 : 8, n = Math.trunc(drag.acc / step);
+    const d = (drag.y - e.clientY) + (e.clientX - drag.x);
+    drag.moved += Math.abs(drag.y - e.clientY) + Math.abs(e.clientX - drag.x);
+    drag.acc += d; drag.x = e.clientX; drag.y = e.clientY;
+    const step = k.role === "master" ? 3 : 7, n = Math.trunc(drag.acc / step);
     if (n) { drag.acc -= n * step; turn(k, n); }
   });
-  const end = () => { drag = null; };
+  const end = (e) => {
+    if (drag && e && e.type === "pointerup" && drag.moved < 6 && performance.now() - drag.t < 400) turn(k, drag.side * (k.role === "master" ? 4 : 1));
+    drag = null; k.g.classList.remove("turning");
+  };
   k.hit.addEventListener("pointerup", end);
   k.hit.addEventListener("pointercancel", end);
   k.hit.addEventListener("wheel", (e) => {
@@ -427,9 +459,9 @@ function bindKnob(k) {
     if (d) { turn(k, d); e.preventDefault(); e.stopPropagation(); }
   });
 }
-const tall = matchMedia("(orientation: portrait) and (max-width: 700px)");
-build(tall.matches ? "tall" : "wide");
-tall.addEventListener("change", () => build(tall.matches ? "tall" : "wide"));
+const tall = matchMedia("(orientation: portrait)");
+build(tall.matches ? "stack" : "deck");
+tall.addEventListener("change", () => build(tall.matches ? "stack" : "deck"));
 document.fonts?.load("16px DotGothic16").then(() => build(layout), () => {});   // the labels' width: the hit areas
 
 // the computer keyboard, every key one control: F3..A#4 on the Z (white) and A (black) rows, B4..G5 on Q..O
@@ -491,7 +523,7 @@ function drawAnim(anim) {
   for (const b of buttons) b.g.querySelector(".face").style.fill = anim ? animFill("btn", anim[b.bit]) : "";
   keys.forEach((k, i) => { k.g.querySelector(".slit").style.fill = anim ? animFill("slit", anim[14 + i]) : ""; });
 }
-function drawLights([litB, litK, dimB, dimK, dimLo = 0, brB = 0, brK = 0, midK = 0], anim = null) {
+function drawLights([litB, litK, dimB, dimK, dimLo = 0, brB = 0, brK = 0, midK = 0, hiK = 0], anim = null) {
   drawAnim(anim);
   document.documentElement.classList.toggle("dimlo", !!dimLo);   // (the breath's lower peak)
   for (const b of buttons) {
@@ -506,6 +538,7 @@ function drawLights([litB, litK, dimB, dimK, dimLo = 0, brB = 0, brK = 0, midK =
     k.g.classList.toggle("dim", !!(dimK & (1 << i)));
     k.g.classList.toggle("breath", !!(brK & (1 << i)));
     k.g.classList.toggle("mid", !!(midK & (1 << i)));
+    k.g.classList.toggle("hi", !!(hiK & (1 << i)));
   });
 }
 

@@ -1,9 +1,9 @@
 [
  {
-  "version": "BYTE v1.9.2-acfb450",
-  "file": "JIANT-B1T3-v1.9.2-acfb450.fwsc",
-  "sha256": "3e6de643f87ba4118db8a722c7b4c47a5fa54dc0c7d19cb216b272ed1f80f6a2",
-  "commit": "acfb4503673a0667300f30e74d27a5c5c335001d"
+  "version": "BYTE v1.9.2-7baecb1",
+  "file": "JIANT-B1T3-v1.9.2-7baecb1.fwsc",
+  "sha256": "ea14622fca80f95b1f495303a13568f0605b8da7126e3a9c0c9a270b49bbe3b1",
+  "commit": "7baecb100c670bed3b27e6690d2e9cbe9bb62f79"
  },
  {
   "version": "BYTE v1.9.1-79f57dc",
