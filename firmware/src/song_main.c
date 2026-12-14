@@ -687,7 +687,23 @@ static void song_poll(void)
     if (live.rec_done) {
         uint32_t n = live.rec_done;
         live.rec_done = 0;
-        if (n == 0xFFu) {
+        if (ar_rec) {                                 /* (v1.9.6) ARRANGE's REC: the rows after the song's */
+            ar_rec = 0;
+            for (k = 0; n != 0xFFu && k < n; k++) {
+                uint32_t c = chain_config.count;
+                if (c >= CHAIN_ROWS) { ui_message("SONG FULL: 16 ROWS"); break; }
+                row_copy(c, CHAIN_ROWS);
+                chain_config.row[c] = live.rec[k];
+                song_idx.tsrc[song_cur][c] = rec_src[k];
+                chain_config.count = (uint8_t)(c + 1u);
+            }
+            ar_merge();
+            song_idx_touch();
+            ar_bar = (uint16_t)ar_max();
+            ar_sync();
+            if (n == 0xFFu) ui_message("NOTHING RECORDED");
+            else if (k >= n) ui_message("SONG RECORDED");
+        } else if (n == 0xFFu) {
             ui_message("NO SONG");
         } else {
             char b[8];
@@ -707,6 +723,8 @@ static void song_poll(void)
             ui_say("SONG ROWS ", b);
         }
     }
+    if (ar_rec && !live.srec && !live.rec_done)       /* (v1.9.6: an ARRANGE REC armed, stopped before its bar) */
+        ar_rec = 0;
     if (chain.ended && !song.playing) {
         uint8_t cur = proj_cur;
         char name[PROJ_NAME_LEN + 1u];

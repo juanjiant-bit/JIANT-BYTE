@@ -750,6 +750,8 @@ static int page_visible(uint32_t i)
     if (sys_load == LOAD_ECO && ((PAGES[i].graph == GR_SLCR || PAGES[i].graph == GR_SLPIT) ||
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
+    if (PAGES[i].id[3] == ID_MO0 + 2u)                  /* (v1.9.6) EDIT > LEVEL (GAIN LEVEL PAN OCTAVE): every engine's */
+        return 1;
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].id[0] - ID_XC0 < 4u) return te == ENGI_RADIO;   /* (v1.9.0) RADIO's CAPTURE, HARM */
     if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */
@@ -976,6 +978,40 @@ static void song_rec_toggle(void);
 static int section_jump(uint32_t s);
 /* (0.6.22) ARRANGE: the rows 0..count-1, + ADD (while there is room), then the song's END row */
 static uint32_t song_end_row(void) { return chain_config.count < CHAIN_ROWS ? chain_config.count + 1u : CHAIN_ROWS; }
+/* (v1.9.6, JIANT FM V10.9.23, the owner: "a piano roll of parts, easy to build") ARRANGE's grid: the cursor a bar of the
+ * song (past the last: ADD while there is room, then END) and a lane: 0 SONG (the rows' strip), 1..6 T1..T6 (the part
+ * each plays in that bar, or silent; its variation), 7 SCENE (the rows' scenes). ar_rec: REC on ARRANGE (song_main.c
+ * song_poll: SONG REC's rows appended, not the song replaced). (ar_bar ar_w0 ar_k ar_rec: params.c arv, in the pool) */
+#define SONG_ARR(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'A')
+static void ar_rec_tap(void);
+static uint32_t ar_start(uint32_t r)                    /* row r's first bar (r >= count: the bar past the song) */
+{
+    uint32_t i, t = 0;
+    for (i = 0; i < r && i < chain_config.count; i++)
+        t += chain_config.row[i].bars;
+    return t;
+}
+#define ar_total() ar_start(CHAIN_ROWS)
+static uint32_t ar_row(uint32_t b)                      /* the row bar b is in (count: ADD, count + 1: END) */
+{
+    uint32_t i, t = 0, n = chain_config.count;
+    for (i = 0; i < n; t += chain_config.row[i].bars, i++)
+        if (b < t + chain_config.row[i].bars)
+            return i;
+    return n + (b > t);
+}
+static uint32_t ar_max(void) { return ar_total() + (chain_config.count < CHAIN_ROWS); }
+static void ar_sync(void)                               /* the row picked: the cursor's bar's */
+{
+    if (ar_bar > ar_max()) ar_bar = (uint16_t)ar_max();
+    ui.song_row = (uint8_t)ar_row(ar_bar);
+}
+static void ar_to_row(void)                             /* the cursor to the row picked (a row added, deleted, elsewhere) */
+{
+    if (ar_row(ar_bar) != ui.song_row)
+        ar_bar = (uint16_t)(ui.song_row <= chain_config.count ? ar_start(ui.song_row) : ar_max());
+    ar_sync();
+}
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;
  * take one coherent snapshot before a flash operation or song preparation. */
 static int transport_busy(void)
@@ -1219,7 +1255,8 @@ static void comp_vname(const track_t *t, const step_t *s, uint32_t a, uint32_t v
 static int keys_pg(uint32_t g) { return !ui.home && !ui.menu && !ui.confirm && !ui.layer && cur_page()->graph == g; }   /* (V10.6o) */
 static int ckeys_on(void) { return keys_pg(GR_COMP); }   /* (seq2g) */
 /* (V10.6o) PARTS, TIMELINE: the keys are the page's (silent): F3..B3 the parts; T1..T6's mutes, F4..B4 a track's FROM */
-static int skeys_on(void) { return keys_pg(GR_SONG) && cur_page()->title[0] != 'A'; }
+static int skeys_on(void) { return keys_pg(GR_SONG) && (cur_page()->title[0] != 'A' || ar_k - 1u < NTRK || ar_rec); }   /* (v1.9.6:
+                                                         * ARRANGE's track lanes, F3..B3 paint; its REC, F3..B3 the parts) */
 /* (BYTE) GLO > PUNCH SEQ (pfx.c psq): KNOB 1 ROW, 2 its EFFECT, 3 LEN (4..16 steps), 4 RES (1/32 1/16 1/8 1/4); the 16
  * white keys toggle the row's steps, black keys 1..4 pick the row (the keys silent: keys_mode) */
 static int psq_on(void) { return keys_pg(GR_PUNCH); }
@@ -2298,7 +2335,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
         return str_nth(actions, c < 6u ? c : 5u);
     }
     if (cur_page()->graph == GR_SONG)                   /* (0.8.5) SAVE's lens: OCT+ adds a row (PLAY plays); PARTS: */
-        return !SONG_PARTS(cur_page()) ? "ADD" : ui.part & PART_CELL ? "GO" : "LOOP";   /* PARTS: the part loops (its head),
+        return SONG_ARR(cur_page()) && ar_k - 1u < NTRK ? "COPY BAR" : !SONG_PARTS(cur_page()) ? "ADD" : ui.part & PART_CELL ? "GO" : "LOOP";   /* (v1.9.6: ARRANGE's track lane, the bar before's cell) */   /* PARTS: the part loops (its head),
                                                          * the cell goes in (V10.7.32: CLIPS' grid) */
     if (cur_page()->graph == GR_PATS)
         return "LOAD";

@@ -266,9 +266,109 @@ static __attribute__((noinline)) void graph_tl(void)
     }
     cv_text(4, 128, &AF_X, "KEYS: F3-D4 MUTE \xB7 F4-B4 FROM", T_TEXT);
 }
+/* (v1.9.6, JIANT FM V10.9.23, the owner: "a piano roll of parts, easy to build") ARRANGE's grid: eight bars round the
+ * cursor (round the playhead while the song plays); on top the song's rows (a row its part's colour as wide as its bars,
+ * the one picked full, its letter and bars, a scene a dot); a lane a track: each bar a cell in the track's colour with
+ * the part it plays (A full, B .. D fainter), its variation's mark at its right, a silent bar an empty frame; past the
+ * song ADD (+) and END; the cursor framed in TEXT, the playhead a TEXT line; at the foot what the cursor is on and the
+ * song's length (REC: a red bar, the part sounding) */
+static __attribute__((noinline)) void graph_arr(void)
+{
+    uint32_t n = chain_config.count, t = ar_total(), m = ar_max(), play = 0, f, b, k, i, acc;
+    int32_t x, y;
+    char c[28];
+    ar_to_row();
+    if (chain.running && chain.row < n)
+        play = ar_start(chain.row) + chain_config.row[chain.row].bars - chain.remaining;
+    f = chain.running ? play : ar_bar;
+    if (f < ar_w0) ar_w0 = (uint16_t)f;
+    if (f >= ar_w0 + 8u) ar_w0 = (uint16_t)(f - 7u);
+    if (ar_w0 + 8u > m + 1u) ar_w0 = (uint16_t)(m + 1u > 8u ? m - 7u : 0u);
+    for (k = 0; k < NTRK; k++) {                        /* the lanes' names */
+        y = 19 + (int32_t)k * 17;
+        c[0] = 'T'; c[1] = (char)('1' + k); c[2] = 0;
+        GFX_HOOK_ALIGN(0, y, 0, y + 15, AL_V | AL_PASS, "arrange lane name");
+        cv_text(4, y + CAP_IN(X, 15), &AF_X, c, ar_k == k + 1u ? TRK_COL[k] : T_TEXT);
+        if (ar_k == k + 1u) cv_rect(0, y + 3, 2, 9, TRK_COL[k]);
+    }
+    for (i = 0, acc = 0; i < n; acc += chain_config.row[i].bars, i++) {   /* the strip: the rows */
+        const chain_row_t *r = &chain_config.row[i];
+        uint32_t a = acc > ar_w0 ? acc : ar_w0, e = acc + r->bars < ar_w0 + 8u ? acc + r->bars : ar_w0 + 8u;
+        uint16_t bg = lz_sec(r->slot, 1, i != ui.song_row);
+        int32_t w;
+        if (acc + r->bars <= ar_w0 || acc >= ar_w0 + 8u)
+            continue;
+        x = 24 + (int32_t)(a - ar_w0) * 26;
+        w = (int32_t)(e - a) * 26 - 2;
+        cv_rect(x, 2, w, 15, bg);
+        c[0] = (char)('A' + (r->slot & 3u)); c[1] = 0;
+        if (w >= 40) fmt_int(c + 1, r->bars);
+        GFX_HOOK_ALIGN(0, 2, 0, 17, AL_V | AL_PASS, "arrange row letter");
+        cv_text_on(x + 3, 2 + CAP_IN(X, 15), &AF_X, c, i == ui.song_row ? T_INK : T_TEXT, bg);
+        if (song_idx.scene[song_cur][i].on && acc >= ar_w0) cv_rect(x + w - 5, 5, 3, 3, i == ui.song_row ? T_INK : T_TEXT);   /* a scene: a dot */
+    }
+    for (b = ar_w0; b < ar_w0 + 8u && b <= m; b++) {
+        uint32_t r = ar_row(b);
+        x = 24 + (int32_t)(b - ar_w0) * 26;
+        if (r >= n) {                                   /* ADD, END */
+            cv_frame(x, 2, 24, 15, T_DIM);
+            GFX_HOOK_ALIGN(x, 2, x + 24, 17, AL_HV, "arrange add end centred");
+            cv_text_in(x, 2 + CAP_IN(X, 15), 24, &AF_X, r == n && n < CHAIN_ROWS ? "+" : "END", T_TEXT, T_BG);
+        } else
+            for (k = 0; k < NTRK; k++) {
+                uint32_t src = row_src(r, k, chain_config.row[r].slot), v = row_var(r, k);
+                uint16_t bg = ux_mix(T_BG, TRK_COL[k], src ? 90 - 20 * (int32_t)(src & 3u) : 100);   /* (A full, B .. D 70 50 30 %) */
+                y = 19 + (int32_t)k * 17;
+                if (v == RV_MUTE) {
+                    cv_frame(x, y, 24, 15, ux_mix(T_BG, TRK_COL[k], 40));
+                    continue;
+                }
+                cv_rrect(x, y, 24, 15, 3, bg, T_BG);
+                c[0] = (char)('A' + src); c[1] = 0;
+                if (v > RV_MUTE && v < RV_N) { c[1] = "  TFHRS+-1234"[v]; c[2] = 0; }   /* (its variation's mark) */
+                GFX_HOOK_ALIGN(x, y, x + 24, y + 15, AL_HV, "arrange cell letter centred");
+                cv_text_in(x, y + CAP_IN(X, 15), 24, &AF_X, c, src ? T_TEXT : T_INK, bg);
+            }
+        if (b == ar_bar && !chain.running) {            /* the cursor */
+            y = ar_k - 1u < NTRK ? 19 + (int32_t)(ar_k - 1u) * 17 : 2;
+            cv_frame(x - 1, y - 1, 26, 17, T_TEXT);
+        }
+    }
+    if (chain.running && play >= ar_w0 && play < ar_w0 + 8u)
+        cv_rect(23 + (int32_t)(play - ar_w0) * 26, 2, 1, 118, T_TEXT);
+    if (ar_rec && live.srec) {                          /* REC: red, the part sounding */
+        str_cpy(c, "REC  -  F3-B3: NEXT PART", sizeof c);
+        if (live.cur >= 0) c[5] = (char)('A' + live.cur);
+        cv_rect(0, 124, 240, 15, T_REC);
+        GFX_HOOK_ALIGN(0, 124, 0, 139, AL_V | AL_PASS, "arrange rec bar");
+        cv_text_on(4, 124 + CAP_IN(X, 15), &AF_X, c, T_INK, T_REC);
+        return;
+    }
+    {   /* the foot: what the cursor is on, the song's length */
+        uint32_t r = ui.song_row, q = ar_k - 1u;
+        if (r >= song_end_row()) str_cpy(c, "END", sizeof c);
+        else if (r >= n) str_cpy(c, n ? "ADD: OCT+ OR F3-B3" : "NO ROWS: OCT+ ADDS ONE", sizeof c);
+        else if (q < NTRK) {
+            uint32_t vv = row_var(r, q);
+            c[0] = 'T'; c[1] = (char)('1' + q); c[2] = ' '; c[3] = (char)'\xB7'; c[4] = ' ';
+            c[5] = (char)('A' + row_src(r, q, chain_config.row[r].slot)); c[6] = 0;
+            if (vv == RV_MUTE) str_cpy(c + 5, "SILENT", sizeof c - 5);
+            else if (vv) { c[6] = ' '; str_cpy(c + 7, str_nth(RV_NAME, vv < RV_N ? vv : 0), sizeof c - 7); }
+        } else {
+            str_cpy(c, ar_k ? "SCENE \xB7 ROW " : "ROW ", sizeof c);
+            fmt_frac(c + str_len(c), (int32_t)r + 1, (int32_t)n);
+        }
+        GFX_HOOK_ALIGN(0, 128, 0, 139, AL_V | AL_PASS, "arrange foot");
+        cv_text(4, 128, &AF_X, c, T_TEXT);
+        if (n && r < n) {
+            song_len_txt(c, t);
+            cv_text_r(236, 128, &AF_X, c, T_TEXT, T_SURF);
+        }
+    }
+}
 /* PROJECT: the sections, the arrangement's chips, the song's strip (ar: ARRANGE, its rows picked; 2: GENE's lanes) */
 static uint8_t proj_nofoot;                              /* (gen.c: GENE draws its own words where the song's length stands) */
-static void graph_proj(int ar)
+static __attribute__((noinline)) void graph_proj(int ar)   /* (v1.9.6: one call left; kept out of draw_graph) */
 {
     uint32_t i, total = 0, sel = (uint32_t)song.g[G_SLOT] - 1u, n = chain_config.count;
     char b[24];
@@ -499,7 +599,7 @@ static void graph_save_lz(const page_t *pg)
     if (pg->graph == GR_TOOLS) graph_lz_tools();
     else if (SONG_TRK(pg)) graph_tl();
     else if (SONG_PARTS(pg)) graph_parts();             /* (V10.7.32: CLIPS' grid) */
-    else if (pg->graph == GR_SONG) graph_proj(1);
+    else if (pg->graph == GR_SONG) graph_arr();         /* (v1.9.6: ARRANGE's grid) */
     else if (pg->graph == GR_SLOTS) { if (lv == SV_PROJ) graph_proj(0); else graph_lib(); }
     else if (pg->graph == GR_USER) graph_sound();
     else graph_lz_presets();

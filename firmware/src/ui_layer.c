@@ -678,14 +678,7 @@ static void song_key(uint32_t p)
     } else if (p == SK_MODE) {
         live.mode ^= 1u;
         ui_message(live.mode ? "PLAY: THE SONG" : "PLAY: THE LOOP");
-    } else if (p == SK_REC) {
-        song_rec_toggle();
-    } else if (p == SK_NAME) {                          /* (0.9.2) SAVE + C5: USER's slot, PROJECT's project or section */
-        if (!ui.home && (cur_page()->graph == GR_USER || cur_page()->graph == GR_SLOTS))
-            name_rename();
-        else
-            ui_message("NAME: ON USER OR PROJECT");
-    } else if (p == SK_PAGE) {
+    } else if (p == SK_REC || p == SK_PAGE) {           /* (v1.9.6, JIANT FM V10.9.23) SONG REC: ARRANGE's REC */
         for (k = 0; k < NPAGES && PAGES[k].graph != GR_SONG; k++)
             ;
         if (k < NPAGES) {
@@ -693,6 +686,13 @@ static void song_key(uint32_t p)
             ui.page = (uint8_t)k;
             page_entered();
         }
+        if (p == SK_REC)
+            ar_rec_tap();
+    } else if (p == SK_NAME) {                          /* (0.9.2) SAVE + C5: USER's slot, PROJECT's project or section */
+        if (!ui.home && (cur_page()->graph == GR_USER || cur_page()->graph == GR_SLOTS))
+            name_rename();
+        else
+            ui_message("NAME: ON USER OR PROJECT");
     }
 }
 

@@ -902,7 +902,15 @@ static int16_t load_ui;
 #define ID_MO0 0xE8u
 uint8_t mo_ch[NTRK];
 static int16_t moc_ui[2] = {1, 1};
-static const param_desc_t MOC_DESC[2] = {PD("TRACK", F_INT, 1, NTRK, 1), PD("MIDI CH", F_INT, 1, 16, 1)};   /* (tools/build.py
+/* (v1.9.6, JIANT FM V10.9.23 / V10.9.24) EDIT > LEVEL's OCTAVE view (ID_MO0 + 2); ARRANGE's grid: its cursor (the bar, the
+ * lane), the window's first bar, REC (ui.c); in the pool, the RAM's layout as it was (the sound's code where it was) */
+static struct { int16_t oct; uint16_t bar, w0; uint8_t k, rec; } arv __attribute__((section(".pool"), aligned(4), used));
+#define ar_bar arv.bar
+#define ar_w0 arv.w0
+#define ar_k arv.k
+#define ar_rec arv.rec
+static const param_desc_t MOC_DESC[3] = {PD("TRACK", F_INT, 1, NTRK, 1), PD("MIDI CH", F_INT, 1, 16, 1),
+                                         PD("OCTAVE", F_INT, -2, 2, 0)};   /* (tools/build.py
                                                          * NEW_TABLES: out of .rodata, the sound's tables where they were) */
 /* (0.9.18) the LFO's MODE TRIG / FREE (LFO KNOB 3) and its PHASE (LFO 2 KNOB 1): views of P_LPHASE, whose -1 has been FREE
  * since 0.6.51 (stored as ever: every project and preset opens as it was). page_desc reads them into lmode_ui / lphase_ui,
@@ -1259,6 +1267,8 @@ static const page_t PAGES[] = {
                                                          * xa_cpoll, xc_desc; ui.c page_visible: RADIO's alone) */
     {"HARM", FAM_EDIT, SC_TRACK, GR_NONE, {ID_XC0 + 3u, 0xFF, 0xFF, 0xFF}},   /* (v1.9.0) RADIO's HARM: FOLLOW (the project's
                                                          * ROOT and SCALE) or FREE (each play its own key) */
+    {"LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_GAIN, P_LEVEL, P_PAN, ID_MO0 + 2u}},   /* (v1.9.6, JIANT FM V10.9.24) every
+                                                         * engine's: GAIN LEVEL PAN, KNOB 4 OCTAVE (the TRANS in octaves) */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1414,8 +1424,12 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id - ID_OT0 < OT_N + 4u || id - ID_GE0 < 4u)  /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE; GLOBAL ENV;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp, song.sel % NTRK);
-    if (id - ID_MO0 < 2u) {                           /* (v1.9.3) GLO > MIDI OUT: TRACK, MIDI CH (ui.c rp_apply) */
-        *valp = &moc_ui[id - ID_MO0];
+    if (id - ID_MO0 < 3u) {                           /* (v1.9.3) GLO > MIDI OUT: TRACK, MIDI CH (ui.c rp_apply); (v1.9.6,
+                                                         * JIANT FM V10.9.24, the owner: "an octave knob is easier and more
+                                                         * visual") EDIT > LEVEL's OCTAVE: the track's TRANS in octaves,
+                                                         * its semitones kept (ui_input.c) */
+        if (id == ID_MO0 + 2u) arv.oct = (int16_t)((TSEL->p[P_TRANS] + 30) / 12 - 2);
+        *valp = id == ID_MO0 + 2u ? &arv.oct : &moc_ui[id - ID_MO0];
         return &MOC_DESC[id - ID_MO0];
     }
     if (id == G_LOADP) {                              /* (0.6.30) the same */

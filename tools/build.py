@@ -502,6 +502,8 @@ def late_fns():
              "scr_rows",
              "dx_knob", "project_save", "ed_menu_save",   # (v14h) CURVE's page, its 'D' 'C': past the sound (v1.8.0: the old radio's al_cap al_kb al_card gone)
              "draw_column", "page_big", "tk",   # (v1.9.3, JIANT FM V10.9.07's cards: grew; past the sound)
+             "graph_arr", "ar_cell", "ar_merge", "ar_ins", "ar_paint", "ar_oct", "ar_rec_tap", "arr_row_knob",   # (v1.9.6, FM
+             # V10.9.23) ARRANGE's grid and REC: past the sound
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables
     for f in LATE_SRC:
         names |= set(re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / f).read_text(), flags=re.M))

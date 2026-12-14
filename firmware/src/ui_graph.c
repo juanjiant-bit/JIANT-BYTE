@@ -1023,9 +1023,11 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     if (pg->graph == GR_MSEQ)                        /* (JIANT) the step picked, the one playing, the level now */
         h ^= (ms_ui_step + 1u) * 40503u + (song.playing ? anim_fr * 2654435761u : 0u);
     if (pg->graph == GR_SONG) {
+        ar_to_row();                                 /* (v1.9.6: ARRANGE's cursor on the row picked elsewhere, drawn once) */
         for (uint32_t r = 0; r < CHAIN_ROWS; r++)
             h = (h ^ (song_idx.scene[song_cur][r].on * (r + 1u))) * 16777619u;
-        h ^= ui.song_row * 40503u + chain_config.count * 7919u;
+        h ^= ui.song_row * 40503u + chain_config.count * 7919u + ar_bar * 2654435761u + ar_k * 97u + ar_rec * 7u;   /* (v1.9.6)
+                                                      * ARRANGE's grid: its cursor, REC */
         for (i = 0; i < CHAIN_ROWS; i++)
             h = (h ^ (chain_config.row[i].slot + 4u * chain_config.row[i].bars)) * 16777619u;
         h ^= chain.running ? (chain.row + 1u) * 104729u + chain.remaining * 1299709u + chain.pass * 15485863u : 0u;
@@ -1431,7 +1433,17 @@ static __attribute__((noinline)) void draw_tracks(void)
                                                          * MENU > LARGE: four, bigger) */
     uint32_t b4 = six ? 0u : trk_base4(), n = six ? NTRK : 4u;
     if (ui.force) {
-        lcd_fill(0, graph_y(), 240, graph_h(), T_BG);
+        uint32_t gy = graph_y(), ge = gy + graph_h(), y0 = lz_on() ? gy + 9u : Y_GRAPH, y1 = y0 + H_GRAPH, x = 0;
+        if (!six || y0 < gy || y1 > ge)
+            lcd_fill(0, gy, 240, ge - gy, T_BG);
+        else {                                       /* (v1.9.6: only round the six columns, which are drawn whole
+                                                      * after: the panel filled first was the columns' blink) */
+            lcd_fill(0, gy, 240, y0 - gy, T_BG);
+            lcd_fill(0, y1, 240, ge - y1, T_BG);
+            for (c = 0; c <= NTRK; x = c < NTRK ? (uint32_t)T6_X(c) + T6_W : 240u, c++)
+                if ((c < NTRK ? (uint32_t)T6_X(c) : 240u) > x)
+                    lcd_fill(x, y0, (c < NTRK ? (uint32_t)T6_X(c) : 240u) - x, H_GRAPH, T_BG);
+        }
         if (ui.frame - ts.frame > 1u)                /* (0.9.0) a redraw while they fall (a toast, a knob's page)
                                                       * keeps them falling: only meters left long ago start at 0
                                                       * (they jumped to 0 and the panel kept the old segments lit) */
