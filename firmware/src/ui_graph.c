@@ -1433,12 +1433,28 @@ static __attribute__((noinline)) void draw_tracks(void)
                                                          * MENU > LARGE: four, bigger) */
     uint32_t b4 = six ? 0u : trk_base4(), n = six ? NTRK : 4u;
     if (ui.force) {
-        lcd_fill(0, graph_y(), 240, graph_h(), T_BG);
         if (ui.frame - ts.frame > 1u)                /* (0.9.0) a redraw while they fall (a toast, a knob's page)
                                                       * keeps them falling: only meters left long ago start at 0
                                                       * (they jumped to 0 and the panel kept the old segments lit) */
             for (c = 0; c < NTRK; c++)
                 ts.meter[c] = 0;
+        if (six) {                                   /* (v1.9.6) the six columns are blitted next: filling their rects
+                                                      * first leaves T_BG under them for the rest of the frame
+                                                      * (tests/flicker_test.c). Clear only the margin they miss */
+            uint32_t gy = graph_y(), gh = graph_h(), y = lz_on() ? gy + 9u : Y_GRAPH, x, nx;
+            if (y > gy)
+                lcd_fill(0, gy, 240, y - gy, T_BG);
+            if (gy + gh > y + H_GRAPH)
+                lcd_fill(0, y + H_GRAPH, 240, gy + gh - (y + H_GRAPH), T_BG);
+            lcd_fill(0, y, (uint32_t)T6_X(0), H_GRAPH, T_BG);
+            for (c = 0; c < NTRK; c++) {
+                x = (uint32_t)T6_X(c) + T6_W;
+                nx = c + 1u < NTRK ? (uint32_t)T6_X(c + 1u) : 240u;
+                if (nx > x)
+                    lcd_fill(x, y, nx - x, H_GRAPH, T_BG);
+            }
+        } else
+            lcd_fill(0, graph_y(), 240, graph_h(), T_BG);
     }
     ts.frame = ui.frame;
     for (c = b4; c < b4 + n; c++) {                  /* (JIANT 0.6: the six, or four of them) */
