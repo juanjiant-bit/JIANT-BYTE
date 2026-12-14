@@ -347,7 +347,7 @@ draw_menu 1418 text bt_hw_rxdiag bt_hw_status bt_prox_white card_h card_y cv_ban
 draw_tabs 562 text dw_full lz_fam menu_tab mtab_first mtab_rows nav_ch nav_group_name nav_groups nav_sec scr_fill str_hash str_nth tabs_paint
 draw_text_box 36 text draw_text_line
 draw_text_line 86 text cv_begin cv_blit cv_text ink_in lcd_sync text_w
-draw_tracks 1332 text ag cur_page cv_begin cv_blit cv_keycap cv_rrect cv_text_fit cv_text_on glyph graph_h graph_y kc_w scr_fill str_cpy str_hash strip_kind track_col6 trk_base4 trk_engp trk_level trk_num_col up_name user_of
+draw_tracks 1474 text ag cur_page cv_begin cv_blit cv_keycap cv_rrect cv_text_fit cv_text_on glyph graph_h graph_y kc_w lz_on scr_fill str_cpy str_hash strip_kind track_col6 trk_base4 trk_engp trk_level trk_num_col up_name user_of
 drift_noise 102 hot_text
 drone_let 8 text
 drone_let_f 56 text * voice_off_at
