@@ -161,9 +161,9 @@ static void fullscreen(void)
     check(".. and gone after a moment", fm1_ms - (vis_ov & ~15u) >= 1300u);
     nav_go(SEC_HOME, HE_MACROS, 0);
     run_ms(200);
-    c = fb_hash(0, 24);                                 /* (v1.9.3: the top line, the page's words over its picture: HOME's
-                                                         * the whole screen (FM's vis_full), the sphere turning under them) */
-    check(".. away (MACROS): the page drawn whole again", pz_k && pz_fs && b != c);
+    c = fb_hash(0, 24);                                 /* (v1.9.3: the top line; v1.9.4: the knobs under it, the sphere
+                                                         * turning under them) */
+    check(".. away (MACROS): the page drawn whole again", pz_k && b != c);
 }
 static void saver(void)
 {

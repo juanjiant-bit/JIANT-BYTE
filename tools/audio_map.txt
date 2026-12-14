@@ -272,7 +272,7 @@ cv_rect 108 text
 cv_rrect 546 text cv_at cv_pset0 cv_rect ux_mix
 cv_text 28 text cv_text_flags
 cv_text_fit 54 text cv_text_flags text_fit
-cv_text_flags 236 text cv_txt_in cv_txt_note ramp text_run
+cv_text_flags 174 text cv_txt_in cv_txt_note ramp text_run
 cv_text_in 44 text cv_text_on ink_in
 cv_text_on 20 text cv_text_flags
 cv_text_r 48 text cv_text_on text_w
@@ -818,7 +818,7 @@ graph_edit_lz 2702 text cv_clip_text cv_line_t cv_pset0 cv_rect cv_text cv_text_
 graph_euclid 842 text cv_rect cv_text cv_text_in eu_of graph_h og_cos og_sin step_accents_of step_lanes_of str_cpy str_nth
 graph_fx_lz 1166 text cv_rect cv_text_on fmt_int fx_dots fx_level fx_mod_k fx_mod_n fx_mod_of fx_page fx_trk_k fxg_dist fxg_label fxg_mod fxg_pan heat_col hud_tag lz_tile page_big page_visible pz_fx_rest str_cat
 graph_grid 1148 text cur_page cv_frame cv_rect cv_rrect cv_text_on drum_lane_abbr kit_grid ly_drawn lz_note lz_on motion_lock_steps pat_range pr_follow_bar pr_split seq_roll_view seq_src step_accents_of step_lanes_of step_on step_ratchet tsel_p
-graph_h 64 text dw_full large_kind lz_on
+graph_h 50 text dw_full large_kind lz_on
 graph_harm 826 bt clamp cv_rect cv_text_in drum_track ed_cap hm_name hm_now scale_mask str_cat str_cpy str_len str_nth
 graph_key 1052 bt clamp cv_line cv_rect cv_text cv_text_fit fmt_int graph_h hud_tag og_cos og_sin param_format scale_mask str_cat str_cpy str_len text_w
 graph_key_lz 76 text bt_hw_seg graph_arp graph_chord graph_harm graph_key
@@ -828,7 +828,7 @@ graph_lz_presets 798 text cv_clip_text cv_rect cv_rrect cv_text_fit cv_text_in c
 graph_lz_tools 738 text cv_frame cv_rect cv_text cv_text_in cv_text_on fmt_int graph_h og_sin str_cpy str_nth tsel_p
 graph_mod_lz 1248 text cv_clip_text cv_rect cv_rrect cv_text cv_text_r div_samples ed_cap fmt_int graph_lfo graph_lfodest heat_col lfo_cap mod_dst_name og_node param_format str_cpy str_nth
 graph_named 92 text page_big trk_engp tsel_p
-graph_pic 12302 text being_lines bg_energy bg_outline bt_hw_seg card_line clip_dash cur_page cv_clip_text cv_frame cv_line cv_line_t cv_rect cv_text cv_text_fit cv_text_in cv_text_on cv_text_r drum_kit_of drum_lane_abbr dw_def dw_frame dw_hot dw_inf dw_mod_box dw_pt dw_ring dw_ry dw_side dw_tname dw_wave_line dw_x dw_y dx_lane_muted dx_pagen dx_pow2 dx_tau eco_bot eco_off eco_step ev_fix ev_id_ok ev_name ev_row ev_rows face_has fmt_cat fmt_int fvm_bank graph_adsr graph_being_at graph_clay_lz graph_edit_lz graph_euclid graph_fx_lz graph_grid graph_h graph_key_lz graph_lfo graph_lz_presets graph_lz_tools graph_mod_lz graph_named graph_proj graph_project_used graph_psq graph_roll graph_scope graph_sound graph_system graph_tl graph_tracks heat_col home_level hud_wave kit_grid life_wt lz_fam lz_on lz_sec macro_routes motion_base_value motion_enabled motion_lock_count ob_ang ob_orbit ob_sat ob_sphere og_cos og_sin page_big page_desc page_title param_format pz_lz_rest pz_save roll_view save_level sec_col seq_overlay seq_roll_view sh_terrain sine_i softclip song_bars str_cat str_cpy str_len str_nth strip_kind tech_levels_white tech_ports text_w tk track_desc trk_eng trk_engp tsel_p ub_compile ub_kit ub_text ux_mix vx_draw wave_text wt_tname
+graph_pic 12262 text being_lines bg_energy bg_outline bt_hw_seg card_line clip_dash cur_page cv_clip_text cv_frame cv_line cv_line_t cv_rect cv_text cv_text_fit cv_text_in cv_text_on cv_text_r drum_kit_of drum_lane_abbr dw_def dw_frame dw_hot dw_inf dw_mod_box dw_pt dw_ring dw_ry dw_side dw_tname dw_wave_line dw_x dw_y dx_lane_muted dx_pagen dx_pow2 dx_tau eco_bot eco_off eco_step ev_fix ev_id_ok ev_name ev_row ev_rows face_has fmt_cat fmt_int fvm_bank graph_adsr graph_being_at graph_clay_lz graph_edit_lz graph_euclid graph_fx_lz graph_grid graph_h graph_key_lz graph_lfo graph_lz_presets graph_lz_tools graph_mod_lz graph_named graph_proj graph_project_used graph_psq graph_roll graph_scope graph_sound graph_system graph_tl graph_tracks heat_col home_level hud_wave kit_grid life_wt lz_fam lz_on lz_sec macro_routes motion_base_value motion_enabled motion_lock_count ob_ang ob_orbit ob_sat ob_sphere og_cos og_sin page_big page_desc page_title param_format pz_lz_rest pz_save roll_view save_level sec_col seq_overlay seq_roll_view sh_terrain sine_i softclip song_bars str_cat str_cpy str_len str_nth strip_kind tech_levels_white tech_ports text_w tk track_desc trk_eng trk_engp tsel_p ub_compile ub_kit ub_text ux_mix vx_draw wave_text wt_tname
 graph_proj 1614 text cv_frame cv_rect cv_text cv_text_fit cv_text_in cv_text_on cv_text_r fmt_int graph_project_used lz_sec row_src row_var sec_col song_bars song_end_row song_len_txt song_strip str_nth ux_mix
 graph_project_name 22 text
 graph_project_used 270 text as_mix project_name
@@ -841,7 +841,7 @@ graph_sound_lz 234 text cv_rect cv_text_on graph_being_at scope_at trk_engp vx_d
 graph_system 672 text cur_page cv_line_t cv_rect cv_text_in cv_text_r ed_cap fmt_int page_desc param_format str_cat str_cpy str_eq str_len
 graph_tl 804 text cv_frame cv_rect cv_text cv_text_in cv_text_on cv_text_r fmt_cat lz_sec row_src row_var sec_col song_bars song_len_txt song_strip str_cpy str_nth
 graph_tracks 996 text card_line cv_clip_text cv_rect cv_text eco_off eco_step graph_h heat_col help_find lz_note pat_range seq_src step_on trk_eng ux_mix
-graph_y 68 text dw_full large_kind lz_on
+graph_y 54 text dw_full large_kind lz_on
 grg 28 text grr
 grid_acc 140 text grid_hit grid_own step_accents_of step_lanes_of
 grid_hit 146 text grid_own step_clear step_lanes_of step_set_lmode
@@ -1291,7 +1291,7 @@ nv_page 126 text nav_ch page_visible song_pg str_eq
 ob_ang 46 text
 ob_orbit 184 text bg_sin
 ob_pt 148 text bg_sin
-ob_sat 674 text cv_line cv_rect eco_off hud_tag ob_ang ob_orbit str_cpy trk_eng ux_mix
+ob_sat 658 text cv_line cv_rect eco_off hud_tag ob_ang ob_orbit str_cpy trk_eng ux_mix
 ob_sphere 402 text bg_sin cv_line cv_rect ob_pt ux_mix
 oct_key 278 text drum_chrom drum_lane_name str_cat str_cpy tsel_p ui_message
 og_cos 10 text
@@ -1502,18 +1502,19 @@ pz_card 190 bt str_cat str_cpy str_eq
 pz_face 102 bt glyph_at
 pz_far 114 bt swap16
 pz_fit 78 bt pz_text
-pz_frame 350 bt cv_band_begin cv_bands cv_blit draw_columns pz_over str_hash toast_on
+pz_frame 524 text cv_band_begin cv_blit draw_columns pz_over
 pz_fx_rest 14 bt
 pz_fx_rest_c2 748 c2 bg_energy clamp cv_rect cv_text fmt_cat fx_dots fx_level fx_mod_k fx_mod_n fx_mod_of fx_trk_k fxg_curve fxg_dist fxg_en fxg_mod fxg_pan fxg_slicer heat_col pz_tag pz_text str_cat str_cpy
 pz_isqrt 42 bt
+pz_knobs 640 bt cv_text pz_fit pz_name pz_text text_fit text_w
 pz_lerp 22 bt
 pz_lz_rest 34 bt pz_lz_rest_c2
 pz_lz_rest_c2 3690 c2 bt_get bt_vname clamp cv_clip_text cv_frame cv_line_t cv_pset0 cv_rect cv_text ed_resp enum_rank fmt_cat fmt_int focus_k focus_slot ft_of graph_edit_lz graph_fx_lz graph_key_lz graph_mod_lz graph_system heat_col lz_fam lz_on memset og_cos og_sin page_desc pz_fit pz_fx_rest_c2 pz_tag pz_text ratio_d sh_rain str_cat str_nth track_desc trk_engp trk_nvoice ub_compile ub_run ub_text ux_mix
-pz_mode 106 text bt_hw_seg pz_mode_k
-pz_mode_k 198 bt cur_page dlg_on dw_full ly_drawn name_on page_visible
-pz_name 234 bt cv_text cv_text_flags str_len text_fit text_w
-pz_over 1236 bt cur_page cv_rect cv_text fmt_int lz_on nav_group_name nav_groups nav_page_name pz_name pz_text str_cpy str_eq text_fit text_w toast_on trk_engp tsel_p
-pz_pic 948 bt graph_h graph_pic graph_y hold_banner lcd_sync panel_send pz_far pz_lerp pz_over pz_src swap16 toast_on toast_pill
+pz_mode 122 text bt_hw_seg pz_mode_k
+pz_mode_k 138 bt dlg_on ly_drawn name_on page_visible
+pz_name 226 bt cv_text cv_text_flags str_len text_fit text_w
+pz_over 542 bt cur_page cv_rect cv_text fmt_int lz_on nav_group_name nav_groups nav_page_name pz_knobs pz_text str_cpy str_eq text_fit text_w trk_engp tsel_p
+pz_pic 898 bt graph_h graph_pic graph_y hold_banner lcd_sync panel_send pz_far pz_lerp pz_src swap16 toast_on toast_pill
 pz_save 4 bt
 pz_save_c2 1614 c2 cv_frame cv_rect favorite_has fmt_cat fmt_int graph_project_name graph_project_used pl_at preset_at preset_pos pz_fit pz_text pz_wrap save_level str_cat str_cpy tsel_p up_name up_slot_label up_used
 pz_spl 976 bt cv_band_begin cv_bands cv_blit cv_rect og_cos og_sin pz_fit pz_isqrt pz_text spl_ease ux_mix
@@ -2027,7 +2028,7 @@ xa_cost 74 text
 xa_cpoll 318 text memcpy xa_csum
 xa_csum 70 text
 xa_done 118 text *
-xa_draw 1366 c2 clamp cur_page cv_frame cv_rect cv_text cv_text_r desc_nm fmt_cat fmt_fix pz_fit pz_text pz_xcap sh_glitch sh_terrain sh_voxel str_cat str_cpy str_len xa_cap xa_sec_at xa_valid
+xa_draw 1354 c2 clamp cur_page cv_frame cv_rect cv_text cv_text_r desc_nm fmt_cat fmt_fix pz_fit pz_text pz_xcap sh_glitch sh_terrain sh_voxel str_cat str_cpy str_len xa_cap xa_sec_at xa_valid
 xa_ev 46 text
 xa_form 442 text
 xa_genre 86 text

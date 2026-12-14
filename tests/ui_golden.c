@@ -156,8 +156,10 @@ static void shot(const char *raw, shot_fn fn, intptr_t arg)
     if (p < 0) { perror("fork"); exit(2); }
     if (!p) {
         fn(arg);
-        if (getenv("UI_GOLDEN_TURN")) {         /* (v1.9.0, screenshots only: --png) KNOB 1 turned and back: the poster */
-            turn(EN_K1, 1); frames(32); turn(EN_K1, -1); frames(64);
+        if (getenv("UI_GOLDEN_TURN")) {         /* (v1.9.0, screenshots only: --png) KNOB 1 turned and back: the poster;
+                                                 * (v1.9.4) UI_GOLDEN_TURN=2: KNOB 2, its column grown */
+            uint32_t k = atoi(getenv("UI_GOLDEN_TURN")) == 2 ? EN_K2 : EN_K1;
+            turn(k, 1); frames(32); turn(k, -1); frames(k == EN_K2 ? 400 : 64);
         }
         capture(name); fflush(stdout); _exit(0);
     }

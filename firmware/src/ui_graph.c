@@ -1646,7 +1646,6 @@ static __attribute__((noinline)) void graph_psq(void)
 /* (codex/anim) the panel sent where it changed (gfx.c cv_blit_cells: a being swimming, not the water round it; was all of
  * it each frame: 33600 px, ~45 ms of the SPI at 12 MHz); under load whole (a frame each 50 / 100 ms outlasts the transfer,
  * and the cells' hashes would be work taken from the sound) */
-static void pz_over(int32_t oy);                    /* (v1.9.3, ui_poster.c) the page's words over its picture */
 static __attribute__((noinline)) void panel_send(uint32_t y)
 {
     if (ui_hold) {
@@ -1673,7 +1672,6 @@ static __attribute__((noinline)) void graph_pic(const page_t *pg, const track_t 
     if (drift_on())
         graph_drift();
     cv_oy = GOY;                                     /* graphs on a 100 px scale */
-    gfx_cut = (uint8_t)(pz_k && pz_fs);              /* (v1.9.3) its own words out of the top line and the foot */
     if (gfx_big && pz_lz_rest(t, pg)) {               /* (v1.9.0 round 3) at rest / live: the page's own layout */
     } else if (strip_kind() != SK_NONE) {            /* MENU > LARGE: the strip */
         uint32_t k = strip_kind();
@@ -1794,7 +1792,6 @@ static __attribute__((noinline)) void graph_pic(const page_t *pg, const track_t 
     }
     cv_oy = 0;
     ux.surf = surf;
-    gfx_cut = 0;
 }
 static void pz_pic(const page_t *pg, const track_t *t, uint16_t c);   /* (v1.9.3, ui_poster.c) */
 static void draw_graph(void)
@@ -1807,7 +1804,8 @@ static void draw_graph(void)
         draw_tracks();
         return;
     }
-    sig = graph_signature() ^ hold_banner_key() * 2654435761u ^ (pz_k ? pz_sig : 0u);   /* (v1.9.3: its words over it) */
+    sig = graph_signature() ^ hold_banner_key() * 2654435761u ^ (pz_k ? pz_sig : 0u);   /* (v1.9.3: the knobs' values:
+                                                      * the picture follows them) */
     if (!ui.force && sig == ui.graph_sig)
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
