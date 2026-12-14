@@ -1396,7 +1396,8 @@ static void draw_columns(void)
     uint32_t c;
     char val[12];
     const char *unit;
-    if (dw_full())                                      /* (DRUM-W's PLAY: its knobs at the kit's foot) */
+    if (dw_full() && !pz_cap)                           /* (DRUM-W's PLAY: its knobs at the kit's foot; v1.9.4 the knob
+                                                         * display's strip, as every page's) */
         return;
     (void)motion_mask(song.sel, card_mot_mask);       /* (PLAY OFF: no scan) */
     if (home_macros()) {                                /* (0.8.5) HOME's MACROS: M1..M4, 0..100 % (V10.7.24: dim without a

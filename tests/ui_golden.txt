@@ -16,7 +16,7 @@ play_home_eyes 303118bef8fa366a
 play_home_timeline 566564744e1e4934
 play_home_arrange 3efacbd782c371d1
 play_home_parts 5bdca740beb05ea1
-drum_edit_play 2369130e904d82b1
+drum_edit_play 5c329a9c4891a006
 drum_edit_wave 4feef6c6e1f8c151
 drum_edit_shape 478dbd0911da5270
 drum_edit_move 3a1f7f0dbc872500
@@ -177,7 +177,7 @@ wave_save_presets 72b1b6cf42d090b1
 arp_on_arp_arp 7ee2f677f9d1da4b
 arp_on_arp_mod 1c5e722e1cd9ace9
 arp_on_layer bcaf3ef58d25f06a
-drumref_edit_play 2369130e904d82b1
+drumref_edit_play 5c329a9c4891a006
 drumref_edit_wave 9c7fbb9c6d309b3f
 drumref_edit_shape 28056159378de51f
 drumref_edit_move 28056159378de51f
@@ -189,7 +189,7 @@ drumref_edit_send 6e7aac649a4b8024
 drumref_edit_snare 3dcc4e2804f1a166
 drumref_edit_kick 8953ca2cf8757fe2
 drumref_edit_curve 23b20ccc3a37f431
-drumref3_edit_play 2369130e904d82b1
+drumref3_edit_play 5c329a9c4891a006
 drumref3_edit_wave 9ae6d40988feb689
 drumref3_edit_shape 3378676387eb9c1e
 drumref3_edit_move 3378676387eb9c1e
