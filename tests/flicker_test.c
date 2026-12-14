@@ -41,8 +41,8 @@ static void fl_frame(void)
     for (i = 0; i < 240u * 240u; i++)                  /* s0 two frames ago, s1 the last, host_screen now */
         rv += s1[i] != s0[i] && host_screen[i] == s0[i];
     if (nf > 2u && (fl_tr > 40u || rv > 40u)) {        /* (a few pixels: a value's own digits) */
-        printf("flicker: %s, frame %u after %s: %u px drawn twice, %u px for one frame (poster %u)\n", where, nf, ev,
-               fl_tr, rv, pz_k);
+        printf("flicker: %s, frame %u after %s: %u px drawn twice, %u px for one frame\n", where, nf, ev,
+               fl_tr, rv);
         bad++;
     }
     memcpy(s0, s1, sizeof s0);

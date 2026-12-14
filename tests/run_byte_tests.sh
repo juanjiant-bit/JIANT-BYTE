@@ -59,12 +59,6 @@ python3 tests/ui_golden.py --out "$OUT/ui-golden"
     tests/flicker_test.c -lm
 "$OUT/flicker" > "$OUT/flicker.log" 2>&1 || { cat "$OUT/flicker.log"; exit 1; }
 tail -n 1 "$OUT/flicker.log"
-# (v1.9.3) the knob display's rows its own: no page's picture, plate or tag over the top line (0 .. 23) or the foot
-# (174 .. 239), but a dim background
-"${CC:-cc}" -std=gnu99 -O1 -w '-DFELUCCA_VERSION="BYTE v0.0.0"' -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/overlay_rows" \
-    tests/overlay_rows_test.c -lm
-"$OUT/overlay_rows" > "$OUT/overlay_rows.log" 2>&1 || { cat "$OUT/overlay_rows.log"; exit 1; }
-tail -n 1 "$OUT/overlay_rows.log"
 mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM and CLOUD at half the rate, as their reference
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }

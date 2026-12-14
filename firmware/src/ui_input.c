@@ -3448,9 +3448,6 @@ static void ui_input_frame(void)
             macro_turn(k, s, accel(EN_K1 + k, s, 127));   /* (JIANT BYTE: left past 0, an equation) */
             continue;
         }
-        if (pz_k)                                       /* (v1.9.3) under the knob display: any page's knob turned, its
-                                                         * value large (SAVE's, the lists' own knobs too) */
-            ui.hot_col = (uint8_t)k, pz_ms = fm1_ms | 1u;
         if (ent_held() &&
             (k == 0u || (ui.ent_arp && k < 3u))) {      /* (0.6.37) a chord being entered: KNOB 1 its LEN (ARP: RES), */
             ent_knob(k, s);                             /* 2 ORDER, 3 OCT; the others still lock */
@@ -3459,7 +3456,7 @@ static void ui_input_frame(void)
         if ((held = lock_held()) != 0u) {               /* a step held on STEP: KNOB k locks (parameter locks) */
             lock_turn(k, s, held);
             ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40, ui.knob_ms = pz_ms = fm1_ms | 1u;
+            ui.hot_t = 40, ui.knob_ms = fm1_ms;
             continue;
         }
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
@@ -3468,7 +3465,7 @@ static void ui_input_frame(void)
             || FIT_PAGE(pg) || SPLIT_PAGE(pg) || pg->graph == GR_SONG || pg->graph == GR_DXSND || pg->graph == GR_SWARM || pg->graph == GR_FOCUS || STAGE_PAGE(pg) ||
             pg->graph == GR_LIVE || pg->graph == GR_PUNCH) {   /* (not an empty column) */
             ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40, ui.knob_ms = pz_ms = fm1_ms | 1u;   /* (v1.9.0: the poster, PZ_MS) */
+            ui.hot_t = 40, ui.knob_ms = fm1_ms;
         }
         if (!ui.home && !ui.menu && !ui.confirm) {      /* (JIANT FM V10.7.60) its meaning in the header */
             const param_desc_t *hd = page_desc(pg, k, &hv);

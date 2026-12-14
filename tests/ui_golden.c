@@ -156,10 +156,11 @@ static void shot(const char *raw, shot_fn fn, intptr_t arg)
     if (p < 0) { perror("fork"); exit(2); }
     if (!p) {
         fn(arg);
-        if (getenv("UI_GOLDEN_TURN")) {         /* (v1.9.0, screenshots only: --png) KNOB 1 turned and back: the poster;
-                                                 * (v1.9.4) UI_GOLDEN_TURN=2: KNOB 2, its column grown */
+        if (getenv("UI_GOLDEN_TURN")) {         /* (screenshots only: --png) KNOB 1 (UI_GOLDEN_TURN=2: KNOB 2) turned and
+                                                 * back, the screen a few frames after: its card lit, its meaning in the
+                                                 * header (v1.9.5: v1.8.1's knob feedback) */
             uint32_t k = atoi(getenv("UI_GOLDEN_TURN")) == 2 ? EN_K2 : EN_K1;
-            turn(k, 1); frames(32); turn(k, -1); frames(k == EN_K2 ? 400 : 64);
+            turn(k, 1); frames(64); turn(k, -1); frames(64);
         }
         capture(name); fflush(stdout); _exit(0);
     }

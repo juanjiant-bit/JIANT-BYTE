@@ -164,31 +164,24 @@ check("a fresh instance with the kept sectors has it; one without does not",
   d.tap(B.FX);
   d.turn(EN.SELECT, 24);                                     // (the last page: EQ; SELECT stops there)
   d.render(400);
-  const curve = (x) => {                                     // column x: the curve's row (its topmost bright pixel; the
-    const fb = d.screen();                                   // drift's dim dots, the page's dots at 30 not counted): (v1.9.4) the picture under
-    for (let y = 89; y <= 236; y++) {                       // the knobs' values and names (ui_poster.c PZ_PIC 86 .. 239, 3 px
-      const v = fb[y * 240 + x], w = (v & 255) << 8 | v >> 8;   // clear of the edges), at rest and with a knob turned alike
-      if (Math.max((w >> 11 & 31) * 8, (w >> 5 & 63) * 4, (w & 31) * 8) >= 140) return y;   // ((v1.9.3) the curve drawn 7/8: its 1 px line blended, 140 ..)
+  const curve = (x) => {                                     // column x: the curve's row (its topmost bright pixel, 100..200;
+    const fb = d.screen();                                   // the drift's dim dots and the knobs' marks not counted)
+    for (let y = 100; y <= 200; y++) {
+      const v = fb[y * 240 + x], w = (v & 255) << 8 | v >> 8;
+      if (Math.max((w >> 11 & 31) * 8, (w >> 5 & 63) * 4, (w & 31) * 8) >= 200) return y;
     }
     return -1;
   };
-  const at = () => [curve(40), curve(200)];                  // (LOW's shelf, HIGH's; (v1.9.3) the picture 7/8 wide, x 15 .. 224)
+  const at = () => [curve(20), curve(200)];                  // (LOW's shelf, HIGH's)
   const flat = at();
-  d.turn(EN.K1, 5);                                          // LOW +5 dB, nothing sounding: its column grown
-  d.render(400);
-  const half = at();
-  d.turn(EN.K1, 5);                                          // +10: the curve drawn again
+  d.turn(EN.K1, 10);                                         // LOW +10 dB, nothing sounding
   d.render(400);
   const turned = at(), peak = d.peak;
-  d.render(3400);                                            // (at rest again)
-  const rest = at();
   d.turn(EN.SELECT, -1); d.render(300); d.turn(EN.SELECT, 1); d.render(400);
-  const fresh = at();                                        // (the page drawn anew)
-  check(`FX > EQ: the curve (rows ${flat}), LOW +5, +10 in silence lift its left (${half}, ${turned}; at rest ` +
-        `${rest}) as a fresh page (${fresh})`,
-        peak === 0 && flat[0] > 0 && flat[0] === flat[1] && half[0] > 0 && half[0] < half[1] &&
-        turned[0] < half[0] && turned[1] === half[1] && rest[0] === turned[0] && rest[1] === turned[1] &&
-        fresh[0] === turned[0] && fresh[1] === turned[1] && rest[0] < rest[1] - 20 && rest[1] === flat[1]);
+  const fresh = at();                                        // (the page drawn anew: the curve as it should be)
+  check(`FX > EQ: the curve (rows ${flat}), LOW +10 in silence lifts its left (${turned}) as a fresh page (${fresh})`,
+        peak === 0 && flat[0] > 0 && flat[0] === flat[1] && turned[0] < turned[1] - 20 && turned[1] === flat[1] &&
+        turned[0] === fresh[0] && turned[1] === fresh[1]);
 }
 
 // ---- deterministic: the same gestures, the same samples

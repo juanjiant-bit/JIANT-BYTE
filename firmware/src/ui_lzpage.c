@@ -142,8 +142,6 @@ static void lfo_cap(const track_t *t, int32_t x, int32_t y, int mode)   /* "1.18
 {
     const char *u = "";
     char b[32], w[12];
-    if (mode && pz_k)                                   /* (v1.9.3, JIANT FM V10.9.07's pages: LFO's cards say it) */
-        return;
     param_format(&TP[P_LRATE], t->p[P_LRATE], b, &u);
     str_cat(b, u, 32 - str_len(b));
     str_cat(b, " \xB7 ", 32 - str_len(b));
@@ -239,9 +237,7 @@ BTAPP_FN static void graph_key(const track_t *t, const page_t *pg)   /* (BYTE, f
     const char *const *NN = N_NOTE;                   /* (eumel, flash: params.c's) */
     uint32_t mask = scale_mask(t), i, k, rt = (uint32_t)clamp(t->p[P_ROOT], 0, 11), now = last_note % 12u, nd = 0, age = 0;
     uint32_t rot = ANIM_OFF() ? 0u : anim_fr * 60u;
-    int32_t H = (int32_t)graph_h(), cx = 70, cy = H / 2, R = 62, Rs = R * 80 / 100, y0 = (H - 80) / 2;   /* (v1.9.3, the owner:
-                                                         * the sphere and its reading centred in rows 24 .. 173, the notes'
-                                                         * tags round it, off its wires) */
+    int32_t cx = 62, cy = 62, R = 52;
     uint16_t tc = TRK_COL[(uint32_t)(t - trk) % 6u];
     const char *u = "";
     char b[16];
@@ -252,14 +248,14 @@ BTAPP_FN static void graph_key(const track_t *t, const page_t *pg)   /* (BYTE, f
         int32_t sl = k == 1u ? 0 : k ? 9000 : -9000, cl = og_cos((uint32_t)(sl < 0 ? -sl : sl)), px = 0, py = 0;
         for (i = 0; i <= 40u; i++) {
             uint32_t a2 = i * 65536u / 40u;
-            int32_t x = cx + (og_cos(a2) * Rs >> 15) * cl / 32768, y = cy + (og_sin((uint32_t)sl) * Rs / 32768) * 55 / 100 + ((og_sin(a2) * Rs >> 15) * cl / 32768) * 45 / 100;
+            int32_t x = cx + (og_cos(a2) * R >> 15) * cl / 32768, y = cy + (og_sin((uint32_t)sl) * R / 32768) * 55 / 100 + ((og_sin(a2) * R >> 15) * cl / 32768) * 45 / 100;
             if (i) cv_line(px, py, x, y, k == 1u ? 0x2A6Fu : 0x1A4Bu);
             px = x; py = y;
         }
     }
     for (i = 0; i < 12u; i++) {                         /* the notes round its equator */
         uint32_t deg = (i + 12u - rt) % 12u, in = mask >> deg & 1u, a2 = i * 65536u / 12u + rot;
-        int32_t x = cx + (og_cos(a2) * R >> 15), y = cy + (og_sin(a2) * R >> 15) * 76 / 100, front = og_sin(a2) > 0;
+        int32_t x = cx + (og_cos(a2) * R >> 15), y = cy + (og_sin(a2) * R >> 15) * 45 / 100, front = og_sin(a2) > 0;
         if (!in) continue;
         if (front) {
             uint16_t bg = i == now ? HUD_YE : deg == 0u ? tc : HUD_BL;
@@ -267,19 +263,19 @@ BTAPP_FN static void graph_key(const track_t *t, const page_t *pg)   /* (BYTE, f
         } else
             cv_rect(x - 1, y - 1, 3, 3, T_DIM);
     }
-    cv_text(148, y0 - AF_X_CAP_Y + 1, &AF_X, "NOW", T_DIM);   /* the reading */
-    cv_text(148, y0 + 12 - AF_L_CAP_Y, &AF_L, NN[now], mask >> ((now + 12u - rt) % 12u) & 1u ? HUD_YE : T_MID);
+    cv_text(132, 4 - AF_X_CAP_Y + 1, &AF_X, "NOW", T_DIM);   /* the reading */
+    cv_text(132, 16 - AF_L_CAP_Y, &AF_L, NN[now], mask >> ((now + 12u - rt) % 12u) & 1u ? HUD_YE : T_MID);
     str_cpy(b, NN[rt], sizeof b);
     str_cat(b, " ", 2);
     param_format(&TP[P_SCALE], t->p[P_SCALE], b + str_len(b), &u);
-    cv_free_text(148, y0 + 40 - AF_M_CAP_Y, &AF_M, b, T_TEXT, cv_bg, 88);
+    cv_free_text(132, 50 - AF_M_CAP_Y, &AF_M, b, T_TEXT, cv_bg, 104);
     for (i = 0; i < 12u; i++) nd += mask >> i & 1u;
     fmt_int(b, (int32_t)nd);
     str_cat(b, " NOTES", 8);
-    cv_text(148, y0 + 60 - AF_X_CAP_Y, &AF_X, b, T_DIM);
+    cv_text(132, 70 - AF_X_CAP_Y, &AF_X, b, T_DIM);
     for (i = 0, k = 0; i < 12u; i++) {                  /* a cell a degree: the root, the one sounding */
         if (!(mask >> i & 1u)) continue;
-        cv_rect(148 + (int32_t)k * (88 / (int32_t)(nd ? nd : 1)), y0 + 74, 88 / (int32_t)(nd ? nd : 1) - 2, 6, (rt + i) % 12u == now ? HUD_YE : i == 0u ? tc : T_LINE);
+        cv_rect(132 + (int32_t)k * (104 / (int32_t)(nd ? nd : 1)), 88, 104 / (int32_t)(nd ? nd : 1) - 2, 6, (rt + i) % 12u == now ? HUD_YE : i == 0u ? tc : T_LINE);
         k++;
     }
 }
@@ -347,8 +343,7 @@ BTAPP_FN static void graph_chord(const track_t *t)   /* (v1.5.0: the Bluetooth s
         for (k = 0; k < NVOICE; k++) snd |= t->v[k].active && t->v[k].gate;
         for (d = 0; d < c; d++) if (deg[d] == kd) pd = d;
         n = t->p[P_CHRD] ? chord_peek(t, key, pn) : 0u;
-        if (t->p[P_CHRD]) chord_label(pn, n, nm, 1); else str_cpy(nm, pz_k ? "" : "OFF", sizeof nm);   /* (v1.9.3: OFF
-                                                         * the card's) */
+        if (t->p[P_CHRD]) chord_label(pn, n, nm, 1); else str_cpy(nm, "OFF", sizeof nm);
         cv_text(10, 4 - AF_L_CAP_Y + 1, &AF_L, nm, snd ? HUD_YE : t->p[P_CHRD] ? tc : T_DIM);
         cv_free_text(10, 26 - AF_X_CAP_Y + 1, &AF_X, b, T_MID, cv_bg, 220);
         {   /* the keys: two octaves from the C under its lowest note */

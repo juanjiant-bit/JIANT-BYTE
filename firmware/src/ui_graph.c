@@ -586,14 +586,6 @@ static void graph_roll(const track_t *t, uint16_t c)
         }
     }
 }
-static const aafont_t *lg_face(const char *v, int32_t room);   /* (ui_draw.c) */
-static int32_t lg_cap_y(const aafont_t *f);
-/* (v1.9.2) s in the biggest face that has it and fits w, centred in x .. x + w, its capitals' top at y (on T_BG) */
-static __attribute__((noinline)) void big_in(int32_t x, int32_t y, int32_t w, const char *s, uint16_t fg)
-{
-    const aafont_t *f = lg_face(s, w);
-    cv_text_in(x, y - lg_cap_y(f), w, f, s, fg, T_BG);
-}
 /* SEQ > STEP on a DRUM track: the grid, 8 lanes x the 16 steps of the page shown. Lanes by their two-letter
  * names (BD SD CP CH OH TM RS CB; CG CL CY on the other kits). A hit is a rounded square (accented: the
  * accent; a RATCH step's: its 2..4 parts as bars), an empty step a dot (brighter on the beats and on the selected lane); the selected lane is
@@ -1353,81 +1345,85 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
         cv_rrect(5, TSS_MY, m < 3 ? 3 : m, 3, 1, T_MID, T_RAISE);
     cv_blit((uint32_t)CARD_X(c - trk_base4()), graph_y());
 }
-/* (v1.9.2, the owner: "big, fewer, refined") GLO > MIXER: six tall faders side by side, 38 px each, a track each in its
- * colour: its number large on top (the selected one on its colour, armed a dot), the live level filling the fader,
- * LEVEL a cap across it; muted dim, asleep grey. No dB, pan or rows per strip: the selected track's name, PAN (one
- * marker) and dB large over them (tk_head). SENDS: tk_head draws the panel whole */
-#define T6_W 36                                      /* (v1.9.3, Juan: clear of the screen's sides: 6 .. 232) */
-#define T6_X(c) (6 + 38 * (int32_t)(c))
-#define TK_HH 26                                     /* the head over the faders */
-#define TK_Y (lz_on() ? graph_y() + (cur_page()->id[0] == P_CHOR ? 23u : 9u) : Y_GRAPH)   /* (v1.9.3: BUS SENDS' head
-                                                      * and bars in the band's middle) */
-static __attribute__((noinline)) void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl)
+/* (JIANT 0.6) the JIANT style's mixer: the six tracks side by side, 38 px each. The track's cushion (armed: a dot,
+ * red recording), the sound's name (muted: MUTE), LEVEL as the thermal column with the meter brighter over it, its dB
+ * beside it, PAN (from the middle) and the REV send as the two bars under it */
+#define T6_W 38
+#define T6_X(c) (3 + 39 * (int32_t)(c))
+static __attribute__((noinline)) void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
+                       int32_t rv, const char *b)
 {
-    int32_t fh = H_GRAPH - TK_HH - 28, lv = (int32_t)lvl * fh / 127, mt = mute ? 0 : ts.meter[c] * fh / TS_MH;
-    uint16_t tc = mute == 2u ? T_LINE : mute ? T_DIM : TRK_COL[c % 6u], nb = sel ? tc : T_BG;
-    char nn[2] = {(char)('1' + c), 0};
-    cv_begin(T6_W, H_GRAPH - TK_HH, T_BG);
-    cv_rect(0, 0, T6_W, 22, nb);
-    cv_text_in(0, 3 - AF_L_CAP_Y, T6_W, &AF_L, nn, sel ? TRK_INK(c) : tc, nb);
+    char v[8];
+    int32_t k, lv = (int32_t)lvl * 14 / 127, mt = ts.meter[c] * 14 / TS_MH, pw = T6_W - 8;
+    uint16_t lc = hot == 1u ? T_ACCENT : lvl ? (mute ? T_DIM : T_TEXT) : T_DIM;
+    cv_begin(T6_W, H_GRAPH, T_BG);
+    cv_rect(0, 0, T6_W, H_GRAPH, T_SURF);               /* (BYTE, the owner's CHANNELS HUD) its number a tag in its colour */
+    {
+        uint16_t nb = mute == 2u ? T_LINE : trk_num_col(c, sel);
+        char nn[2] = {(char)('1' + c), 0};
+        cv_rect(3, 4, 13, 14, nb);
+        cv_text_on(6, 5 + (14 - AF_S_CAP_H) / 2 - AF_S_CAP_Y, &AF_S, nn, mute != 2u ? TRK_INK(c) : 0x0000u, nb);
+    }
+    if (sel) {                                       /* (the one chosen: yellow corners) */
+        cv_rect(0, 0, 3, 1, HUD_YE); cv_rect(0, 0, 1, 3, HUD_YE); cv_rect(T6_W - 3, 0, 3, 1, HUD_YE); cv_rect(T6_W - 1, 0, 1, 3, HUD_YE);
+        cv_rect(0, H_GRAPH - 1, 3, 1, HUD_YE); cv_rect(0, H_GRAPH - 3, 1, 3, HUD_YE);
+        cv_rect(T6_W - 3, H_GRAPH - 1, 3, 1, HUD_YE); cv_rect(T6_W - 1, H_GRAPH - 3, 1, 3, HUD_YE);
+    }
     if (st == 1u || st == 2u)                        /* armed: a dot (recording: red) */
-        cv_rrect(T6_W - 8, 2, 6, 6, 3, st == 1u ? T_REC : T_ACCENT, nb);
-    cv_rrect(10, 26, 18, fh, 4, T_RAISE, T_BG);      /* the fader: LEVEL dim in its colour, the live level over it */
-    if (lv > 0 && mute != 2u)
-        cv_rrect(10, 26 + fh - lv, 18, lv, lv > 8 ? 4 : 0, ux_mix(tc, T_RAISE, 40), T_RAISE);
-    if (mt > 0)
-        cv_rrect(10, 26 + fh - mt, 18, mt, mt > 8 ? 4 : 0, tc, T_RAISE);
-    if (lvl && mute != 2u)                           /* LEVEL: the cap */
-        cv_rect(6, 25 + fh - lv, 26, 3, hot == 1u ? HUD_YE : T_TEXT);
-    cv_blit((uint32_t)T6_X(c), TK_Y + TK_HH);
-}
-/* the head: the selected track's name large in its colour; MIXER: its PAN a marker on a line, its dB large; SENDS: under
- * it the track's CHORUS DELAY REVERB as three tall bars, their % large */
-static __attribute__((noinline)) void tk_head(uint32_t sends)
-{
-    static uint32_t sig0;
-    static const char *const SN[3] = {"CHORUS", "DELAY", "REVERB"};
-    const track_t *t = TSEL;
-    uint32_t c = song.sel % NTRK, k, hot = ui.hot_t ? ui.hot_col + 1u : 0u, lvl = trk_level(c);
-    int32_t pan = clamp(t->p[P_PAN], -64, 63);
-    const char *u = "";
-    char b[16], v[12];
-    trk_short_name(c, b);
-    k = str_hash(1u + sends * 7u + hot * 131u + c * 31u, b) + lvl * 7919u + (uint32_t)(pan + 64) * 104729u +
-        (uint32_t)t->p[P_CHOR] * 3u + (uint32_t)t->p[P_DLY] * 389u + (uint32_t)t->p[P_REV] * 6151u;
-    if (!ui.force && k == sig0)
-        return;
-    sig0 = k;
-    cv_begin(234, TK_HH, T_BG);
-    big_in(2, 3, 104, b, TRK_COL[c % 6u]);
-    if (!sends) {
-        cv_rect(112, 11, 48, 1, T_LINE);             /* PAN: a line, its middle, one marker */
-        cv_rect(136, 6, 1, 11, T_MID);
-        cv_rect(134 + pan * 24 / 64, 2, 5, 19, hot == 2u ? HUD_YE : TRK_COL[c % 6u]);
-        str_cpy(v, "OFF", sizeof v);
-        if (lvl) {
-            fmt_fix(v, LEVEL_DB_X10_AT(lvl), 1);
-            str_cat(v, " DB", sizeof v);
+        cv_rrect(T6_W - 11, 10, 6, 6, 3, st == 1u ? T_REC : T_ACCENT, T_SURF);
+    if (mute == 2u)                                  /* asleep (TRACKS 4) */
+        cv_text_in(2, 22, T6_W - 4, &AF_S, "OFF", T_DIM, T_SURF);
+    else {                                           /* (0.6.24) the sound's name cut to the column (its first word, as
+                                                      * many letters as fit, no "..."); muted: in MUTE's colour, still
+                                                      * there (it said MUTE instead: which sound, gone) */
+        char sn[13];
+        uint32_t n;
+        for (n = 0; b[n] && b[n] != ' ' && n < 12u; n++)
+            sn[n] = b[n];
+        sn[n] = 0;
+        while (n > 1u && text_w(&AF_S, sn) > T6_W - 7)
+            sn[--n] = 0;
+        cv_text_on(4, 22, &AF_S, sn, mute ? T_ACCENT : T_TEXT, T_SURF);
+    }
+    if (cur_page()->id[0] == P_CHOR) {               /* (0.8.5) GLO > MIX > SENDS: CHORUS DLY REV as bars (codex/coherence:
+                                                         * the sends only, DIST on FX's own page) */
+        static const char *const SN[3] = {"C", "D", "R"};
+        for (k = 0; k < 3; k++) {
+            int32_t v = trk[c].p[P_CHOR + (uint32_t)k] * 60 / 127;   /* (P_CHOR P_DLY P_REV: in a row) */
+            int32_t q;                               /* (BYTE: cells) */
+            for (q = 0; q < 12; q++)
+                cv_rect(4 + k * 10, 95 - q * 5, 8, 4, q * 5 < v ? (mute ? T_DIM : sel && hot == (uint32_t)k + 1u ? HUD_YE : heat_col(40 + q * 18)) : T_LINE);
+            cv_text(5 + k * 10, 106 - AF_X_CAP_Y, &AF_X, SN[k], T_TEXT);
         }
-        if (!pz_k)                                   /* (v1.9.3: the cards' LEVEL) */
-            big_in(162, 3, 70, v, hot == 1u ? HUD_YE : T_TEXT);
+        cv_blit((uint32_t)T6_X(c), lz_on() ? graph_y() + 9u : Y_GRAPH);
+        return;
     }
-    cv_blit(3, TK_Y);
-    for (k = 0; sends && k < 3u; k++) {              /* (P_CHOR P_DLY P_REV: in a row) */
-        int32_t pv = clamp(t->p[P_CHOR + k], 0, 127), fh = pv * 50 / 127;
-        uint16_t hc = hot == k + 1u ? HUD_YE : T_TEXT;
-        cv_begin(76, H_GRAPH - TK_HH, T_BG);
-        cv_text_in(0, 2 - AF_M_CAP_Y, 76, &AF_M, SN[k], hc, T_BG);   /* (one face for the three) */
-        cv_rrect(16, 22, 44, 50, 5, T_MID, T_BG);    /* (v1.9.3: its outline, MID: the bar seen empty) */
-        cv_rrect(17, 23, 42, 48, 4, T_RAISE, T_MID);
-        if (fh > 0)
-            cv_rrect(16, 72 - fh, 44, fh, fh > 10 ? 5 : 0, hot == k + 1u ? HUD_YE : TRK_COL[c % 6u], T_RAISE);
-        param_format(track_desc(t, P_CHOR + k), pv, v, &u);
-        str_cat(v, u, sizeof v);
-        if (!pz_k)                                   /* (v1.9.3: the cards' CHORUS DLY REV) */
-            big_in(0, 78, 76, v, hc);
-        cv_blit(3u + k * 78u, TK_Y + TK_HH);
+    for (k = 0; k < 14; k++) {                       /* LEVEL: the meter a matrix, cold at the bottom, hot at the top */
+        int32_t sy = 95 - k * 4;
+        uint16_t sc = heat_col(20 + k * 220 / 13);
+        sc = mute ? (k < mt ? T_DIM : T_LINE) : k < mt ? sc : T_LINE;
+        cv_rect(4, sy, 12, 3, sc);
     }
+    if (lvl) {                                       /* the fader: a yellow line, its dB beside it */
+        int32_t fy = 98 - lv * 4;
+        cv_rect(2, fy, 16, 1, mute ? T_DIM : HUD_YE);
+    }
+    if (lvl) {
+        int32_t d = LEVEL_DB_X10_AT(lvl);
+        fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
+    } else {
+        str_cpy(v, "OFF", sizeof v);
+    }
+    cv_text_in(17, 44, T6_W - 18, &AF_S, v, hot == 1u ? HUD_YE : lvl && !mute ? HUD_YE : T_DIM, T_SURF);
+    cv_text_in(17, 58, T6_W - 18, &AF_S, "dB", T_DIM, T_SURF);
+    (void)lc;
+    for (k = 0; k < pw; k += 3) cv_pset(4 + k, 105, T_LINE);   /* PAN: a dotted line, a dot in its colour */
+    cv_rect(4 + pw / 2, 103, 1, 5, T_MID);
+    cv_rect(4 + pw / 2 + pan * (pw / 2) / 64 - 1, 102, 3, 7, mute ? T_DIM : hot == 2u ? HUD_YE : TRK_COL[c % 6u]);
+    for (k = 0; k < pw / 4; k++)                     /* the REV send: cells */
+        cv_rect(4 + k * 4, 113, 3, 3, k * 4 < rv * pw / 127 ? (mute ? T_DIM : heat_col(40 + k * 12)) : T_LINE);   /* (codex/coherence: on SENDS'
+                                                         * knobs, MIXER's KNOB 3 MUTE) */
+    cv_blit((uint32_t)T6_X(c), lz_on() ? graph_y() + 9u : Y_GRAPH);   /* (0.8.5: GLO's lens, the panel under the cards) */
 }
 static __attribute__((noinline)) void draw_tracks(void)
 {
@@ -1471,11 +1467,65 @@ static __attribute__((noinline)) void draw_tracks(void)
             track_strip(c, sel, st, mute, arm, hot, lvl, b);
             continue;
         }
-        if (cur_page()->id[0] != P_CHOR)            /* (v1.9.2: the four cards of before gone; six = !sk) */
-            track_col6(c, sel, st, mute, hot, lvl);
+        if (six) {
+            track_col6(c, sel, st, mute, hot, lvl, pan, rv, b);
+            continue;
+        }
+        cv_begin(CARD_W, H_GRAPH, T_BG);
+        cv_rrect(0, 0, CARD_W, H_GRAPH, 5, T_SURF, T_BG);
+        cv_trk(4, 5, 16, c, trk_num_col(c, sel), T_SURF);
+        if (st)
+            GFX_HOOK_ALIGN(0, 5, 0, 21, AL_V, "mixer badge on the cushion's line");
+        if (st == 1u || st == 2u)                    /* REC (recording) / ARM (armed, stopped) */
+            cv_keycap(53 - kc_w(st == 1u ? KC_REC : KC_ARM), 6, st == 1u ? KC_REC : KC_ARM, st == 1u ? T_REC : T_ACCENT,
+                      T_INK, T_SURF);
+        else if (st)                                 /* muted */
+            cv_keycap(53 - kc_w(KC_MUTE), 6, KC_MUTE, T_KEY, T_INK, T_SURF);
+        if (mute && arm)                             /* armed and muted: MUTE in place of the name */
+            GFX_HOOK_ALIGN(0, 21 + AF_S_CAP_Y, 0, 21 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,
+                           "mixer MUTE badge on the name's line");
+        if (mute && arm)                             /* (on the name's capitals) */
+            cv_keycap(5, 21 + AF_S_CAP_Y + HALF_UP(AF_S_CAP_H - KC_H), KC_MUTE, T_KEY, T_INK, T_SURF);
+        else
+            cv_free_text(5, 21, &AF_S, b, mute ? T_DIM : T_TEXT, T_SURF, CARD_W - 10);
+        {   /* (the JIANT style: track_col6) */
+        {   /* LEVEL: the knob, its dB inside (OFF at 0), and the meter of the output */
+            char v[8];
+            knob(KB_X, KB_Y, KNOB_BIG_R, KNOB_BIG_COV, KNOB_BIG_ANG, (int32_t)lvl, 0, 127, hot == 1u ? T_ACCENT : vc);
+            if (lvl) {
+                int32_t d = LEVEL_DB_X10_AT(lvl);
+                fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
+                GFX_HOOK_ALIGN(KB_X, 0, KB_X + 2 * KNOB_BIG_R, 0, AL_H, "mixer level text centred across");
+                cv_text_in(KB_X, KB_Y + KNOB_BIG_R + 5, 2 * KNOB_BIG_R, &AF_S, "dB", T_TEXT, T_SURF);
+            } else {
+                str_cpy(v, "OFF", sizeof v);
+            }
+            GFX_HOOK_ALIGN(KB_X, KB_Y, KB_X + 2 * KNOB_BIG_R, KB_Y + 2 * KNOB_BIG_R, AL_HV, "mixer level value in its knob");
+            cv_text_in(KB_X, KB_Y + CAP_IN(S, 2 * KNOB_BIG_R), 2 * KNOB_BIG_R, &AF_S, v, hot == 1u ? T_ACCENT : lvl ? vc : T_DIM, T_SURF);
+            cv_rrect(45, TS_MY, 4, TS_MH, 2, T_RAISE, T_SURF);
+            if (ts.meter[c])
+                cv_rrect(45, TS_MY + TS_MH - 1 - ts.meter[c], 4, ts.meter[c] + 1, ts.meter[c] >= 4 ? 2 : 0, T_MID, T_RAISE);
+        }
+        {   /* PAN (from the centre) and the REV send: captions, knobs, values */
+            char v[8];
+            uint16_t pc = hot == 2u ? T_ACCENT : vc, rc = hot == 3u ? T_ACCENT : vc;
+            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
+            cv_text_in(15 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "PAN", T_TEXT, T_SURF);   /* (by their ink) */
+            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
+            cv_text_in(42 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "REV", T_TEXT, T_SURF);
+            knob(15 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, pan, -64, 63, pc);
+            knob(42 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, rv, 0, 127, rc);
+            v[0] = '+';                              /* the cards' numbers, without the % */
+            fmt_int(pan > 0 ? v + 1 : v, pan * 100 / 64);
+            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
+            cv_text_in(15 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, pc, T_SURF);
+            fmt_int(v, (rv * 100 + 63) / 127);
+            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
+            cv_text_in(42 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, rc, T_SURF);
+        }
+        }
+        cv_blit((uint32_t)CARD_X(c - b4), Y_GRAPH);
     }
-    if (six)
-        tk_head(cur_page()->id[0] == P_CHOR);
 }
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
@@ -1492,12 +1542,6 @@ static void graph_scope(uint16_t c)
  * top left (L; M when L lacks a glyph or it is wider than 228 px), its state dim and small under it (b: 0 none) */
 static __attribute__((noinline)) void page_big(const char *a, const char *b)
 {
-    if (pz_k) {                                          /* (v1.9.3, JIANT FM V10.9.07's pages: the foot names the page;
-                                                         * its state alone, small, at the top left) */
-        if (b)
-            cv_clip_text(6, 2, &AF_X, b, T_DIM, T_SURF, 150);
-        return;
-    }
     cv_text(6, 2, large_face_has(a) && text_w(&AF_L, a) <= 228 ? &AF_L : &AF_M, a, T_TEXT);
     if (b)
         cv_clip_text(8, 34, &AF_X, b, T_DIM, T_SURF, 150);
@@ -1505,13 +1549,11 @@ static __attribute__((noinline)) void page_big(const char *a, const char *b)
 /* .. its name large, the scope lower under it (GLOBAL, KEY SPLIT, the pages without a graph: was the scope alone) */
 static __attribute__((noinline)) void graph_named(const page_t *pg, uint16_t c)
 {
-    int32_t y = (int32_t)cv_h / 2 + (pz_k ? 0 : 18);    /* (v1.9.0: the poster names the page itself) */
-    if (!pz_k)
-        page_big(pg->title, 0);
+    page_big(pg->title, 0);
     if (pg->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_WAVE)   /* (v1.7.0: WAVE's table pages as they were) */
-        scope_at(PANEL_X0, PANEL_W, y, 28, c);
+        scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28, c);
     else                                                 /* (v1.7.0) PHOSPHOR */
-        sh_phosphor(PANEL_X0, PANEL_W, y, 28);
+        sh_phosphor(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28);
 }
 /* (codex/anim) a stroke of the scope, as hot as it is loud (its end's height) */
 static __attribute__((noinline)) void scope_seg(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t cy, int32_t a)
@@ -1657,155 +1699,18 @@ static __attribute__((noinline)) void panel_send(uint32_t y)
     cv_blit_cells(0, y);
 }
 static void hold_banner(void);
-static int pz_lz_rest(const track_t *t, const page_t *pg);   /* (round 3, ui_poster.c) */
-static int pz_save(const page_t *pg);                    /* (round 4, ui_poster.c) */
 static uint32_t hold_banner_key(void);
-/* (v1.9.3) the page's picture, its band's rows (draw_graph; ui_poster.c pz_pic: the knob display's, scaled) */
-static __attribute__((noinline)) void graph_pic(const page_t *pg, const track_t *t, uint16_t c)
-{
-    uint16_t surf;
-    surf = ux.surf;                                  /* no panel box in any skin: the picture on the background, as AIR's
-                                                      * (COLORS had a rounded SURF panel, 4 .. 236). What the panel's
-                                                      * inside clears and writes on T_SURF lands on the background */
-    ux.surf = ux.bg;
-    cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
-    if (drift_on())
-        graph_drift();
-    cv_oy = GOY;                                     /* graphs on a 100 px scale */
-    if (gfx_big && pz_lz_rest(t, pg)) {               /* (v1.9.0 round 3) at rest / live: the page's own layout */
-    } else if (strip_kind() != SK_NONE) {            /* MENU > LARGE: the strip */
-        uint32_t k = strip_kind();
-        cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
-        graph_ht = LG_H_GRAPH - 6;
-        if (k == SK_SCOPE) {                         /* (V10.8, testers: LARGE hid the animations) HOME: the tracks'
-                                                      * creatures in a row, the scope only if none has one */
-            uint32_t n = home_scope() ? 0u : trk_live ? trk_live : 1u, i, w = 228u / (n ? n : 1u), any = 0;   /* (V10.7.24:
-                                                      * SCOPE the scope) */
-            vx_small = 1;
-            for (i = 0; i < n; i++)
-                any |= (uint32_t)vx_draw(&trk[i], 6 + (int32_t)(i * w), 2, (int32_t)w - 4, (int32_t)graph_ht - 4, -1);
-            vx_small = 0;
-            if (!any) graph_scope(c);
-        } else if (k == SK_ADSR) graph_adsr(t, c);
-        else if (k == SK_LFO) graph_lfo(t, c);
-        else {
-            int ok;
-            vx_small = 1;
-            ok = pg->fam == FAM_EDIT && vx_draw(t, 8, 2, 224, (int32_t)graph_ht - 4, -1);   /* (V10.8) EDIT: the creature */
-            vx_small = 0;
-            if (!ok) graph_title();
-        }
-        graph_ht = 100;
-    } else if (ui.home) {
-        cv_oy = 0;
-        graph_home_lz();                             /* (0.8.5: HOME's lens; V10.7.24 MACROS / SCOPE; JIANT 0.5: the system's
-                                                      * beings, was the scope) */
-    } else if (pg->graph == GR_PUNCH) {              /* (BYTE) GLO > PUNCH SEQ: the four rows */
-        cv_oy = 0;
-        graph_psq();
-    } else if (pg->graph == GR_CLAY) {               /* (BYTE) SEQ > DRONE CLAY: the modulators' telemetry (ui_lzedit.c) */
-        cv_oy = 0;
-        graph_clay_lz(t);
-    } else if (pg->graph == GR_EUCLID) {             /* (V10.6) SEQ > EUCLID / MODES: the ring, the lanes or the notes */
-        cv_oy = 0;
-        graph_euclid(t);
-    } else if (pg->graph == GR_EVENTS) {             /* (V10.7.32) SEQ > LOCKS: the top row, the records (ui_events.c) */
-        cv_oy = 0;
-        graph_locks(t);
-    } else if (seq_roll_view(pg)) {                  /* (0.9.9-seq2b) every SEQ page: the roll (a kit: the grid), its marks */
-        cv_oy = 0;
-        if (kit_grid(t))
-            graph_grid(t, c);
-        else
-            graph_roll(t, c);
-        seq_overlay(t, pg);
-    } else if (lz_on() && lz_fam() == LZ_SAVE) {     /* (0.8.5) SAVE's lens */
-        cv_oy = 0;
-        if (!bt_hw_seg() || !pz_save(pg))           /* (round 4: fewer, bigger: ui_poster.c, with the segment) */
-            graph_save_lz(pg);
-    } else if (lz_on() && lz_fam() == LZ_FX) {       /* (0.8.5) FX's lens */
-        cv_oy = 0;
-        graph_fx_lz(t, pg);
-    } else if (lz_on() && lz_fam() == LZ_EDIT && (cv_oy = 0, graph_edit_lz(t, pg))) {   /* (0.8.5) EDIT's (ui_lzedit.c) */
-    } else if (lz_on() && lz_fam() == LZ_ENV && (cv_oy = 0, graph_env_lz(t, pg))) {     /* .. ENV's (ui_lzpage.c) */
-    } else if (lz_on() && lz_fam() == LZ_MOD && (cv_oy = 0, graph_mod_lz(t, pg))) {     /* .. LFO . MOD's */
-    } else if (lz_on() && lz_fam() == LZ_KEY && (cv_oy = 0, graph_key_lz(t, pg))) {     /* .. SCL . ARP's */
-    } else if (lz_on() && lz_fam() == LZ_GLO && pg->id[0] == G_TRKS) {               /* .. GLO's SYSTEM */
-        cv_oy = 0;
-        graph_system();
-    } else {
-        cv_oy = GOY;
-        switch (pg->graph) {
-        case GR_ADSR:
-            graph_adsr(t, c);
-            break;
-#if BYTE_DX_OLD
-        case GR_DXIMG:                               /* (0.6.58) KIT 3: the colony; STEREO: IMAGE */
-            if (DX_KIT3(pg)) {
-                cv_oy = 0;
-                graph_colony(t, -1);
-            } else
-                graph_dximg(t);
-            break;
-#endif
-        case GR_ROLL:
-        case GR_TRACKGEN:
-        case GR_CHANCE:
-        case GR_SHAPE:                               /* (0.6.85) STRETCH: the whole sequence, as the roll shows it */
-            cv_oy = 0;
-            if (kit_grid(t))
-                graph_grid(t, c);
-            else
-                graph_roll(t, c);
-            break;
-        case GR_PATS:
-            cv_oy = 0;
-            graph_pats();
-            break;
-        case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
-            cv_oy = 0;
-            if (dx_pagen(pg) >= 20u || !BYTE_DX_OLD)        /* (DRUM-W) its own pages (KIT LFO: in no chain) */
-                dw_panel2(dx_pagen(pg));
-            else if (pg->title[0] == 'S' || pg->title[0] == 'P' || pg->title[0] == 'A')   /* (0.9.4) PITCH AMP (SOUND 1..4): the drum kit, the sound edited lit (ui_engvis.c) */
-                vx_kit_page(t, (int32_t)(dx_ui_lane & 7u));
-            else
-                graph_colony(t, dx_ui_lane);
-            break;
-
-        default:
-            if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM) {   /* (0.8.5: WHEEL's and FM6's EDIT 1
-                                                      * and 2 their beings, as every synth's: EDIT's lens, SOUND) */
-                cv_oy = 0;
-                if (pg->id[0] == P_E0)               /* (0.9.4) KIT: the kit's beings (ui_engvis.c); KIT 2 the colony */
-                    vx_kit_page(t, -1);
-                else
-                    graph_colony(t, -1);
-            }
-            else if (pg->scope == SC_ENGINE) { cv_oy = 0; graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
-            else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
-                cv_oy = 0;
-                if (!graph_tech(t, pg))
-                    graph_named(pg, c);     /* (bigtext) no picture of its own: its name large, the scope under it */
-            }
-            break;
-        }
-    }
-    cv_oy = 0;
-    ux.surf = surf;
-}
-static void pz_pic(const page_t *pg, const track_t *t, uint16_t c);   /* (v1.9.3, ui_poster.c) */
 static void draw_graph(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
-    uint16_t c = ACC;
+    uint16_t c = ACC, surf;
     uint32_t sig;
     if (!ui.home && pg->graph == GR_TRK) {
         draw_tracks();
         return;
     }
-    sig = graph_signature() ^ hold_banner_key() * 2654435761u ^ (pz_k ? pz_sig : 0u);   /* (v1.9.3: the knobs' values:
-                                                      * the picture follows them) */
+    sig = graph_signature() ^ hold_banner_key() * 2654435761u;
     if (!ui.force && sig == ui.graph_sig)
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
@@ -1822,17 +1727,137 @@ static void draw_graph(void)
         gr_ms = fm1_ms;
     }
     ui.graph_sig = sig;
-    if (pz_k) {                                      /* (v1.9.3, Juan) the knob display: the picture a size smaller, in
-                                                      * the middle of its area, the words over it (ui_poster.c) */
-        pz_pic(pg, t, c);
-        return;
-    }
     CV_BANDS(240, graph_h(), T_BG) {                  /* (devcpu3) in bands: the panel's picture drawn for each */
-        graph_pic(pg, t, c);
+        surf = ux.surf;                                  /* no panel box in any skin: the picture on the background, as AIR's
+                                                          * (COLORS had a rounded SURF panel, 4 .. 236). What the panel's
+                                                          * inside clears and writes on T_SURF lands on the background */
+        ux.surf = ux.bg;
+        cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
+        if (drift_on())
+            graph_drift();
+        cv_oy = GOY;                                     /* graphs on a 100 px scale */
+        if (strip_kind() != SK_NONE) {            /* MENU > LARGE: the strip */
+            uint32_t k = strip_kind();
+            cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
+            graph_ht = LG_H_GRAPH - 6;
+            if (k == SK_SCOPE) {                         /* (V10.8, testers: LARGE hid the animations) HOME: the tracks'
+                                                          * creatures in a row, the scope only if none has one */
+                uint32_t n = home_scope() ? 0u : trk_live ? trk_live : 1u, i, w = 228u / (n ? n : 1u), any = 0;   /* (V10.7.24:
+                                                          * SCOPE the scope) */
+                vx_small = 1;
+                for (i = 0; i < n; i++)
+                    any |= (uint32_t)vx_draw(&trk[i], 6 + (int32_t)(i * w), 2, (int32_t)w - 4, (int32_t)graph_ht - 4, -1);
+                vx_small = 0;
+                if (!any) graph_scope(c);
+            } else if (k == SK_ADSR) graph_adsr(t, c);
+            else if (k == SK_LFO) graph_lfo(t, c);
+            else {
+                int ok;
+                vx_small = 1;
+                ok = pg->fam == FAM_EDIT && vx_draw(t, 8, 2, 224, (int32_t)graph_ht - 4, -1);   /* (V10.8) EDIT: the creature */
+                vx_small = 0;
+                if (!ok) graph_title();
+            }
+            graph_ht = 100;
+        } else if (ui.home) {
+            cv_oy = 0;
+            graph_home_lz();                             /* (0.8.5: HOME's lens; V10.7.24 MACROS / SCOPE; JIANT 0.5: the system's
+                                                          * beings, was the scope) */
+        } else if (pg->graph == GR_PUNCH) {              /* (BYTE) GLO > PUNCH SEQ: the four rows */
+            cv_oy = 0;
+            graph_psq();
+        } else if (pg->graph == GR_CLAY) {               /* (BYTE) SEQ > DRONE CLAY: the modulators' telemetry (ui_lzedit.c) */
+            cv_oy = 0;
+            graph_clay_lz(t);
+        } else if (pg->graph == GR_EUCLID) {             /* (V10.6) SEQ > EUCLID / MODES: the ring, the lanes or the notes */
+            cv_oy = 0;
+            graph_euclid(t);
+        } else if (pg->graph == GR_EVENTS) {             /* (V10.7.32) SEQ > LOCKS: the top row, the records (ui_events.c) */
+            cv_oy = 0;
+            graph_locks(t);
+        } else if (seq_roll_view(pg)) {                  /* (0.9.9-seq2b) every SEQ page: the roll (a kit: the grid), its marks */
+            cv_oy = 0;
+            if (kit_grid(t))
+                graph_grid(t, c);
+            else
+                graph_roll(t, c);
+            seq_overlay(t, pg);
+        } else if (lz_on() && lz_fam() == LZ_SAVE) {     /* (0.8.5) SAVE's lens */
+            cv_oy = 0;
+            graph_save_lz(pg);
+        } else if (lz_on() && lz_fam() == LZ_FX) {       /* (0.8.5) FX's lens */
+            cv_oy = 0;
+            graph_fx_lz(t, pg);
+        } else if (lz_on() && lz_fam() == LZ_EDIT && (cv_oy = 0, graph_edit_lz(t, pg))) {   /* (0.8.5) EDIT's (ui_lzedit.c) */
+        } else if (lz_on() && lz_fam() == LZ_ENV && (cv_oy = 0, graph_env_lz(t, pg))) {     /* .. ENV's (ui_lzpage.c) */
+        } else if (lz_on() && lz_fam() == LZ_MOD && (cv_oy = 0, graph_mod_lz(t, pg))) {     /* .. LFO . MOD's */
+        } else if (lz_on() && lz_fam() == LZ_KEY && (cv_oy = 0, graph_key_lz(t, pg))) {     /* .. SCL . ARP's */
+        } else if (lz_on() && lz_fam() == LZ_GLO && pg->id[0] == G_TRKS) {               /* .. GLO's SYSTEM */
+            cv_oy = 0;
+            graph_system();
+        } else {
+            cv_oy = GOY;
+            switch (pg->graph) {
+            case GR_ADSR:
+                graph_adsr(t, c);
+                break;
+    #if BYTE_DX_OLD
+            case GR_DXIMG:                               /* (0.6.58) KIT 3: the colony; STEREO: IMAGE */
+                if (DX_KIT3(pg)) {
+                    cv_oy = 0;
+                    graph_colony(t, -1);
+                } else
+                    graph_dximg(t);
+                break;
+    #endif
+            case GR_ROLL:
+            case GR_TRACKGEN:
+            case GR_CHANCE:
+            case GR_SHAPE:                               /* (0.6.85) STRETCH: the whole sequence, as the roll shows it */
+                cv_oy = 0;
+                if (kit_grid(t))
+                    graph_grid(t, c);
+                else
+                    graph_roll(t, c);
+                break;
+            case GR_PATS:
+                cv_oy = 0;
+                graph_pats();
+                break;
+            case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
+                cv_oy = 0;
+                if (dx_pagen(pg) >= 20u || !BYTE_DX_OLD)        /* (DRUM-W) its own pages (KIT LFO: in no chain) */
+                    dw_panel2(dx_pagen(pg));
+                else if (pg->title[0] == 'S' || pg->title[0] == 'P' || pg->title[0] == 'A')   /* (0.9.4) PITCH AMP (SOUND 1..4): the drum kit, the sound edited lit (ui_engvis.c) */
+                    vx_kit_page(t, (int32_t)(dx_ui_lane & 7u));
+                else
+                    graph_colony(t, dx_ui_lane);
+                break;
+
+            default:
+                if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM) {   /* (0.8.5: WHEEL's and FM6's EDIT 1
+                                                          * and 2 their beings, as every synth's: EDIT's lens, SOUND) */
+                    cv_oy = 0;
+                    if (pg->id[0] == P_E0)               /* (0.9.4) KIT: the kit's beings (ui_engvis.c); KIT 2 the colony */
+                        vx_kit_page(t, -1);
+                    else
+                        graph_colony(t, -1);
+                }
+                else if (pg->scope == SC_ENGINE) { cv_oy = 0; graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
+                else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
+                    cv_oy = 0;
+                    if (!graph_tech(t, pg))
+                        graph_named(pg, c);     /* (bigtext) no picture of its own: its name large, the scope under it */
+                }
+                break;
+            }
+        }
+        cv_oy = 0;
+        ux.surf = surf;
         hold_banner();                                   /* (BYTE, as JIANT FM V10.8.9) a key held: what it plays, large */
-        if (toast_on())                                  /* (0.9.5) a toast: a small pill near the panel's foot, over the
-                                                          * page, which goes on drawing and moving behind it, clear of its
-                                                          * words */
+        if (toast_on())                                  /* (0.9.5) a toast: a small pill near the panel's foot, over the page,
+                                                          * which goes on drawing and moving behind it (0.8.5 .. 0.9.4: the
+                                                          * panel cleared, the message boxed alone in it) */
             toast_pill();
         else
             toast_at[0] = toast_at[2] = 0;

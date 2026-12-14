@@ -701,25 +701,12 @@ static uint32_t card_y(void) { return dw_full() ? DWF_Y : lz_on() ? LZ_CARD_Y : 
 static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
 static uint32_t foot_h(void) { return lz_on() ? LZ_FOOT_H : H_FOOT; }
 static uint32_t card_h(void) { return dw_full() ? 0u : large_kind() == LK_TALL ? LG_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
-/* (v1.9.3, the owner's "option A": ui_poster.c, JIANT FM's knob display) 0 the pages' layout above; 1 at rest, 2 a knob
- * just turned. (v1.9.4, Juan: "the parameters at the top, the animations a little lower without touching the edge")
- * the top line rows 0 .. PZ_TOP - 1, the four knobs' values over their names under it (rows PZ_TOP .. PZ_PIC - 1), every
- * page's picture below them to the screen's foot (rows PZ_PIC .. 239), PZ_EM px clear of every edge */
-#define PZ_TOP 26u                                      /* the top line's rows */
-#define PZ_PIC 86u                                      /* the picture's first row (the knobs' strip above it) */
-#define PZ_EM 4u                                        /* the picture's margin from the screen's bottom and sides */
-static uint8_t pz_k __attribute__((section(".pool.pz"), aligned(4)));
-static uint32_t pz_sig __attribute__((section(".pool.pz"), aligned(4)));   /* (the words' signature: pz_frame's) */
 static uint32_t graph_y(void)
 {
-    if (pz_k)                                           /* (v1.9.4) every picture under the knobs' strip */
-        return PZ_PIC;
     return dw_full() ? DWF_Y : large_kind() == LK_TALL ? (lz_on() ? LZ_LG_Y_GRAPH : LG_Y_GRAPH) : lz_on() ? LZ_GRAPH_Y : Y_GRAPH;
 }
 static uint32_t graph_h(void)
 {
-    if (pz_k)
-        return 240u - PZ_PIC;
     return dw_full() ? LZ_FOOT_Y - DWF_Y : large_kind() == LK_TALL ? LG_H_GRAPH : lz_on() ? LZ_GRAPH_H : H_GRAPH;
 }
 static int face_has(const aafont_t *f, const char *s)   /* every glyph of s in a sparse face (L; V, the figures') */

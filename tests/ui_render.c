@@ -1779,7 +1779,7 @@ static void draw(int s)
     }
     if (s == S_SPLASH) {                          /* the power-on splash (main.c, before the UI): its lines, the version
                                                    * shown FELUCCA_VERSION (run_tests.sh: src/felucca.c's) */
-        static const char WANT[] = "JIANT BYTE|" FELUCCA_VERSION "|by Juan Jiant";   /* (JIANT 0.5: under the signature; v1.9.0 round 2: the title, the version, the name, each its line) */
+        static const char WANT[] = FELUCCA_VERSION "|by Juan Jiant";   /* (JIANT 0.5: under the signature) */
         splash_seen[0] = 0;
         in_splash = 1;
         draw_splash();
@@ -1927,9 +1927,6 @@ static void roll_turns(int32_t s)                 /* one UI frame with the tempo
     host_enc[panel.enc[EN_K4]] += s * panel.dir[EN_K4];
     host_ticks += 16000u; fm1_ms += 16u;
     ui_input();
-    pz_ms = 0;                                    /* (v1.9.0 round 5) the rolls at rest, as they were drawn: the poster a
-                                                   * knob brings (ui_poster.c) has its own scenes (until round 5 its
-                                                   * timer, a ms ahead, kept this scene at rest by accident) */
     ui_draw();
     host_ticks += 200000u;
 }

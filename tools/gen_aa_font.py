@@ -48,7 +48,7 @@ PHASES, PHASES_L = 1, 1                # horizontal phases per glyph (aa_raster.
                                        # place, a gap within 1/2 px (text_spacing_test.py, as L since 0.5)
 # All UI faces use the existing lossless decoder. The four-entry cache keeps
 # frequently used faces resident and shares its last slot; no new RAM table.
-HUFF = [("S", "M", "L", "B", "T")]
+HUFF = [("S", "M", "L", "B")]
 # L draws only "JIANT" (ABOUT), the UPDATE MODE countdown digit, the calibration's control names (panel.c
 # B_NAME / E_NAME) and MENU > LARGE's card values and page titles (ui_draw.c draw_column_tall, ui_graph.c
 # graph_title: # . / J W too; a value with another character is set in M): a sparse face of those glyphs, the
@@ -61,8 +61,6 @@ UI_PRESET = "byte-readable"            # the firmware's faces (tools/build.py; t
 L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 FAT_ROUND = "~0.035/100"               # (v1.4.3, JIANT EAR's ear-play) Inter Black's rounding: blurred 0.035 em, cut at 100/255
 V_CHARS = " %+-./0123456789"
-T_CHARS = "-0ABCDEFGHIJKLMNOPQRSTUVWXYZ"   # (the title's, T: the groups' and engines' names; no other figure, 361 B
-                                          # of the slot: a title with one falls back to L for it, pz_face)
 
 
 def preset(name):
@@ -103,12 +101,8 @@ def preset(name):
         # (v1.8.1, the owner: "the text at the top is too small to read") B: the top's words (the cards' labels, the
         # header's OCT, the footer) in a bold face, capitals 10 px: Inter Tight Bold 13 px
         bf, bpx = str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf") + "@700", 13
-        # (v1.9.3, Juan: JIANT FM Studio's screen) T: the knob display's title, JIANT FM's L (Michroma, thin and wide),
-        # 12 px, its capitals, the dash and 0 only (ui_poster.c pz_text scales it to FM's 13 px capitals)
         return faces + [("F", "bdf:" + str(f), 8, (32, 126), [0x2026], 0.0, 1),
-                        ("B", bf, int(bpx), (32, 95), UI_EXTRAS, 0.02, PHASES),
-                        ("T", str(FONTS.parent / "assets" / "fonts" / "Michroma-Regular.ttf"), 12, (32, 32),
-                         [ord(c) for c in T_CHARS], 0.0, 1)]
+                        ("B", bf, int(bpx), (32, 95), UI_EXTRAS, 0.02, PHASES)]
     if name == "byte-pixel":                   # (JIANT BYTE) the demoscene's pixel faces (assets/fonts/pixel: public domain)
         f = FONTS.parent / "assets" / "fonts" / "pixel"
         return [("S", "bdf:" + str(f / "fixed_5x8.bdf"), 8, (32, 95), EXTRAS, 0.0, 1),

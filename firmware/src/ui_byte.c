@@ -180,8 +180,7 @@ static int hud_tick(uint32_t who)                       /* the sweep a step on (
 static int32_t hud_tag(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
     int32_t w = text_w(&AF_X, s) + 4;
-    if (!gfx_zb)                                     /* (v1.9.0: the poster's visual has no words, nor their plates) */
-        cv_rect(x, y, w, 11, bg);
+    cv_rect(x, y, w, 11, bg);
     cv_text_on(x + 2, y + 1 - AF_X_CAP_Y, &AF_X, s, fg, bg);
     return w;
 }
@@ -219,8 +218,7 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
     enum { NP = 64u };
     uint32_t tq[NP], i, k, pos = (uint32_t)clamp(t->p[P_E1], 0, 127), si = anim_fr % NP;
     uint8_t v[NP];
-    int32_t R = ht / 2 - 4 < 56 ? ht / 2 - 4 : 56, cx = x + R + 8, cy = y + ht / 2, rx = x + 2 * R + 22;   /* (v1.9.3: the
-                                                         * whole screen: its lane beside it kept) */
+    int32_t R = ht / 2 - 4, cx = x + R + 8, cy = y + ht / 2, rx = x + 2 * R + 22;
     char b[12];
     (void)wd;
     for (i = 0; i < 48u; i += 2u)                       /* its range, dotted; the axes */

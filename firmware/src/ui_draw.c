@@ -390,8 +390,7 @@ static void draw_head(void)
     }
     if (!msg && (chain.running || song.octave))
         r = head_group() - 6;
-    if (!msg && !pz_k) {                               /* the centre's words on x 120, between the BPM and the right
-                                                         * (v1.9.0: the poster's at rest under the header, larger) */
+    if (!msg) {                                        /* the centre's words on x 120, between the BPM and the right */
 #if UI_LEGIBLE                                         /* (v1.8.1, the owner: "everything as big as possible") the
                                                          * engine alone (the ball says the track), or the project's
                                                          * name without its number, in M, TEXT; where it is cut, the
@@ -438,8 +437,9 @@ static void draw_frame(void)
 {
     uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h(), cy = card_y(), fy = foot_y();   /* (MENU > LARGE: tall
                                                          * cards, a strip; 0.8.5 a lens page: the mock-up's) */
-    uint32_t t0 = lz_on() && !dw_full() ? LT_Y + LT_H : H_HEAD;   /* (round 5: a lens page's tab row left to draw_tabs at
-                                                         * the frame's end, not blanked first: it blinked a page change) */
+    uint32_t t0 = lz_on() && !dw_full() ? LT_Y + LT_H : H_HEAD;   /* (v1.9.0 round 5: a lens page's tab row left to
+                                                         * draw_tabs at the frame's end, not blanked first: it blinked a
+                                                         * page change) */
     lcd_fill(0, t0, 240, cy - t0, T_BG);
     if (t0 != H_HEAD)
         lcd_fill(0, H_HEAD, 240, LT_Y - H_HEAD, T_BG);
@@ -512,7 +512,7 @@ static uint32_t large_band(uint32_t kind)               /* 1: the cards drawn as
 {
     return kind == LK_TALL || (kind == LK_LABEL && lz_on() && !ui.layer && !ui.menu && !name_on());
 }
-static __attribute__((noinline)) const aafont_t *lg_face(const char *v, int32_t room)   /* the biggest face that has v and fits it in room */
+static const aafont_t *lg_face(const char *v, int32_t room)   /* the biggest face that has v and fits it in room */
 {
     if (large_face_has(v) && ink_w(&AF_L, v) <= room) return &AF_L;
     if (face_has(&AF_V, v) && ink_w(&AF_V, v) <= room) return &AF_V;
@@ -624,19 +624,9 @@ static void djf_curve(int32_t x, int32_t y, int32_t w, int32_t rows, int32_t v, 
         py = cy;
     }
 }
-static uint8_t pz_cap __attribute__((section(".pool.pz"), aligned(4)));                                  /* (v1.9.0) 1: draw_columns only says what the cards hold */
-static void pz_card(uint32_t c, const char *l, const char *v, const char *u, uint16_t vc, int32_t kid);
 static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
                         int32_t ratio, uint32_t icon)
 {
-    if (pz_cap) {                                       /* (v1.9.0) the poster's: what the card says, drawn by ui_poster.c */
-        uint32_t kn;
-        pz_card(c, label, val, unit, vc, kc_tag(val, &kn));
-        ratio_last.bip = 0;
-        fmt_named = card_mot_next = card_arm_next = card_free_next = 0;
-        card_curve_next = 0;
-        return;
-    }
     card_bip = (uint8_t)(ratio >= 0 && ratio == ratio_last.r && ratio_last.bip);   /* (its ratio from RATIO: bipolar?) */
     ratio_last.bip = 0;
     if (ly_drawn() && c < 4u) {
@@ -1396,8 +1386,7 @@ static void draw_columns(void)
     uint32_t c;
     char val[12];
     const char *unit;
-    if (dw_full() && !pz_cap)                           /* (DRUM-W's PLAY: its knobs at the kit's foot; v1.9.4 the knob
-                                                         * display's strip, as every page's) */
+    if (dw_full())                                      /* (DRUM-W's PLAY: its knobs at the kit's foot) */
         return;
     (void)motion_mask(song.sel, card_mot_mask);       /* (PLAY OFF: no scan) */
     if (home_macros()) {                                /* (0.8.5) HOME's MACROS: M1..M4, 0..100 % (V10.7.24: dim without a
@@ -1959,18 +1948,12 @@ static int32_t spl_ease(int32_t t0, int32_t len, uint32_t ms)   /* 0..1024: a cu
     int32_t u = clamp(((int32_t)ms - t0) * 1024 / len, 0, 1024), v = 1024 - u;
     return 1024 - (int32_t)((int64_t)v * v * v >> 20);
 }
-static void pz_spl(uint32_t ms);                    /* (round 2, ui_poster.c) the splash the whole screen, with the segment */
 static void spl_frame(uint32_t ms, uint32_t moving)
 {
     enum { CX = 120, CY = 96, R = 52, NP = 160 };
     int32_t y0, i, rr = R + 18, n = NP * spl_ease(0, 800, ms) >> 10;
     uint32_t ph = ms * 73u / 1000u * 159u;                 /* (a turn in ~5.6 s: 65536 a turn) */
     (void)moving;
-    if (ly_en_ok) {                                         /* (the segment checked and this build's: main.c) */
-        pz_spl(ms);
-        lcd_sync();
-        return;
-    }
     for (y0 = 0; y0 < 240; y0 += 120) CV_BANDS(240, 120, T_BG) {   /* (devcpu3: each in two bands) */
         cv_oy = -y0;
         for (i = 0; i < NP; i++) {                       /* the sphere: a Fibonacci lattice, the near side bright */
@@ -2387,7 +2370,6 @@ static void lz_frame_end(void)
     draw_tabs();
     ui.force = 0;
 }
-#include "ui_poster.c"                                  /* (v1.9.0) the owner's pick: VISUAL FIRST at rest, the poster turning */
 static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
 {
@@ -2444,8 +2426,6 @@ static void ui_draw_page(uint32_t counting)
 }
 static void ui_draw_body(uint32_t counting)
 {
-    pz_mode(counting);                                  /* (v1.9.0) the poster's mode: 0 the page's own layout */
-    gfx_big = 0;                                        /* (v1.9.3: every path from plain words; pz_frame sets its own) */
     if (ux_dw_look(!ui.home && !ui.menu && !name_on() && trk_eng(TSEL) == ENGI_DRUM)) {   /* (v1.8.1) DRUM-W: violet */
         ui.force = 1;
         ui.head_sig = ~0u;
@@ -2513,17 +2493,13 @@ static void ui_draw_body(uint32_t counting)
         page_entered();
     }
     cursor_fix();
+    if (ui.force)
+        draw_frame();
     felucca_dbg.stage = 3;
-    if (pz_k)                                           /* (v1.9.0) the poster: its words, the header at rest */
-        pz_frame();
-    else {
-        if (ui.force)
-            draw_frame();
-        draw_head();
-        felucca_dbg.stage = 4;
-        draw_columns();
-        lg_flush();                                     /* (v1.4.3) MENU > LARGE's band, once its cards are known */
-    }
+    draw_head();
+    felucca_dbg.stage = 4;
+    draw_columns();
+    lg_flush();                                         /* (v1.4.3) MENU > LARGE's band, once its cards are known */
     felucca_dbg.stage = 5;
     draw_graph();
     if (big_t) {                                        /* (V10.7.33) the step large (SEQ held + PRESETS) */
@@ -2536,12 +2512,6 @@ static void ui_draw_body(uint32_t counting)
     }
     ui_timers();                                        /* (the second message: ui_notices) */
     felucca_dbg.stage = 6;
-    if (pz_k) {                                         /* (the poster says the page's name itself) */
-        gfx_big = 0;                                    /* (round 2: the panel at rest or live, over) */
-        pf_on = 0;
-        ui.force = 0;
-        return;
-    }
     if (pf_on)                                          /* (0.6.61) the page's name for a moment; (0.6.64) over the
                                                          * footer, which says the same: the header, the cards and
                                                          * the graph stay in sight */
