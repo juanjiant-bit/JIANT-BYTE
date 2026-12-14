@@ -288,16 +288,17 @@ check(`1 s of the heavy song (WAVE FLOAT BYTE chords + FLOAT KIT) in ${best.toFi
   check(`EXT SWARM with the simulated swarm: ${nd} devices heard, it plays (peak ${sw.toFixed(3)})`, nd >= 2 && sw > 0.02);
   await w.onMessage({ type: "bt-sim", on: false, seed: 1 });
 }
-{ // (v14h) DRUM-W's EDIT: every one of its pages reachable by SELECT, in order, and SEND editable (a guard for the 11)
+{ // (v14h) DRUM-W's EDIT: every page by SELECT, in order, and SEND editable.
+  // (v1.9.6) LEVEL is last on every engine (GAIN LEVEL PAN OCTAVE); SEND is four SELECT steps back from it.
   const d = await device(null);
   d.render(3000);
   const where = () => { const u = new Uint8Array(d.mem.buffer, d.ex.web_ui_page(), 64); let s = ""; for (const c of u) { if (!c) break; s += String.fromCharCode(c); } return s.split("|"); };
   d.turn(EN.SELECT, 2); d.render(100); d.turn(EN.K1, 1); d.render(200);      // HOME > TRACKS: part 2, DRUM-W
   d.tap(B.EDIT); d.render(200);
-  const want = ["PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND", "SNARE", "KICK", "CURVE"], seen = [];
+  const want = ["PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND", "SNARE", "KICK", "CURVE", "LEVEL"], seen = [];
   for (let i = 0; i < want.length + 2; i++) { const t = where()[0]; if (seen[seen.length - 1] !== t) seen.push(t); d.turn(EN.SELECT, 1); }
   check(`DRUM-W EDIT: every page by SELECT (${seen.join(" ")})`, where()[3] === "10" && seen.join(" ") === want.join(" "));
-  d.turn(EN.SELECT, -3); d.render(100);
+  d.turn(EN.SELECT, -4); d.render(100);
   const snd = () => Array.from(new Uint8Array(d.mem.buffer, d.ex.web_dx_snd(), 8)).join(",");
   const s0 = snd(); d.turn(EN.K2, 2); d.turn(EN.K3, 10); d.render(200);
   check(`DRUM-W EDIT > SEND: BUS and AMOUNT edit the pad's send (${s0} -> ${snd()})`, where()[0] === "SEND" && snd() !== s0);
