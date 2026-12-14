@@ -90,11 +90,34 @@ int main(void)
             for (k = 0; k < 4u; k++) { fl_turn(EN_K2, -1, "KNOB 2"); fl_frame(); }
         }
     }
+    {                                                   /* (v1.9.4) DRUM-W's PLAY (REFORMA): its knobs turned, its pads
+                                                         * struck (ANIM OFF: its picture still) */
+        uint8_t v[NAV_MAX];
+        uint32_t n, j;
+        int32_t o[2u * CTL];
+        base();
+        ui_prefs |= PREF_ANIM_OFF;
+        engine(ENGI_DRUM, -1);
+        n = nav_list(SEC_EDIT, v);
+        for (j = 0; j < n; j++)
+            if (nav_ch(SEC_EDIT)->e[v[j]].nm && !strcmp(nav_ch(SEC_EDIT)->e[v[j]].nm, "PLAY")) nav_go(SEC_EDIT, v[j], 1);
+        where = "DRUM-W PLAY";
+        nf = 0;
+        fl_settle(20);
+        for (k = 0; k < 8u; k++) {
+            trk_note_on(TSEL, 36u + k * 2u, 120);
+            for (j = 0; j < 4u; j++) mix_block(o, CTL);
+            ev = "a pad struck";
+            fl_frame(); fl_frame();
+            fl_turn(k & 1u ? EN_K2 : EN_K1, 1, "KNOB 1 / 2"); fl_frame(); fl_frame();
+        }
+        fl_settle(220);
+    }
     if (bad) {
         printf("flicker: %u frames with a flicker FAIL\n", bad);
         return 1;
     }
-    printf("flicker: WAVE and MATH, every section, knobs and SELECT stepped frame by frame: no frame drawn twice, none "
-           "for one frame only ok\n");
+    printf("flicker: WAVE and MATH, every section, knobs and SELECT stepped frame by frame, DRUM-W's PLAY struck: no frame "
+           "drawn twice, none for one frame only ok\n");
     return 0;
 }

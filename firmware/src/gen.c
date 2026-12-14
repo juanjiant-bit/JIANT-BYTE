@@ -681,7 +681,7 @@ C2_IN static int32_t gbass_tone(const gch_t *c, int32_t root, char ch)   /* (v1.
  * moved (a ghost or a soft root after a note on an off sixteenth, a weak root up the octave or to the fifth, a weak
  * note left out, a note a sixteenth late or early), the same in every bar (a riff, its own); (V10.6z10, the owner:
  * "the same bass every throw") GEN's pieces too, by COMPLEX (none to one under 20), and the leads' riffs */
-static void gba_vary(uint8_t *bc, uint32_t alen)
+C2_IN static void gba_vary(uint8_t *bc, uint32_t alen)   /* (v1.9.4: seg2, its callers gen_bass gen_riff's, flash for REFORMA) */
 {
     uint32_t n = (uint32_t)grr(gs.complex >= 20u, 2 + (int32_t)gs.complex / 40), j, tries;
     for (j = 0, tries = 0; j < n && tries < 24u; tries++) {

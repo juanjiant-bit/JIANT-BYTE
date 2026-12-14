@@ -65,6 +65,11 @@ tail -n 1 "$OUT/flicker.log"
     tests/overlay_rows_test.c -lm
 "$OUT/overlay_rows" > "$OUT/overlay_rows.log" 2>&1 || { cat "$OUT/overlay_rows.log"; exit 1; }
 tail -n 1 "$OUT/overlay_rows.log"
+# (v1.9.4) DRUM-W's PLAY, REFORMA (ui_rf.c): each pad struck reforms its cloud in the picture's area and comes back idle
+"${CC:-cc}" -std=gnu99 -O1 -w '-DFELUCCA_VERSION="BYTE v0.0.0"' -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/reforma" \
+    tests/reforma_test.c -lm
+"$OUT/reforma" > "$OUT/reforma.log" 2>&1 || { cat "$OUT/reforma.log"; exit 1; }
+tail -n 1 "$OUT/reforma.log"
 mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM and CLOUD at half the rate, as their reference
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }

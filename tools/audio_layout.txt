@@ -1500,10 +1500,11 @@
 053ea0 - dw_hot
 053ef2 - dw_pt
 053f38 - dw_ring
+053dca - dw_mod_box
+053dca - dw_frame_now
 053fde @ dx_tau
 053ffa - dw_ry
 05400a - dw_wave_line
-054076 - dw_mod_box
 054222 - tk
 054268 - tech_levels_white
 054284 - graph_named
@@ -1514,6 +1515,7 @@
 0546a8 - cv_blit_cells
 05491a - panel_send
 05497e - graph_pic
+05497e - rf_draw
 05497e - draw_graph
 057d42 - ui_draw_body
 058996 - fm1_main

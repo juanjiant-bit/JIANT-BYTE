@@ -363,7 +363,8 @@ static __attribute__((noinline)) void pz_frame(void)
  * (v1.9.4: rows PZ_PIC .. 239, under the knobs; its first 3 rows and its last PZ_EM kept clear: no edge touched). Its
  * middle is the rows holding 4 pixels or more unlike the background (the drift's grains and a thin line's single pixels
  * left out), measured on each frame drawn: the next one moved by it when it is more than 2 px off (a new page: looked at
- * first, then drawn). A toast and a held key's banner over it at their size */
+ * first, then drawn; v1.9.4: DRUM-W's PLAY placed on that first look only, its clouds reforming inside it). A toast
+ * and a held key's banner over it at their size */
 #define PZ_S 224                                        /* the picture's scale, 1/256: 7/8 */
 #define PZ_DB 64u                                       /* the screen's rows a band: its source (64 * 256 / 224 + 3) in
                                                          * the canvas's 76 */
@@ -392,9 +393,10 @@ BTAPP_FN static uint32_t pz_src(int32_t x, int32_t y, uint32_t rs, uint32_t re) 
 BTAPP_FN static void pz_pic(const page_t *pg, const track_t *t, uint16_t c)
 {
     uint32_t H = graph_h(), y0 = graph_y(), key = ui.page + ui.home * 997u + ui.hlv * 7919u + song.sel * 131u;
-    int32_t dc = ((int32_t)H + 3 - (int32_t)PZ_EM) / 2, pass, meas;
+    int32_t dc = ((int32_t)H + 3 - (int32_t)PZ_EM) / 2, pass, meas, fix = pg->graph == GR_DXSND && pg->title[0] == 'P';
     uint16_t row[240];
     if (key != pz_okey) {                               /* (a new page: its picture's middle where the area's is) */
+        fix = 0;
         pz_okey = key;
         pz_off = ((int32_t)H - (int32_t)H * PZ_S / 256) / 2;
     }
@@ -466,7 +468,8 @@ BTAPP_FN static void pz_pic(const page_t *pg, const track_t *t, uint16_t c)
                 toast_at[0] = toast_at[2] = 0;
             panel_send(y0);
         }
-        if (hi >= 0 && (dc - (lo + hi) / 2 > 2 || (lo + hi) / 2 - dc > 2)) {
+        if (hi >= 0 && !fix && (dc - (lo + hi) / 2 > 2 || (lo + hi) / 2 - dc > 2)) {   /* (DRUM-W's PLAY: placed on
+                                                         * its first look, its points moving inside it) */
             pz_off += dc - (lo + hi) / 2;               /* (the next frame in the middle; a new page: this one) */
             if (pz_off > (int32_t)H / 2) pz_off = (int32_t)H / 2;
             if (pz_off < -(int32_t)H / 2) pz_off = -(int32_t)H / 2;

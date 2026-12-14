@@ -522,7 +522,9 @@ NEW_TABLES = {"ENG_INPUT", "N_AIN_SRC", "N_AIN_PLAY", "INPUT_PRESETS", "SW_FULL"
               "AIN_THRU", "SW_SINE", "SW_RT", "SW_SLOT", "SW_XM", "sw_prep.SELF_ID", "sw_step.SINW", "sw_ui_cards_bt.LB",
               # (v1.9.3) T, the knob display's title face (JIANT FM's Michroma)
               "AF_T", "AF_T_GH", "AF_T_GP", "AF_T_DATA", "AF_T_KI", "AF_T_KP", "AF_T_EX", "AF_T_HC",
-              "MOC_DESC"}   # (v1.9.3) GLO > MIDI OUT's knobs (params.c)
+              "MOC_DESC",   # (v1.9.3) GLO > MIDI OUT's knobs (params.c)
+              # (v1.9.4) DRUM-W's PLAY, REFORMA (ui_rf.c)
+              "RF_KIT", "RF_HUE", "RF_LNK", "RF_FLY", "RF_S", "RF_HEX", "RF_PRI"}
 
 
 def late_tables():
