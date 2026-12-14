@@ -1512,32 +1512,46 @@ static void draw_columns(void)
         text_column(3, val, str_nth(RV_NAME, v < RV_N ? v : 0), v ? VAL(3u) : T_DIM);
         return;
     }
-    if (cur_page()->graph == GR_SONG) {
-        uint32_t row = ui.song_row < CHAIN_ROWS ? ui.song_row : CHAIN_ROWS - 1u;
-        int used = row < chain_config.count;
+    if (cur_page()->graph == GR_SONG) {                 /* (v1.9.6, JIANT FM V10.9.23) ARRANGE's grid: BAR, TRACK (the
+                                                         * lane), then the lane's two */
+        uint32_t row = ui.song_row < CHAIN_ROWS ? ui.song_row : CHAIN_ROWS - 1u, n = chain_config.count, q = ar_k - 1u;
+        if (ui.song_row >= song_end_row()) str_cpy(val, "END", sizeof val);
+        else if (ui.song_row >= n) str_cpy(val, "ADD", sizeof val);
+        else fmt_frac(val, (int32_t)ar_bar + 1, (int32_t)ar_total());
+        hot_text_column(0, "BAR", val);
+        text_column(1, "TRACK", str_nth("SONG\0T1\0T2\0T3\0T4\0T5\0T6\0SCENE", ar_k), q < NTRK ? TRK_COL[q] : VAL(1u));
         if (ui.song_row >= song_end_row()) {            /* (0.6.22) the song's END: STOP / x2 .. x8 / LOOP */
             uint32_t e = SONG_END(&chain_config);
-            hot_text_column(0, "ROW", "END");
             if (e == SONG_FOREVER) str_cpy(val, "LOOP", sizeof val);
             else if (e >= 2u) { val[0] = 'x'; fmt_int(val + 1, (int32_t)e); }
             else str_cpy(val, "STOP", sizeof val);
-            hot_text_column(1, "END", val);
-            empty_column(2);
+            if (ar_k) empty_column(2);
+            else hot_text_column(2, "END", val);
             empty_column(3);
             return;
         }
-        if (row == chain_config.count) str_cpy(val, "ADD", sizeof val);
-        else {                                          /* (0.8.5, the mock-up: "2/6") */
-            fmt_frac(val, (int32_t)row + 1, (int32_t)chain_config.count);
+        if (ui.song_row >= n) {
+            text_column(2, "PART", "--", T_DIM);
+            text_column(3, "BARS", "--", T_DIM);
+            return;
         }
-        hot_text_column(0, "ROW", val);
-        if (used) { val[0] = (char)('A' + chain_config.row[row].slot); val[1] = 0; }
-        else str_cpy(val, "--", sizeof val);
-        text_column(1, "PART", val, used ? VAL(1u) : T_DIM);
-        if (used) fmt_int(val, chain_config.row[row].bars);
-        else str_cpy(val, "--", sizeof val);
-        text_column(2, "BARS", val, used ? VAL(2u) : T_DIM);
-        text_column(3, "SCENE", used && song_idx.scene[song_cur][row].on ? "ON" : "--", used && song_idx.scene[song_cur][row].on ? VAL(3u) : T_DIM);   /* (JIANT) */
+        if (q < NTRK) {                                 /* a track's cell: its part (or silent), its variation */
+            uint32_t v = row_var(row, q);
+            if (v == RV_MUTE) str_cpy(val, "--", sizeof val);
+            else { val[0] = (char)('A' + row_src(row, q, chain_config.row[row].slot)); val[1] = 0; }
+            text_column(2, "PART", val, v == RV_MUTE ? T_DIM : VAL(2u));
+            text_column(3, "VAR", v > RV_MUTE ? str_nth(RV_NAME, v < RV_N ? v : 0) : "--", v > RV_MUTE ? VAL(3u) : T_DIM);
+            return;
+        }
+        if (ar_k) {
+            text_column(2, "SCENE", song_idx.scene[song_cur][row].on ? "ON" : "--", song_idx.scene[song_cur][row].on ? VAL(2u) : T_DIM);
+            empty_column(3);
+            return;
+        }
+        val[0] = (char)('A' + (chain_config.row[row].slot & 3u)); val[1] = 0;
+        text_column(2, "PART", val, VAL(2u));
+        fmt_int(val, chain_config.row[row].bars);
+        text_column(3, "BARS", val, VAL(3u));
         return;
     }
     if (cur_page()->graph == GR_SHAPE) {               /* (0.6.85) STRETCH REPEAT NUDGE; (0.6.92) ROTATE, done on the turn */

@@ -1023,9 +1023,11 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     if (pg->graph == GR_MSEQ)                        /* (JIANT) the step picked, the one playing, the level now */
         h ^= (ms_ui_step + 1u) * 40503u + (song.playing ? anim_fr * 2654435761u : 0u);
     if (pg->graph == GR_SONG) {
+        ar_to_row();                                 /* (v1.9.6: ARRANGE's cursor on the row picked elsewhere, drawn once) */
         for (uint32_t r = 0; r < CHAIN_ROWS; r++)
             h = (h ^ (song_idx.scene[song_cur][r].on * (r + 1u))) * 16777619u;
-        h ^= ui.song_row * 40503u + chain_config.count * 7919u;
+        h ^= ui.song_row * 40503u + chain_config.count * 7919u + ar_bar * 2654435761u + ar_k * 97u + ar_rec * 7u;   /* (v1.9.6)
+                                                      * ARRANGE's grid: its cursor, REC */
         for (i = 0; i < CHAIN_ROWS; i++)
             h = (h ^ (chain_config.row[i].slot + 4u * chain_config.row[i].bars)) * 16777619u;
         h ^= chain.running ? (chain.row + 1u) * 104729u + chain.remaining * 1299709u + chain.pass * 15485863u : 0u;

@@ -95,7 +95,8 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                                                          * gone with their pages) */
                               NV("SWARM", 0, 0, 1), NV("SWARM 2", 0, 0, 1),   /* (v1.3b7) EXT SWARM's FAR / NEAR, back */
                               NV("FILTER", 0, 1, 1), NV("TONE", 0, 1, 1), NV("AUTO KNOBS", "FOCUS", 2, 2),
-                              NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1)};   /* (JIANT FM V10.7.60,
+                              NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1),
+                              NV("LEVEL", 0, 3, 1)};   /* (v1.9.6, JIANT FM V10.9.24) GAIN LEVEL PAN OCTAVE, every engine's */   /* (JIANT FM V10.7.60,
                                                          * normalized: SOUND TONE FOCUS PLAY, the engine's extras and the voices'
                                                          * last on MORE; EXT's MORE its CRUSH page) */   /* (VOICES 3: EXT's) */   /* (V10.7.35, the owner: the sound first, its
                                                          * engine's own page with it; FILTER 3 and VOICES 3 one page, TONE;
@@ -104,7 +105,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                                                          * PLAY, was VOICE (the engine's name too); STEREO's IMAGE on PLAY 2) */
 static const ng_t CG_SYN[] = {{"SOUND", 0}, {"TONE", 0}, {"FOCUS", 0}, {"PLAY", 0}};
 static const nv_t CE_DRM[] = {NV("PLAY", 0, 0, 2), NV("WAVE", 0, 1, 2), NV("SHAPE", 0, 1, 2), NV("MOVE", 0, 1, 2), NV("BODY", 0, 1, 2),
-                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2), NV("SNARE", 0, 2, 2), NV("KICK", 0, 2, 2), NV("CURVE", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
+                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2), NV("SNARE", 0, 2, 2), NV("KICK", 0, 2, 2), NV("CURVE", 0, 2, 2), NV("LEVEL", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
                                                          * old pages, LEVELS, VOICES, KIT LFO, out of the way) */
 static const ng_t CG_DRM[] = {{"PLAY", 0}, {"PAD", 0}, {"KIT", 0}};
 enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the bars, the roll, the step large */

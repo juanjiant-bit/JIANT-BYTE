@@ -426,6 +426,41 @@ static void pal_shots(intptr_t p)
     snprintf(nm, sizeof nm, "pal_%s_menu", pn); shot(nm, s_menu_tab, 0);
 }
 
+/* (v1.9.6) ARRANGE's grid on a song of parts: A 2, B 4 (T2 on D, T3 silent, T5 a FILL), C 1 (a scene), A 4 (T1 B, T6
+ * HALF), D 3; the cursor on SONG, T2, SCENE (a = lane | bar << 4), REC on (a = 15), the song playing (a = 14) */
+static void c_arr(intptr_t a)
+{
+    (void)a; base(); engine(ENGI_WAVE, -1); acid(); project_save(0); project_save(1); project_save(2); project_save(3);
+    chain_config.count = 5;
+    chain_config.row[0] = (chain_row_t){0, 2}; chain_config.row[1] = (chain_row_t){1, 4};
+    chain_config.row[2] = (chain_row_t){2, 1}; chain_config.row[3] = (chain_row_t){0, 4}; chain_config.row[4] = (chain_row_t){3, 3};
+    song_idx.tsrc[song_cur][1] = 4u << 3;
+    song_idx.tvar[song_cur][1] = (uint32_t)RV_MUTE << 8 | (uint32_t)RV_FILL << 16;
+    song_idx.scene[song_cur][2].on = 1;
+    song_idx.tsrc[song_cur][3] = 2u;
+    song_idx.tvar[song_cur][3] = (uint32_t)RV_HALF << 20;
+    g_pre = "arr";
+}
+static void s_arr(intptr_t a)
+{
+    go_title("ARRANGE"); frames(32);
+    if (a == 14) { chain_play_ui(); frames(32); song.playing = 1; play_ms(1500); return; }
+    if (a == 15) { ar_bar = 3; ar_k = 0; ar_sync(); press(B_REC); play_ms(600); return; }
+    ar_k = (uint8_t)(a & 15); ar_bar = (uint16_t)(a >> 4); ar_sync(); ui.force = 1; frames(100);
+}
+static void s_octave(intptr_t a) { go_title("LEVEL"); frames(32); turn(EN_K4, (int32_t)a); frames(300); }   /* (v1.9.6) OCTAVE */
+static void arr_shots(intptr_t a)
+{
+    (void)a;
+    shot("level_octave_up", s_octave, 1);
+    shot("arr_song", s_arr, 3 << 4);
+    shot("arr_t1", s_arr, 1 | 5 << 4);
+    shot("arr_scene", s_arr, 7 | 7 << 4);
+    shot("arr_add", s_arr, 1 | 14 << 4);
+    shot("arr_rec", s_arr, 15);
+    shot("arr_play", s_arr, 14);
+}
+
 #ifndef UI_GOLDEN_NO_MAIN                        /* (v1.9.0 round 5: tests/flicker_test.c takes its harness) */
 int main(int argc, char **argv)
 {
@@ -449,6 +484,7 @@ int main(int argc, char **argv)
     context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
     context(c_refkit, 0, sec_list, 1 << SEC_EDIT);   /* (v1.8.1) DRUM-W's REF KIT */
     context(c_refkit, 3, sec_list, 1 << SEC_EDIT);
+    context(c_arr, 0, arr_shots, 0);                /* (v1.9.6) ARRANGE's grid */
     context(c_longname, 0, sec_list, 1 << SEC_GLO);   /* (v1.8.1) the header's name cut, whole on the footer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
