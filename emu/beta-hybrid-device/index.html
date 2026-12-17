@@ -149,6 +149,63 @@ footer small { font-size: 11px; opacity: .8; }
 </head>
 <body>
 <main>
+
+<section id="hy-editor" class="hy-editor" aria-label="Editor de ruteos HYBRID">
+  <div class="hy-head">
+    <div><h1>JIANT BYTE · HYBRID</h1><p>Editor de ruteos y síntesis</p></div>
+    <button id="hy-start" type="button">Activar audio</button>
+    <button id="hy-play" type="button" disabled>Tocar C4</button>
+  </div>
+  <div id="hy-selectors" class="hy-line"></div>
+  <p id="hy-story"></p>
+  <p id="hy-message" role="status" aria-live="polite">Podés editar las rutas ahora. Activá audio para escucharlas.</p>
+  <h2>Flujo de señal</h2>
+  <p>Elegí un módulo en el gráfico para ver sus parámetros y conexiones. Tocá una nota para ver la salida real.</p>
+  <div class="hy-line" id="hy-legend"></div>
+  <div class="hy-line" id="hy-zoom"></div>
+  <div id="hy-diagram" class="hy-scroll hy-box"></div>
+  <div class="hy-box"><h3 id="hy-node-title">Señal del módulo seleccionado</h3><canvas id="hy-node-scope" width="800" height="160" aria-label="Señal real del módulo seleccionado"></canvas><p class="hy-note">Señal interna de la pista seleccionada durante una nota.</p></div>
+  <div class="hy-box"><h3>Osciloscopio de salida</h3><canvas id="hy-scope" width="800" height="160" aria-label="Forma de onda de la salida del dispositivo"></canvas><p id="hy-scope-caption" class="hy-note">Activá audio y tocá una nota.</p></div>
+  <h2>Conexiones de audio y modulación</h2>
+  <div id="hy-add-route" class="hy-box"></div>
+  <div id="hy-view" class="hy-line"></div>
+  <div id="hy-routes"></div>
+  <div id="hy-matrix" class="hy-scroll" hidden></div>
+  <h2>Controles del sonido</h2>
+  <div id="hy-controls"></div>
+  <h2>Módulos</h2>
+  <div id="hy-modules"></div>
+  <p class="hy-note">Las rutas se guardan en este navegador por patch. La matriz libre pertenece al emulador. En el FM-1 quedan los ruteos de fábrica y el ajuste de cable del firmware.</p>
+  <script type="application/json" id="hy-factory">{"patches":[{"name":"BAJO","out":4,"nodes":[{"ref":0,"kind":0,"shape":1,"macro":0,"base":11796,"depth":42598,"transpose":-12,"modDepth":0},{"ref":1,"kind":0,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":-24,"modDepth":0},{"ref":2,"kind":2,"shape":0,"macro":-1,"base":23593,"depth":0,"transpose":0,"modDepth":0},{"ref":3,"kind":9,"shape":0,"macro":1,"base":14418,"depth":40632,"transpose":0,"modDepth":0},{"ref":4,"kind":6,"shape":0,"macro":2,"base":7864,"depth":24904,"transpose":0,"modDepth":0}],"wires":[{"src":0,"dst":2,"port":0,"gain":65536},{"src":1,"dst":2,"port":1,"gain":65536},{"src":2,"dst":3,"port":0,"gain":65536},{"src":3,"dst":4,"port":0,"gain":65536}]},{"name":"VIDRIO","out":3,"nodes":[{"ref":12,"kind":0,"shape":2,"macro":-1,"base":47186,"depth":0,"transpose":0,"modDepth":0},{"ref":13,"kind":1,"shape":0,"macro":0,"base":3932,"depth":14418,"transpose":12,"modDepth":0},{"ref":14,"kind":9,"shape":0,"macro":1,"base":40632,"depth":18350,"transpose":0,"modDepth":0},{"ref":15,"kind":6,"shape":0,"macro":2,"base":5243,"depth":22938,"transpose":0,"modDepth":0}],"wires":[{"src":0,"dst":1,"port":0,"gain":65536},{"src":1,"dst":2,"port":0,"gain":65536},{"src":2,"dst":3,"port":0,"gain":65536}]},{"name":"CUERPO","out":2,"nodes":[{"ref":24,"kind":0,"shape":9,"macro":-1,"base":1638,"depth":0,"transpose":0,"modDepth":0},{"ref":25,"kind":12,"shape":0,"macro":0,"base":36045,"depth":26214,"transpose":-12,"modDepth":0},{"ref":26,"kind":6,"shape":0,"macro":1,"base":3932,"depth":11796,"transpose":0,"modDepth":0}],"wires":[{"src":0,"dst":1,"port":0,"gain":65536},{"src":1,"dst":2,"port":0,"gain":65536}]},{"name":"RETORNO","out":3,"nodes":[{"ref":36,"kind":0,"shape":3,"macro":1,"base":13107,"depth":39322,"transpose":0,"modDepth":0},{"ref":37,"kind":8,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":0,"modDepth":0},{"ref":38,"kind":2,"shape":0,"macro":0,"base":11796,"depth":38011,"transpose":0,"modDepth":0},{"ref":39,"kind":9,"shape":0,"macro":2,"base":26214,"depth":27525,"transpose":0,"modDepth":0}],"wires":[{"src":3,"dst":1,"port":0,"gain":65536},{"src":0,"dst":2,"port":0,"gain":65536},{"src":1,"dst":2,"port":1,"gain":65536},{"src":2,"dst":3,"port":0,"gain":65536}]},{"name":"RAMAS","out":8,"nodes":[{"ref":48,"kind":0,"shape":1,"macro":0,"base":9175,"depth":36045,"transpose":0,"modDepth":0},{"ref":49,"kind":10,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":0,"modDepth":0},{"ref":50,"kind":9,"shape":0,"macro":1,"base":27525,"depth":24904,"transpose":0,"modDepth":10486},{"ref":51,"kind":12,"shape":0,"macro":2,"base":24904,"depth":22938,"transpose":-12,"modDepth":0},{"ref":52,"kind":6,"shape":0,"macro":3,"base":6554,"depth":16384,"transpose":0,"modDepth":0},{"ref":53,"kind":2,"shape":0,"macro":-1,"base":26214,"depth":0,"transpose":0,"modDepth":0},{"ref":54,"kind":11,"shape":0,"macro":-1,"base":23593,"depth":0,"transpose":0,"modDepth":0},{"ref":55,"kind":9,"shape":0,"macro":-1,"base":36700,"depth":0,"transpose":0,"modDepth":14418},{"ref":56,"kind":2,"shape":0,"macro":-1,"base":7864,"depth":0,"transpose":0,"modDepth":0},{"ref":57,"kind":8,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":0,"modDepth":0},{"ref":58,"kind":8,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":0,"modDepth":0}],"wires":[{"src":0,"dst":2,"port":0,"gain":65536},{"src":6,"dst":2,"port":2,"gain":65536},{"src":1,"dst":3,"port":0,"gain":65536},{"src":2,"dst":4,"port":0,"gain":65536},{"src":0,"dst":5,"port":0,"gain":65536},{"src":4,"dst":5,"port":1,"gain":65536},{"src":5,"dst":7,"port":0,"gain":65536},{"src":6,"dst":7,"port":2,"gain":65536},{"src":7,"dst":8,"port":0,"gain":65536},{"src":9,"dst":8,"port":1,"gain":65536},{"src":8,"dst":9,"port":0,"gain":65536},{"src":4,"dst":10,"port":0,"gain":65536},{"src":0,"dst":3,"port":0,"gain":5243},{"src":3,"dst":5,"port":0,"gain":9830},{"src":3,"dst":7,"port":0,"gain":13107},{"src":10,"dst":7,"port":0,"gain":7864}]},{"name":"RUIDO","out":5,"nodes":[{"ref":60,"kind":10,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":0,"modDepth":0},{"ref":61,"kind":11,"shape":0,"macro":-1,"base":20972,"depth":0,"transpose":0,"modDepth":0},{"ref":62,"kind":9,"shape":0,"macro":-1,"base":23593,"depth":0,"transpose":0,"modDepth":19661},{"ref":63,"kind":0,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":-12,"modDepth":0},{"ref":64,"kind":3,"shape":0,"macro":-1,"base":32768,"depth":0,"transpose":0,"modDepth":0},{"ref":65,"kind":6,"shape":0,"macro":0,"base":5243,"depth":29491,"transpose":0,"modDepth":0}],"wires":[{"src":0,"dst":2,"port":0,"gain":65536},{"src":1,"dst":2,"port":2,"gain":65536},{"src":2,"dst":4,"port":0,"gain":65536},{"src":3,"dst":4,"port":1,"gain":65536},{"src":4,"dst":5,"port":0,"gain":65536}]}],"templates":[{"ref":0,"kind":0,"shape":1},{"ref":1,"kind":0,"shape":0},{"ref":2,"kind":2,"shape":0},{"ref":3,"kind":9,"shape":0},{"ref":4,"kind":6,"shape":0},{"ref":12,"kind":0,"shape":2},{"ref":13,"kind":1,"shape":0},{"ref":14,"kind":9,"shape":0},{"ref":15,"kind":6,"shape":0},{"ref":24,"kind":0,"shape":9},{"ref":25,"kind":12,"shape":0},{"ref":26,"kind":6,"shape":0},{"ref":36,"kind":0,"shape":3},{"ref":37,"kind":8,"shape":0},{"ref":38,"kind":2,"shape":0},{"ref":39,"kind":9,"shape":0},{"ref":48,"kind":0,"shape":1},{"ref":49,"kind":10,"shape":0},{"ref":50,"kind":9,"shape":0},{"ref":51,"kind":12,"shape":0},{"ref":52,"kind":6,"shape":0},{"ref":53,"kind":2,"shape":0},{"ref":54,"kind":11,"shape":0},{"ref":55,"kind":9,"shape":0},{"ref":56,"kind":2,"shape":0},{"ref":57,"kind":8,"shape":0},{"ref":58,"kind":8,"shape":0},{"ref":60,"kind":10,"shape":0},{"ref":61,"kind":11,"shape":0},{"ref":62,"kind":9,"shape":0},{"ref":63,"kind":0,"shape":0},{"ref":64,"kind":3,"shape":0},{"ref":65,"kind":6,"shape":0}]}</script>
+</section>
+<style>
+.hy-editor{max-width:980px;margin:12px auto 24px;padding:clamp(12px,3vw,24px);background:#161523;color:#f1eafa;border:1px solid #7657b4;border-radius:14px;font:15px/1.45 system-ui,sans-serif;box-sizing:border-box}
+.hy-editor *{box-sizing:border-box}.hy-editor h1,.hy-editor h2,.hy-editor h3{color:#f4d6ff;line-height:1.2;margin:.5em 0}.hy-editor h1{font-size:clamp(22px,5vw,34px)}.hy-editor h2{font-size:21px;margin-top:22px}
+.hy-editor p{margin:.5em 0;color:#d0c5df}.hy-editor .hy-head,.hy-editor .hy-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.hy-editor .hy-head>div{flex:1}
+.hy-editor button,.hy-editor select,.hy-editor input[type=number]{background:#28243b;color:#f7efff;border:1px solid #73638c;border-radius:6px;padding:8px;font:inherit;max-width:100%}
+.hy-editor button{cursor:pointer;min-height:38px}.hy-editor button:disabled{opacity:.5;cursor:default}.hy-editor #hy-start{background:#cba1ff;color:#160d24;font-weight:700}
+.hy-editor button:focus-visible,.hy-editor input:focus-visible,.hy-editor select:focus-visible{outline:2px solid #ffcf83;outline-offset:2px}
+.hy-editor .hy-box,.hy-editor .hy-route{border:1px solid #514562;border-radius:9px;padding:10px;margin:9px 0}
+.hy-editor .hy-route{display:grid;grid-template-columns:minmax(130px,2fr) minmax(90px,1fr) auto auto;align-items:center;gap:8px}
+.hy-editor .hy-route strong{overflow-wrap:anywhere}.hy-editor .hy-control{display:grid;grid-template-columns:minmax(100px,1fr) minmax(90px,2fr) auto;gap:8px;align-items:center;margin:8px 0}
+.hy-editor input[type=range]{accent-color:#bd8bff;width:100%;min-width:70px}.hy-editor label{display:inline-flex;flex-direction:column;gap:3px;max-width:100%}
+.hy-editor .hy-scroll{overflow:auto;max-width:100%}.hy-editor table{border-collapse:separate;border-spacing:3px;font:12px/1.2 system-ui,sans-serif}
+.hy-editor th{color:#d6caeb;padding:5px;min-width:68px}.hy-editor th:first-child{position:sticky;left:0;background:#161523;z-index:1;text-align:left}
+.hy-editor td button{min-width:42px;min-height:37px;padding:3px}.hy-editor td button.on,.hy-editor button.active{background:#493875;border-color:#bd8bff;color:#fff}
+.hy-editor #hy-diagram{background:#100f1b;padding:6px}
+.hy-editor #hy-diagram svg{display:block;max-width:none}
+.hy-editor #hy-diagram.overview svg{width:100%;height:auto;min-width:0}
+.hy-editor #hy-diagram.detail svg{width:auto;height:auto}
+.hy-editor #hy-diagram .hy-node{cursor:pointer;outline:none}
+.hy-editor #hy-diagram .hy-node:focus .hy-node-bg,.hy-editor #hy-diagram .hy-node.selected .hy-node-bg{stroke:#fff0ac;stroke-width:3}
+.hy-editor #hy-scope,.hy-editor #hy-node-scope{display:block;width:100%;height:auto;background:#10121b;border-radius:7px}
+.hy-editor .hy-neighbors{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0}
+.hy-editor .hy-neighbors button{font-size:13px;min-height:32px}
+.hy-editor .hy-chip{font-size:12px;padding:4px 9px;border-radius:20px;border:1px solid currentColor}
+.hy-editor .hy-note{font-size:12px;color:#ad9fbe}.hy-editor [hidden]{display:none!important}#hy-message{color:#ffcf83}
+@media(max-width:580px){.hy-editor .hy-route{grid-template-columns:1fr 1fr}.hy-editor .hy-route strong{grid-column:1/-1}.hy-editor .hy-line label{width:100%}.hy-editor .hy-line select{width:100%}}
+</style>
+
 <div class="device" id="device">
   <svg id="panel" viewBox="0 0 1000 624" aria-hidden="true"></svg>
   <canvas id="screen" width="240" height="240" role="img" aria-label="The screen"></canvas>
@@ -165,13 +222,6 @@ footer small { font-size: 11px; opacity: .8; }
 </p>
 
 <div class="emubar" id="emubar"></div>
-<section aria-label="HYBRID beta" style="max-width:780px;margin:12px auto;padding:12px;border:1px solid #7657b4;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-  <strong>JIANT BYTE · HYBRID</strong>
-  <label>Part <select id="hy-part"><option value="1">2</option><option value="2" selected>3</option><option value="3">4</option></select></label>
-  <label>Patch <select id="hy-patch"><option value="0">BAJO</option><option value="1">VIDRIO</option><option value="2">CUERPO</option><option value="3">RETORNO</option><option value="4">RAMAS</option><option value="5">RUIDO</option></select></label>
-  <button id="hy-load" type="button" disabled>Load HYBRID</button>
-  <span id="hy-status" role="status">Switch on the emulator first.</span>
-</section>
 <details class="stems" id="func-editor" hidden>   <!-- (v1.5.1) FUNC retired in v1.4: the panel kept for its scripts, not shown -->
   <summary>FUNC · GENERADOR: fórmulas para FUNC, MATH, WAVE y DRUM-W</summary>
 </details>
@@ -208,7 +258,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.9.6 (preview) · <a href="build.json">0874c30</a></small><br>
+  <small class="version">BYTE v1.9.6 (preview) · <a href="build.json">fbd8240</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../beta-hybrid/installer.html">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a> · <a href="../webapp/wavetables/">Wavetables</a></nav>
@@ -216,40 +266,8 @@ footer small { font-size: 11px; opacity: .8; }
 </footer>
 </main>
 
-
-<section id="hy-editor" class="hy-editor" aria-label="Editor de ruteos HYBRID">
-  <h2>HYBRID · Matriz de ruteos</h2>
-  <p>Combiná motores de síntesis y procesamiento. Una salida puede alimentar varias entradas y cada entrada puede sumar varias señales. Los retornos necesitan un módulo Z1.</p>
-  <p id="hy-story">Encendé el emulador y cargá un patch HYBRID para editar su matriz.</p>
-  <div id="hy-controls"></div>
-  <div id="hy-route-tools"></div>
-  <div id="hy-matrix" class="hy-scroll"></div>
-  <div id="hy-wire-edit"></div>
-  <div id="hy-node-edit"></div>
-  <p id="hy-message" role="status" aria-live="polite"></p>
-</section>
-<style>
-.hy-editor{max-width:980px;margin:18px auto;padding:16px;background:#161523;color:#f1eafa;border:1px solid #7657b4;border-radius:14px;font:15px/1.45 system-ui,sans-serif}
-.hy-editor h2,.hy-editor h3{color:#f4d6ff;margin:.5em 0}.hy-editor p{margin:.5em 0;color:#c5bed8}
-.hy-editor button,.hy-editor select,.hy-editor input[type=number]{background:#28243b;color:#f7efff;border:1px solid #73638c;border-radius:6px;padding:7px;font:inherit}
-.hy-editor button{cursor:pointer}.hy-editor button:disabled{opacity:.45;cursor:default}
-.hy-editor button:focus-visible,.hy-editor input:focus-visible,.hy-editor select:focus-visible{outline:2px solid #ffcf83;outline-offset:2px}
-.hy-editor .hy-tools,.hy-editor .hy-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}
-.hy-editor .hy-scroll{overflow:auto;max-width:100%;margin:12px 0}
-.hy-editor table{border-collapse:separate;border-spacing:3px;font:12px/1.2 system-ui,sans-serif;min-width:100%}
-.hy-editor th{font-weight:600;color:#d6caeb;padding:5px;min-width:65px}
-.hy-editor th:first-child{position:sticky;left:0;background:#161523;z-index:1;text-align:left}
-.hy-editor td{padding:0;text-align:center}.hy-editor td button{width:100%;min-width:42px;min-height:37px;padding:3px;background:#242135;color:#a99dbb}
-.hy-editor td button.on{background:#3c3461;color:#f4d5ff;border-color:#bd8bff;font-weight:700}
-.hy-editor td button.chosen{outline:2px solid #ffd48a}.hy-editor td button:disabled{background:#191725;color:#5d536b}
-.hy-editor .hy-box{border:1px solid #514562;border-radius:9px;padding:10px;margin:12px 0}
-.hy-editor .hy-control{display:grid;grid-template-columns:minmax(120px,1fr) minmax(90px,2fr) auto;gap:8px;align-items:center;margin:8px 0}
-.hy-editor input[type=range]{accent-color:#bd8bff;width:100%}.hy-editor small{color:#c2b7d4}
-#hy-message{color:#ffcf83;min-height:1.4em}
-</style>
-
 <script type="module">
-import { mountHybrid } from "./device_routes.js?v=a470c041fa4a";
+import { mountHybrid } from "./device_routes.js?v=3e0881360bd0";
 const NS = "http://www.w3.org/2000/svg";
 // panel.c's labels (bit = label) and encoder roles
 const B = { FX: 0, SCL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
@@ -320,6 +338,7 @@ angle.MASTER = -135 + 270 * masterValue / 1023;
 const knobs = [], buttons = [], keys = [];
 const btnBy = new Map(), keyBy = new Map();                   // pointer / key code -> label bit or key
 const send = (m) => { if (node) node.port.postMessage(m); };
+const hybridUI = mountHybrid({start: () => document.getElementById("go").click()});
 function build(name) {
   const L = LAYOUTS[name];
   layout = name;
@@ -832,10 +851,7 @@ async function switchOn() {
     await new Promise((res, rej) => {
       node.port.onmessage = (e) => {
         const m = e.data;
-        if (m.type === "ready") { document.getElementById("hy-load").disabled = false; res(); }
-        else if (m.type === "hybrid-selected") {
-          document.getElementById("hy-status").textContent = m.ok ? "HYBRID loaded. Play the keyboard." : "Could not load this patch.";
-        }
+        if (m.type === "ready") res();
         else if (m.type === "error") rej(new Error(m.message));
         else if (m.id && askWait.has(m.id) && ASKED.has(m.type)) { const w = askWait.get(m.id); askWait.delete(m.id); w(m); }
         else if (m.type === "sysex") sysexListeners.forEach((f) => m.msgs.forEach(f));
@@ -861,8 +877,8 @@ async function switchOn() {
       };
       node.port.postMessage({ type: "load", wasm, sectors: loadFlash(), master: masterValue }, [wasm]);
     });
-    mountHybrid(node.port);
     await ac.resume();
+    hybridUI.attach(node.port, ac, node);
     document.getElementById("start").hidden = true;
     go.textContent = "On";
     if (ac.sampleRate !== 44100) console.warn(`JIANT: the browser plays at ${ac.sampleRate} Hz, the pitch is off by ${(1200 * Math.log2(ac.sampleRate / 44100)).toFixed(0)} cents.`);
@@ -874,21 +890,13 @@ async function switchOn() {
     midiOn();
   } catch (err) {
     node = null;
-    document.getElementById("hy-load").disabled = true;
-    document.getElementById("hy-status").textContent = "Switch on the emulator first.";
+    hybridUI.failed();
     go.disabled = false;
     go.textContent = "Switch on";
     say("Could not start: " + (err && err.message || err) + ". A current Chrome, Edge, Firefox or Safari should work.");
   }
 }
 document.getElementById("go").addEventListener("click", switchOn);
-document.getElementById("hy-load").addEventListener("click", () => {
-  if (!node) return;
-  const track = +document.getElementById("hy-part").value;
-  const patch = +document.getElementById("hy-patch").value;
-  document.getElementById("hy-status").textContent = "Loading…";
-  send({ type: "hybrid-select", track, patch });
-});
 /* (v1.3b7) EXT: AUDIO IN (the page's input into the worklet, or the firmware's test signal) and the simulated swarm */
 let extStream = null, extSrc = null;
 async function extInSet() {

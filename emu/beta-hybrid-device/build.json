@@ -1,6 +1,6 @@
 {
   "product": "JIANT BYTE HYBRID device emulator",
-  "commit": "0874c308a83aa8685e9a7438946d52fef1658487",
-  "wasm_size": 1448704,
-  "wasm_sha256": "c0661c35db6076f51cd120672742184f41673330b158f07a721269ea8b9e39af"
+  "commit": "fbd824017dae6aa1db99645d94a4940fc7c899ba",
+  "wasm_size": 1449124,
+  "wasm_sha256": "40a3cdd4b59ae5d3be5cc4fa14a37d12c32889628430fc5b8ab7d914d2b4fe6d"
 }

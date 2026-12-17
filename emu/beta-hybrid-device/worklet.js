@@ -316,7 +316,7 @@ class Felucca extends AudioWorkletProcessor {
       if (m.type === "buttons" || m.type === "keys") this.queue.push(m);
       else if (m.type === "hybrid-select") {
         const ok = !!ex.web_hybrid_select(m.track >>> 0, m.patch >>> 0);
-        this.port.postMessage({ type: "hybrid-selected", ok });
+        this.port.postMessage({ type: "hybrid-reply", id: m.id, error: ok ? 0 : 1 });
       }
       else if (m.type === "hybrid-read") {
         const get = (s, i, f) => ex.web_hybrid_read(m.patch >>> 0, s, i, f);
@@ -358,6 +358,10 @@ class Felucca extends AudioWorkletProcessor {
       else if (m.type === "hybrid-reset") {
         const ok = ex.web_hybrid_reset(m.patch >>> 0);
         this.port.postMessage({type:"hybrid-reply", id:m.id, error:ok ? 0 : 1});
+      }
+      else if (m.type === "hybrid-tap") {
+        ex.web_hybrid_tap(m.track >>> 0, m.patch >>> 0, m.node >>> 0);
+        this.hyTapSeq = 0;
       }
       else if (m.type === "hybrid-value") {
         ex.web_hybrid_value(m.track >>> 0, m.slot >>> 0, m.value | 0);
@@ -559,6 +563,17 @@ class Felucca extends AudioWorkletProcessor {
         ex.web_in_push(n);
       }
       ex.web_render(n);
+      if (ex.web_hybrid_tap_seq && currentTime - (this.hyTapTime || 0) >= 0.05) {
+        const seq = ex.web_hybrid_tap_seq();
+        if (seq && seq !== this.hyTapSeq) {
+          this.hyTapSeq = seq; this.hyTapTime = currentTime;
+          const size = ex.web_hybrid_tap_size(), pos = ex.web_hybrid_tap_pos();
+          const raw = new Int32Array(ex.memory.buffer, ex.web_hybrid_tap_samples(), size);
+          const samples = new Float32Array(size);
+          for (let i = 0; i < size; i++) samples[i] = raw[(pos + i) % size] / 65536;
+          this.port.postMessage({type:"hy-node-scope", samples}, [samples.buffer]);
+        }
+      }
       if (this.tap) this.tapBlock(ex, n);
       this.pos = (this.pos || 0) + n;
       this.busy += clock() - t0;
