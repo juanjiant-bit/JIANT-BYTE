@@ -16,6 +16,14 @@
 #define HY_BLOCK_SLOTS HY_NODES
 #else
 #include "hybrid_limits.h"
+#ifdef HY_WEB_LARGE
+#undef HY_STATE_SLOTS
+#undef HY_DELAY_SLOTS
+#undef HY_BLOCK_SLOTS
+#define HY_STATE_SLOTS (HY_NODES * FVM_MAXSTATE)
+#define HY_DELAY_SLOTS HY_NODES
+#define HY_BLOCK_SLOTS HY_NODES
+#endif
 #endif
 
 enum hy_kind {
@@ -109,3 +117,4 @@ static void hy_render_block(const hy_graph_t *, hy_voice_t *, fvm_scratch_t *, h
 static const char *hy_error_name(int);
 #endif
 #endif
+

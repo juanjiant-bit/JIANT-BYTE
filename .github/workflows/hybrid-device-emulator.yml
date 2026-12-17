@@ -28,10 +28,13 @@ jobs:
       - name: Build full BYTE device emulator with HYBRID
         env:
           SOURCE_COMMIT: ${{ github.sha }}
-        run: python3 tools/hybrid_web/device_build.py
+        run: |
+          python3 tools/hybrid_web/device_build.py
+          python3 tools/hybrid_web/device_routes_build.py
       - name: Verify HYBRID loading and audio in the full device
         run: |
           node --check build/emu/worklet.js
+          node --check build/emu/device_routes.js
           node tools/hybrid_web/device_check.mjs
       - uses: actions/upload-artifact@v4
         with:
