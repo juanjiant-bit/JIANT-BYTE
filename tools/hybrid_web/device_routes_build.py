@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Attach the routing editor to the already-built full BYTE device emulator."""
+import hashlib
 from pathlib import Path
 import shutil
 
@@ -17,7 +18,8 @@ marker = '      else if (m.type === "enc") ex.web_enc(m.role, m.n | 0);'
 p.write_text(once(s, marker, (source / "device_worklet.js").read_text() + marker))
 p = out / "index.html"
 s = p.read_text()
-s = once(s, '<script type="module">', '<script type="module">\nimport { mountHybrid } from "./device_routes.js";')
+tag = hashlib.sha256((source / "device_routes.js").read_bytes()).hexdigest()[:12]
+s = once(s, '<script type="module">', '<script type="module">\nimport { mountHybrid } from "./device_routes.js?v=' + tag + '";')
 s = once(s, '    await ac.resume();', '    mountHybrid(node.port);\n    await ac.resume();')
 section = """
 <section id="hy-editor" class="hy-editor" aria-label="Editor de ruteos HYBRID">
