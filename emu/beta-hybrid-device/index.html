@@ -208,7 +208,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.9.6 (preview) · <a href="build.json">dabe508</a></small><br>
+  <small class="version">BYTE v1.9.6 (preview) · <a href="build.json">89f0343</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../beta-hybrid/installer.html">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a> · <a href="../webapp/wavetables/">Wavetables</a></nav>
@@ -216,7 +216,40 @@ footer small { font-size: 11px; opacity: .8; }
 </footer>
 </main>
 
+
+<section id="hy-editor" class="hy-editor" aria-label="Editor de ruteos HYBRID">
+  <h2>HYBRID · Matriz de ruteos</h2>
+  <p>Combiná motores de síntesis y procesamiento. Una salida puede alimentar varias entradas y cada entrada puede sumar varias señales. Los retornos necesitan un módulo Z1.</p>
+  <p id="hy-story">Encendé el emulador y cargá un patch HYBRID para editar su matriz.</p>
+  <div id="hy-controls"></div>
+  <div id="hy-route-tools"></div>
+  <div id="hy-matrix" class="hy-scroll"></div>
+  <div id="hy-wire-edit"></div>
+  <div id="hy-node-edit"></div>
+  <p id="hy-message" role="status" aria-live="polite"></p>
+</section>
+<style>
+.hy-editor{max-width:980px;margin:18px auto;padding:16px;background:#161523;color:#f1eafa;border:1px solid #7657b4;border-radius:14px;font:15px/1.45 system-ui,sans-serif}
+.hy-editor h2,.hy-editor h3{color:#f4d6ff;margin:.5em 0}.hy-editor p{margin:.5em 0;color:#c5bed8}
+.hy-editor button,.hy-editor select,.hy-editor input[type=number]{background:#28243b;color:#f7efff;border:1px solid #73638c;border-radius:6px;padding:7px;font:inherit}
+.hy-editor button{cursor:pointer}.hy-editor button:disabled{opacity:.45;cursor:default}
+.hy-editor button:focus-visible,.hy-editor input:focus-visible,.hy-editor select:focus-visible{outline:2px solid #ffcf83;outline-offset:2px}
+.hy-editor .hy-tools,.hy-editor .hy-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}
+.hy-editor .hy-scroll{overflow:auto;max-width:100%;margin:12px 0}
+.hy-editor table{border-collapse:separate;border-spacing:3px;font:12px/1.2 system-ui,sans-serif;min-width:100%}
+.hy-editor th{font-weight:600;color:#d6caeb;padding:5px;min-width:65px}
+.hy-editor th:first-child{position:sticky;left:0;background:#161523;z-index:1;text-align:left}
+.hy-editor td{padding:0;text-align:center}.hy-editor td button{width:100%;min-width:42px;min-height:37px;padding:3px;background:#242135;color:#a99dbb}
+.hy-editor td button.on{background:#3c3461;color:#f4d5ff;border-color:#bd8bff;font-weight:700}
+.hy-editor td button.chosen{outline:2px solid #ffd48a}.hy-editor td button:disabled{background:#191725;color:#5d536b}
+.hy-editor .hy-box{border:1px solid #514562;border-radius:9px;padding:10px;margin:12px 0}
+.hy-editor .hy-control{display:grid;grid-template-columns:minmax(120px,1fr) minmax(90px,2fr) auto;gap:8px;align-items:center;margin:8px 0}
+.hy-editor input[type=range]{accent-color:#bd8bff;width:100%}.hy-editor small{color:#c2b7d4}
+#hy-message{color:#ffcf83;min-height:1.4em}
+</style>
+
 <script type="module">
+import { mountHybrid } from "./device_routes.js";
 const NS = "http://www.w3.org/2000/svg";
 // panel.c's labels (bit = label) and encoder roles
 const B = { FX: 0, SCL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
@@ -828,6 +861,7 @@ async function switchOn() {
       };
       node.port.postMessage({ type: "load", wasm, sectors: loadFlash(), master: masterValue }, [wasm]);
     });
+    mountHybrid(node.port);
     await ac.resume();
     document.getElementById("start").hidden = true;
     go.textContent = "On";
