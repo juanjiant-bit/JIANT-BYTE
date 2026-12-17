@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "name": "Vidrio resonante",
+  "out": 2,
+  "nodes": [
+    {
+      "type": "OSC",
+      "shape": "PULSE",
+      "base": 0.025,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "BODY",
+      "shape": "SINE",
+      "base": 0.55,
+      "macro": 0,
+      "depth": 0.4,
+      "transpose": -12,
+      "modDepth": 0
+    },
+    {
+      "type": "SAT",
+      "shape": "SINE",
+      "base": 0.06,
+      "macro": 1,
+      "depth": 0.18,
+      "transpose": 0,
+      "modDepth": 0
+    }
+  ],
+  "wires": [
+    {
+      "src": 0,
+      "dst": 1,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 1,
+      "dst": 2,
+      "port": "A",
+      "gain": 1
+    }
+  ]
+}

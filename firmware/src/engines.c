@@ -17,6 +17,9 @@
 #include "math_text.c"           /* (BYTE) a part's program text (VOICE removed: its lyric's place) */
 #include "eng_drum.c"           /* DRUM: the 8-lane DRUM-X kit (drumx_voice.c) */
 #include "eng_input.c"          /* (V10.54) INPUT: the audio input on a track (engine 15) */
+#if FELUCCA_HYBRID
+#include "eng_hybrid.c"
+#endif
 static const engine_t ENG_HIVE;          /* (BYTE 0.17) eng_hive.c, included at voice.c's end (the COMB line is its) */
 static const engine_t ENG_RADIO;         /* (v1.8.0) alien_smp.c, included at seq.c's end: the formula radio played as a sampler */
 
@@ -74,11 +77,18 @@ static const engine_t *const ENGINES[NENGINES] RAM_RO(engines) = {
                                   * v1.3) FUNC, (v1.4a1 .. v1.7.0) the old composer radio: their parts load as it */
     &ENG_RADIO,                  /* 19: (v1.2b2 .. v1.3) DRUM-F, retired in v1.4a1: plays as RADIO (ENG_LIVE 18) */
     &ENG_RADIO,                  /* 20: (v1.7.0) ALIEN, the same radio: plays as RADIO (ENG_LIVE 18), its captures kept */
+#if FELUCCA_HYBRID
+    &ENG_HYBRID,                 /* 21: modular patch graph */
+#endif
 };
 
 /* (JIANT BYTE) the engines that still sound: a retired one's number (a pattern's sound, GEN's pick, an old store) is
  * MATH's, so a part never goes silent and no page of the retired engine opens (ui.c trk_eng, the audio's eng_idx) */
-static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 18, 18};   /* (13: WAVE) */
+static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 18, 18
+#if FELUCCA_HYBRID
+    , ENGI_HYBRID
+#endif
+};   /* (13: WAVE) */
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return ENG_LIVE[e < NENGINES ? e : 0u]; }
 
@@ -95,6 +105,9 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_RADIO,                  /* (v1.8.0) RADIO, the formula radio as a sampler, in FUNC's place */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE */
     ENGI_INPUT,                  /* (v1.3b7) EXT: the audio input and SWARM, back (the owner) */
+#if FELUCCA_HYBRID
+    ENGI_HYBRID,
+#endif
     /* (JIANT BYTE) retired, their numbers MATH's or WAVE's (ENG_LIVE): WHEEL ADD FM6 PHASE STRING WEST ANIMAL */
 };
 /* (0.9.9) PROGRAM CHANGE n loads the n + 1-th sound of the PRESETS list in the order of 0.9.8 (ANIMAL last: 0.8.3's
@@ -106,6 +119,9 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE: appended */
     ENGI_RADIO,                  /* (v1.4a1) ALIEN: in FUNC's place (DRUM-F's gone) */
     ENGI_INPUT,                  /* (v1.3b7) EXT: appended */
+#if FELUCCA_HYBRID
+    ENGI_HYBRID,
+#endif
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them

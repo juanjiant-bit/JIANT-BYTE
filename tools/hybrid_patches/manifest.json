@@ -1,0 +1,8 @@
+[
+  {"file":"bajo.json","label":"BAJO","tag":"BASS","env":[12,45,95,38]},
+  {"file":"vidrio.json","label":"VIDRIO","tag":"BELL","env":[12,45,95,55]},
+  {"file":"cuerpo.json","label":"CUERPO","tag":"PLUCK","env":[18,45,95,50]},
+  {"file":"retorno.json","label":"RETORNO","tag":"FX","env":[15,45,95,45]},
+  {"file":"ramas.json","label":"RAMAS","tag":"FX","env":[15,45,95,50]},
+  {"file":"ruido.json","label":"RUIDO","tag":"FX","env":[12,45,95,40]}
+]

@@ -1,0 +1,204 @@
+{
+  "version": 2,
+  "name": "Ramas y retorno",
+  "out": 8,
+  "nodes": [
+    {
+      "type": "OSC",
+      "shape": "FM2",
+      "base": 0.14,
+      "macro": 0,
+      "depth": 0.55,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "NOISE",
+      "shape": "SINE",
+      "base": 0.5,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "SVF",
+      "shape": "SINE",
+      "base": 0.42,
+      "macro": 1,
+      "depth": 0.38,
+      "transpose": 0,
+      "modDepth": 0.16
+    },
+    {
+      "type": "BODY",
+      "shape": "SINE",
+      "base": 0.38,
+      "macro": 2,
+      "depth": 0.35,
+      "transpose": -12,
+      "modDepth": 0
+    },
+    {
+      "type": "SAT",
+      "shape": "SINE",
+      "base": 0.1,
+      "macro": 3,
+      "depth": 0.25,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "MIX",
+      "shape": "SINE",
+      "base": 0.4,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "LFO",
+      "shape": "SINE",
+      "base": 0.36,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "SVF",
+      "shape": "SINE",
+      "base": 0.56,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0.22
+    },
+    {
+      "type": "MIX",
+      "shape": "SINE",
+      "base": 0.12,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "Z1",
+      "shape": "SINE",
+      "base": 0.5,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0
+    },
+    {
+      "type": "Z1",
+      "shape": "SINE",
+      "base": 0.5,
+      "macro": -1,
+      "depth": 0,
+      "transpose": 0,
+      "modDepth": 0
+    }
+  ],
+  "wires": [
+    {
+      "src": 0,
+      "dst": 2,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 6,
+      "dst": 2,
+      "port": "MOD",
+      "gain": 1
+    },
+    {
+      "src": 1,
+      "dst": 3,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 2,
+      "dst": 4,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 0,
+      "dst": 5,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 4,
+      "dst": 5,
+      "port": "B",
+      "gain": 1
+    },
+    {
+      "src": 5,
+      "dst": 7,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 6,
+      "dst": 7,
+      "port": "MOD",
+      "gain": 1
+    },
+    {
+      "src": 7,
+      "dst": 8,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 9,
+      "dst": 8,
+      "port": "B",
+      "gain": 1
+    },
+    {
+      "src": 8,
+      "dst": 9,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 4,
+      "dst": 10,
+      "port": "A",
+      "gain": 1
+    },
+    {
+      "src": 0,
+      "dst": 3,
+      "port": "A",
+      "gain": 0.08
+    },
+    {
+      "src": 3,
+      "dst": 5,
+      "port": "A",
+      "gain": 0.15
+    },
+    {
+      "src": 3,
+      "dst": 7,
+      "port": "A",
+      "gain": 0.2
+    },
+    {
+      "src": 10,
+      "dst": 7,
+      "port": "A",
+      "gain": 0.12
+    }
+  ]
+}
