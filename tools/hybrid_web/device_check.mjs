@@ -82,3 +82,15 @@ e.web_keys(0);render(300);
 assert.equal(e.web_hybrid_reset(0),1);
 assert.equal(read(0,0,0,0),g.nodes.length);
 console.log("Full device routing matrix, cycle validation, feedback and reset passed");
+
+// The browser-only probe must observe actual samples from the requested part and node.
+assert.equal(e.web_hybrid_select(2,0),1);
+e.web_hybrid_tap(2,0,0);
+render(80);e.web_keys(1<<7);render(250);
+assert.ok(e.web_hybrid_tap_seq()>0,"selected module was not observed");
+const tap=new Int32Array(e.memory.buffer,e.web_hybrid_tap_samples(),e.web_hybrid_tap_size());
+assert.ok(tap.some(x=>x!==0),"selected oscillator has no samples");
+e.web_keys(0);render(300);
+e.web_hybrid_tap(99,0,0);
+assert.equal(e.web_hybrid_tap_seq(),0);
+console.log("Selected module signal tap passed");

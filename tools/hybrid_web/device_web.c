@@ -52,3 +52,15 @@ EXPORT int32_t web_hybrid_value(uint32_t track, uint32_t slot, int32_t value)
     if (value >= 0 && value <= 127) { t->p[P_E1 + slot] = value; ui.force = 1; }
     return t->p[P_E1 + slot];
 }
+
+/* Browser-only module oscilloscope. Samples are signed Q16, in a circular buffer. */
+EXPORT void web_hybrid_tap(uint32_t track, uint32_t patch, uint32_t node)
+{
+    memset(&hy_tap, 0, sizeof hy_tap);
+    if (track >= NTRK || patch >= HY_FACTORY_COUNT || node >= HY_NODES) return;
+    hy_tap.track = track; hy_tap.patch = patch; hy_tap.node = node; hy_tap.enabled = 1;
+}
+EXPORT const int32_t *web_hybrid_tap_samples(void) { return hy_tap.samples; }
+EXPORT uint32_t web_hybrid_tap_pos(void) { return hy_tap.pos; }
+EXPORT uint32_t web_hybrid_tap_seq(void) { return hy_tap.seq; }
+EXPORT uint32_t web_hybrid_tap_size(void) { return HY_TAP_SAMPLES; }

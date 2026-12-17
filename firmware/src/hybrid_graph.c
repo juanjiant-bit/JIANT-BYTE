@@ -243,6 +243,29 @@ static void hy_delay_write(uint8_t *p, const int32_t *in)
         p[5]=c>>4; p[6]=(c>>12)|(d<<6); p[7]=d>>2; p[8]=d>>10;
     }
 }
+#ifdef HY_WEB_LARGE
+/* Browser-only observation of one node. The device build has no tap or copy. */
+#define HY_TAP_SAMPLES 512u
+#if HY_TAP_SAMPLES % FVM_BLK
+#error "HYBRID tap size must be divisible by the render block"
+#endif
+static struct {
+    uint32_t track, patch, node, pos, seq;
+    uint8_t enabled, rendering;
+    int32_t samples[HY_TAP_SAMPLES];
+} hy_tap;
+static void hy_tap_push(uint32_t node, const int32_t *samples)
+{
+    if (!hy_tap.rendering || node != hy_tap.node) return;
+    memcpy(hy_tap.samples + hy_tap.pos, samples, FVM_BLK * sizeof *samples);
+    hy_tap.pos = (hy_tap.pos + FVM_BLK) % HY_TAP_SAMPLES;
+    ++hy_tap.seq;
+}
+#define HY_TAP_PUSH(n, b) hy_tap_push((n), (b))
+#else
+#define HY_TAP_PUSH(n, b) ((void)0)
+#endif
+
 static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *scratch, hy_work_t *work,
                             uint32_t phase_inc, const int32_t *macros, int32_t *out)
 {
@@ -263,6 +286,7 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
         int32_t target, delta;
         if (n->kind == HY_Z1) {
             hy_delay_read(block, v->delay[g->delay_slot[j]]);
+            HY_TAP_PUSH(j, block);
             continue;
         }
         a_in = hy_bus_read(g, v, work, j, HY_A, mix_a);
@@ -283,6 +307,7 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
                 int32_t y = tsvf_lp(&coef, in, &state[0], &state[1]);
                 block[i] = hy_clamp(y * 2, -2 * HY_ONE, 2 * HY_ONE);
             }
+            HY_TAP_PUSH(j, block);
             continue;
         }
         if (n->kind == HY_BODY) {
@@ -308,6 +333,7 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
             }
             for (i = 0; i < FVM_BLK; ++i)
                 block[i] = hy_clamp((int32_t)raw[i], -2 * HY_ONE, 2 * HY_ONE);
+            HY_TAP_PUSH(j, block);
             continue;
         }
         if (n->kind == HY_OSC || n->kind == HY_PM || n->kind == HY_LFO) {
@@ -338,6 +364,7 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
         fvm_run(&g->program[j], &env, scratch, FVM_BLK, raw);
         for (i = 0; i < FVM_BLK; ++i)
             block[i] = hy_clamp((int32_t)raw[i], -2 * HY_ONE, 2 * HY_ONE);
+        HY_TAP_PUSH(j, block);
     }
     for (k = 0; k < g->count; ++k)
         if (g->node[k].kind == HY_Z1) {
@@ -349,3 +376,4 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
 }
 
 #endif /* !HY_CODEGEN */
+

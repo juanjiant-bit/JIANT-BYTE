@@ -90,8 +90,14 @@ static __attribute__((noinline)) void hybrid_render(track_t *t, voice_t *v, int3
                     (uint32_t)wire < HY_GRAPH(p)->wire_count ? (uint8_t)wire : 255u;
                 h->voice.edit_gain = clamp(t->p[P_E6], -100, 100) * HY_ONE / 100;
             }
+#ifdef HY_WEB_LARGE
+            hy_tap.rendering = hy_tap.enabled && hy_tap.track == hy_track_index(t) && hy_tap.patch == p;
+#endif
             hy_render_block(HY_GRAPH(p), &h->voice, &lofi_work[MC_CPU() & 1u].s,
                             &hy_work[MC_CPU() & 1u], m->inc, macro, h->samples);
+#ifdef HY_WEB_LARGE
+            hy_tap.rendering = 0;
+#endif
             h->pos = 0;
         }
         out[i] += voice_amp(h->samples[h->pos++] >> 1, m, i);

@@ -39,6 +39,10 @@
         const ok = ex.web_hybrid_reset(m.patch >>> 0);
         this.port.postMessage({type:"hybrid-reply", id:m.id, error:ok ? 0 : 1});
       }
+      else if (m.type === "hybrid-tap") {
+        ex.web_hybrid_tap(m.track >>> 0, m.patch >>> 0, m.node >>> 0);
+        this.hyTapSeq = 0;
+      }
       else if (m.type === "hybrid-value") {
         ex.web_hybrid_value(m.track >>> 0, m.slot >>> 0, m.value | 0);
       }
