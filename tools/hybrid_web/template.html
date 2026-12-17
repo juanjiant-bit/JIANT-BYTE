@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JIANT BYTE · Hybrid Multiruta</title>
+<style>
+:root{color-scheme:dark;--bg:#101019;--panel:#1b1b2b;--line:#35354b;--ink:#f1eefb;--muted:#aaa6c4;--cyan:#56e5eb;--pink:#e98bfa;--gold:#ffcb68;--green:#8ce5a1}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#29203d 0,transparent 43%),var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(14px,3vw,36px)}h1,h2,p{margin:0}h1{font-size:clamp(29px,5vw,54px);letter-spacing:-.06em;line-height:1.05}
+.eyebrow{color:var(--cyan);font:700 11px/1.4 ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase}
+.intro{color:var(--muted);margin:9px 0 20px;max-width:700px}h2{font-size:18px;letter-spacing:-.025em}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:16px;margin:12px 0;min-width:0}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}.grid{display:grid;gap:12px}
+button,select,input[type=text],input[type=number]{font:inherit;color:var(--ink);background:#26263a;border:1px solid #46455d;border-radius:9px;padding:9px 11px;min-width:0}
+button{cursor:pointer;font-weight:650}button:hover,select:hover{border-color:var(--cyan)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}.primary{background:var(--cyan);color:#102023;border-color:var(--cyan)}
+button.active{border-color:var(--cyan);color:var(--cyan);background:#17363a}
+.muted,small{color:var(--muted)}label{display:block;font-size:13px;color:var(--muted)}label b{color:var(--ink);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--cyan);margin:9px 0;cursor:pointer}
+.macros{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.macro{background:#242438;border-radius:11px;padding:10px}.macro:nth-child(2) input{accent-color:var(--pink)}.macro:nth-child(3) input{accent-color:var(--gold)}.macro:nth-child(4) input{accent-color:var(--green)}
+.value{font:600 12px ui-monospace,monospace;color:var(--cyan)}.playbar{display:grid;grid-template-columns:auto minmax(100px,1fr);gap:14px;align-items:center}
+.keys{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-top:11px}
+.key{padding:9px 0;min-height:45px;font-size:11px;background:#dedcf0;color:#212036;border:0;border-radius:4px;touch-action:none}
+.key.black{background:#37364b;color:#f2eaff}.key.down{background:var(--cyan);color:#162529}
+.mapbox{overflow-x:auto;border:1px solid var(--line);background:#141421;border-radius:12px;margin-top:12px;min-height:100px}
+.mapbox{overflow:auto;max-height:540px}
+#map svg{display:block;max-width:none}#map .node{cursor:pointer}#map .node:focus{outline:none}#map .node:focus rect{stroke:white;stroke-width:2}
+#map .port{cursor:crosshair;touch-action:none}#map .port:hover{stroke:white;stroke-width:2.5}
+#map .wire-hit{cursor:pointer;pointer-events:stroke}
+.route-section{background:#232336;border-radius:10px;padding:10px;margin:8px 0}
+.route-row{display:grid;grid-template-columns:minmax(75px,1fr) minmax(60px,2fr) auto auto;gap:8px;align-items:center;margin:7px 0}
+.route-row.chosen{outline:1px solid var(--cyan);border-radius:8px;padding:4px}
+.route-section>.row select{flex:1}
+.legend{font-size:12px;color:var(--muted);margin-top:9px}.legend i{display:inline-block;width:18px;height:3px;margin:0 4px 3px 9px;border-radius:4px}
+.editgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.field{background:#232336;border-radius:10px;padding:10px}.field select,.field input[type=text]{width:100%;margin-top:5px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button{font-size:12px;padding:7px 10px}
+.status{border-radius:8px;padding:9px 12px;background:#17332a;color:var(--green);font-size:13px;margin:10px 0}
+.status.bad{background:#3c2530;color:#ffabc0}.help{font-size:13px;color:var(--muted);margin:7px 0}
+details{margin:12px 0;color:var(--muted)}summary{cursor:pointer;color:var(--ink);font-weight:650}
+footer{font-size:12px;color:var(--muted);padding:10px 0 20px}
+@media(max-width:600px){.macros{grid-template-columns:repeat(2,minmax(0,1fr))}.editgrid{grid-template-columns:1fr}.panel{padding:12px}.playbar{grid-template-columns:1fr}.key{min-height:42px;font-size:9px}}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">JIANT · BYTE / laboratorio</div>
+<h1>Hybrid Multiruta</h1>
+<p class="intro">Conectá módulos en paralelo, sumá señales en una entrada y creá retornos con demora.</p>
+<section class="panel">
+  <div class="row spread"><h2>Escuchar</h2><span class="value" id="noteName">A3 · 220 Hz</span></div>
+  <div class="playbar" style="margin-top:10px">
+    <button class="primary" id="latch">▶ Sostener</button>
+    <label>Nota base <input id="pitch" type="range" min="36" max="84" value="57" step="1"></label>
+  </div>
+  <div class="keys" id="keys" aria-label="Teclado de una octava"></div>
+  <p class="help">Tocá una tecla o usá A W S E D F T G Y H U J. El botón sostiene la nota.</p>
+  <div class="grid macros" id="macros"></div>
+</section>
+<section class="panel">
+  <div class="row spread"><h2>Patch</h2><div class="row"><button id="newPatch">Nueva voz</button><select id="presets" aria-label="Ejemplos"></select></div></div>
+  <div class="row" style="margin-top:10px">
+    <input type="text" id="patchName" maxlength="60" aria-label="Nombre del patch" style="flex:1">
+    <button id="save">Exportar JSON</button>
+    <button id="load">Abrir JSON</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <div id="status" class="status" role="status"></div>
+  <div class="row" style="margin-top:12px">
+    <button id="zoomOut" aria-label="Alejar">−</button><span id="zoomVal" class="value">100%</span>
+    <button id="zoomIn" aria-label="Acercar">+</button><button id="fit">Ajustar mapa</button>
+    <button id="cancelWire" disabled>Cancelar cable</button>
+    <button id="undo" disabled>Deshacer</button><button id="redo" disabled>Rehacer</button>
+  </div>
+  <div class="mapbox" id="map"></div>
+  <div class="legend"><i style="background:var(--green)"></i>Salida <i style="background:var(--cyan)"></i>Entrada A <i style="background:var(--pink)"></i>Entrada B <i style="background:var(--gold)"></i>Modulación</div>
+  <p class="help">Arrastrá una salida verde a una entrada, o tocá primero la salida y después la entrada. Podés repetir ambas para sumar cables.</p>
+  <div class="row spread" style="margin-top:14px">
+    <div class="row"><select id="newKind" aria-label="Tipo de módulo nuevo"></select><button id="add">+ Módulo</button></div>
+    <label>Salida <select id="output" aria-label="Salida del patch"></select></label>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div id="editor"></div>
+</section>
+<details class="panel">
+  <summary>Cómo conectar</summary>
+  <p class="help">Seleccioná un módulo para ver sus cables. A y B suman las señales entrantes con ganancias individuales. MOD suma las señales de control. Tocá un cable para editarlo.</p>
+  <p class="help">Si una conexión cierra un ciclo, el editor inserta un Z1 cuando hay espacio. Z1 guarda 32 muestras. Empezá con ganancias bajas en los retornos. Hay hasta 12 módulos y 48 cables.</p>
+  <p class="help">Este editor usa una aproximación de audio en el navegador. El paquete de código incluye un renderizador C que ejecuta el FVM original de BYTE.</p>
+</details>
+<footer>Prototipo de escritorio y móvil · 12 módulos · 48 cables · Sin instalación de firmware</footer>
+</main>
+<script>/*__DSP__*/</script>
+<script>const PRESETS = /*__PRESETS__*/;</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

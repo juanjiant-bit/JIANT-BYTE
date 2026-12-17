@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JIANT BYTE · Instalador HYBRID beta</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#10111a;color:#eeeafa}
+body{max-width:690px;margin:0 auto;padding:24px}h1{font-size:clamp(30px,6vw,48px);line-height:1.05;letter-spacing:-.05em}
+small,p{color:#bcb8ce}section,details{border:1px solid #39394e;background:#1b1b29;border-radius:14px;padding:18px;margin:14px 0}
+button{font:600 16px system-ui;border:1px solid #52516a;border-radius:9px;padding:11px 15px;background:#29293b;color:#f4edff;cursor:pointer;margin:5px 5px 5px 0}
+button.primary{background:#70e5e6;color:#111b21;border-color:#70e5e6}button:disabled{opacity:.45;cursor:default}
+.warn{border-left:4px solid #ffb761;padding:10px 14px;background:#33271e;color:#ffd39b}
+progress{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}label{display:block;margin:12px 0}
+</style>
+<h1>JIANT BYTE<br>HYBRID beta</h1>
+<p>Instalador USB-MIDI para FM-1 · paquete incorporado</p>
+<div class="warn">Versión experimental. La compilación pasó las pruebas de escritorio y aún requiere validación en hardware. Una interrupción durante la escritura puede dejar el equipo sin arrancar.</div>
+<section>
+<b>1 · Preparar</b>
+<p>Usá Chrome o Edge de escritorio y conectá el FM-1 por USB de datos. Cerrá otras pestañas y aplicaciones MIDI. Permití el acceso MIDI con SysEx cuando el navegador lo pida.</p>
+<b>2 · Respaldo</b>
+<p>Guardá tus proyectos desde el editor antes de instalar. Si tu JIANT admite respaldo desde este instalador, podés usar el botón.</p>
+<button id="backup" disabled>Guardar respaldo</button>
+</section>
+<section>
+<b>3 · Instalar beta</b>
+<p>Se verifica el paquete y se comprueba la identidad del equipo. Solo se permite instalar sobre V15 oficial o JIANT reconocido.</p>
+<label><input type="checkbox" id="ack"> Tengo un respaldo o acepto perder mis proyectos guardados.</label>
+<button class="primary" id="install" disabled>Instalar HYBRID beta</button>
+<progress id="bar" max="100" value="0"></progress>
+<p id="status" role="status" aria-live="polite">Verificando paquete…</p>
+<small id="hash"></small>
+</section>
+<details><summary>Recuperar una escritura interrumpida</summary>
+<p>Usá esta opción únicamente si se interrumpió la instalación de esta misma beta y el FM-1 sigue en modo de actualización. No desconectes el USB durante la escritura.</p>
+<button id="resume" disabled>Reanudar esta beta</button>
+</details>
+<details><summary>Registro</summary><pre id="log"></pre></details>
+<script>
+/*__LIB__*/
+const encoded = "/*__PACKAGE__*/";
+const expectedHash = "/*__SHA__*/";
+const product = "/*__PRODUCT__*/";
+const $ = id => document.getElementById(id);
+let image = null, busy = false;
+const log = s => { $("log").textContent += s+"\n"; };
+const status = s => { $("status").textContent = s; };
+function refresh() {
+  $("install").disabled = busy || !image || !$("ack").checked;
+  $("resume").disabled = busy || !image || !$("ack").checked;
+  $("backup").disabled = busy || !image;
+}
+$("ack").onchange = refresh;
+window.addEventListener("beforeunload", e => { if (busy) { e.preventDefault(); e.returnValue=""; } });
+function isJiantInfo(a) {
+  const z=a.indexOf(0); if(z<0)return false;
+  const v=String.fromCharCode(...a.slice(0,z)); if(!/^(FELUCCA|JIANT) /i.test(v))return false;
+  let pos=z+1, engines=a[pos]; pos+=5;
+  for(let i=0;i<engines;i++){const end=a.indexOf(0,pos);if(end<0)return false;pos=end+1;}
+  const ntrk=a[pos], ext=a.slice(pos+1);
+  for(let i=0;i+2<ext.length;i++)if(ext[i]===0x4a&&ext[i+1]===1&&ext[i+2]===1)return true;
+  return ntrk===6&&/^(FELUCCA|JIANT) v0\./i.test(v);
+}
+function archiveInfo(a) {
+  let pos=a.indexOf(0); if(pos<0)throw Error("INFO inválido");
+  const version=String.fromCharCode(...a.slice(0,pos)); pos++;
+  const n=a[pos];pos+=5;
+  for(let i=0;i<n;i++){const end=a.indexOf(0,pos);if(end<0)throw Error("INFO inválido");pos=end+1;}
+  const ext=a.slice(pos+1);
+  return {version,supported:/^(FELUCCA|JIANT) /i.test(version)&&ext[0]===16&&ext[1]===0x55&&ext[2]===1&&ext[4]===0x4d&&ext[5]===1&&ext[8]===0x42&&ext[9]===1&&(ext[10]&1)};
+}
+async function kind(up) {
+  const d=await up.find(id=>!/^ota-/i.test(id.model),{tries:up.t.findTries});
+  if(!d)return "none";
+  const text=d.id.text;
+  if(text==="FM-1_015"){d.link.close();return "stock";}
+  if(!/^FM-1_9\d\d$/.test(text)){d.link.close();return "other";}
+  const input=d.link.input, output=d.link.output;d.link.close();
+  const link=new BackupConnection(input,output);
+  try{return isJiantInfo(await link.request([1,[]],{timeout:2000}))?"jiant":"other";}
+  catch(_){return "other";}finally{link.close();}
+}
+function saveBackup(a) {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(a)],{type:"application/json"}));
+  const el=document.createElement("a");el.href=url;el.download="JIANT-backup-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.append(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function midi() {
+  if(!window.isSecureContext||!navigator.requestMIDIAccess)throw Error("Abrí desde HTTPS o localhost en Chrome/Edge de escritorio.");
+  return await navigator.requestMIDIAccess({sysex:true});
+}
+const step=(k,n)=>{
+  log(k+" "+(n??""));
+  const names={start:"Iniciando",verify:"Verificando en el equipo",loader:"Esperando el cargador",write:"Escribiendo. No desconectes el USB",reboot:"Esperando reinicio",done:"Instalación terminada"};
+  if(names[k])status(names[k]);
+  if(k==="verify")$("bar").value=Math.min(10,n/74*10);
+  if(k==="write")$("bar").value=Math.min(99,10+n/1167*89);
+  if(k==="done")$("bar").value=100;
+};
+$("backup").onclick=async()=>{
+  busy=true;refresh();let link;
+  try{
+    const up=new Updater(await midi(),log);
+    const d=await up.find(id=>id.model==="FM-1",{tries:up.t.findTries});
+    if(!d)throw Error("FM-1 no encontrado.");
+    if(d.id.text==="FM-1_015"){d.link.close();status("V15 oficial: no hay proyectos JIANT para respaldar.");return;}
+    const input=d.link.input,output=d.link.output;d.link.close();link=new BackupConnection(input,output);
+    const info=archiveInfo(await link.request([1,[]]));
+    if(!info.supported)throw Error("Este firmware no admite respaldo aquí. Usá su editor antes de instalar.");
+    const archive=await captureBackup((r,o)=>link.request(r,o),info.version,(n,total)=>status("Respaldando "+Math.round(n/Math.max(1,total)*100)+"%"));
+    saveBackup(archive);status("Respaldo generado. Comprobá que el archivo se haya descargado.");
+  }catch(e){status(e.message);log(String(e));}
+  finally{if(link)link.close();busy=false;refresh();}
+};
+$("install").onclick=async()=>{
+  if(busy||!image||!$("ack").checked||!confirm("¿Confirmás que querés escribir la beta HYBRID en el FM-1 conectado?"))return;
+  busy=true;refresh();$("bar").value=0;
+  try{
+    const up=new Updater(await midi(),log), current=await kind(up);
+    if(current==="none")throw Error("FM-1 no encontrado. Revisá USB y cerrá otras aplicaciones MIDI.");
+    if(current==="other")throw Error("Firmware no reconocido. No se escribió nada. Volvé primero al V15 oficial con el instalador habitual.");
+    await up.install(image,product,step);
+  }catch(e){status(e.message);log(String(e));}
+  finally{busy=false;refresh();}
+};
+$("resume").onclick=async()=>{
+  if(busy||!image||!$("ack").checked||!confirm("¿Se interrumpió la instalación de esta misma beta? Reanudar escribirá el paquete de nuevo."))return;
+  busy=true;refresh();
+  try{const up=new Updater(await midi(),log);if(!await up.resume(image,step,product))throw Error("No se encontró el cargador del FM-1.");}
+  catch(e){status(e.message);log(String(e));}finally{busy=false;refresh();}
+};
+(async()=>{
+  try{
+    if(!crypto.subtle)throw Error("Se requiere un contexto seguro HTTPS o localhost.");
+    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    if(await sha256hex(bytes)!==expectedHash||productOf(bytes)!==product)throw Error("El paquete no pasó la verificación.");
+    image=logicalImage(bytes);$("hash").textContent=product+" · SHA-256 "+expectedHash;
+    status("Paquete beta verificado.");refresh();
+  }catch(e){status(e.message);}
+})();
+</script>
+</html>

@@ -55,6 +55,16 @@ jobs:
         run: |
           sha256sum build/felucca.fwsc build/felucca.bin > build/SHA256SUMS
           printf '%s\n' "$GITHUB_SHA" > build/SOURCE_COMMIT
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.11
+      - name: Build and verify self-contained HYBRID lab and installer
+        run: python3 tools/build_hybrid_web.py --package build/felucca.fwsc --out build/hybrid-web --verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: byte-hybrid-web
+          path: build/hybrid-web/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: byte-hybrid-preview
@@ -68,3 +78,40 @@ jobs:
             LICENSE
             LICENSING.md
             LICENSES/
+
+  # Publish only the dedicated beta folder. The main installer and emulator
+  # remain untouched. Serialize with the existing BYTE Pages workflow.
+  deploy-beta:
+    needs: build
+    if: github.ref == 'refs/heads/codex/byte-hybrid-multiruta'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: byte-hybrid-web
+          path: /tmp/byte-hybrid-web
+      - name: Publish HYBRID beta only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          B=emu/beta-hybrid
+          mkdir -p "$B"
+          cp /tmp/byte-hybrid-web/index.html /tmp/byte-hybrid-web/installer.html /tmp/byte-hybrid-web/JIANT-BYTE-HYBRID-preview.fwsc "$B/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$B"
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish BYTE HYBRID beta ${GITHUB_SHA::7}"
+            git push origin HEAD:gh-pages
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          fi
