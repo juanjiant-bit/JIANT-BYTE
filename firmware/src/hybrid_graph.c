@@ -174,13 +174,14 @@ static int hy_prepare(hy_graph_t *g, const hy_patch_t *p, fvm_cc_t *compiler)
     return HY_OK;
 }
 #endif /* HY_CODEGEN */
+#ifndef HY_CODEGEN
 static void hy_voice_reset(hy_voice_t *v, const hy_graph_t *g, const int32_t *macros)
 {
     uint32_t i;
     memset(v, 0, sizeof *v);
     v->edit_wire = 255u;
     if (!g || !g->valid) return;
-    for (i = 0; i < g->count; ++i) v->smooth[i] = hy_target(&g->patch.node[i], macros);
+    for (i = 0; i < g->count; ++i) v->smooth[i] = hy_target(&g->node[i], macros);
 }
 /* A bus is the weighted sum of every wire into one port. Single unity wires
  * point directly at the source block. Summation is clipped only at the end. */
@@ -188,31 +189,59 @@ static const int32_t *hy_bus_read(const hy_graph_t *g, const hy_voice_t *v, cons
                                   uint32_t dst, int port, int32_t *tmp)
 {
     static const int32_t silence[FVM_BLK] = {0};
-    const hy_bus_t *bus = &g->bus[dst][port];
+    const hy_run_bus_t *bus = &g->bus[dst][port];
     uint32_t i, k;
     if (!bus->count) return silence;
     if (bus->count == 1) {
-        uint32_t wi = bus->wire[0];
-        const hy_wire_t *w = &g->patch.wire[wi];
+        uint32_t wi = g->links[bus->start];
+        const hy_wire_t *w = &g->wire[wi];
         int32_t gain = wi == v->edit_wire ? v->edit_gain : w->gain;
         if (gain == HY_ONE) return work->block[g->block_slot[(int)w->src]];
     }
     {
         int32_t gains[HY_NODES];
         for (k = 0; k < bus->count; ++k) {
-            uint32_t wi = bus->wire[k];
-            gains[k] = wi == v->edit_wire ? v->edit_gain : g->patch.wire[wi].gain;
+            uint32_t wi = g->links[bus->start + k];
+            gains[k] = wi == v->edit_wire ? v->edit_gain : g->wire[wi].gain;
         }
         for (i = 0; i < FVM_BLK; ++i) {
             int32_t sum = 0;
             for (k = 0; k < bus->count; ++k) {
-                const hy_wire_t *w = &g->patch.wire[bus->wire[k]];
+                const hy_wire_t *w = &g->wire[g->links[bus->start + k]];
                 sum += (int32_t)(((int64_t)work->block[g->block_slot[(int)w->src]][i] * gains[k]) >> 16);
             }
             tmp[i] = hy_clamp(sum, -2 * HY_ONE, 2 * HY_ONE);
         }
     }
     return tmp;
+}
+#if FVM_BLK % 4
+#error "HYBRID delay packing requires a block size divisible by four"
+#endif
+static int32_t hy_sign18(uint32_t v) { return (int32_t)(v ^ 0x20000u) - 0x20000; }
+static void hy_delay_read(int32_t *out, const uint8_t *p)
+{
+    uint32_t i;
+    for (i = 0; i < FVM_BLK; i += 4, p += 9) {
+        uint32_t a = p[0] | ((uint32_t)p[1] << 8) | (((uint32_t)p[2] & 3u) << 16);
+        uint32_t b = (p[2] >> 2) | ((uint32_t)p[3] << 6) | (((uint32_t)p[4] & 15u) << 14);
+        uint32_t c = (p[4] >> 4) | ((uint32_t)p[5] << 4) | (((uint32_t)p[6] & 63u) << 12);
+        uint32_t d = (p[6] >> 6) | ((uint32_t)p[7] << 2) | ((uint32_t)p[8] << 10);
+        out[i] = hy_sign18(a); out[i+1] = hy_sign18(b);
+        out[i+2] = hy_sign18(c); out[i+3] = hy_sign18(d);
+    }
+}
+static void hy_delay_write(uint8_t *p, const int32_t *in)
+{
+    uint32_t i;
+    for (i = 0; i < FVM_BLK; i += 4, p += 9) {
+        uint32_t a = (uint32_t)hy_clamp(in[i], -131072, 131071) & 0x3ffffu;
+        uint32_t b = (uint32_t)hy_clamp(in[i+1], -131072, 131071) & 0x3ffffu;
+        uint32_t c = (uint32_t)hy_clamp(in[i+2], -131072, 131071) & 0x3ffffu;
+        uint32_t d = (uint32_t)hy_clamp(in[i+3], -131072, 131071) & 0x3ffffu;
+        p[0]=a; p[1]=a>>8; p[2]=(a>>16)|(b<<2); p[3]=b>>6; p[4]=(b>>14)|(c<<4);
+        p[5]=c>>4; p[6]=(c>>12)|(d<<6); p[7]=d>>2; p[8]=d>>10;
+    }
 }
 static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *scratch, hy_work_t *work,
                             uint32_t phase_inc, const int32_t *macros, int32_t *out)
@@ -226,14 +255,14 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
     for (i = 0; i < FVM_BLK; ++i) clock[i] = v->clock++;
     for (k = 0; k < g->count; ++k) {
         uint32_t j = g->order[k];
-        const hy_node_t *n = &g->patch.node[j];
+        const hy_node_t *n = &g->node[j];
         int32_t *state = &v->state[g->state_offset[j]];
         int32_t *block = work->block[g->block_slot[j]];
         const int32_t *a_in, *b_in, *m_in;
         fvm_env_t env;
         int32_t target, delta;
         if (n->kind == HY_Z1) {
-            memcpy(block, v->delay[g->delay_slot[j]], sizeof v->delay[g->delay_slot[j]]);
+            hy_delay_read(block, v->delay[g->delay_slot[j]]);
             continue;
         }
         a_in = hy_bus_read(g, v, work, j, HY_A, mix_a);
@@ -311,10 +340,12 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
             block[i] = hy_clamp((int32_t)raw[i], -2 * HY_ONE, 2 * HY_ONE);
     }
     for (k = 0; k < g->count; ++k)
-        if (g->patch.node[k].kind == HY_Z1) {
+        if (g->node[k].kind == HY_Z1) {
             const int32_t *in = hy_bus_read(g, v, work, k, HY_A, mix_a);
-            memcpy(v->delay[g->delay_slot[k]], in, sizeof v->delay[g->delay_slot[k]]);
+            hy_delay_write(v->delay[g->delay_slot[k]], in);
         }
     for (i = 0; i < FVM_BLK; ++i)
         out[i] = hy_clamp(work->block[g->block_slot[g->out]][i], -HY_ONE, HY_ONE);
 }
+
+#endif /* !HY_CODEGEN */

@@ -24,31 +24,36 @@ static const fvm_ins_t hy_code_0[] = {
 {26,3,768,4u},
 {50,0,256,0u},
 };
-static const hy_graph_t hy_graph_0 = {
-.valid=1,.count=5,.out=4,.used=21,.order={0,1,2,3,4},.state_count=2,.delay_count=0,.block_count=3,.state_offset={0,0,0,0,0},.delay_slot={0,0,0,0,0},.block_slot={0,1,2,0,1},
-.patch={.count=5,.out=4,.routing=1,.wire_count=4,
-.node={
-[0]={.kind=0,.a=-1,.b=-1,.shape=1,.macro=0,.base=11796,.depth=42598,.transpose=-12,.mod=-1,.mod_depth=0},
-[1]={.kind=0,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=-24,.mod=-1,.mod_depth=0},
-[2]={.kind=2,.a=-1,.b=-1,.shape=0,.macro=-1,.base=23593,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[3]={.kind=9,.a=-1,.b=-1,.shape=0,.macro=1,.base=14418,.depth=40632,.transpose=0,.mod=-1,.mod_depth=0},
-[4]={.kind=6,.a=-1,.b=-1,.shape=0,.macro=2,.base=7864,.depth=24904,.transpose=0,.mod=-1,.mod_depth=0},
-},.wire={
-[0]={0,2,0,65536},
-[1]={1,2,1,65536},
-[2]={2,3,0,65536},
-[3]={3,4,0,65536},
-}},.bus={
-[2][0]={1,{0}},
-[2][1]={1,{1}},
-[3][0]={1,{2}},
-[4][0]={1,{3}},
-},.program={
+static const hy_node_t hy_nodes_0[] = {
+{.kind=0,.a=-1,.b=-1,.shape=1,.macro=0,.base=11796,.depth=42598,.transpose=-12,.mod=-1,.mod_depth=0},
+{.kind=0,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=-24,.mod=-1,.mod_depth=0},
+{.kind=2,.a=-1,.b=-1,.shape=0,.macro=-1,.base=23593,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=9,.a=-1,.b=-1,.shape=0,.macro=1,.base=14418,.depth=40632,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=6,.a=-1,.b=-1,.shape=0,.macro=2,.base=7864,.depth=24904,.transpose=0,.mod=-1,.mod_depth=0},
+};
+static const hy_wire_t hy_wires_0[] = {
+{0,2,0,65536},
+{1,2,1,65536},
+{2,3,0,65536},
+{3,4,0,65536},
+};
+static const uint8_t hy_links_0[] = {0,1,2,3,0};
+static const hy_run_bus_t hy_buses_0[5][HY_PORTS] = {
+[2][0]={0,1},
+[2][1]={1,1},
+[3][0]={2,1},
+[4][0]={3,1},
+};
+static const fvm_prog_t hy_programs_0[5] = {
 [0]={.ins=(fvm_ins_t *)(hy_code_0+0),.cap=8,.n=8,.depth=2,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=3,.life_num=1,.life_fn=8,.life_ft=1,.pool={}},
 [1]={.ins=(fvm_ins_t *)(hy_code_0+8),.cap=2,.n=2,.depth=1,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=1,.life_num=0,.life_fn=2,.life_ft=1,.pool={}},
 [2]={.ins=(fvm_ins_t *)(hy_code_0+10),.cap=6,.n=6,.depth=2,.nstate=0,.ty=1,.uses=2064,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
 [4]={.ins=(fvm_ins_t *)(hy_code_0+16),.cap=5,.n=5,.depth=1,.nstate=0,.ty=1,.uses=16,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
-}};
+};
+static const hy_graph_t hy_graph_0 = {
+.valid=1,.count=5,.out=4,.wire_count=4,.used=21,.state_count=2,.delay_count=0,.block_count=3,
+.order={0,1,2,3,4},.state_offset={0,0,0,0,0},.delay_slot={0,0,0,0,0},.block_slot={0,1,2,0,1},.node=hy_nodes_0,.wire=hy_wires_0,.bus=hy_buses_0,.links=hy_links_0,.program=hy_programs_0
+};
 static const fvm_ins_t hy_code_1[] = {
 {52,3,768,1u},
 {41,0,256,0u},
@@ -80,27 +85,32 @@ static const fvm_ins_t hy_code_1[] = {
 {26,3,768,4u},
 {50,0,256,0u},
 };
-static const hy_graph_t hy_graph_1 = {
-.valid=1,.count=4,.out=3,.used=29,.order={0,1,2,3},.state_count=2,.delay_count=0,.block_count=2,.state_offset={0,0,0,0},.delay_slot={0,0,0,0},.block_slot={0,1,0,1},
-.patch={.count=4,.out=3,.routing=1,.wire_count=3,
-.node={
-[0]={.kind=0,.a=-1,.b=-1,.shape=2,.macro=-1,.base=47186,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[1]={.kind=1,.a=-1,.b=-1,.shape=0,.macro=0,.base=3932,.depth=14418,.transpose=12,.mod=-1,.mod_depth=0},
-[2]={.kind=9,.a=-1,.b=-1,.shape=0,.macro=1,.base=40632,.depth=18350,.transpose=0,.mod=-1,.mod_depth=0},
-[3]={.kind=6,.a=-1,.b=-1,.shape=0,.macro=2,.base=5243,.depth=22938,.transpose=0,.mod=-1,.mod_depth=0},
-},.wire={
-[0]={0,1,0,65536},
-[1]={1,2,0,65536},
-[2]={2,3,0,65536},
-}},.bus={
-[1][0]={1,{0}},
-[2][0]={1,{1}},
-[3][0]={1,{2}},
-},.program={
+static const hy_node_t hy_nodes_1[] = {
+{.kind=0,.a=-1,.b=-1,.shape=2,.macro=-1,.base=47186,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=1,.a=-1,.b=-1,.shape=0,.macro=0,.base=3932,.depth=14418,.transpose=12,.mod=-1,.mod_depth=0},
+{.kind=9,.a=-1,.b=-1,.shape=0,.macro=1,.base=40632,.depth=18350,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=6,.a=-1,.b=-1,.shape=0,.macro=2,.base=5243,.depth=22938,.transpose=0,.mod=-1,.mod_depth=0},
+};
+static const hy_wire_t hy_wires_1[] = {
+{0,1,0,65536},
+{1,2,0,65536},
+{2,3,0,65536},
+};
+static const uint8_t hy_links_1[] = {0,1,2,0};
+static const hy_run_bus_t hy_buses_1[4][HY_PORTS] = {
+[1][0]={0,1},
+[2][0]={1,1},
+[3][0]={2,1},
+};
+static const fvm_prog_t hy_programs_1[4] = {
 [0]={.ins=(fvm_ins_t *)(hy_code_1+0),.cap=20,.n=20,.depth=2,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=1,.life_num=3,.life_fn=20,.life_ft=1,.pool={}},
 [1]={.ins=(fvm_ins_t *)(hy_code_1+20),.cap=4,.n=4,.depth=1,.nstate=0,.ty=1,.uses=18,.npool=0,.life_in=3,.life_num=0,.life_fn=0,.life_ft=0,.pool={}},
 [3]={.ins=(fvm_ins_t *)(hy_code_1+24),.cap=5,.n=5,.depth=1,.nstate=0,.ty=1,.uses=16,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
-}};
+};
+static const hy_graph_t hy_graph_1 = {
+.valid=1,.count=4,.out=3,.wire_count=3,.used=29,.state_count=2,.delay_count=0,.block_count=2,
+.order={0,1,2,3},.state_offset={0,0,0,0},.delay_slot={0,0,0,0},.block_slot={0,1,0,1},.node=hy_nodes_1,.wire=hy_wires_1,.bus=hy_buses_1,.links=hy_links_1,.program=hy_programs_1
+};
 static const fvm_ins_t hy_code_2[] = {
 {52,3,768,1u},
 {47,0,256,0u},
@@ -116,23 +126,28 @@ static const fvm_ins_t hy_code_2[] = {
 {26,3,768,4u},
 {50,0,256,0u},
 };
-static const hy_graph_t hy_graph_2 = {
-.valid=1,.count=3,.out=2,.used=13,.order={0,1,2},.state_count=6,.delay_count=0,.block_count=2,.state_offset={0,0,0},.delay_slot={0,0,0},.block_slot={0,1,0},
-.patch={.count=3,.out=2,.routing=1,.wire_count=2,
-.node={
-[0]={.kind=0,.a=-1,.b=-1,.shape=9,.macro=-1,.base=1638,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[1]={.kind=12,.a=-1,.b=-1,.shape=0,.macro=0,.base=36045,.depth=26214,.transpose=-12,.mod=-1,.mod_depth=0},
-[2]={.kind=6,.a=-1,.b=-1,.shape=0,.macro=1,.base=3932,.depth=11796,.transpose=0,.mod=-1,.mod_depth=0},
-},.wire={
-[0]={0,1,0,65536},
-[1]={1,2,0,65536},
-}},.bus={
-[1][0]={1,{0}},
-[2][0]={1,{1}},
-},.program={
+static const hy_node_t hy_nodes_2[] = {
+{.kind=0,.a=-1,.b=-1,.shape=9,.macro=-1,.base=1638,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=12,.a=-1,.b=-1,.shape=0,.macro=0,.base=36045,.depth=26214,.transpose=-12,.mod=-1,.mod_depth=0},
+{.kind=6,.a=-1,.b=-1,.shape=0,.macro=1,.base=3932,.depth=11796,.transpose=0,.mod=-1,.mod_depth=0},
+};
+static const hy_wire_t hy_wires_2[] = {
+{0,1,0,65536},
+{1,2,0,65536},
+};
+static const uint8_t hy_links_2[] = {0,1,0};
+static const hy_run_bus_t hy_buses_2[3][HY_PORTS] = {
+[1][0]={0,1},
+[2][0]={1,1},
+};
+static const fvm_prog_t hy_programs_2[3] = {
 [0]={.ins=(fvm_ins_t *)(hy_code_2+0),.cap=8,.n=8,.depth=2,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=1,.life_num=4,.life_fn=8,.life_ft=1,.pool={}},
 [2]={.ins=(fvm_ins_t *)(hy_code_2+8),.cap=5,.n=5,.depth=1,.nstate=0,.ty=1,.uses=16,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
-}};
+};
+static const hy_graph_t hy_graph_2 = {
+.valid=1,.count=3,.out=2,.wire_count=2,.used=13,.state_count=6,.delay_count=0,.block_count=2,
+.order={0,1,2},.state_offset={0,0,0},.delay_slot={0,0,0},.block_slot={0,1,0},.node=hy_nodes_2,.wire=hy_wires_2,.bus=hy_buses_2,.links=hy_links_2,.program=hy_programs_2
+};
 static const fvm_ins_t hy_code_3[] = {
 {52,3,768,1u},
 {45,0,256,0u},
@@ -150,28 +165,33 @@ static const fvm_ins_t hy_code_3[] = {
 {26,2,768,4u},
 {0,0,768,0u},
 };
-static const hy_graph_t hy_graph_3 = {
-.valid=1,.count=4,.out=3,.used=15,.order={0,1,2,3},.state_count=2,.delay_count=1,.block_count=3,.state_offset={0,0,0,0},.delay_slot={0,0,0,0},.block_slot={0,1,2,0},
-.patch={.count=4,.out=3,.routing=1,.wire_count=4,
-.node={
-[0]={.kind=0,.a=-1,.b=-1,.shape=3,.macro=1,.base=13107,.depth=39322,.transpose=0,.mod=-1,.mod_depth=0},
-[1]={.kind=8,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[2]={.kind=2,.a=-1,.b=-1,.shape=0,.macro=0,.base=11796,.depth=38011,.transpose=0,.mod=-1,.mod_depth=0},
-[3]={.kind=9,.a=-1,.b=-1,.shape=0,.macro=2,.base=26214,.depth=27525,.transpose=0,.mod=-1,.mod_depth=0},
-},.wire={
-[0]={3,1,0,65536},
-[1]={0,2,0,65536},
-[2]={1,2,1,65536},
-[3]={2,3,0,65536},
-}},.bus={
-[1][0]={1,{0}},
-[2][0]={1,{1}},
-[2][1]={1,{2}},
-[3][0]={1,{3}},
-},.program={
+static const hy_node_t hy_nodes_3[] = {
+{.kind=0,.a=-1,.b=-1,.shape=3,.macro=1,.base=13107,.depth=39322,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=8,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=2,.a=-1,.b=-1,.shape=0,.macro=0,.base=11796,.depth=38011,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=9,.a=-1,.b=-1,.shape=0,.macro=2,.base=26214,.depth=27525,.transpose=0,.mod=-1,.mod_depth=0},
+};
+static const hy_wire_t hy_wires_3[] = {
+{3,1,0,65536},
+{0,2,0,65536},
+{1,2,1,65536},
+{2,3,0,65536},
+};
+static const uint8_t hy_links_3[] = {0,1,2,3,0};
+static const hy_run_bus_t hy_buses_3[4][HY_PORTS] = {
+[1][0]={0,1},
+[2][0]={1,1},
+[2][1]={2,1},
+[3][0]={3,1},
+};
+static const fvm_prog_t hy_programs_3[4] = {
 [0]={.ins=(fvm_ins_t *)(hy_code_3+0),.cap=9,.n=9,.depth=2,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=1,.life_num=3,.life_fn=9,.life_ft=1,.pool={}},
 [2]={.ins=(fvm_ins_t *)(hy_code_3+9),.cap=6,.n=6,.depth=2,.nstate=0,.ty=1,.uses=2064,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
-}};
+};
+static const hy_graph_t hy_graph_3 = {
+.valid=1,.count=4,.out=3,.wire_count=4,.used=15,.state_count=2,.delay_count=1,.block_count=3,
+.order={0,1,2,3},.state_offset={0,0,0,0},.delay_slot={0,0,0,0},.block_slot={0,1,2,0},.node=hy_nodes_3,.wire=hy_wires_3,.bus=hy_buses_3,.links=hy_links_3,.program=hy_programs_3
+};
 static const fvm_ins_t hy_code_4[] = {
 {52,1,0,2u},
 {52,1,0,2u},
@@ -204,59 +224,64 @@ static const fvm_ins_t hy_code_4[] = {
 {26,2,768,4u},
 {0,0,768,0u},
 };
-static const hy_graph_t hy_graph_4 = {
-.valid=1,.count=11,.out=8,.used=30,.order={0,1,3,6,9,10,2,4,5,7,8},.state_count=10,.delay_count=2,.block_count=7,.state_offset={0,0,6,0,0,0,0,8,0,0,0},.delay_slot={0,0,0,0,0,0,0,0,0,0,1},.block_slot={0,1,5,2,6,5,1,0,1,3,4},
-.patch={.count=11,.out=8,.routing=1,.wire_count=16,
-.node={
-[0]={.kind=0,.a=-1,.b=-1,.shape=1,.macro=0,.base=9175,.depth=36045,.transpose=0,.mod=-1,.mod_depth=0},
-[1]={.kind=10,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[2]={.kind=9,.a=-1,.b=-1,.shape=0,.macro=1,.base=27525,.depth=24904,.transpose=0,.mod=-1,.mod_depth=10486},
-[3]={.kind=12,.a=-1,.b=-1,.shape=0,.macro=2,.base=24904,.depth=22938,.transpose=-12,.mod=-1,.mod_depth=0},
-[4]={.kind=6,.a=-1,.b=-1,.shape=0,.macro=3,.base=6554,.depth=16384,.transpose=0,.mod=-1,.mod_depth=0},
-[5]={.kind=2,.a=-1,.b=-1,.shape=0,.macro=-1,.base=26214,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[6]={.kind=11,.a=-1,.b=-1,.shape=0,.macro=-1,.base=23593,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[7]={.kind=9,.a=-1,.b=-1,.shape=0,.macro=-1,.base=36700,.depth=0,.transpose=0,.mod=-1,.mod_depth=14418},
-[8]={.kind=2,.a=-1,.b=-1,.shape=0,.macro=-1,.base=7864,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[9]={.kind=8,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[10]={.kind=8,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-},.wire={
-[0]={0,2,0,65536},
-[1]={6,2,2,65536},
-[2]={1,3,0,65536},
-[3]={2,4,0,65536},
-[4]={0,5,0,65536},
-[5]={4,5,1,65536},
-[6]={5,7,0,65536},
-[7]={6,7,2,65536},
-[8]={7,8,0,65536},
-[9]={9,8,1,65536},
-[10]={8,9,0,65536},
-[11]={4,10,0,65536},
-[12]={0,3,0,5243},
-[13]={3,5,0,9830},
-[14]={3,7,0,13107},
-[15]={10,7,0,7864},
-}},.bus={
-[2][0]={1,{0}},
-[2][2]={1,{1}},
-[3][0]={2,{2,12}},
-[4][0]={1,{3}},
-[5][0]={2,{4,13}},
-[5][1]={1,{5}},
-[7][0]={3,{6,14,15}},
-[7][2]={1,{7}},
-[8][0]={1,{8}},
-[8][1]={1,{9}},
-[9][0]={1,{10}},
-[10][0]={1,{11}},
-},.program={
+static const hy_node_t hy_nodes_4[] = {
+{.kind=0,.a=-1,.b=-1,.shape=1,.macro=0,.base=9175,.depth=36045,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=10,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=9,.a=-1,.b=-1,.shape=0,.macro=1,.base=27525,.depth=24904,.transpose=0,.mod=-1,.mod_depth=10486},
+{.kind=12,.a=-1,.b=-1,.shape=0,.macro=2,.base=24904,.depth=22938,.transpose=-12,.mod=-1,.mod_depth=0},
+{.kind=6,.a=-1,.b=-1,.shape=0,.macro=3,.base=6554,.depth=16384,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=2,.a=-1,.b=-1,.shape=0,.macro=-1,.base=26214,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=11,.a=-1,.b=-1,.shape=0,.macro=-1,.base=23593,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=9,.a=-1,.b=-1,.shape=0,.macro=-1,.base=36700,.depth=0,.transpose=0,.mod=-1,.mod_depth=14418},
+{.kind=2,.a=-1,.b=-1,.shape=0,.macro=-1,.base=7864,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=8,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=8,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+};
+static const hy_wire_t hy_wires_4[] = {
+{0,2,0,65536},
+{6,2,2,65536},
+{1,3,0,65536},
+{2,4,0,65536},
+{0,5,0,65536},
+{4,5,1,65536},
+{5,7,0,65536},
+{6,7,2,65536},
+{7,8,0,65536},
+{9,8,1,65536},
+{8,9,0,65536},
+{4,10,0,65536},
+{0,3,0,5243},
+{3,5,0,9830},
+{3,7,0,13107},
+{10,7,0,7864},
+};
+static const uint8_t hy_links_4[] = {0,1,2,12,3,4,13,5,6,14,15,7,8,9,10,11,0};
+static const hy_run_bus_t hy_buses_4[11][HY_PORTS] = {
+[2][0]={0,1},
+[2][2]={1,1},
+[3][0]={2,2},
+[4][0]={4,1},
+[5][0]={5,2},
+[5][1]={7,1},
+[7][0]={8,3},
+[7][2]={11,1},
+[8][0]={12,1},
+[8][1]={13,1},
+[9][0]={14,1},
+[10][0]={15,1},
+};
+static const fvm_prog_t hy_programs_4[11] = {
 [0]={.ins=(fvm_ins_t *)(hy_code_4+0),.cap=8,.n=8,.depth=2,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=3,.life_num=1,.life_fn=8,.life_ft=1,.pool={}},
 [1]={.ins=(fvm_ins_t *)(hy_code_4+8),.cap=3,.n=3,.depth=1,.nstate=0,.ty=1,.uses=1,.npool=0,.life_in=1,.life_num=0,.life_fn=3,.life_ft=1,.pool={}},
 [4]={.ins=(fvm_ins_t *)(hy_code_4+11),.cap=5,.n=5,.depth=1,.nstate=0,.ty=1,.uses=16,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
 [5]={.ins=(fvm_ins_t *)(hy_code_4+16),.cap=6,.n=6,.depth=2,.nstate=0,.ty=1,.uses=2064,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
 [6]={.ins=(fvm_ins_t *)(hy_code_4+22),.cap=2,.n=2,.depth=1,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=1,.life_num=0,.life_fn=2,.life_ft=1,.pool={}},
 [8]={.ins=(fvm_ins_t *)(hy_code_4+24),.cap=6,.n=6,.depth=2,.nstate=0,.ty=1,.uses=2064,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
-}};
+};
+static const hy_graph_t hy_graph_4 = {
+.valid=1,.count=11,.out=8,.wire_count=16,.used=30,.state_count=10,.delay_count=2,.block_count=7,
+.order={0,1,3,6,9,10,2,4,5,7,8},.state_offset={0,0,6,0,0,0,0,8,0,0,0},.delay_slot={0,0,0,0,0,0,0,0,0,0,1},.block_slot={0,1,5,2,6,5,1,0,1,3,4},.node=hy_nodes_4,.wire=hy_wires_4,.bus=hy_buses_4,.links=hy_links_4,.program=hy_programs_4
+};
 static const fvm_ins_t hy_code_5[] = {
 {52,3,0,0u},
 {36,0,256,0u},
@@ -273,35 +298,40 @@ static const fvm_ins_t hy_code_5[] = {
 {26,3,768,4u},
 {50,0,256,0u},
 };
-static const hy_graph_t hy_graph_5 = {
-.valid=1,.count=6,.out=5,.used=14,.order={0,1,2,3,4,5},.state_count=2,.delay_count=0,.block_count=3,.state_offset={0,0,0,0,0,0},.delay_slot={0,0,0,0,0,0},.block_slot={0,1,2,0,1,0},
-.patch={.count=6,.out=5,.routing=1,.wire_count=5,
-.node={
-[0]={.kind=10,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[1]={.kind=11,.a=-1,.b=-1,.shape=0,.macro=-1,.base=20972,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[2]={.kind=9,.a=-1,.b=-1,.shape=0,.macro=-1,.base=23593,.depth=0,.transpose=0,.mod=-1,.mod_depth=19661},
-[3]={.kind=0,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=-12,.mod=-1,.mod_depth=0},
-[4]={.kind=3,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
-[5]={.kind=6,.a=-1,.b=-1,.shape=0,.macro=0,.base=5243,.depth=29491,.transpose=0,.mod=-1,.mod_depth=0},
-},.wire={
-[0]={0,2,0,65536},
-[1]={1,2,2,65536},
-[2]={2,4,0,65536},
-[3]={3,4,1,65536},
-[4]={4,5,0,65536},
-}},.bus={
-[2][0]={1,{0}},
-[2][2]={1,{1}},
-[4][0]={1,{2}},
-[4][1]={1,{3}},
-[5][0]={1,{4}},
-},.program={
+static const hy_node_t hy_nodes_5[] = {
+{.kind=10,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=11,.a=-1,.b=-1,.shape=0,.macro=-1,.base=20972,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=9,.a=-1,.b=-1,.shape=0,.macro=-1,.base=23593,.depth=0,.transpose=0,.mod=-1,.mod_depth=19661},
+{.kind=0,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=-12,.mod=-1,.mod_depth=0},
+{.kind=3,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
+{.kind=6,.a=-1,.b=-1,.shape=0,.macro=0,.base=5243,.depth=29491,.transpose=0,.mod=-1,.mod_depth=0},
+};
+static const hy_wire_t hy_wires_5[] = {
+{0,2,0,65536},
+{1,2,2,65536},
+{2,4,0,65536},
+{3,4,1,65536},
+{4,5,0,65536},
+};
+static const uint8_t hy_links_5[] = {0,1,2,3,4,0};
+static const hy_run_bus_t hy_buses_5[6][HY_PORTS] = {
+[2][0]={0,1},
+[2][2]={1,1},
+[4][0]={2,1},
+[4][1]={3,1},
+[5][0]={4,1},
+};
+static const fvm_prog_t hy_programs_5[6] = {
 [0]={.ins=(fvm_ins_t *)(hy_code_5+0),.cap=3,.n=3,.depth=1,.nstate=0,.ty=1,.uses=1,.npool=0,.life_in=1,.life_num=0,.life_fn=3,.life_ft=1,.pool={}},
 [1]={.ins=(fvm_ins_t *)(hy_code_5+3),.cap=2,.n=2,.depth=1,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=1,.life_num=0,.life_fn=2,.life_ft=1,.pool={}},
 [3]={.ins=(fvm_ins_t *)(hy_code_5+5),.cap=2,.n=2,.depth=1,.nstate=0,.ty=1,.uses=2,.npool=0,.life_in=1,.life_num=0,.life_fn=2,.life_ft=1,.pool={}},
 [4]={.ins=(fvm_ins_t *)(hy_code_5+7),.cap=2,.n=2,.depth=1,.nstate=0,.ty=1,.uses=2064,.npool=0,.life_in=0,.life_num=0,.life_fn=0,.life_ft=0,.pool={}},
 [5]={.ins=(fvm_ins_t *)(hy_code_5+9),.cap=5,.n=5,.depth=1,.nstate=0,.ty=1,.uses=16,.npool=0,.life_in=0,.life_num=1,.life_fn=0,.life_ft=0,.pool={}},
-}};
+};
+static const hy_graph_t hy_graph_5 = {
+.valid=1,.count=6,.out=5,.wire_count=5,.used=14,.state_count=2,.delay_count=0,.block_count=3,
+.order={0,1,2,3,4,5},.state_offset={0,0,0,0,0,0},.delay_slot={0,0,0,0,0,0},.block_slot={0,1,2,0,1,0},.node=hy_nodes_5,.wire=hy_wires_5,.bus=hy_buses_5,.links=hy_links_5,.program=hy_programs_5
+};
 static const hy_graph_t *const hy_factory[HY_FACTORY_COUNT] = {
 &hy_graph_0,
 &hy_graph_1,

@@ -34,6 +34,14 @@ int main(void)
     assert(eng_idx(ENGI_HYBRID) == ENGI_HYBRID);
     assert(eng_vis(NENG_SHOWN - 1u) == ENGI_HYBRID);
     assert(ENG_HYBRID.poly == 1);
+    {
+        int32_t input[FVM_BLK], output[FVM_BLK];
+        uint8_t packed[(FVM_BLK / 4u) * 9u];
+        for (k = 0; k < FVM_BLK; ++k) input[k] = (int32_t)k * 9001 - 132000;
+        hy_delay_write(packed, input);
+        hy_delay_read(output, packed);
+        for (k = 0; k < FVM_BLK; ++k) assert(output[k] == clamp(input[k], -131072, 131071));
+    }
     for (p = 0; p < HY_FACTORY_COUNT; ++p) {
         int nonzero = 0;
         assert(hy_factory[p]->valid && hy_factory[p]->count <= HY_NODES);
@@ -97,11 +105,11 @@ int main(void)
         const hy_graph_t *g = hy_factory[4];
         unsigned delays = 0, fanout = 0, fanin = 0, i, j;
         for (i = 0; i < g->count; ++i) {
-            if (g->patch.node[i].kind == HY_Z1) ++delays;
+            if (g->node[i].kind == HY_Z1) ++delays;
             for (j = 0; j < g->count; ++j) {
                 unsigned k2, from = 0, to = 0;
-                for (k2 = 0; k2 < g->patch.wire_count; ++k2) {
-                    const hy_wire_t *w = &g->patch.wire[k2];
+                for (k2 = 0; k2 < g->wire_count; ++k2) {
+                    const hy_wire_t *w = &g->wire[k2];
                     from += w->src == (int)i;
                     to += w->dst == (int)j && w->port == HY_A;
                 }

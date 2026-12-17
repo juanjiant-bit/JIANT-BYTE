@@ -51,6 +51,9 @@ typedef struct {
     hy_wire_t wire[HY_WIRES];
 } hy_patch_t;
 typedef struct { uint8_t count, wire[HY_NODES]; } hy_bus_t;
+/* The compiler uses a dense workspace. The device reads compact, immutable
+ * arrays from flash, sized to each patch. */
+#ifdef HY_CODEGEN
 typedef struct {
     uint8_t valid, count, out, order[HY_NODES];
     uint8_t state_offset[HY_NODES], delay_slot[HY_NODES], block_slot[HY_NODES];
@@ -63,6 +66,20 @@ typedef struct {
     fvm_ins_t code[HY_CODE];        /* host compiler workspace only */
 #endif
 } hy_graph_t;
+#else
+typedef struct { uint8_t start, count; } hy_run_bus_t;
+typedef struct {
+    uint8_t valid, count, out, wire_count, order[HY_NODES];
+    uint8_t state_offset[HY_NODES], delay_slot[HY_NODES], block_slot[HY_NODES];
+    uint8_t state_count, delay_count, block_count;
+    uint16_t used;
+    const hy_node_t *node;
+    const hy_wire_t *wire;
+    const hy_run_bus_t (*bus)[HY_PORTS];
+    const uint8_t *links;
+    const fvm_prog_t *program;
+} hy_graph_t;
+#endif
 typedef struct {
     uint32_t phase[HY_NODES];
     uint32_t clock;
@@ -70,7 +87,8 @@ typedef struct {
     uint8_t edit_wire;           /* 255: use all factory gains */
     int32_t smooth[HY_NODES];
     int32_t state[HY_STATE_SLOTS];
-    int32_t delay[HY_DELAY_SLOTS][FVM_BLK]; /* independent block delay per Z1 */
+    /* 18-bit signed Q16 values, four samples per nine bytes. */
+    uint8_t delay[HY_DELAY_SLOTS][(FVM_BLK / 4u) * 9u];
 } hy_voice_t;
 /* Intermediate node blocks are transient and shared by one rendering core. */
 typedef struct { int32_t block[HY_BLOCK_SLOTS][FVM_BLK]; } hy_work_t;
@@ -79,12 +97,14 @@ typedef struct { int32_t block[HY_BLOCK_SLOTS][FVM_BLK]; } hy_work_t;
 #ifdef HY_CODEGEN
 static int hy_prepare(hy_graph_t *, const hy_patch_t *, fvm_cc_t *);
 #endif
+#ifndef HY_CODEGEN
 static void hy_voice_reset(hy_voice_t *, const hy_graph_t *, const int32_t *);
 /* Exactly FVM_BLK (32) samples. Scratch belongs to the rendering core.
  * Output and macros use signed Q16; macros are clamped to 0..1.
  * phase_inc is an unsigned full-turn increment per sample. */
 static void hy_render_block(const hy_graph_t *, hy_voice_t *, fvm_scratch_t *, hy_work_t *,
                             uint32_t phase_inc, const int32_t *macros, int32_t *out);
+#endif
 #ifdef HY_CODEGEN
 static const char *hy_error_name(int);
 #endif
