@@ -41,8 +41,8 @@ sh tests/run_hybrid.sh
 ```
 
 El compilador de escritorio valida las rutas, compila las fórmulas con el FVM de
-BYTE y genera `firmware/src/hybrid_factory.h`. Guardá ese archivo generado junto
-con el JSON. El dispositivo usa el banco compilado en flash y no compila fórmulas
+BYTE y genera `firmware/src/hybrid_factory.h` y `hybrid_limits.h`. Guardá ambos archivos
+generados junto con el JSON. El dispositivo usa el banco compilado en flash y no compila fórmulas
 durante el audio. Para probar también la selección y los parámetros de la UI:
 
 ```sh

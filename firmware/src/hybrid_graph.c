@@ -133,6 +133,41 @@ static int hy_prepare(hy_graph_t *g, const hy_patch_t *p, fvm_cc_t *compiler)
         g->program[j] = pr;
         g->used += pr.n;
     }
+    /* Allocate persistent state only to nodes that need it. Allocate transient
+     * blocks by liveness, keeping sources for Z1 writes and output until the end. */
+    {
+        uint8_t position[HY_NODES], last[HY_NODES], slot_owner[HY_NODES];
+        for (i = 0; i < p->count; ++i) {
+            uint32_t j = g->order[i];
+            const hy_node_t *n = &p->node[j];
+            uint32_t state_n = n->kind == HY_SVF ? 2u : n->kind == HY_BODY ? 6u : g->program[j].nstate;
+            position[j] = (uint8_t)i;
+            last[j] = (uint8_t)i;
+            slot_owner[i] = 255u;
+            if (state_n) {
+                g->state_offset[j] = g->state_count;
+                g->state_count += (uint8_t)state_n;
+            }
+            if (n->kind == HY_Z1) g->delay_slot[j] = g->delay_count++;
+        }
+        last[p->out] = p->count + 1u;
+        for (i = 0; i < g->patch.wire_count; ++i) {
+            const hy_wire_t *w = &g->patch.wire[i];
+            uint8_t at = p->node[(int)w->dst].kind == HY_Z1 ? p->count : position[(int)w->dst];
+            if (last[(int)w->src] < at) last[(int)w->src] = at;
+        }
+        for (i = 0; i < p->count; ++i) {
+            uint32_t j = g->order[i], slot;
+            for (slot = 0; slot < HY_NODES; ++slot) {
+                if (slot_owner[slot] == 255u || last[slot_owner[slot]] < i) break;
+            }
+            if (slot == HY_NODES) return HY_BAD_SIZE;
+            slot_owner[slot] = (uint8_t)j;
+            g->block_slot[j] = (uint8_t)slot;
+            if (g->block_count <= slot) g->block_count = (uint8_t)(slot + 1u);
+        }
+        if (g->state_count > HY_STATE_SLOTS || g->delay_count > HY_DELAY_SLOTS) return HY_BAD_SIZE;
+    }
     g->count = p->count;
     g->out = p->out;
     g->valid = 1;
@@ -160,7 +195,7 @@ static const int32_t *hy_bus_read(const hy_graph_t *g, const hy_voice_t *v, cons
         uint32_t wi = bus->wire[0];
         const hy_wire_t *w = &g->patch.wire[wi];
         int32_t gain = wi == v->edit_wire ? v->edit_gain : w->gain;
-        if (gain == HY_ONE) return work->block[(int)w->src];
+        if (gain == HY_ONE) return work->block[g->block_slot[(int)w->src]];
     }
     {
         int32_t gains[HY_NODES];
@@ -172,7 +207,7 @@ static const int32_t *hy_bus_read(const hy_graph_t *g, const hy_voice_t *v, cons
             int32_t sum = 0;
             for (k = 0; k < bus->count; ++k) {
                 const hy_wire_t *w = &g->patch.wire[bus->wire[k]];
-                sum += (int32_t)(((int64_t)work->block[(int)w->src][i] * gains[k]) >> 16);
+                sum += (int32_t)(((int64_t)work->block[g->block_slot[(int)w->src]][i] * gains[k]) >> 16);
             }
             tmp[i] = hy_clamp(sum, -2 * HY_ONE, 2 * HY_ONE);
         }
@@ -192,11 +227,13 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
     for (k = 0; k < g->count; ++k) {
         uint32_t j = g->order[k];
         const hy_node_t *n = &g->patch.node[j];
+        int32_t *state = &v->state[g->state_offset[j]];
+        int32_t *block = work->block[g->block_slot[j]];
         const int32_t *a_in, *b_in, *m_in;
         fvm_env_t env;
         int32_t target, delta;
         if (n->kind == HY_Z1) {
-            memcpy(work->block[j], v->delay[j], sizeof v->delay[j]);
+            memcpy(block, v->delay[g->delay_slot[j]], sizeof v->delay[g->delay_slot[j]]);
             continue;
         }
         a_in = hy_bus_read(g, v, work, j, HY_A, mix_a);
@@ -214,8 +251,8 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
             tsvf_coef(&coef, (v->smooth[j] * 127 * 256) / HY_ONE, 95);
             for (i = 0; i < FVM_BLK; ++i) {
                 int32_t in = hy_clamp(a_in[i] / 2, -32767, 32767);
-                int32_t y = tsvf_lp(&coef, in, &v->state[j][0], &v->state[j][1]);
-                work->block[j][i] = hy_clamp(y * 2, -2 * HY_ONE, 2 * HY_ONE);
+                int32_t y = tsvf_lp(&coef, in, &state[0], &state[1]);
+                block[i] = hy_clamp(y * 2, -2 * HY_ONE, 2 * HY_ONE);
             }
             continue;
         }
@@ -228,7 +265,7 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
             memset(raw, 0, sizeof raw);
             for (uint32_t mode = 0; mode < 3; ++mode) {
                 uint64_t inc = (root * hy_body_ratio[mode]) >> 16;
-                int32_t a = v->state[j][mode * 2], b = v->state[j][mode * 2 + 1], f;
+                int32_t a = state[mode * 2], b = state[mode * 2 + 1], f;
                 if (inc > 0x4cccccccu) continue;
                 f = sine_i((uint32_t)(inc >> 1)) * 2;
                 for (i = 0; i < FVM_BLK; ++i) {
@@ -237,11 +274,11 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
                                  (a_in[i] >> 7), -12000, 12000);
                     raw[i] += (uint32_t)(b * 2);
                 }
-                v->state[j][mode * 2] = a;
-                v->state[j][mode * 2 + 1] = b;
+                state[mode * 2] = a;
+                state[mode * 2 + 1] = b;
             }
             for (i = 0; i < FVM_BLK; ++i)
-                work->block[j][i] = hy_clamp((int32_t)raw[i], -2 * HY_ONE, 2 * HY_ONE);
+                block[i] = hy_clamp((int32_t)raw[i], -2 * HY_ONE, 2 * HY_ONE);
             continue;
         }
         if (n->kind == HY_OSC || n->kind == HY_PM || n->kind == HY_LFO) {
@@ -264,20 +301,20 @@ static void hy_render_block(const hy_graph_t *g, hy_voice_t *v, fvm_scratch_t *s
         env.arr[FA_XF] = hy_input_a(n->kind) ? x : 0;
         env.arr[FA_IN] = hy_input_b(n->kind) ? in_b : 0;
         env.u[FU_AF] = (uint32_t)v->smooth[j];
-        env.state = v->state[j];
+        env.state = state;
         if (hy_input_a(n->kind))
             for (i = 0; i < FVM_BLK; ++i) x[i] = (uint32_t)a_in[i];
         if (hy_input_b(n->kind))
             for (i = 0; i < FVM_BLK; ++i) in_b[i] = (uint32_t)b_in[i];
         fvm_run(&g->program[j], &env, scratch, FVM_BLK, raw);
         for (i = 0; i < FVM_BLK; ++i)
-            work->block[j][i] = hy_clamp((int32_t)raw[i], -2 * HY_ONE, 2 * HY_ONE);
+            block[i] = hy_clamp((int32_t)raw[i], -2 * HY_ONE, 2 * HY_ONE);
     }
     for (k = 0; k < g->count; ++k)
         if (g->patch.node[k].kind == HY_Z1) {
             const int32_t *in = hy_bus_read(g, v, work, k, HY_A, mix_a);
-            memcpy(v->delay[k], in, sizeof v->delay[k]);
+            memcpy(v->delay[g->delay_slot[k]], in, sizeof v->delay[g->delay_slot[k]]);
         }
     for (i = 0; i < FVM_BLK; ++i)
-        out[i] = hy_clamp(work->block[g->out][i], -HY_ONE, HY_ONE);
+        out[i] = hy_clamp(work->block[g->block_slot[g->out]][i], -HY_ONE, HY_ONE);
 }

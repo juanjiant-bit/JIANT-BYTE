@@ -25,7 +25,7 @@ static const fvm_ins_t hy_code_0[] = {
 {50,0,256,0u},
 };
 static const hy_graph_t hy_graph_0 = {
-.valid=1,.count=5,.out=4,.used=21,.order={0,1,2,3,4},
+.valid=1,.count=5,.out=4,.used=21,.order={0,1,2,3,4},.state_count=2,.delay_count=0,.block_count=3,.state_offset={0,0,0,0,0},.delay_slot={0,0,0,0,0},.block_slot={0,1,2,0,1},
 .patch={.count=5,.out=4,.routing=1,.wire_count=4,
 .node={
 [0]={.kind=0,.a=-1,.b=-1,.shape=1,.macro=0,.base=11796,.depth=42598,.transpose=-12,.mod=-1,.mod_depth=0},
@@ -81,7 +81,7 @@ static const fvm_ins_t hy_code_1[] = {
 {50,0,256,0u},
 };
 static const hy_graph_t hy_graph_1 = {
-.valid=1,.count=4,.out=3,.used=29,.order={0,1,2,3},
+.valid=1,.count=4,.out=3,.used=29,.order={0,1,2,3},.state_count=2,.delay_count=0,.block_count=2,.state_offset={0,0,0,0},.delay_slot={0,0,0,0},.block_slot={0,1,0,1},
 .patch={.count=4,.out=3,.routing=1,.wire_count=3,
 .node={
 [0]={.kind=0,.a=-1,.b=-1,.shape=2,.macro=-1,.base=47186,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
@@ -117,7 +117,7 @@ static const fvm_ins_t hy_code_2[] = {
 {50,0,256,0u},
 };
 static const hy_graph_t hy_graph_2 = {
-.valid=1,.count=3,.out=2,.used=13,.order={0,1,2},
+.valid=1,.count=3,.out=2,.used=13,.order={0,1,2},.state_count=6,.delay_count=0,.block_count=2,.state_offset={0,0,0},.delay_slot={0,0,0},.block_slot={0,1,0},
 .patch={.count=3,.out=2,.routing=1,.wire_count=2,
 .node={
 [0]={.kind=0,.a=-1,.b=-1,.shape=9,.macro=-1,.base=1638,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},
@@ -151,7 +151,7 @@ static const fvm_ins_t hy_code_3[] = {
 {0,0,768,0u},
 };
 static const hy_graph_t hy_graph_3 = {
-.valid=1,.count=4,.out=3,.used=15,.order={0,1,2,3},
+.valid=1,.count=4,.out=3,.used=15,.order={0,1,2,3},.state_count=2,.delay_count=1,.block_count=3,.state_offset={0,0,0,0},.delay_slot={0,0,0,0},.block_slot={0,1,2,0},
 .patch={.count=4,.out=3,.routing=1,.wire_count=4,
 .node={
 [0]={.kind=0,.a=-1,.b=-1,.shape=3,.macro=1,.base=13107,.depth=39322,.transpose=0,.mod=-1,.mod_depth=0},
@@ -205,7 +205,7 @@ static const fvm_ins_t hy_code_4[] = {
 {0,0,768,0u},
 };
 static const hy_graph_t hy_graph_4 = {
-.valid=1,.count=11,.out=8,.used=30,.order={0,1,3,6,9,10,2,4,5,7,8},
+.valid=1,.count=11,.out=8,.used=30,.order={0,1,3,6,9,10,2,4,5,7,8},.state_count=10,.delay_count=2,.block_count=7,.state_offset={0,0,6,0,0,0,0,8,0,0,0},.delay_slot={0,0,0,0,0,0,0,0,0,0,1},.block_slot={0,1,5,2,6,5,1,0,1,3,4},
 .patch={.count=11,.out=8,.routing=1,.wire_count=16,
 .node={
 [0]={.kind=0,.a=-1,.b=-1,.shape=1,.macro=0,.base=9175,.depth=36045,.transpose=0,.mod=-1,.mod_depth=0},
@@ -274,7 +274,7 @@ static const fvm_ins_t hy_code_5[] = {
 {50,0,256,0u},
 };
 static const hy_graph_t hy_graph_5 = {
-.valid=1,.count=6,.out=5,.used=14,.order={0,1,2,3,4,5},
+.valid=1,.count=6,.out=5,.used=14,.order={0,1,2,3,4,5},.state_count=2,.delay_count=0,.block_count=3,.state_offset={0,0,0,0,0,0},.delay_slot={0,0,0,0,0,0},.block_slot={0,1,2,0,1,0},
 .patch={.count=6,.out=5,.routing=1,.wire_count=5,
 .node={
 [0]={.kind=10,.a=-1,.b=-1,.shape=0,.macro=-1,.base=32768,.depth=0,.transpose=0,.mod=-1,.mod_depth=0},

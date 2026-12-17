@@ -45,6 +45,12 @@ jobs:
           fi
       - name: Build experimental FM-1 package
         run: python3 tools/build.py
+      - name: Report linker sections
+        if: always()
+        run: |
+          if [ -f build/felucca.map ]; then
+            grep -E '^\.(data|bss|pool|lowbuf|c1_stacks|ram_text)([[:space:]]|$)' build/felucca.map || true
+          fi
       - name: Record package provenance
         run: |
           sha256sum build/felucca.fwsc build/felucca.bin > build/SHA256SUMS

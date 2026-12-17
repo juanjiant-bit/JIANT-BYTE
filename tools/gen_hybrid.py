@@ -92,7 +92,9 @@ def main():
                         "-I" + str(tmp), "-I" + str(SRC),
                         str(ROOT / "tools/hybrid_codegen.c"), "-o", str(exe)], check=True)
         generated = subprocess.check_output([str(exe)])
+        limits = subprocess.check_output([str(exe), "--limits"])
         target.write_bytes(generated)
+        target.with_name("hybrid_limits.h").write_bytes(limits)
 
 if __name__ == "__main__":
     main()

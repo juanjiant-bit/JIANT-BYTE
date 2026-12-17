@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 python3 tools/gen_hybrid.py "$tmp/hybrid_factory.h"
 cmp firmware/src/hybrid_factory.h "$tmp/hybrid_factory.h"
+cmp firmware/src/hybrid_limits.h "$tmp/hybrid_limits.h"
 python3 tests/hybrid_codegen_test.py
 mkdir -p "$tmp/gen"
 python3 tools/gen_tables.py "$tmp/gen/felucca_tables.h"

@@ -10,6 +10,13 @@
 #define HY_CODE 384
 #define HY_MACROS 4
 #define HY_ONE 65536
+#ifdef HY_CODEGEN
+#define HY_STATE_SLOTS (HY_NODES * FVM_MAXSTATE)
+#define HY_DELAY_SLOTS HY_NODES
+#define HY_BLOCK_SLOTS HY_NODES
+#else
+#include "hybrid_limits.h"
+#endif
 
 enum hy_kind {
     HY_OSC, HY_PM, HY_MIX, HY_RING, HY_LP, HY_HP, HY_SAT, HY_GAIN, HY_Z1, HY_SVF, HY_NOISE, HY_LFO, HY_BODY,
@@ -46,6 +53,8 @@ typedef struct {
 typedef struct { uint8_t count, wire[HY_NODES]; } hy_bus_t;
 typedef struct {
     uint8_t valid, count, out, order[HY_NODES];
+    uint8_t state_offset[HY_NODES], delay_slot[HY_NODES], block_slot[HY_NODES];
+    uint8_t state_count, delay_count, block_count;
     uint16_t used;
     hy_patch_t patch;
     hy_bus_t bus[HY_NODES][HY_PORTS];
@@ -60,14 +69,13 @@ typedef struct {
     int32_t edit_gain;
     uint8_t edit_wire;           /* 255: use all factory gains */
     int32_t smooth[HY_NODES];
-    int32_t state[HY_NODES][FVM_MAXSTATE];
-    int32_t delay[HY_NODES][FVM_BLK]; /* independent block delay per Z1 */
+    int32_t state[HY_STATE_SLOTS];
+    int32_t delay[HY_DELAY_SLOTS][FVM_BLK]; /* independent block delay per Z1 */
 } hy_voice_t;
 /* Intermediate node blocks are transient and shared by one rendering core. */
-typedef struct { int32_t block[HY_NODES][FVM_BLK]; } hy_work_t;
+typedef struct { int32_t block[HY_BLOCK_SLOTS][FVM_BLK]; } hy_work_t;
 
-/* Prepare only off the audio thread. Never copy a prepared graph by value.
- * Prepare in a spare object and publish it with the voice reset at a block boundary. */
+/* Graphs are prepared by the host compiler and remain immutable on device. */
 #ifdef HY_CODEGEN
 static int hy_prepare(hy_graph_t *, const hy_patch_t *, fvm_cc_t *);
 #endif
