@@ -15,24 +15,8 @@ const stories = [
   "Oscilador, ruido, cuerpo resonante y filtros se cruzan con un LFO y retornos Z1.",
   "Ruido filtrado por un LFO, modulación en anillo y saturación."
 ];
-const controlNames = [
-  ["Índice FM","Corte del filtro","Saturación"],
-  ["Índice de fase","Corte del filtro","Saturación"],
-  ["Duración del cuerpo","Saturación"],
-  ["Mezcla del retorno","Forma del oscilador","Corte del filtro"],
-  ["Índice FM","Corte del filtro","Duración del cuerpo","Saturación"],
-  ["Saturación"]
-];
-const explanations = [
-  ["Más intensidad de modulación del oscilador FM.","Abre o cierra el filtro resonante.","Aumenta el carácter no lineal de la salida."],
-  ["Controla la profundidad de modulación de fase.","Abre o cierra el filtro resonante.","Aumenta la saturación."],
-  ["Alarga o acorta la resonancia del cuerpo.","Aumenta la saturación."],
-  ["Cambia la proporción entre la señal directa y el retorno.","Desplaza la forma de sierra hacia cuadrada.","Abre o cierra el filtro resonante."],
-  ["Aumenta la modulación del oscilador FM.","Abre o cierra el filtro resonante.","Alarga o acorta la resonancia.","Aumenta la saturación."],
-  ["Aumenta la saturación de la señal modulada."]
-];
-const paramNames = ["Forma o índice", "Índice de fase", "Mezcla hacia B", "", "Corte", "Corte",
-  "Saturación", "Ganancia", "", "Corte", "", "Velocidad", "Duración"];
+const paramNames = ["", "Índice de fase", "Mezcla hacia B", "", "Corte", "Corte",
+  "Saturación", "Ganancia", "", "Corte del filtro", "", "Velocidad del LFO", "Duración del cuerpo"];
 const errors = ["", "Tamaño o salida inválida", "Módulo inválido", "Entrada incompatible",
   "Ciclo sin retardo. Agregá un Z1 en el retorno.", "Conexión duplicada o inválida"];
 const allowed = (kind, port) => port === 0 ? ![0,10,11].includes(kind)
@@ -40,7 +24,7 @@ const allowed = (kind, port) => port === 0 ? ![0,10,11].includes(kind)
 const nodeLabel = n => kinds[n.kind] + (n.kind === 0 ? " · " + shapes[n.shape] : "");
 const paramLabel = n => n.kind === 0 ? ({
   1:"Índice FM",2:"Armónicos",3:"Forma de onda",7:"Pliegue",9:"Ancho de pulso"
-})[n.shape] || "Forma o índice" : paramNames[n.kind];
+})[n.shape] || (n.shape === 0 ? "" : "Forma o índice") : paramNames[n.kind];
 const copy = x => JSON.parse(JSON.stringify(x));
 const el = id => document.getElementById(id);
 const make = (tag, text, cls) => {
@@ -118,12 +102,22 @@ export function mountHybrid(port) {
     } catch (e) { message(e.message); render(); }
     finally { busy = false; }
   }
+  function controlLabel(i) {
+    const names = [...new Set(graph.nodes.filter(n => n.macro === i && n.depth !== 0)
+      .map(paramLabel).filter(Boolean))];
+    return names.length ? names.join(" + ") : "Sin asignar " + (i+1);
+  }
+  function controlExplanation(i) {
+    const targets = graph.nodes.map((n,k) => n.macro === i && n.depth !== 0 ? (k+1) + " · " + nodeLabel(n) : null).filter(Boolean);
+    return "Ajusta " + targets.join(", ") + ".";
+  }
   function controls(values) {
     const box = el("hy-controls"); box.replaceChildren();
     box.append(make("h3", "Controles de sonido"));
     const used = new Set(graph.nodes.filter(n => n.macro >= 0 && n.depth !== 0).map(n => n.macro));
-    controlNames[patch].forEach((name, i) => {
-      if (!used.has(i)) return;
+    for (let i = 0; i < 4; i++) {
+      if (!used.has(i)) continue;
+      const name = controlLabel(i), explanation = controlExplanation(i);
       const row = make("div", null, "hy-control"), slider = make("input"), val = make("span");
       slider.type = "range"; slider.min = 0; slider.max = 127; slider.value = values?.[i] ?? 64;
       val.textContent = Math.round(+slider.value / 127 * 100) + "%";
@@ -132,11 +126,11 @@ export function mountHybrid(port) {
         port.postMessage({type:"hybrid-value", track, slot:i, value:+slider.value});
       };
       const nameEl = label(name, slider);
-      nameEl.title = explanations[patch][i];
+      nameEl.title = explanation;
       row.append(nameEl, val);
-      const desc = make("small", explanations[patch][i]);
+      const desc = make("small", explanation);
       const wrap = make("div"); wrap.append(row, desc); box.append(wrap);
-    });
+    }
   }
   function matrix() {
     const box = el("hy-matrix"); box.replaceChildren();
@@ -223,7 +217,7 @@ export function mountHybrid(port) {
     if (allowed(n.kind, 2)) field("Intensidad de modulación", Math.round(n.modDepth/ONE*100), -100, 100, 1,
       (a,v) => { a.modDepth = Math.round(v/100*ONE); }, v => v + "%");
     const link = make("select"); link.append(option(-1, "Sin asignar"));
-    controlNames[patch].forEach((name,i) => link.append(option(i, name)));
+    for (let i = 0; i < 4; i++) link.append(option(i, controlLabel(i)));
     link.value = n.macro;
     link.onchange = () => {
       const next = copy(graph); next.nodes[selected].macro = +link.value;
