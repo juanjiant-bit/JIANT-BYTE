@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: BYTE HYBRID device emulator
+on:
+  push:
+    branches: [codex/byte-hybrid-multiruta]
+    paths:
+      - 'tools/hybrid_web/device_*'
+      - 'firmware/src/**'
+      - 'web/emu/**'
+      - '.github/workflows/hybrid-device-emulator.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install Pillow numpy fonttools
+      - name: Generate firmware headers
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.11
+      - name: Build full BYTE device emulator with HYBRID
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: python3 tools/hybrid_web/device_build.py
+      - name: Verify HYBRID loading and audio in the full device
+        run: |
+          node --check build/emu/worklet.js
+          node tools/hybrid_web/device_check.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: byte-hybrid-device-emulator
+          path: build/emu/
+          if-no-files-found: error
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/codex/byte-hybrid-multiruta'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: byte-hybrid-device-emulator
+          path: /tmp/byte-hybrid-device
+      - name: Publish isolated device beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          B=emu/beta-hybrid-device
+          rm -rf "$B"
+          mkdir -p "$B"
+          cp -r /tmp/byte-hybrid-device/. "$B/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$B"
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish full BYTE HYBRID device emulator ${GITHUB_SHA::7}"
+            git push origin HEAD:gh-pages
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          fi
