@@ -1,0 +1,100 @@
+# MUTANT V4 HARMONIC on JIANT BYTE (engine 21)
+
+Branch `feature/mutant` only. Not merged, not deployed. The approved sound is
+`docs/mutant/MUTANT-V4-Harmonic.html` (the prototype's `bass()`); this is its port to the
+FM-1 firmware, `firmware/src/eng_mutant.c`.
+
+## What it is
+
+Eight macros, 0..100 (the prototype's sliders, their 0.01 steps):
+
+| page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+| --- | --- | --- | --- | --- |
+| EDIT 1 MUTANT | DNA | MUTATE | FORMANT | RAGE |
+| EDIT 2 MOTION | PATTERN | RATE | DEPTH | FLOW |
+
+- DNA: the family, continuous: REESE GROWL TEAROUT RIDDIM NEURO SCREAM ALIEN LIQUID.
+- PATTERN: the movement, continuous across CLASSIC CHOP TALKING DOUBLE REVERSE NEURO TRIPLET
+  GALLOP STUTTER ACCEL ELASTIC CHAOS.
+- RATE: 0.15 + 15 x RATE^2 Hz, free (not the tempo), as in V4.
+- FORMANT is not a resonant filter: it moves the frame and the mid band's and the post
+  low-pass's corners, as in V4.
+- Eight presets, V4's P: REESE GROWL TEAROUT RIDDIM NEURO SCREAM ALIEN LIQUID.
+- The oscillator plays an octave under the note, as V4 does (`440 x 2^((n - 69) / 12) / 2`):
+  a key gives the same pitch it gave in the prototype.
+- The part's envelope, FILTER, FX, matrix and sequencer apply as to every engine. The matrix's
+  SHAPE moves MUTATE; MIDI CC74 is FORMANT, CC71 RAGE; PROGRAM CHANGE: appended after every
+  other engine's sounds (older program numbers unchanged).
+
+## How the sound is kept
+
+- The reference: `tools/mutant/v4_golden.mjs` runs the HTML's own `<script>` unchanged in
+  Node (a stub DOM and Web Audio graph) and drives its ScriptProcessor by hand. The sliders
+  are snapped to their 0.01 grid as a browser does (`P.Growl` DNA .143 plays as .14).
+- `tests/mutant_ref.h`: `bass()` in double; equal to the HTML's samples (error 0).
+- Tables (`tools/mutant/gen_mutant.py` -> `firmware/src/mutant_tab.h`): every V4 frame is a sum
+  of 24 sines with the family's fixed phases over its peak, so each frame is stored as its 24
+  amplitudes (6 KB for 8 x 16 frames) and the two points of the 128-point table that a sample
+  reads are summed when the phase reaches them: the same table, interpolated as V4
+  interpolates it. 80.1 dB against the HTML's banks.
+
+  Measured alternatives (output SNR against the HTML, the whole chain):
+
+  | tables | flash | worst case | mean |
+  | --- | --- | --- | --- |
+  | int16, 16 frames x 128 | 32 KB | 90 dB | 95 dB |
+  | **24 amplitudes a frame (chosen)** | **6 KB** | **78 dB** | **81 dB** |
+  | int8, 16 frames | 16 KB | 41 dB | 46 dB |
+  | mu-law 8 bit, 16 frames | 16 KB | 40 dB | 44 dB |
+  | int16, 8 frames | 16 KB | 27 dB | 39 dB |
+  | int8, 8 frames | 8 KB | 27 dB | 37 dB |
+  | low rank (SVD) r = 12 | 27 KB | 78 dB (table) | - |
+
+  8 frames lose V4's moving formants (27 dB); 8-bit tables add audible grit.
+- Fixed point, 32-bit only per sample (the FM-1's 64-bit multiplies inlined beside loads
+  corrupt registers: core.h mul64); one leaf (`mt_minc`, no loads) for the pattern's rate.
+- The macros are smoothed exactly as V4's per-sample 95 Hz one-pole (an exponential from the
+  block's start); the three gestures every 8 samples with the one-pole's exact step for a
+  linearly ramping input (a plain 8-sample step costs 20 dB: a 4-sample lead on the wobble);
+  the pattern's phase to ~1e-7 (its slopes reach 60 a turn); the octave-down phase carries its
+  lost bit.
+
+## Fidelity (tests/mutant_test.c, 35 cases)
+
+Against the HTML's own output, the engine's render (`mutant_render`, amp 1.0):
+mean 62 dB SNR, worst 54 dB (every macro at 100: the 15 Hz chaos wobble, the 8-sample control
+step's limit; the double model of the same structure gives 55 dB there). Presets 59..65 dB,
+the twelve patterns 63..65 dB, sweeps of each macro 58..65 dB, the GROWL at C0..C5 60..61 dB.
+Levels within 0.005 dB. At half the rate (voice_half, the load relief) 29 dB.
+
+Not compared: the prototype's global WebAudio compressor (threshold -8 dB, ratio 12) and its
+gain ramp: the part's envelope (ATK 8 ms, REL ~160 ms to -40 dB, its 35 ms release) and the
+firmware's master take their place.
+
+## Resources (FM-1, tools/build.py on CI)
+
+| | before (feature/mutant a64b0a3) | with MUTANT |
+| --- | --- | --- |
+| app slot (584336 B) | 576256 B, 8080 B free | 579812 B, 4524 B free |
+| second segment c2 | 10008 B free | 4152 B free (floor 4096) |
+| Bluetooth segment | 6524 B free | 380 B free |
+| RAM .data + .bss (98304 B) | 93724 B | 94140 B (+416: the macros' smoothing a part) |
+
+MUTANT costs 15.5 KB of flash in all (tables 10.4 KB, code and presets ~5 KB). The slot had
+8 KB, so: the amplitudes (6 KB) are in the Bluetooth segment's data (as the firmware's other
+cold data; MUTANT is silent if that segment is missing), and the existing cold-code mover
+(`tools/c2_movers.txt`, 8650 B of functions whose callers are all in the second segment) is
+on by default in `tools/build.py` (`FELUCCA_C2_MOVE=0` builds without). Nothing was removed.
+The slot's reserve floor (8192 B) was already unmet before MUTANT (8080 B).
+
+CPU (`tests/mutant_cpu.c`, callgrind, x86-64 instructions a sample, the whole mix_block):
+one MUTANT voice ~1000 (render ~500, table points ~160 at C2, rising with pitch: ~2800 at C6);
+eight voices ~9700, against WAVE's eight 2494 (WAVE always renders at half the rate). On the
+FM-1 the real cost also depends on the flash cache (a line ~1 us): not measured on hardware.
+
+## Not done yet
+
+- Device timing on hardware (the CPU above is instruction counts).
+- JIANT FM (`juanjiant-bit/JIANT`): not started; BYTE first, as planned.
+- `tests/wave_test.c` "the 28 moving presets move" fails on this branch before MUTANT (the six
+  M presets of WAVE, commit 86b7644).

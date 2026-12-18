@@ -117,8 +117,24 @@ jobs:
           git diff --stat tools/audio_layout.txt || true
           ls -la build/felucca.bin build/felucca.fwsc 2>/dev/null || true
           if [ -f build/felucca.map ]; then
-            echo "=== MUTANT symbols ==="
-            grep -iE "mutant|mt_" build/felucca.map | head -n 80 || true
+            echo "=== MUTANT symbols (section, address, size) ==="
+            python3 - <<'PY'
+          import re
+          lines = open("build/felucca.map", errors="replace").read().split("\n")
+          tot = {}
+          for i, ln in enumerate(lines):
+              m = re.match(r"^ (\.\S+?\.(?:mutant\w*|mt_\w+|MT_\w+|MUTANT\w*|ENG_MUTANT))(?:\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+))?", ln)
+              if not m: continue
+              addr, size = m.group(2), m.group(3)
+              if not size and i + 1 < len(lines):
+                  n = re.match(r"^\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)", lines[i + 1])
+                  if n: addr, size = n.group(1), n.group(2)
+              if size:
+                  print(f"{m.group(1):40s} {addr} {int(size, 16):6d} B")
+                  kind = m.group(1).split(".")[1]
+                  tot[kind] = tot.get(kind, 0) + int(size, 16)
+          print("MUTANT totals by section:", tot)
+          PY
           fi
           if [ -f build/felucca.dis ] && [ -f tests/target_budget.txt ]; then
             python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || true
