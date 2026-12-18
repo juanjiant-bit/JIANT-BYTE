@@ -28,7 +28,7 @@ jobs:
           for t in emu pm formula func_panel roll editor_emu stems midi alien_keys minigen arp; do
             node web/emu/${t}_test.mjs build/emu/felucca.wasm || exit 1
           done
-      - name: MUTANT engine checks (V6: voices, extremes, tempo, retrigger, RETRIG, the sequence, the screen's wave)
+      - name: "MUTANT engine checks (V6 - voices, extremes, tempo, retrigger, RETRIG, the sequence, the screen wave)"
         run: |
           set -e
           python3 tools/mutant/gen_mutant.py /tmp/mutant_tab.h && cmp /tmp/mutant_tab.h firmware/src/mutant_tab.h
