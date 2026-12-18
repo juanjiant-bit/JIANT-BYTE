@@ -529,10 +529,11 @@ static int32_t ot_w(int32_t d)                          /* DEPTH 0 .. 100 to its
  * block's mean level in and out (before this gain) compared in log2: the output's gain (ag, log2 Q8, never above 0 dB)
  * follows the difference plus the loudness OTT may add (+5 dB at DEPTH 100), the two levels each a mean over ~190 ms, held in
  * quiet; ramped across the block after the soft clip, so the peaks stay under its ceiling too */
-static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_t n, uint32_t lim)   /* (ott_v within
-                                                         * its ranges: the knobs', ott_put's) */
+static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_t n)   /* (ott_v within its ranges:
+                                                         * the knobs', ott_put's) */
 {
-    uint32_t sin_ = 1, sout = 1;
+    uint32_t sin_ = 1, sout = 1, lim = trk[ti % NTRK].engine == ENGI_MUTANT;   /* (here, not in mix_part: the RAM code's
+                                                         * room) */
     uint32_t i, k;
     ott_t *s = &ott_s[ti];
     const int16_t *v = ott_v[ti];
@@ -3231,9 +3232,9 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         track_dist(t, b, n);
         track_crush(t, b, n);                           /* (V10.7.33) CRUSH, the track's own */
         if (ott_on(ti)) {                               /* (BYTE ott) OTT, after it (in the flash, through a register) */
-            void (*f)(uint32_t, int32_t *, uint32_t, uint32_t) = ott_block;
+            void (*f)(uint32_t, int32_t *, uint32_t) = ott_block;
             FM1_OPAQUE(f);
-            f(ti, b, n, t->engine == ENGI_MUTANT);
+            f(ti, b, n);
         }
         int32_t pm0 = 32768, pm1 = 32768;               /* (0.6.48: drum_mix's; pf.mg counts only while muting) */
         if ((pf.mute >> (t - trk)) & 1u) {

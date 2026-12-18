@@ -21,7 +21,7 @@ static double run_sine(uint32_t ti, double amp, double hz, uint32_t nblk, double
     for (k = 0; k < nblk; k++) {
         for (i = 0; i < CTL; i++) b[i] = (int32_t)lrint(amp * sin(2 * M_PI * hz * (k * CTL + i) / 44100.0));
         if (k >= nblk / 2) for (i = 0; i < CTL; i++) ein += (double)b[i] * b[i];
-        if (ott_on(ti)) ott_block(ti, b, CTL, 0);
+        if (ott_on(ti)) ott_block(ti, b, CTL);
         if (k >= nblk / 2) for (i = 0; i < CTL; i++) { eout += (double)b[i] * b[i]; if (abs(b[i]) > *mx) *mx = abs(b[i]); }
     }
     *out_rms = sqrt(eout / (nblk / 2 * CTL));
@@ -48,7 +48,7 @@ static void bass55(int d, int saw, double *crest, double *thd, int32_t *mx)
             double t = (k * CTL + i) / 44100.0, p = fmod(55 * t, 1.0), w = 0.625 + 0.375 * cos(2 * M_PI * 2 * t);
             b[i] = (int32_t)lrint(131072 * 0.5 * w * (saw ? 2 * p - 1 : sin(2 * M_PI * p)));
         }
-        ott_block(0, b, CTL, 0);
+        ott_block(0, b, CTL);
         if (k >= 44100 / CTL)
             for (i = 0; i < CTL && n < 44100; i++) { y[n++] = b[i]; e += (double)b[i] * b[i]; if (abs(b[i]) > *mx) *mx = abs(b[i]); }
     }
@@ -93,7 +93,7 @@ static void kick_db(int d, int tm, double *in_db, double *on_db, double *body_db
             b[i] = (int32_t)lrint(x);
             if (q >= t0 && abs(b[i]) > inpk) inpk = abs(b[i]);
         }
-        if (ott_on(0)) ott_block(0, b, CTL, 0);
+        if (ott_on(0)) ott_block(0, b, CTL);
         for (i = 0; i < CTL; i++) {
             uint32_t q = k * CTL + i;
             if (q >= t0 && q < t0 + 132u && abs(b[i]) > on) on = abs(b[i]);
@@ -190,7 +190,7 @@ int main(void)
                 double tt = (n * CTL + i) / 44100.0;
                 b[i] = (int32_t)lrint(1300 * sin(2 * M_PI * 60 * tt) + 100000 * sin(2 * M_PI * 4000 * tt));
             }
-            ott_block(0, b, CTL, 0);
+            ott_block(0, b, CTL);
         }
         (void)elo; (void)elo0;
         ck("2. a quiet low under a loud high: LOW's gain up, HIGH's down (each band its own level)",
@@ -204,7 +204,7 @@ int main(void)
         ott_set(1, 100, 30, 0, 15);
         for (n = 0; n < 300; n++) {
             memset(b, 0, sizeof b);
-            ott_block(1, b, CTL, 0);
+            ott_block(1, b, CTL);
             for (i = 0; i < CTL; i++) ok &= b[i] == 0;
         }
         ck("3. DEPTH 100, silence in: silence out (no hiss brought up), its gain within the bounds", ok && ott_s[1].g[0] <= OT_GUP && ott_s[1].g[0] >= 0);
@@ -216,7 +216,7 @@ int main(void)
                     b[i] = n % 50 < 25 ? (int32_t)rs >> (n % 7 == 0 ? 8 : 14) : (int32_t)(rs & 15u) - 8;   /* (bursts of noise past
                                                          * full scale, near-silence between) */
                 }
-                ott_block(1, b, CTL, 0);
+                ott_block(1, b, CTL);
                 for (i = 0; i < CTL; i++) ok &= b[i] > -(1 << 25) && b[i] < (1 << 25);
                 ok &= ott_s[1].g[0] >= -OT_GDN - 3 && ott_s[1].g[0] <= OT_GUP + 3 && ott_s[1].g[1] >= -OT_GDN - 3 && ott_s[1].g[1] <= OT_GUP + 3 &&
                       ott_s[1].g[2] >= 0 && ott_s[1].g[2] <= 2 * OT_DRV + 1;   /* (DEPTH's weight x 1.0014: +0.01 dB; +18 dB at 100) */
@@ -237,11 +237,11 @@ int main(void)
             ott_set(2, 100, 50, 0, 37);
             for (k = 0; k < 100u; k++) {
                 for (i = 0; i < CTL; i++) b[i] = (int32_t)lrint(1300 * sin(2 * M_PI * 200 * (k * CTL + i) / 44100.0));
-                ott_block(2, b, CTL, 0);
+                ott_block(2, b, CTL);
             }
             g = ott_s[2].g[0];
             ott_v[2][OT_DEPTH] = 0;
-            ott_block(2, b, CTL, 0);
+            ott_block(2, b, CTL);
             ck("   DEPTH to 0: a block's ramp to unity, then out (ott_on 0, the state cleared)",
                g > 0 && !ott_on(2) && !ott_s[2].lv[0] && !ott_s[2].lp);
         }
@@ -391,7 +391,7 @@ int main(void)
             static int32_t bb[CTL];
             memset(ott_s, 0, sizeof ott_s);
             ott_set(0, 100, 48, 0, 26);
-            for (k = 0; k < 200u; k++) { for (i = 0; i < CTL; i++) bb[i] = (int32_t)lrint(2000 * sin(2 * M_PI * 55 * (k * CTL + i) / 44100.0)); ott_block(0, bb, CTL, 0); }
+            for (k = 0; k < 200u; k++) { for (i = 0; i < CTL; i++) bb[i] = (int32_t)lrint(2000 * sin(2 * M_PI * 55 * (k * CTL + i) / 44100.0)); ott_block(0, bb, CTL); }
             ok &= ott_s[0].g[2] >= 2 * OT_DRV - 2 && ott_s[0].g[2] <= 2 * OT_DRV && (int64_t)262143 * (ott_lin(ott_s[0].g[2]) >> 2) < 2147483647LL;
             ok &= ott_s[0].g[3] < ott_s[0].g[2] && ott_s[0].g[3] > OT_DRV;
         }
@@ -399,7 +399,7 @@ int main(void)
             static int32_t bb[CTL];
             memset(ott_s, 0, sizeof ott_s);
             ott_set(0, d, 48, 0, 26);
-            for (k = 0; k < 4u; k++) { for (i = 0; i < CTL; i++) bb[i] = 3000; ott_block(0, bb, CTL, 0); }
+            for (k = 0; k < 4u; k++) { for (i = 0; i < CTL; i++) bb[i] = 3000; ott_block(0, bb, CTL); }
             ok &= d <= 80 ? ott_s[0].g[3] == ott_s[0].g[2] : ott_s[0].g[3] < ott_s[0].g[2] || d < 83;
         }
         ck("    the drive +18 dB at 100 (2 x OT_DRV, in 32 bits), the negative side 3 dB less; to 80 both one", ok);
@@ -416,7 +416,7 @@ int main(void)
                         rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5;
                         bb[i] = (int32_t)lrint(60000 * (0.6 + 0.4 * cos(2 * M_PI * 2 * t)) * sin(2 * M_PI * 55 * t)) + (k % 40 < 5 ? ((int32_t)rs >> 14) : 0);
                     }
-                    ott_block(0, bb, CTL, 0);
+                    ott_block(0, bb, CTL);
                     for (i = 0; i < CTL; i++) h = (h ^ (uint32_t)bb[i]) * 16777619u;
                 }
             }
@@ -435,7 +435,7 @@ int main(void)
                         rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5;
                         bb[i] = (int32_t)lrint(60000 * (0.6 + 0.4 * cos(2 * M_PI * 2 * t)) * sin(2 * M_PI * 55 * t)) + (k % 40 < 5 ? ((int32_t)rs >> 14) : 0);
                     }
-                    ott_block(0, bb, CTL, 0);
+                    ott_block(0, bb, CTL);
                     for (i = 0; i < CTL; i++) h = (h ^ (uint32_t)bb[i]) * 16777619u;
                 }
             }
@@ -477,7 +477,8 @@ int main(void)
         static int32_t b[CTL];
         static const int D[4] = {30, 60, 85, 100};
         static const double L[3] = {-12, -20, -30};
-        int ok = 1, q, l;
+        int ok = 1, q, l, e0 = trk[2].engine;
+        trk[2].engine = ENGI_MUTANT;                    /* (the level matched for a MUTANT part: fx.c ott_block) */
         for (q = 0; q < 4; q++)
             for (l = 0; l < 3; l++) {
                 double ein = 0, eout = 0, amp = 131072.0 * pow(10, L[l] / 20);
@@ -491,13 +492,14 @@ int main(void)
                         b[i] = (int32_t)lrint(amp * (0.625 + 0.375 * sin(2 * M_PI * 2 * t)) * (2 * ph - 1));
                     }
                     if (k >= 689u) for (i = 0; i < CTL; i++) ein += (double)b[i] * b[i];
-                    ott_block(2, b, CTL, 1);
+                    ott_block(2, b, CTL);
                     if (k >= 689u) for (i = 0; i < CTL; i++) { eout += (double)b[i] * b[i]; if (abs(b[i]) > mx) mx = abs(b[i]); }
                 }
                 double g = 10 * log10((eout + 1) / (ein + 1)), pk = 20 * log10(mx / 131072.0);
                 printf("ott: levelled DEPTH %3d at %+.0f dBFS: gain %+.2f dB, peak %.2f dBFS\n", D[q], L[l], g, pk);
                 ok &= g > -1.5 && g < 5.5 && pk <= -0.3;
             }
+        trk[2].engine = e0;
         ck("14. (MUTANT) the levelled OTT: within -1.5 .. +5.5 dB of the input's level, no peak past -0.3 dBFS", ok);
     }
     printf("ott: %s\n", bad ? "FAILED" : "all ok");
