@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-// (v1.9.0) RADIO's HARM, driven as a user drives it: RADIO picked with PRESETS; HARM FOLLOW by default, the station in
+// (v1.9.0; v1.9.7 on STATION's KNOB 4) RADIO's HARM, driven as a user drives it: RADIO picked with PRESETS; HARM FOLLOW by default, the station in
 // the project's key (SCL: ROOT D, SCALE MIN): the fewest of its notes out of the scale, its tonic on the ROOT where
 // that costs none; ROOT moved: the station moves with it; EDIT, SELECT to HARM, KNOB 1: FREE (each play its song's
 // own keys); saved: 'A' 'H' 1 1 the project's last, loaded on a fresh device FREE; FOLLOW: no chunk, a project of
@@ -47,11 +47,11 @@ d.turn(EN.K1, 3); d.render(300);
 const f2 = fit();
 check(`ROOT F: the station moves with it (tr ${f.tr} -> ${f2.tr}), its tonic on the ROOT where that costs none`, f2.root === 5 && f2.o === f2.best && f2.tonOk && f2.tr !== f.tr);
 d.tap(B.EDIT);
-for (let i = 0; i < 8 && !d.page().startsWith("HARM"); i++) d.turn(EN.SELECT, 1);
-check(`EDIT, SELECT: the HARM page (${d.page()})`, d.page().startsWith("HARM|0|0|18"));
-d.turn(EN.K1, 1); d.render(300);
+for (let i = 0; i < 8 && !d.page().startsWith("STATION"); i++) d.turn(EN.SELECT, 1);
+check(`EDIT, SELECT: the STATION page, its KNOB 4 HARM (${d.page()})`, d.page().startsWith("STATION|0|0|18"));
+d.turn(EN.K4, 1); d.render(300);
 const fr = ex.web_al_tr(), trf = (fr << 24) >> 24, sf = ex.web_al_song(fr >> 8);
-check(`KNOB 1: FREE (key ${ex.web_al_harm() >> 8}), the play one of its song's keys (tr ${trf})`, (ex.web_al_harm() & 1) === 1 && (ex.web_al_harm() >> 8) === 0 && TRS.some((v, k) => v === trf && ((sf >> 16) >> k & 1)));
+check(`KNOB 4: FREE (key ${ex.web_al_harm() >> 8}), the play one of its song's keys (tr ${trf})`, (ex.web_al_harm() & 1) === 1 && (ex.web_al_harm() >> 8) === 0 && TRS.some((v, k) => v === trf && ((sf >> 16) >> k & 1)));
 const save = () => { const n = ex.web_bk_len(0); return new Uint8Array(d.mem.buffer, ex.web_bk_buf(), n).slice(); };
 const has = (b, ...s) => { for (let i = 0; i + s.length <= b.length; i++) if (s.every((v, k) => b[i + k] === v)) return true; return false; };
 const pFree = save();
@@ -60,7 +60,7 @@ const d2 = await device();
 new Uint8Array(d2.mem.buffer, d2.ex.web_bk_buf(), pFree.length).set(pFree);
 const r2 = d2.ex.web_bk_put(0, pFree.length); d2.render(400);
 check(`loaded on a fresh device (${r2}): HARM FREE`, r2 === 0 && (d2.ex.web_al_harm() & 1) === 1);
-d.turn(EN.K1, -1); d.render(300);
+d.turn(EN.K4, -1); d.render(300);
 const pFol = save();
 check(`FOLLOW again: saved without the chunk`, (ex.web_al_harm() & 1) === 0 && !has(pFol, 65, 72, 1));
 new Uint8Array(d2.mem.buffer, d2.ex.web_bk_buf(), pFol.length).set(pFol);

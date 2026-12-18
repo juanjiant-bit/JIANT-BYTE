@@ -1,0 +1,135 @@
+name: RADIO sampler experimental build
+on:
+  push:
+    branches: [feature/radio-sampler]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: radio-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write          # only to publish the built emulator to the build-output branch radio-emu-build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install Pillow numpy fonttools
+      - run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.11
+      - run: EMU_PREVIEW=0 sh web/emu/build.sh
+      - run: |
+          for t in emu pm formula func_panel roll editor_emu stems midi alien_keys minigen arp; do
+            node web/emu/${t}_test.mjs build/emu/felucca.wasm || exit 1
+          done
+      - name: RADIO's pages in the browser build (PADS SAMPLE STATION, HARM)
+        run: |
+          node web/emu/radio_capture_test.mjs build/emu/felucca.wasm
+          node web/emu/radio_harm_test.mjs build/emu/felucca.wasm
+      - name: Publish the built emulator (build-output branch, never main / gh-pages)
+        run: |
+          set -e
+          cd build/emu
+          git init -q -b radio-emu-build
+          git config user.name "radio-ci"
+          git config user.email "radio-ci@users.noreply.github.com"
+          echo "$GITHUB_SHA" > SOURCE_COMMIT
+          git add -A
+          git commit -q -m "RADIO emulator built from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" radio-emu-build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radio-emulator
+          path: build/emu
+  device:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write          # only to publish the experimental package to the build-output branch radio-device-build
+    env:
+      AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+      JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: JieLi toolchain and pinned SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          retry() { for d in 0 5 15 30; do sleep "$d"; "$@" && return 0; done; return 1; }
+          test -x "$JIELI_TOOLCHAIN/pi32v2/bin/clang" || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          T="$AC79_SDK/cpu/wl82/tools"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK"
+            git -C "$AC79_SDK" sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin
+            retry git -C "$AC79_SDK" checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+      - name: FM-1 firmware build (memory, reach and budget checks; not deployed)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build
+          # the sound changed on this branch (new engine / presets): the audio layout is recorded anew, as
+          # tools/build.py asks (FELUCCA_REPIN=1). If the slot overflows, measured again with the existing cold-code
+          # mover into the second segment (tools/c2_movers.txt, FELUCCA_C2_MOVE): nothing removed, only placed
+          if FELUCCA_REPIN=1 python3 tools/build.py > build/device.log 2>&1; then
+            echo "DEVICE BUILD: ok (no code moved)"
+          else
+            tail -n 40 build/device.log
+            echo "DEVICE BUILD: the plain build failed; with FELUCCA_C2_MOVE=tools/c2_movers.txt"
+            cp build/device.log build/device_plain.log
+            FELUCCA_REPIN=1 FELUCCA_C2_MOVE=tools/c2_movers.txt python3 tools/build.py > build/device.log 2>&1
+            echo "DEVICE BUILD: ok with the c2 move"
+          fi
+      - name: Resource report
+        if: always()
+        shell: bash
+        run: |
+          echo "=== RADIO RESOURCE REPORT ==="
+          [ -f build/device_plain.log ] && { echo "--- plain build (failed) ---"; grep -iE "error|overflow|region|free|exceed" build/device_plain.log | tail -n 30; }
+          echo "--- build ---"
+          tail -n 80 build/device.log || true
+          echo "=== audio_layout.txt diff (after REPIN) ==="
+          git diff --stat tools/audio_layout.txt || true
+          ls -la build/felucca.bin build/felucca.fwsc 2>/dev/null || true
+          if [ -f build/felucca.dis ] && [ -f tests/target_budget.txt ]; then
+            python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || true
+          fi
+      - name: Publish the experimental package (build-output branch, never main / gh-pages)
+        shell: bash
+        run: |
+          set -e
+          test -s build/felucca.fwsc
+          mkdir -p /tmp/pkg && cp build/felucca.fwsc /tmp/pkg/JIANT-BYTE-RADIO-SAMPLER.fwsc
+          cd /tmp/pkg
+          sha256sum JIANT-BYTE-RADIO-SAMPLER.fwsc > SHA256
+          echo "$GITHUB_SHA" > SOURCE_COMMIT
+          git init -q -b radio-device-build
+          git config user.name "radio-ci"
+          git config user.email "radio-ci@users.noreply.github.com"
+          git add -A
+          git commit -q -m "RADIO experimental package built from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" radio-device-build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: radio-device
+          path: |
+            build/device.log
+            build/felucca.bin
+            build/felucca.fwsc
+            build/felucca.map

@@ -383,6 +383,7 @@ int main(int argc, char **argv)
     {
         uint32_t lv[4] = {0, 0, 0, 0}, b, up = 0, down = 0, guard = 0;
         int32_t jn = 0, jg = 0;
+        xa_lforce = 1;                                  /* (v1.9.7: the radio heard, as on its SAMPLE page) */
         trk[0].p[P_E1] = 1; trk[0].p[P_E0] = (int16_t)(2 - 128); trk[0].p[P_E3] = 1; run(200);   /* (REF02, the heaviest) */
         for (b = 0; b < 1600u; b++) { run(1); jn = run_jump > jn ? run_jump : jn; }   /* (as long as the test) */
         xa_gtest = XG_BLK * 90u / 100u;                 /* (past XG_UP, under XG_HARD: roles out, faded) */
@@ -395,7 +396,7 @@ int main(int argc, char **argv)
         xa_gtest = XG_BLK * 20u / 100u;
         for (b = 0; b < 4u * XG_HOLD + 200u; b++) { run(1); jg = run_jump > jg ? run_jump : jg; }
         down = xa.gov == 0u && xa_in[0].vg[5] == 32767 && xa_in[0].vg[6] == 32767;
-        xa_gtest = 0;
+        xa_gtest = 0; xa_lforce = 0;
         printf("asmp: governor: the song's own largest step %d, while it stepped %d\n", jn, jg);
         xcheck(up, "the governor: a load past its line, levels 1 2 3 in turn");
         xcheck(guard, "  past the hard line: the chop out at once (its last sample faded)");

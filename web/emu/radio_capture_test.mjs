@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-// (v1.9.0) RADIO's CAPTURE page, driven as a user drives it: RADIO picked with PRESETS, EDIT, SELECT to CAPTURE (after
-// EDIT 1 and CHOP); START STEP LENGTH SLOT on the knobs; a black key plays the loop (the radio out under it), nothing
-// stored; a white stores it in SLOT (no OCT held) and plays it; the capture is that start and that length; back on
-// HOME the white of that slot plays it for that length (ONE-SHOT), not longer
+// (v1.9.7, was v1.9.0's CAPTURE) RADIO's three pages, driven as a user drives them: RADIO picked with PRESETS, EDIT
+// opens PADS (the radio silent, its keys the pads); SELECT to SAMPLE (the radio heard): DIAL START LENGTH PAD on the
+// knobs, START in beats; a black key plays the loop (in PAD's place), nothing stored; a white stores it in PAD, plays
+// it, PAD on to the next empty one; its picture drawn as it plays; back on PADS the pad's white plays it for its
+// length (ONE-SHOT) alone; STATION (BAND DIAL MODE HARM) the radio heard again
 //   node web/emu/radio_capture_test.mjs build/emu/felucca.wasm
 import fs from "fs";
 
@@ -21,39 +22,54 @@ const render = (ms) => { const n = Math.round(ms * 44.1); for (let k = 0; k < n;
 const rms = (ms) => { acc = [0, 0]; render(ms); return Math.sqrt(acc[0] / acc[1]); };
 const page = () => str(ex.web_ui_page());
 const tap = (b) => { ex.web_buttons(1 << b); render(60); ex.web_buttons(0); render(60); };
-const turn = (role, n) => { for (let i = 0; i < Math.abs(n); i++) { ex.web_enc(role, Math.sign(n)); render(40); } };
+const turn = (role, n, d = 40) => { for (let i = 0; i < Math.abs(n); i++) { ex.web_enc(role, Math.sign(n)); render(d); } };   // (d: slow, no acceleration)
 const cap = (k) => Array.from(new Uint8Array(mem.buffer, ex.web_al_cap(k), 12));
 render(3500);
 for (let i = 0; i < 400 && +page().split("|")[3] !== 18; i++) { turn(EN.PRESETS, 1); render(30); }
 render(1500);
-check(`RADIO picked with PRESETS, its station on (${page()})`, +page().split("|")[3] === 18 && ex.web_al_radio(0) === 1);
-tap(B.EDIT);
-for (let i = 0; i < 6 && !page().startsWith("CAPTURE"); i++) turn(EN.SELECT, 1);
-check(`EDIT, SELECT: the CAPTURE page (${page()})`, page().startsWith("CAPTURE|0|0|18"));
-// the loop: START bar 3, STEP 5, LENGTH 1 BAR (the default), SLOT 4
-const pos = ex.web_al_pos();
-turn(EN.K1, -40); turn(EN.K1, 2); turn(EN.K2, 4); turn(EN.K4, 3); render(200);
+check(`RADIO picked with PRESETS, its station tuned (${page()})`, +page().split("|")[3] === 18 && ex.web_al_radio(0) === 1);
+tap(B.EDIT); render(600);
+check(`EDIT: its first page PADS (${page()})`, page().startsWith("PADS|0|0|18"));
+const q0 = rms(1500);
+check(`  the radio silent there (rms ${q0.toFixed(5)}, heard ${ex.web_al_heard()})`, q0 < 0.001 && (ex.web_al_heard() & 1) === 0);
+turn(EN.SELECT, 1); render(300);
+check(`SELECT: SAMPLE (${page()})`, page().startsWith("SAMPLE|0|0|18"));
+const q1 = rms(1500);
+check(`  the radio heard (rms ${q1.toFixed(4)}, heard ${ex.web_al_heard().toString(16)})`, q1 > 0.005 && ex.web_al_heard() >> 4 === 1);
+// the loop: START 3.2 (beat 10), LENGTH 1 BAR (the default), PAD 4
+turn(EN.K2, -200); turn(EN.K2, 9, 200); turn(EN.K4, 3, 200); render(200);
+check(`  PAD 4 (${ex.web_al_pad()})`, ex.web_al_pad() === 4);
 const caps0 = ex.web_al_caps(0);
-ex.web_keys(1 << 1); render(400);                               // (key 1: F#, a black)
-const pl = ex.web_al_play(), r1 = rms(300);
+ex.web_keys(1 << 1); render(400);                               // (key 1: F#2, a black)
+const pl = ex.web_al_play();
 ex.web_keys(0); render(400);
-check(`a black key: the loop plays in SLOT 4's place (play ${pl.toString(2)}), nothing stored`, (pl & 8) !== 0 && ex.web_al_caps(0) === caps0);
-ex.web_keys(1 << 2); render(300);                               // (key 2: G, a white)
+check(`a black key: the loop plays in PAD 4's place (play ${pl.toString(2)}), nothing stored`, (pl & 8) !== 0 && ex.web_al_caps(0) === caps0);
+ex.web_keys(1 << 2); render(300);                               // (key 2: G2, a white)
 const c = cap(3);
-ex.web_keys(0); render(300);
-check(`a white key, no OCT held: stored in SLOT 4 (caps ${ex.web_al_caps(0).toString(2)})`, (ex.web_al_caps(0) & 8) !== 0 && (caps0 & 8) === 0);
-check(`  its start bar 3 step 5 (bar ${c[6] + 1}, step ${(c[7] & 15) + 1}), its LENGTH 1 BAR (rsv ${c[11]})`, c[6] === 2 && (c[7] & 15) === 4 && c[11] === 5);
+ex.web_keys(0); render(2600);
+check(`a white key: stored in PAD 4 (caps ${ex.web_al_caps(0).toString(2)})`, (ex.web_al_caps(0) & 8) !== 0 && (caps0 & 8) === 0);
+check(`  its start bar 3 beat 2 (bar ${c[6] + 1}, step ${(c[7] & 15) + 1}), LENGTH 1 BAR (rsv ${c[11]})`, c[6] === 2 && (c[7] & 15) === 4 && c[11] === 5);
+check(`  PAD on to the next empty one (${ex.web_al_pad()})`, ex.web_al_pad() === 5);
+check(`  its picture drawn as it played (${ex.web_al_pic(3)} of 16 levels)`, ex.web_al_pic(3) >= 14);
 check(`  the octave untouched (${ex.web_octave()})`, ex.web_octave() === 0);
-// LENGTH 1/4 (a beat), stored again into SLOT 4
-turn(EN.K3, -2); render(100);
+// LENGTH 1/4 (a beat), PAD back to 4, stored again
+turn(EN.K3, -2, 200); turn(EN.K4, -1, 200); render(100);
 ex.web_keys(1 << 2); render(200); ex.web_keys(0); render(300);
-check(`LENGTH 1/4, stored again: rsv ${cap(3)[11]}`, cap(3)[11] === 3);
-// HOME: the white of slot 4 (B: key 6) plays it, ONE-SHOT, a beat long
-tap(B.HOME); render(300);
+check(`LENGTH 1/4, stored again in PAD 4: rsv ${cap(3)[11]}; PAD on (${ex.web_al_pad()})`, cap(3)[11] === 3 && ex.web_al_pad() === 5);
+// back on PADS: the radio silent, the white of pad 4 (B2: key 6) plays it alone, ONE-SHOT, a beat long
+turn(EN.SELECT, -1); render(1500);
+check(`SELECT back: PADS (${page()}), the radio silent (heard ${ex.web_al_heard()})`, page().startsWith("PADS|") && (ex.web_al_heard() & 1) === 0);
+turn(EN.K4, 5, 200);
 let n = 0, on = 0;
+acc = [0, 0];
 ex.web_keys(1 << 6); render(30); ex.web_keys(0);
 for (let i = 0; i < 200; i++) { render(10); if (ex.web_al_play() & 8) { on = 1; n++; } }
-const beat = 60000 / ex.web_user_bpm();
-check(`HOME, its white: the chop sounds ${(n * 10)} ms, a beat (${beat.toFixed(0)} ms)`, on && Math.abs(n * 10 + 30 - beat) < 60);
+const lv = Math.sqrt(acc[0] / acc[1]), beat = 60000 / ex.web_user_bpm();
+check(`  its white selected it (PAD ${ex.web_al_pad()})`, ex.web_al_pad() === 4);
+check(`  its white: the chop alone ${(n * 10)} ms, a beat (${beat.toFixed(0)} ms), heard (rms ${lv.toFixed(4)})`, on && Math.abs(n * 10 + 30 - beat) < 60 && lv > 0.002);
+turn(EN.SELECT, 2); render(300);
+check(`SELECT: STATION (${page()}), the radio heard (${ex.web_al_heard().toString(16)})`, page().startsWith("STATION|") && ex.web_al_heard() >> 4 === 2);
+tap(B.HOME); render(300);
+check(`HOME: the radio silent (heard ${ex.web_al_heard()})`, (ex.web_al_heard() & 1) === 0);
 console.log(`radio-capture: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);

@@ -710,6 +710,9 @@ EXPORT void web_test_alien(void)
 EXPORT uint32_t web_al_caps(uint32_t tr) { return xa_caps_mask(tr % NTRK); }   /* (v1.8.0) the RADIO part's captures */
 EXPORT int32_t web_al_radio(uint32_t tr) { return xa_in[0].on && xa.tr == tr % NTRK; }   /* (v1.8.0) its station playing */
 EXPORT uint32_t web_al_play(void) { return xa.play; }
+EXPORT int32_t web_al_pad(void) { return trk[song.sel % NTRK].p[P_E4]; }   /* (v1.9.7) the PAD knob (1 .. 16) */
+EXPORT uint32_t web_al_heard(void) { return xa.rdue | (uint32_t)xa.capg << 4; }   /* (v1.9.7) the radio heard; the page's kind */
+EXPORT uint32_t web_al_pic(uint32_t k) { uint32_t j, n = 0; if (!XA_THOK(k % 16u, xa_cap(0, k % 16u))) return 0; for (j = 0; j < XA_TB; j++) n += xa_th[k % 16u][j] != 0; return n; }   /* .. a pad's picture: its levels drawn */
 EXPORT const uint8_t *web_al_cap(uint32_t k) { return (const uint8_t *)xa_cap(0, k); }   /* (v1.9.0) a capture, its 12 B */
 EXPORT uint32_t web_al_pos(void) { return xa_in[0].t >> 12; }   /* (v1.9.0) the radio's place, 16ths */
 EXPORT uint32_t web_al_harm(void) { return xa.hfree | (uint32_t)xa.key << 8; }   /* (v1.9.0) HARM, the key it follows */

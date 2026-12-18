@@ -3541,7 +3541,10 @@ static void ui_input_frame(void)
     if (mg.hold)                                        /* (v1.4.8) HOME's OCT: an idea once held, the octave if tapped */
         mg_tick();
     al_ob[0] = panel.btn[B_OCTDN]; al_ob[1] = panel.btn[B_OCTUP];   /* (v141: al_kb reads them live) */
-    xa.capg = (uint8_t)(!ui.home && !ui.menu && !ui.confirm && cur_page()->id[0] == ID_XC0);   /* (v1.9.0) RADIO's CAPTURE: its keys */
+    {   uint32_t g = !ui.home && !ui.menu && !ui.confirm && trk_eng(TSEL) == ENGI_RADIO ? XA_PG(cur_page()) : 0u;
+        xa.capg = (uint8_t)g;                           /* (v1.9.0) RADIO's SAMPLE (1: its keys) and STATION (2): the radio
+                                                         * heard; PADS (3): a white played its pad selected */
+    }
     if (al_octh)
         al_oct_up();
     b = ui.pg_down & ~fm1_in.buttons;

@@ -385,6 +385,9 @@ static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* 
 #define ID_XC0 0xBCu                                    /* (v1.9.0) RADIO's CAPTURE: START STEP LENGTH; + 3 HARM (alien_smp.c
                                                          * xc_desc) */
 static const param_desc_t *xc_desc(uint32_t k, int16_t **valp);
+static int xc_start(const param_desc_t *d, int32_t v, char *val);
+#define XA_PG(pg) ((pg)->scope == SC_TRACK && (pg)->fam == FAM_EDIT ? ((pg)->id[1] == ID_XC0 ? 1u : (pg)->id[3] == ID_XC0 + 3u ? 2u : \
+                   (pg)->id[0] == P_E4 && (pg)->id[1] == P_E5 ? 3u : 0u) : 0u)   /* (v1.9.7) RADIO's SAMPLE 1, STATION 2, PADS 3 */
 #define ID_AR0 0x90u                                    /* (v1.5.0) the ARP's new knobs (arp_desc): ID_AR0 + AX_* */
 #define ID_CL0 0xC0u                                    /* (BYTE) DRONE CLAY's CLAY_NF and its MOD (eng_form.c CL_*, CL_SEL; clay.c clay_desc) */
 _Static_assert(ID_CL0 + CL_KEYS < 0xE0u && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and EQ's");
@@ -693,6 +696,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
+    if (xc_start(d, v, val))                            /* (v1.9.7) RADIO's SAMPLE START: the bar and its beat */
+        return;
     if (d == &ENG_RADIO.edit[0]) {                      /* RADIO's DIAL: 87.5 .. 113.0, its MHz */
         fmt_fix(val, 875 + (v + 128), 1);
         return;
@@ -1269,6 +1274,13 @@ static const page_t PAGES[] = {
                                                          * ROOT and SCALE) or FREE (each play its own key) */
     {"LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_GAIN, P_LEVEL, P_PAN, ID_MO0 + 2u}},   /* (v1.9.6, JIANT FM V10.9.24) every
                                                          * engine's: GAIN LEVEL PAN, KNOB 4 OCTAVE (the TRANS in octaves) */
+    /* (v1.9.7, the owner: "the radio's sampling is not intuitive, nothing says how to sample") RADIO's three pages, its
+     * EDIT 1, CHOP, CAPTURE and HARM's place (ui.c page_visible): PADS (the 16 captures as pads, each its waveform: PAD
+     * SLICES PITCH LEVEL, the radio silent, the keys the pads), SAMPLE (the radio heard: the song as a strip, the loop on
+     * it; DIAL START LENGTH PAD, a white stores the loop in PAD) and STATION (BAND DIAL MODE HARM, the radio heard) */
+    {"PADS", FAM_EDIT, SC_TRACK, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
+    {"SAMPLE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E0, ID_XC0, ID_XC0 + 2u, P_E4}},
+    {"STATION", FAM_EDIT, SC_TRACK, GR_NONE, {P_E1, P_E0, P_E3, ID_XC0 + 3u}},
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */

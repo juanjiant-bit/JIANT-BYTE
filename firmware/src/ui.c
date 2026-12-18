@@ -753,7 +753,10 @@ static int page_visible(uint32_t i)
     if (PAGES[i].id[3] == ID_MO0 + 2u)                  /* (v1.9.6) EDIT > LEVEL (GAIN LEVEL PAN OCTAVE): every engine's */
         return 1;
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
-    if (PAGES[i].id[0] - ID_XC0 < 4u) return te == ENGI_RADIO;   /* (v1.9.0) RADIO's CAPTURE, HARM */
+    if (PAGES[i].id[0] - ID_XC0 < 4u) return 0;         /* (v1.9.0 RADIO's CAPTURE, HARM: v1.9.7 its SAMPLE, STATION) */
+    if (XA_PG(&PAGES[i])) return te == ENGI_RADIO;      /* (v1.9.7) RADIO's PADS SAMPLE STATION */
+    if (te == ENGI_RADIO && PAGES[i].scope == SC_ENGINE && PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_E0 || PAGES[i].id[0] == P_E4))
+        return 0;                                       /* (v1.9.7) .. its EDIT 1, CHOP: on them */
     if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */
         return te != ENGI_RADIO;                        /* (v1.7.0: its keys its chops) */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
