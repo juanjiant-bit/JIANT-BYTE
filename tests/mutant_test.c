@@ -217,7 +217,8 @@ int main(int argc, char **argv)
         static const int16_t X[4][8] = {{0, 0, 0, 0, 0, 0, 0, 0}, {100, 100, 100, 100, 100, 100, 100, 100},
                                         {0, 100, 0, 100, 0, 100, 0, 100}, {100, 0, 100, 0, 100, 0, 100, 0}};
         int32_t pk = 0, bad = 0;
-        uint32_t x, note, b, k;
+        uint32_t x, note, b, k, bk;
+        for (bk = 0; bk < 2u; bk++)                      /* (V5) BANK V4, then OG with BRIGHT open */
         for (x = 0; x < 4u; x++)
             for (note = 0; note < 128u; note += 7u) {
                 track_t *t = &trk[0];
@@ -228,6 +229,7 @@ int main(int argc, char **argv)
                 memset(mt_tr, 0, sizeof mt_tr);
                 m.inc = pitch_inc(note * 16u); m.amp0 = m.amp1 = 32767; m.shape = (x & 1u ? 127 : 0) << 8;
                 for (k = 0; k < 8u; k++) t->p[P_E0 + k] = X[x][k];
+                t->p[P_KEY] = (int16_t)bk; t->mo_cur = (uint16_t)(bk ? 127 << 8 : 0);
                 mutant_note_on(t, v);
                 for (b = 0; b < 200u; b++) {
                     mutant_block(t);
@@ -240,7 +242,7 @@ int main(int argc, char **argv)
                     }
                 }
             }
-        ok(!bad && pk > 1000, "extremes: macros 0 / 100, notes 0..127, peak %d (bounded)", pk);
+        ok(!bad && pk > 1000, "extremes: BANK V4 and OG, macros 0 / 100, notes 0..127, peak %d (bounded)", pk);
     }
     printf("mutant: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;

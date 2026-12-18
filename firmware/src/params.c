@@ -443,6 +443,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     if (en == &ENG_WAVE && (id == P_MORPH || id == P_DXIMG || id == P_LRTRG || id == P_KEY))   /* (waveframes) VOICES WIDTH
                                                          * BLEND FRAMES, in slots WAVE never read (0: as before) */
         return &WAVE_XDESC[id == P_MORPH ? 0 : id == P_DXIMG ? 1 : id == P_LRTRG ? 2 : 3];
+    if (en == &ENG_MUTANT && (id == P_MORPH || id == P_KEY))   /* (MUTANT V5) BRIGHT and BANK, in slots it never read */
+        return &MUTANT_XDESC[id == P_KEY];
     if (id == P_FDST && en != &ENG_DRUM && 1 /* (BYTE: always) */)   /* (filter2-mod) a synth's DEST (VOICE's CONS above) */
         return &FN_DESC[8];
     if (id >= P_FKEY && id <= P_FDRV && en != &ENG_DRUM && 1 /* (BYTE: always) */)   /* (filters2) a synth's FILTER 2, DRIVE */
@@ -1269,6 +1271,9 @@ static const page_t PAGES[] = {
                                                          * ROOT and SCALE) or FREE (each play its own key) */
     {"LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_GAIN, P_LEVEL, P_PAN, ID_MO0 + 2u}},   /* (v1.9.6, JIANT FM V10.9.24) every
                                                          * engine's: GAIN LEVEL PAN, KNOB 4 OCTAVE (the TRANS in octaves) */
+    {"PUNCH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_OT0, P_DIST, P_MORPH, P_KEY}},   /* (MUTANT V5) its third page: the part's
+                                                         * OTT DEPTH, DIST, BRIGHT (P_MORPH) and BANK (P_KEY: V4 / OG), in
+                                                         * slots MUTANT never read (ui.c page_visible: MUTANT's alone) */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1308,8 +1313,9 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         return &GATE_DESC[id - ID_GTR < 2u ? id - ID_GTR : 2u];
     }
     if (id - ID_OT0 < OT_N) {                         /* (BYTE ott) the track's OTT */
+        static const param_desc_t MT_OTT = PD("OTT", F_PCT, 0, 100, 0);   /* (MUTANT V5) its PUNCH page's KNOB 1, DEPTH's */
         *valp = &ott_v[tr][id - ID_OT0];
-        return &OTT_DESC[id - ID_OT0];
+        return id == ID_OT0 && tr < NTRK && eng_idx(trk[tr].eng_req) == ENGI_MUTANT ? &MT_OTT : &OTT_DESC[id - ID_OT0];
     }
     if (id - ID_GE0 < 4u) {                           /* (FM V10.8.89) GLO > GLOBAL ENVELOPE */
         *valp = &genv_v[id - ID_GE0];

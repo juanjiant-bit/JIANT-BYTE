@@ -26,6 +26,24 @@ Eight macros, 0..100 (the prototype's sliders, their 0.01 steps):
   SHAPE moves MUTATE; MIDI CC74 is FORMANT, CC71 RAGE; PROGRAM CHANGE: appended after every
   other engine's sounds (older program numbers unchanged).
 
+## V5 (in progress): toward the OG 140 sound
+
+After the owner's reference (Massive + OTT + saturation: a dense, bright, chopped bass):
+
+- EDIT page 3 **PUNCH**: OTT (the part's FX > OTT DEPTH), DIST (the part's), BRIGHT, BANK.
+  BRIGHT and BANK live in the part's MORPH and TIME slots, which MUTANT never read (as WAVE's
+  VOICES / FRAMES); 0 is V4 as approved, so V4's eight presets sound as before (the fidelity
+  test is unchanged: mean 62 dB, worst 54 dB).
+- BRIGHT: the post low-pass up to +14 kHz and the air band from .35 to 1.
+- BANK OG: eight families as formulas evaluated at each sample's own phase (no table, so no
+  64-harmonic limit, no flash for frames), played at the note (the sub keeps V4's octave
+  under): FM YOY, TALK (two formants), SCRAP, FOLD, SYNC, WARP, VOWEL (A E I O U), SUBFM.
+  DNA morphs between neighbours and MUTATE / DEPTH move the frame, as in V4.
+- Eight presets OG YOY .. OG SUB: BANK OG, BRIGHT open, the part's OTT at 70..85 and some DIST.
+  In the emulator the 140 BPM riff's spectral centroid rises from 60..210 Hz (V4) to 120..350 Hz.
+- CPU: one OG voice ~830 instructions a sample (OTT included), cheaper than V4's ~1010.
+- Next: tempo-synced RATE, more families from the reference, listening and tuning with the owner.
+
 ## How the sound is kept
 
 - The reference: `tools/mutant/v4_golden.mjs` runs the HTML's own `<script>` unchanged in

@@ -42,7 +42,8 @@ const ppm = (name) => {
 };
 render(3500);
 turn(EN.SELECT, 2); render(100); turn(EN.K1, 2); render(300);           // part 3 (as emu_test.mjs)
-const PRE = ["REESE", "GROWL", "TEAROUT", "RIDDIM", "NEURO", "SCREAM", "ALIEN", "LIQUID"];
+const PRE = ["REESE", "GROWL", "TEAROUT", "RIDDIM", "NEURO", "SCREAM", "ALIEN", "LIQUID",
+  "OG YOY", "OG TALK", "OG SCRAP", "OG FOLD", "OG SYNC", "OG WARP", "OG VOWEL", "OG SUB"];
 let base = -1;
 for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTANT's first program number
   ex.web_midi(0xC2, pc, 0); render(250);
@@ -50,7 +51,7 @@ for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTA
 }
 check(`PROGRAM CHANGE ${base} on channel 3: part 3 plays MUTANT (engine 21)`, base > 0);
 const rms = [];
-for (let k = 0; k < 8 && base >= 0; k++) {
+for (let k = 0; k < PRE.length && base >= 0; k++) {
   ex.web_midi(0xC2, base + k, 0); render(400);
   reset();
   ex.web_midi(0x92, 36, 100); render(1500); ex.web_midi(0x82, 36, 0); render(10);
@@ -60,7 +61,8 @@ for (let k = 0; k < 8 && base >= 0; k++) {
   if (outDir) fs.writeFileSync(`${outDir}/${PRE[k]}.f32`, Buffer.from(new Float32Array(rec).buffer));
   render(600);
 }
-check("the eight presets differ (levels apart)", new Set(rms.map((r) => r.toFixed(3))).size >= 6);
+check("the sixteen presets differ (levels apart)", new Set(rms.map((r) => r.toFixed(3))).size >= 10);
+check(`BANK OG louder and brighter-driven than V4 (OTT on: ${(rms.slice(8).reduce((a, b) => a + b) / 8).toFixed(3)} vs ${(rms.slice(0, 8).reduce((a, b) => a + b) / 8).toFixed(3)})`, rms.slice(8).reduce((a, b) => a + b) > 1.3 * rms.slice(0, 8).reduce((a, b) => a + b));
 ex.web_midi(0xC2, base + 1, 0); render(400); ppm("home_growl");
 tap(B.EDIT); render(300);
 check(`EDIT opens MUTANT's page (${page()})`, page().length > 0);
@@ -73,5 +75,7 @@ ppm("edit_rage_down");
 turn(EN.SELECT, -1); render(300);
 const p1 = page(); turn(EN.SELECT, 1); render(300); const p2 = page(); ppm("edit_motion");
 check(`SELECT steps to the second EDIT page, MOTION (${p1} -> ${p2})`, p2 !== p1);
+turn(EN.SELECT, 1); render(300); const p3 = page(); ppm("edit_punch");
+check(`SELECT steps on to the third, PUNCH (${p3})`, p3.startsWith("PUNCH"));
 console.log(`mutant-emu: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);

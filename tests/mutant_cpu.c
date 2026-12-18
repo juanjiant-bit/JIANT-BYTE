@@ -7,7 +7,7 @@
  *   mt/MUTANT.8     MUTANT TEAROUT, eight notes held (48 .. 72: its oscillator an octave under)
  *   mt/MUTANT.1     MUTANT GROWL, one note (C2), the bass as played
  *   mt/MUTANT.1hi   MUTANT GROWL, one note at C6 (its table's points reached fastest)
- *   mt/MUTANT.1half MUTANT GROWL, one note, forced to half the rate (voice_half's path)
+ *   mt/MUTANT.OG1   MUTANT OG SCRAP (BANK OG, the part's OTT on), one note; .OG8 eight
  *   valgrind --tool=callgrind --instr-atstart=no build/mutant_cpu ; tests/mutant_cpu.py prints instructions / sample */
 #define UI_TEST_NO_MAIN
 #define HOST_LIFE 0
@@ -59,5 +59,7 @@ int main(void)
     section("mt/MUTANT.8");
     part(ENGI_MUTANT, "GROWL", C2, 1); section("mt/MUTANT.1");
     part(ENGI_MUTANT, "GROWL", C6, 1); section("mt/MUTANT.1hi");
+    part(ENGI_MUTANT, "OG SCRAP", C2, 1); section("mt/MUTANT.OG1");   /* (V5) BANK OG: two formulas a sample, OTT on */
+    part(ENGI_MUTANT, "OG SCRAP", N8, 8); section("mt/MUTANT.OG8");
     return 0;
 }
