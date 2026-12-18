@@ -92,6 +92,7 @@ int main(int argc, char **argv)
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply(); trk_live = NTRK;
     song.sel = 0; select_engine(ENGI_RADIO); frame();
+    xa_lforce = 1;                                      /* (v1.9.7: the radio heard, as on its SAMPLE page) */
     for (k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
     song.master_q12 = 4096;
     run(40);

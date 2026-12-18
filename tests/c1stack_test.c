@@ -19,6 +19,9 @@ static uintptr_t pr_lo;
 #define FVM_STACK_PROBE() do { char pr_c; if ((uintptr_t)&pr_c < pr_lo) pr_lo = (uintptr_t)&pr_c; \
     if (c->parse_depth > pr_depth) pr_depth = c->parse_depth; if (c->gen_depth > pr_gen) pr_gen = c->gen_depth; } while (0)
 #define UI_TEST_NO_MAIN 1
+#ifndef XA_DBG
+#define XA_DBG 1                                        /* (v1.9.7: xa_lforce, the radio heard) */
+#endif
 #include "ui_test.c"
 
 /* the device's frames (pi32v2 -Os, build/felucca.dis: [--sp] = {rets, r..} and sp += -n of each prologue) */
@@ -136,7 +139,7 @@ int main(void)
      * tracks: MATH parts among them, their formulas compiled by the main loop before it plays), held */
     quiet();
     a0 = fvm_audio_compiles; c0 = fvm_ncompile; rms_acc = 0;
-    part(0, ENGI_RADIO, 0); song.sel = 0;
+    part(0, ENGI_RADIO, 0); song.sel = 0; xa_lforce = 1;   /* (v1.9.7: heard, as on its SAMPLE page) */
     for (k = 0; k < 256u; k += 37u) {
         uint32_t q;
         trk[0].p[P_E0] = (int16_t)((int32_t)k - 128);

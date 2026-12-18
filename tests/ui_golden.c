@@ -359,13 +359,13 @@ static void s_xa(intptr_t pg)
     t->p[P_E4] = 3; t->p[P_E3] = 1; frames(4);
     trk_note_on(t, 41u, 100); play_ms(64);
     nav_go(SEC_EDIT, 0, 1); frames(20);
-    go_title(pg == 3 ? "HARM" : pg == 2 ? "CAPTURE" : pg ? "EDIT 2" : "EDIT 1");
+    go_title(pg == 2 ? "SAMPLE" : pg ? "PADS" : "STATION");   /* (v1.9.7: RADIO's pages) */
     frames(20);
-    if (pg == 2) { xc_v[1] = 5; xc_v[2] = 5; frames(20); }   /* (v1.9.0) CAPTURE: a loop of 2 bars from the bar playing's 5th 16th */
+    if (pg == 2) { play_ms(2600); xc_v[2] = 5; frames(20); }   /* (SAMPLE: the radio heard a while, its strip drawn; a loop of 2 bars) */
 }
 /* .. ALIEN's dial turned to another station: GLITCH, 0.1 s into its 0.5 */
 static void s_xa_tune(intptr_t a) { (void)a; s_xa(0); play_ms(64); trk[song.sel].p[P_E0] += 40; play_ms(100); }
-static void xa_shots(intptr_t a) { (void)a; shot("radio_on_radio", s_xa, 0); shot("radio_on_chop", s_xa, 1); shot("radio_on_capture", s_xa, 2); shot("radio_on_harm", s_xa, 3); shot("radio_on_tuning", s_xa_tune, 0); }
+static void xa_shots(intptr_t a) { (void)a; shot("radio_on_station", s_xa, 0); shot("radio_on_pads", s_xa, 1); shot("radio_on_sample", s_xa, 2); shot("radio_on_tuning", s_xa_tune, 0); }
 /* (v1.9.3) the roll's pages with a melody (ACID, A minor) and a chord (step 3: A C E; step 9: G B D F, its TIE), the
  * playhead running, the cursor on the chord: STEP (under the words), NOTE, STEP COND, COND 2, PLAYHEADS */
 static void s_roll(intptr_t a)

@@ -16,6 +16,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #define UI_TEST_NO_MAIN 1
+#ifndef XA_DBG
+#define XA_DBG 1                                        /* (v1.9.7: xa_lforce, FUNC x4's RADIO heard) */
+#endif
 #include "ui_test.c"
 
 static int32_t vo[2 * CTL];
@@ -105,6 +108,7 @@ static void scene(uint32_t s)
             /* (v1.4.4 cleanup: FUNC's MOTION knobs, fp_kp[k][2..5], gone: already inert since v1.4a1, ENGI_FUNC ALIEN's) */
             notes(k, 2);
         }
+        xa_lforce = 1; song.sel = 0;                    /* (v1.9.7) the radio heard, as on its SAMPLE page: its load the scene's */
         transport_req = 1; ui_input();
         break; }
     }

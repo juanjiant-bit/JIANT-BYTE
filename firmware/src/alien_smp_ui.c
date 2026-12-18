@@ -108,6 +108,7 @@ C2_IN static void xa_pdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int
         if (lit) cv_rect(cx + 1, cy + 1, cw - 2, ch - 2, T_THEME);
         cv_frame(cx + 1, cy + 1, cw - 2, ch - 2, k == sel ? T_TEXT : full ? T_MID : T_LINE);
         if (k == sel) cv_frame(cx, cy, cw, ch, T_TEXT);
+        if (!full && !xa_caps_mask(tr) && (k / 4u == 1u || k / 4u == 2u)) continue;   /* (under the hint: the frames alone) */
         s[0] = 0; fmt_cat(s, (int32_t)k + 1);
         cv_text(cx + 4, cy + 4 - AF_X_CAP_Y, &AF_X, s, lit ? T_INK : k == sel ? T_TEXT : T_MID);
         cv_text_r(cx + cw - 4, cy + 4 - AF_X_CAP_Y, &AF_X, KN[k], lit ? T_INK : T_DIM, lit ? T_THEME : T_BG);
@@ -119,7 +120,7 @@ C2_IN static void xa_pdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int
         int32_t bw = w - 36, by = y + h / 2 - 18;
         cv_rect(xx + 18, by, bw, 36, T_BG); cv_frame(xx + 18, by, bw, 36, T_THEME);
         cv_text(xx + (w - text_w(&AF_M, "NO PADS YET")) / 2, by + 5 - AF_M_CAP_Y, &AF_M, "NO PADS YET", T_TEXT);
-        cv_text(xx + (w - text_w(&AF_S, "SELECT > SAMPLE TO FILL THEM")) / 2, by + 22 - AF_S_CAP_Y, &AF_S, "SELECT > SAMPLE TO FILL THEM", T_THEME);
+        cv_text(xx + (w - text_w(&AF_S, "SELECT > SAMPLE: FILL THEM")) / 2, by + 22 - AF_S_CAP_Y, &AF_S, "SELECT > SAMPLE: FILL THEM", T_THEME);
     }
 }
 C2_FN static void xa_draw(const track_t *t, const int32_t *A)
