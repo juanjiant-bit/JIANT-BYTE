@@ -153,7 +153,8 @@ def header(path):
     L += ["/* MT_TANH[k]: tanh(k / 64), Q15, k 0..512 (|x| 0..8) */"]
     L += arr("MT_TANH", "int16_t", tanh)
     L += ["/* MT_GAIN[k]: the bands' gain clamp((0.25 / max(0.08, e))^0.38, 0.55, 1.55), e = k / 128, Q15 (0.55 above) */"]
-    L += arr("MT_GAIN", "uint16_t", gain)
+    L += [ln.replace("static const uint16_t MT_GAIN[161]", "static const uint16_t MT_GAIN[161] MT_AMP_AT", 1)
+          for ln in arr("MT_GAIN", "uint16_t", gain)]   # (V5.3: with MT_AMP, out of the app slot)
     L += ["/* MT_COEF[k]: a one-pole's coefficient 1 - exp(-2 pi f / 44100), f = 256 k Hz, Q16 */"]
     L += arr("MT_COEF", "uint16_t", cf)
     L += ["/* MT_CK[hs][]: the fixed one-poles at 44.1 kHz >> hs (85 Hz high-pass, 260 Hz low band, envelope 45 / 5 Hz,",

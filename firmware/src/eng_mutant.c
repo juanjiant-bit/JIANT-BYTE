@@ -49,7 +49,8 @@ static struct { uint32_t ph2; int32_t f[4]; int16_t F[2]; uint16_t gs, pad; } mt
 static uint32_t deq_beat;                                /* (fx.c) */
 static uint32_t beat_samples(void);                      /* (fx.c) */
 static const uint32_t MT_DIV[9] = {16384, 32768, 65536, 98304, 131072, 196608, 262144, 393216, 524288};
-static const uint8_t MT_EUC[12][3] = {{0, 0, 2}, {3, 0, 4}, {5, 0, 4}, {7, 0, 4}, {3, 2, 8}, {5, 1, 3},
+static const uint8_t MT_EUC[12][3] MT_AMP_AT = {     /* (the Bluetooth segment's data, as MT_AMP and MT_GAIN) */
+   {0, 0, 2}, {3, 0, 4}, {5, 0, 4}, {7, 0, 4}, {3, 2, 8}, {5, 1, 3},
                                       {4, 2, 4}, {5, 0, 6}, {9, 0, 4}, {3, 0, 1}, {7, 3, 8}, {11, 0, 6}};
 static __attribute__((noinline)) uint32_t mt_sphase(uint32_t b24, const int32_t *mc)
 {
