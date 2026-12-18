@@ -72,7 +72,7 @@ export function asciiFormula(s) {
 }
 export const FE_NAMES = ["", "Syntax", "Unknown name", "Arguments", "Too long", "Too deep", "Too complex", "Table full",
   "More than two states (or a state set to non-zero)", "Empty"];
-const ENGINE_NAMES = { 3: "MATH", 7: "MATH", 12: "MATH", 14: "MATH", 15: "MATH", 10: "DRUM-W", 17: "HIVE", 18: "FUNC" };
+const ENGINE_NAMES = { 3: "MATH", 7: "MATH", 12: "MATH", 14: "MATH", 15: "MATH", 10: "DRUM-W", 17: "HIVE", 18: "FUNC", 21: "MUTANT" };
 export const engineName = (e) => ENGINE_NAMES[e] || ([0, 2, 5, 8, 11, 13, 16].includes(e) ? "WAVE" : `ENG ${e}`);
 export const KIND_NAMES = ["", "FUNC", "BYTE", "FLOAT", "USER", "WAVE"];
 const cstr = (ex, p, max = 256) => { const b = new Uint8Array(ex.memory.buffer, p, max); let s = ""; for (let i = 0; i < max && b[i]; i++) s += String.fromCharCode(b[i]); return s; };

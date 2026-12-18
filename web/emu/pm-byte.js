@@ -32,7 +32,7 @@ const SONG = (n, k) => 40 + 4 * n + k;
 const RC_PROJ = { 1: "refused", 2: "flash", 3: "playing", 4: "occupied" };
 /* the engines by number when no INFO names them (editor.c's INFO on BYTE v1.1b6) */
 export const ENGINES = ["WAVE", "-", "WAVE", "MATH", "-", "WAVE", "-", "MATH", "WAVE", "-", "DRUM-W", "WAVE", "MATH", "WAVE",
-  "MATH", "MATH", "WAVE", "HIVE", "FUNC"];
+  "MATH", "MATH", "WAVE", "HIVE", "FUNC", "FUNC", "FUNC", "MUTANT"];
 const b64 = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const strOf = (a) => [...a].map((c) => c.charCodeAt(0) & 127);

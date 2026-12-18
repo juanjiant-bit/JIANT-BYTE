@@ -28,12 +28,22 @@ jobs:
           for t in emu pm formula func_panel roll editor_emu stems midi alien_keys minigen arp; do
             node web/emu/${t}_test.mjs build/emu/felucca.wasm || exit 1
           done
-      - name: MUTANT engine checks (host, C vs V4 golden)
+      - name: MUTANT engine checks (the C engine against the approved V4 HTML's own output)
         run: |
-          if [ -f tests/mutant_test.c ]; then
-            cc -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_test tests/mutant_test.c -lm
-            build/mutant_test
-          fi
+          set -e
+          python3 tools/mutant/gen_mutant.py /tmp/mutant_tab.h && cmp /tmp/mutant_tab.h firmware/src/mutant_tab.h
+          python3 tools/gen_editor_engines.py --check
+          node tools/mutant/v4_golden.mjs docs/mutant/MUTANT-V4-Harmonic.html build/mutant/golden
+          cc -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_test tests/mutant_test.c -lm
+          build/mutant_test
+          SAN="-fsanitize=address,undefined -fsanitize=signed-integer-overflow,shift -fno-sanitize-recover=all"
+          cc -std=gnu99 -O1 -g -w $SAN -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_san tests/mutant_test.c -lm
+          build/mutant_san | tail -n 1
+          sudo apt-get install -y -q --no-install-recommends valgrind > /dev/null
+          cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_cpu tests/mutant_cpu.c -lm
+          python3 tests/mutant_cpu.py build/mutant_cpu
+      - name: MUTANT in the browser build
+        run: node web/emu/mutant_emu_test.mjs build/emu/felucca.wasm
       - name: Publish the built emulator (build-output branch, never main / gh-pages)
         run: |
           set -e
@@ -84,13 +94,24 @@ jobs:
           set -o pipefail
           mkdir -p build
           # the sound changed on this branch (new engine / presets): the audio layout is recorded anew, as
-          # tools/build.py asks (FELUCCA_REPIN=1), and printed below so it can be committed after review
-          FELUCCA_REPIN=1 python3 tools/build.py 2>&1 | tee build/device.log
+          # tools/build.py asks (FELUCCA_REPIN=1). If the slot overflows, measured again with the existing cold-code
+          # mover into the second segment (tools/c2_movers.txt, FELUCCA_C2_MOVE): nothing removed, only placed
+          if FELUCCA_REPIN=1 python3 tools/build.py > build/device.log 2>&1; then
+            echo "DEVICE BUILD: ok (no code moved)"
+          else
+            tail -n 40 build/device.log
+            echo "DEVICE BUILD: the plain build failed; with FELUCCA_C2_MOVE=tools/c2_movers.txt"
+            cp build/device.log build/device_plain.log
+            FELUCCA_REPIN=1 FELUCCA_C2_MOVE=tools/c2_movers.txt python3 tools/build.py > build/device.log 2>&1
+            echo "DEVICE BUILD: ok with the c2 move"
+          fi
       - name: Resource report
         if: always()
         shell: bash
         run: |
           echo "=== MUTANT RESOURCE REPORT ==="
+          [ -f build/device_plain.log ] && { echo "--- plain build (failed) ---"; grep -iE "error|overflow|region|free|exceed" build/device_plain.log | tail -n 30; }
+          echo "--- build ---"
           tail -n 80 build/device.log || true
           echo "=== audio_layout.txt diff (after REPIN) ==="
           git diff --stat tools/audio_layout.txt || true

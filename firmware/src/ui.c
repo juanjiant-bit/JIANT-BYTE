@@ -190,6 +190,11 @@ static __attribute__((noinline)) void prefs_cin(void)
         prefs_rev = 11u;
         settings_save();
     }
+    if (prefs_rev < 12u) {                             /* (MUTANT) WEST's old stars: MUTANT's row now (favorites.c FAV_ROW) */
+        memset(favorites.factory[ENGI_WEST], 0, sizeof favorites.factory[ENGI_WEST]);
+        prefs_rev = 12u;
+        settings_save();
+    }
 }
 static void prefs_update(void)
 {
