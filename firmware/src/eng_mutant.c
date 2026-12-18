@@ -21,8 +21,9 @@
  * the sequence's offsets, the motion's phase from the beat and its three gestures smoothed at 95 Hz, the frame, the
  * gate and the step's values (each ramped across the samples).
  * State: v->ph[0] the oscillator's phase (an octave under the note: the sub's; the waves at the note), ph[2] two
- * gestures (gg | hh << 16, Q16); v->s[0..4] the high-pass, low band, mid band, post low-pass, DC blocker (Q24), s[5]
- * s[6] the bands' envelopes, s[7] the gate's gesture (Q16; bit 30 the phase's half LSB); mt_vx the rest. A part:
+ * gestures (gg | hh << 16, Q16), ph[1] the layer's phase; v->s[0..4] the high-pass, low band, mid band, post
+ * low-pass, DC blocker (Q24), s[5] s[6] the bands' envelopes, s[7] the gate's gesture (Q16, bits 0..16), the gate
+ * smoothed (Q13, bits 17..29), the phase's half LSB (bit 30); mt_vx the rest. A part:
  * mt_tr. */
 /* (flash) the tables read by the sound alone in the Bluetooth segment's data (the app slot is full); read through the
  * plain XIP window bt_hw_seg() sets at power-on, before the sound starts. Without the segment MUTANT is silent */
@@ -36,10 +37,10 @@ enum { MT_WAVE, MT_MORPH, MT_VOWEL, MT_DRIVE, MT_PATN, MT_SPEED, MT_AMT, MT_SHIF
 static struct { int32_t a[8], b[8]; uint32_t on, b24, bi; } mt_tr[NTRK];   /* the macros, Q24: their smoothed values at
                                                          * the block's start (a) and the knobs' (b), within the block
                                                          * b + (a - b) (1 - c)^n; b24 the block's beat (Q24), bi a sample's */
-/* a voice's state past v->s[]: the layer's phase, the beat its note was struck on (RETRIG), the formants' filters
- * (low-pass, band-pass, Q24) and coefficients, the sequence's offsets now (WAVE MORPH VOWEL DRIVE, Q16), the gate
- * smoothed */
-static struct { uint32_t ph2, nb; int32_t f[4]; int16_t F[2], so[4]; uint16_t gs, pad; } mt_vx[NTRK][NVOICE];
+/* a voice's state past v->s[] (32 B, as V5.5's: the RAM's layout kept): the beat its note was struck on (RETRIG), the
+ * formants' filters (low-pass, band-pass, Q24) and coefficients, the sequence's offsets now (WAVE MORPH VOWEL DRIVE,
+ * Q16). The layer's phase is v->ph[1] (voice.c keeps it through a retrigger), the gate smoothed s[7]'s bits 17..29 */
+static struct { uint32_t nb; int32_t f[4]; int16_t F[2], so[4]; } mt_vx[NTRK][NVOICE];
 /* the motion on the tempo: the phase from the transport's beat (fx.c mac_tick's deq_beat, Q16; its own clock at the
  * tempo while stopped; from the note's beat with RETRIG), SPEED in nine steps (MT_DIV, cycles a beat, Q16: 1/1 1/2 1/4
  * 1/4T 1/8 1/8T 1/16 1/16T 1/32 as a wobble's note), each pattern a euclidean rhythm on the bar's sixteen 1/16 steps:
@@ -358,11 +359,12 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     int32_t pre = v->s[0], lo = v->s[1], mid = v->s[2], post = v->s[3], dc = v->s[4], e0 = v->s[5], e1 = v->s[6];
     int32_t mc[8], mp0[8], g0[3], g1[3], sh = (m->shape - (64 << 8)) * 129 >> 6, su = t->mo_cur >> 8;   /* (the matrix's
                                                          * SHAPE moves MORPH; SUB the part's MORPH slot, slewed) */
-    uint32_t ph2 = mt_vx[tr][vi].ph2, cs = (2914u << hs) > 65535u ? 65535u : 2914u << hs;   /* (the sequence's glide, ~4 ms) */
+    uint32_t ph2 = v->ph[1], cs = (2914u << hs) > 65535u ? 65535u : 2914u << hs;   /* (the sequence's glide, ~4 ms) */
     int32_t fl1 = mt_vx[tr][vi].f[0], fb1 = mt_vx[tr][vi].f[1], fl2 = mt_vx[tr][vi].f[2], fb2 = mt_vx[tr][vi].f[3];
     int32_t F1 = mt_vx[tr][vi].F[0], F2 = mt_vx[tr][vi].F[1], dF1 = 0, dF2 = 0, y2;
     int32_t oc[8], oc1[8], od[8] = {0}, tg[4];           /* the step's values (mt_ogc) now, at its end, a sample's ramp */
-    int32_t gs = mt_vx[tr][vi].gs, cg = 590 << hs;       /* the gate smoothed again (~2.5 ms): its edges no clicks */
+    int32_t gs = (int32_t)(((uint32_t)v->s[7] >> 17) & 0x1FFFu) << 3, cg = 590 << hs;   /* the gate smoothed again (~2.5 ms):
+                                                         * its edges no clicks */
     int16_t *so = mt_vx[tr][vi].so;
     mt_ctl_t c0, c1;
     mt_cst_t K;
@@ -475,11 +477,11 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
     v->ph[0] = ph;
     v->ph[2] = (uint32_t)clamp(gg, 0, 65535) | (uint32_t)clamp(hh, 0, 65535) << 16;
-    mt_vx[tr][vi].ph2 = ph2;
-    mt_vx[tr][vi].F[0] = (int16_t)F1; mt_vx[tr][vi].F[1] = (int16_t)F2; mt_vx[tr][vi].gs = (uint16_t)clamp(gs, 0, 65535);
+    v->ph[1] = ph2;
+    mt_vx[tr][vi].F[0] = (int16_t)F1; mt_vx[tr][vi].F[1] = (int16_t)F2;
     mt_vx[tr][vi].f[0] = fl1; mt_vx[tr][vi].f[1] = fb1; mt_vx[tr][vi].f[2] = fl2; mt_vx[tr][vi].f[3] = fb2;
     v->s[0] = pre; v->s[1] = lo; v->s[2] = mid; v->s[3] = post; v->s[4] = dc; v->s[5] = e0; v->s[6] = e1;
-    v->s[7] = (int32_t)((uint32_t)clamp(gate, 0, 65535) | cb << 30);
+    v->s[7] = (int32_t)((uint32_t)clamp(gate, 0, 65535) | ((uint32_t)clamp(gs, 0, 65535) >> 3) << 17 | cb << 30);
 }
 
 /* (the screen: ui_being.c) the wave sounding now, one cycle of n points (Q15) and its name: the part's last voice

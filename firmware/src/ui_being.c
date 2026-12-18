@@ -170,7 +170,7 @@ static void graph_being(const track_t *t) { graph_being_at(t, 120 * 16, 61 * 16,
  * one cycle as a line warmed and swollen by the level, its name over it */
 static void mt_draw(const track_t *t, int32_t cx, int32_t cy, int32_t r)
 {
-    static int16_t y[96];
+    int16_t y[96];                                      /* (on the stack: the RAM's layout as before) */
     const char *nm = mt_wave_now(t, y, 96u);
     int32_t en = bg_energy(), w = r * 3, h = r * (150 + en / 3) / 256, k, px = cx - w / 2, x0 = px, y0 = cy - ((y[0] * h) >> 15);
     uint16_t c = heat_col(110 + en / 2);
