@@ -39,7 +39,7 @@ jobs:
           SAN="-fsanitize=address,undefined -fsanitize=signed-integer-overflow,shift -fno-sanitize-recover=all"
           cc -std=gnu99 -O1 -g -w $SAN -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_san tests/mutant_test.c -lm
           build/mutant_san | tail -n 1
-          sudo apt-get install -y -q --no-install-recommends valgrind > /dev/null
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q --no-install-recommends valgrind > /dev/null
           cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_cpu tests/mutant_cpu.c -lm
           python3 tests/mutant_cpu.py build/mutant_cpu
       - name: MUTANT in the browser build
