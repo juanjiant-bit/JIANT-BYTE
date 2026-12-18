@@ -277,11 +277,11 @@ int main(int argc, char **argv)
             track_t *t = &trk[0];
             static int32_t blk[CTL];
             int32_t last = 0, d1 = 0;
-            double r2 = 0, jmax = 0;
+            double r2 = 0, jmax = 0, omax = 1;
             uint32_t nr = 0;
             memset(trk, 0, sizeof trk);
             host_tracks_init();
-            host_preset(t, ENGI_MUTANT, bank ? 10u : 2u);
+            host_preset(t, ENGI_MUTANT, bank ? 8u : 2u);
             t->p[P_DIST] = t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
             trk_note_on(t, 36, 100);
             for (b = 0; b < 600u; b++) {
@@ -293,14 +293,15 @@ int main(int argc, char **argv)
                     if (b > 20u) {
                         r2 += (double)dd * dd; nr++;
                         if (b % 100u == 99u && fabs(dd) > jmax) jmax = fabs(dd);
+                        if (b % 100u > 20u && b % 100u < 80u && fabs(dd) > omax) omax = fabs(dd);   /* (the held note's own) */
                     }
                     d1 = d; last = blk[k];
                 }
             }
-            r2 = sqrt(r2 / nr);
-            if (jmax / r2 > worst) worst = jmax / r2;
+            (void)r2; (void)nr;
+            if (jmax / omax > worst) worst = jmax / omax;
         }
-        ok(worst < 6, "a retrigger (TEAROUT, OG SCRAP): no step at the new note (its block's worst curvature %.1f x the note's rms)", worst);
+        ok(worst < 2.5, "a retrigger (TEAROUT, OG WUB): no step at the new note (its block's worst curvature %.2f x the held note's)", worst);
     }
     printf("mutant: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;

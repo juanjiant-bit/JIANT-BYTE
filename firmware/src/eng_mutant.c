@@ -130,17 +130,11 @@ static inline int32_t mt_gesture(int32_t pk, uint32_t p)
 }
 /* point i of frames j and j + 1 (k) of family f: the 128-point table's, Q15 (sum of the 24 harmonics, each
  * sin(h i 2 pi / 128 + phi): the frame's amplitudes, the family's phases) */
-static int32_t mt_og(uint32_t f, int32_t z, uint32_t i);   /* (V5, below) */
 static __attribute__((noinline)) void mt_pts(uint32_t f, uint32_t j, uint32_t k, uint32_t i, int32_t *y)
 {
     const int16_t *aj, *ak, *ph;
     uint32_t h, x = 0;
     int32_t sj = 0, sk = 0;
-    if (f >= MT_NFAM) {                                  /* (V5) BANK OG: the formula at frames j and k */
-        y[0] = mt_og(f, (int32_t)(j * 4369u), i);        /* (j / 15, Q16) */
-        y[1] = mt_og(f, (int32_t)(k * 4369u), i);
-        return;
-    }
     aj = MT_AMP + (f * MT_NFR + j) * MT_NH; ak = MT_AMP + (f * MT_NFR + k) * MT_NH; ph = MT_PH + f * MT_NH * 2u;
     for (h = 0; h < MT_NH; h++) {
         int32_t T;
@@ -154,55 +148,56 @@ static __attribute__((noinline)) void mt_pts(uint32_t f, uint32_t j, uint32_t k,
     y[1] = (sk + mulq16(sk, 4369u) + 256) >> 9;
 }
 
-/* (MUTANT V5) BANK OG: eight families after the OG 140 dubstep basses (Massive's growls through OTT), each frame a
- * formula of the table's phase evaluated at the point the phase reaches (no table stored: a few sines a point), the
- * frame z (0 .. 1) its morph, as V4's frames are. P the point's phase (Q32 turns), z Q16; Q15 out, within +-1.
- *   FM YOY   sin(P + I sin 2P), I 0.5 .. 6           TALK    two formants (vowel) under a raised cosine, the root beside
- *   SCRAP    sin(P + I sin(3P + sin P)), I 1 .. 5      FOLD    a sine folded, sin(g sin P pi / 2), g 1 .. 8
- *   SYNC     a saw synced at 1 .. 8x, windowed         WARP    a phase bent (P - a sin P) at twice the root
- *   VOWEL    A E I O U's formant pair walked by z      SUBFM   sin(P + I sin P) (to a saw) and a ring of 2P on 5P */
+/* (MUTANT V5.4) BANK OG: eight families, each a different class of waveform (the owner: DNA far wider, the families far
+ * apart), each a formula of the phase at the sample (no table stored), the frame z (0 .. 1) its morph; DNA walks them
+ * from the roundest to the most broken. P the phase (Q32 turns), z Q16; Q15 out, within +-1.
+ *   WUB     sin(P + I sin P), I .15 .. 1.6: a sine to a soft saw     PULSE   a sine squared off at a threshold: 50 % .. 5 %
+ *   SAW     a saw and its octave shifted by z (reese's raw)          YOY     sin(P + I sin 2P), I 0.5 .. 6 (FM growl)
+ *   VOWEL   A E I O U's formant pair walked by z                     FOLD    a sine folded, sin(g sin P pi / 2), g 1 .. 8
+ *   SYNC    a saw synced at 1 .. 8x, windowed (screech)              CRUSH   FM on a phase stepped 64 .. 4 times a cycle
+ * And each its voicing (MT_OGV, mixed between neighbours as the waves are): the layer's level and family, the
+ * detune, the formants, the body's drive, the air, the post low-pass, the sub */
 static inline uint32_t mt_tw(int32_t x, uint32_t k) { return (uint32_t)x * k; }   /* (a phase offset, wrapping as turns) */
 /* F x P for F Q12 (wrapping as turns: what a sine of it needs) */
 static inline uint32_t mt_fp(uint32_t P, uint32_t f12) { return (P >> 12) * f12; }
 static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P);
-static int32_t mt_og(uint32_t f, int32_t z, uint32_t i) { return mt_ogp(f, z, i << 25); }
 static __attribute__((noinline)) int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P)
 {
     int32_t s1 = sine_i(P), win = (32767 - sine_i(P + 0x40000000u)) >> 1, y, a;   /* sin P; (1 - cos P) / 2 */
     switch (f & 7u) {
-    case 0:                                              /* FM YOY: I = 0.5 + 5.5 z (Q12), the offset I sin(2P) / 2 pi */
+    case 0:                                              /* WUB: I = .15 + 1.45 z (Q12) */
+        a = 614 + ((z * 5939) >> 16);
+        return sine_i(P + mt_tw((a * s1) >> 12, 20861u));
+    case 1:                                              /* PULSE: the sine over a threshold .9 z, x6, clipped */
+        y = (s1 - ((z * 29491) >> 16)) * 6;
+        return y > 28000 ? 28000 : y < -28000 ? -28000 : y;
+    case 2: {                                            /* SAW: .75 saw(P) + .25 z saw(2P + z / 2) */
+        int32_t b = (int32_t)(((P << 1) + ((uint32_t)z << 15)) >> 16) - 32768;
+        a = (int32_t)(P >> 16) - 32768;
+        return ((a * 3) >> 2) + ((b * (z >> 2)) >> 16);
+    }
+    case 3:                                              /* YOY: I = 0.5 + 5.5 z (Q12), the offset I sin(2P) / 2 pi */
         a = 2048 + ((z * 22528) >> 16);
         return sine_i(P + mt_tw((a * sine_i(P << 1)) >> 12, 20861u));
-    case 1: {                                            /* TALK: F1 = 2 + 6 z, F2 = 7 + 9 z (Q12) */
-        uint32_t f1 = 8192u + (((uint32_t)z * 24576u) >> 16), f2 = 28672u + (((uint32_t)z * 36864u) >> 16);
-        y = (sine_i(mt_fp(P, f1)) + ((sine_i(mt_fp(P, f2)) * 19661) >> 15)) >> 1;   /* (F P: i F << 13, Q12) */
-        return ((y * win) >> 15) + ((s1 * 9830) >> 15);
-    }
-    case 2:                                              /* SCRAP: I = 1 + 4 z */
-        a = 4096 + ((z * 16384) >> 16);
-        return sine_i(P + mt_tw((a * sine_i(P * 3u + mt_tw(s1, 20861u))) >> 12, 20861u));
-    case 3:                                              /* FOLD: g = 1 + 7 z (Q12): turns g s / 4 */
-        a = 4096 + ((z * 28672) >> 16);
-        return sine_i(mt_tw((a * s1) >> 12, 32768u));
-    case 4: {                                            /* SYNC: R = 1 + 7 z, a saw at R P, windowed */
-        uint32_t r = 4096u + (((uint32_t)z * 28672u) >> 16);
-        y = (int32_t)(mt_fp(P, r) >> 16) - 32768;
-        return (y * win) >> 15;
-    }
-    case 5:                                              /* WARP: Q = P - a sin P (a 0 .. 0.9), sin 2Q */
-        a = (int32_t)(((uint32_t)z * 58982u) >> 16);
-        return sine_i((P - mt_tw((a * s1) >> 15, 20861u)) << 1);
-    case 6: {                                            /* VOWEL: the formants of A E I O U (z the walk), in harmonics */
+    case 4: {                                            /* VOWEL: the formants of A E I O U (z the walk), in harmonics */
         static const uint8_t F1[5] = {7, 4, 2, 4, 3}, F2[5] = {11, 18, 22, 8, 6};
         uint32_t w = (uint32_t)z * 4u, k = w >> 16, q = k < 4u ? k + 1u : 4u, fr = (w >> 4) & 0xFFFu;
         uint32_t f1 = (F1[k] << 12) + ((uint32_t)(F1[q] - F1[k]) * fr), f2 = (F2[k] << 12) + (uint32_t)((int32_t)(F2[q] - F2[k]) * (int32_t)fr);
         y = (sine_i(mt_fp(P, f1)) + ((sine_i(mt_fp(P, f2)) * 19661) >> 15)) >> 1;
         return ((y * win) >> 15) + ((s1 * 13107) >> 15);
     }
-    default:                                             /* SUBFM: I = 0.3 + 1.7 z, plus .3 sin(2P + 2 sin 5P) */
-        a = 1229 + ((z * 6963) >> 16);
-        y = sine_i(P + mt_tw((a * s1) >> 12, 20861u));
-        return y - (y >> 2) + ((sine_i((P << 1) + mt_tw(sine_i(P * 5u) >> 2, 20861u)) * 8192) >> 15);
+    case 5:                                              /* FOLD: g = 1 + 7 z (Q12): turns g s / 4 */
+        a = 4096 + ((z * 28672) >> 16);
+        return sine_i(mt_tw((a * s1) >> 12, 32768u));
+    case 6: {                                            /* SYNC: R = 1 + 7 z, a saw at R P, windowed */
+        uint32_t r = 4096u + (((uint32_t)z * 28672u) >> 16);
+        y = (int32_t)(mt_fp(P, r) >> 16) - 32768;
+        return (y * win) >> 15;
+    }
+    default: {                                           /* CRUSH: the phase in 2^(6 - 4 z) steps, FM 3:1 on it */
+        uint32_t q = P & ~((1u << (26u + (((uint32_t)z * 5u) >> 16))) - 1u);
+        return sine_i(q + mt_tw(sine_i(q * 3u) >> 2, 20861u));
+    }
     }
 }
 
@@ -216,7 +211,23 @@ typedef struct {
     int32_t drv, adrv, odrv, bias, tb;                   /* drives Q12, the body's bias Q24 and tanh(bias) Q15 */
     uint32_t cpost;                                      /* Q15 */
     int32_t airg;                                        /* (V5) the air band's level, Q15: .35 (V4) .. 1 with BRIGHT */
+    int32_t lay, det, fmt, sub;                          /* (V5.4) BANK OG's voicing: the layer's level (Q15), the detune
+                                                          * and the formants (Q8, 128 = x .5 / 1), the sub (Q8) */
+    uint32_t pa, pb;                                     /* the layer's families */
 } mt_cst_t;
+/* (V5.4) BANK OG's voicing a family: the layer's level (/ 512), its family (that many on), the detune (/ 128), the
+ * formants (/ 256), the body's drive, the air, the post low-pass's corner (each / 128), the sub (/ 256), the output's
+ * drive (/ 64: the families' levels together) */
+static const uint8_t MT_OGV[8][9] = {
+    {30, 0, 100, 170, 50, 40, 55, 255, 255},                  /* WUB: round, dark, the sub full, the formants its vowel */
+    {0, 0, 64, 110, 140, 70, 90, 230, 230},                   /* PULSE: hollow, dry, no layer */
+    {128, 0, 255, 50, 110, 90, 95, 210, 160},                /* SAW: the reese, itself detuned wide, dark */
+    {90, 1, 128, 255, 150, 128, 140, 180, 64},               /* YOY: talking, VOWEL under it */
+    {80, 7, 128, 230, 120, 128, 128, 180, 72},               /* VOWEL: YOY under it */
+    {60, 1, 100, 100, 200, 200, 200, 160, 150},               /* FOLD: metal, SYNC under it */
+    {80, 1, 170, 60, 180, 255, 255, 140, 70},                /* SYNC: the screech, open, CRUSH under it */
+    {50, 3, 80, 170, 230, 110, 105, 170, 80},                /* CRUSH: digital grit in the mids, SAW under it */
+};
 static void mt_ctl(const int32_t *mc, int32_t gg, int32_t hh, int32_t gate, uint32_t hs, mt_ctl_t *c)
 {
     int32_t mu = mc[MT_MUT], fo = mc[MT_FOR], dp = mc[MT_DEPTH], d85 = mt_m(dp, 55705u), zn, hz;
@@ -247,6 +258,20 @@ static void mt_const(const int32_t *mc, uint32_t hs, uint32_t og, int32_t br, mt
     /* (V5) BRIGHT (br 0 .. 127 << 8: the part's MORPH, slewed) opens the post low-pass up to +14 kHz and the air to 1 */
     k->cpost = (mt_coef((uint32_t)(1900 * 256 + 2600 * (fo >> 8) + (br >> 8) * 28220) << hs) + 1u) >> 1;
     k->airg = 11469 + (((br >> 8) * 21298) >> 7);
+    if (og) {                                            /* (V5.4) the families' voicing, mixed as the waves are */
+        const uint8_t *A = MT_OGV[k->fa & 7u], *B = MT_OGV[k->fb & 7u];
+        int32_t v[9], j;
+        for (j = 0; j < 9; j++)
+            v[j] = A[j] + (((B[j] - A[j]) * (int32_t)k->df) >> 15);
+        k->lay = v[0] * 64; k->det = v[2]; k->fmt = v[3]; k->sub = v[7];
+        k->pa = og + ((k->fa + A[1]) & 7u); k->pb = og + ((k->fb + B[1]) & 7u);
+        k->drv = (k->drv * v[4]) >> 7;
+        k->odrv = (k->odrv * v[8]) >> 6;
+        if (k->drv > 28000) k->drv = 28000;
+        k->airg = (k->airg * v[5]) >> 7;
+        if (k->airg > 49151) k->airg = 49151;
+        k->cpost = (mt_coef(((uint32_t)(1900 * 256 + 2600 * (fo >> 8) + (br >> 8) * 28220) * (uint32_t)v[6] >> 7) << hs) + 1u) >> 1;
+    }
 }
 
 /* (V5.3) BANK OG's values a step: the body's drive moved by the main gesture (x .55 .. 1.45 at DEPTH 100), the air's
@@ -257,9 +282,11 @@ static void mt_ogc(const int32_t *mc, int32_t gg, int32_t hh, const mt_cst_t *K,
     c[0] = (K->drv * ((65536 + ((((gg - 32768) * (dp >> 4)) >> 12) * 58982 >> 16)) >> 4)) >> 12;
     c[1] = (K->airg * ((65536 + (((hh - 32768) * (dp >> 4)) >> 12)) >> 2)) >> 14;
     c[2] = 16384 - ((dp * 6554) >> 16);
-    c[3] = 32768 - ((dp * 14746) >> 16);
-    c[4] = 9830 + ((dp * 19661) >> 16);
+    c[3] = 32768 - ((((dp * 14746) >> 16) * K->fmt) >> 8);
+    c[4] = ((9830 + ((dp * 19661) >> 16)) * K->fmt) >> 8;
     c[5] = 6144 + ((clamp(mc[MT_RAGE], 0, 65536) * 10240) >> 16);
+    c[6] = K->lay;                                       /* (V5.4) the layer's level, the sub's */
+    c[7] = K->sub;
 }
 static void mutant_note_on(track_t *t, voice_t *v)
 {
@@ -342,10 +369,10 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, ph2 = mt_vx[tr][vi].ph2, inc2 = 0;
     int32_t fl1 = mt_vx[tr][vi].f[0], fb1 = mt_vx[tr][vi].f[1], fl2 = mt_vx[tr][vi].f[2], fb2 = mt_vx[tr][vi].f[3];
     int32_t F1 = mt_vx[tr][vi].F[0], F2 = mt_vx[tr][vi].F[1], dF1 = 0, dF2 = 0, y2 = 0;
-    int32_t oc[6] = {0}, oc1[6], od[6] = {0};            /* (V5.3) BANK OG's step values (mt_ogc), now, at the step's end, a
+    int32_t oc[8] = {0}, oc1[8], od[8] = {0};            /* (V5.3) BANK OG's step values (mt_ogc), now, at the step's end, a
                                                          * sample's ramp */
     int32_t gs = mt_vx[tr][vi].gs, cg = 590 << hs;      /* (V5.3) the gate smoothed again (~2.5 ms): its edges no clicks */
-    uint32_t pa = 0, pb = 0;                             /* (V5.3) the layer's families: three on in the bank (DNA's mix) */
+    uint32_t pa = 0, pb = 0;                             /* (V5.3) the layer's families (V5.4: each family's own, MT_OGV) */
     if (!bt_hw_seg())                                    /* (MT_AMP: the segment's; checked at power-on, cached) */
         return;
     if (!mt_tr[tr].on)
@@ -359,7 +386,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
     mt_gest3(mp0, mp, g0);
     if (og)
-        inc2 = m->inc + (uint32_t)mulq16((int32_t)m->inc, 459u + (((uint32_t)clamp(mp0[MT_MUT], 0, 65535) * 918u) >> 16));
+        inc2 = m->inc + (uint32_t)mulq16((int32_t)m->inc, ((459u + (((uint32_t)clamp(mp0[MT_MUT], 0, 65535) * 918u) >> 16)) *
+                                                          (uint32_t)K.det) >> 7);   /* (V5.4: the family's detune) */
     for (o = 0; o < n; o += MT_SUB) {
         uint32_t len = n - o < MT_SUB ? n - o : MT_SUB, A = MT_CSUB[hs][len], B = MT_BSUB[hs][len];
         int32_t z, dz, pm, dpm, cm, dcm, gt, dgt, mi;
@@ -394,10 +422,9 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             f = (int32_t)((280u * mt_exp2((u * 205) >> 6)) >> 16);
             dF1 = mt_m(mt_svc((uint32_t)f, hs) - F1, (uint32_t)mi);   /* (ramped across the step) */
             dF2 = mt_m(mt_svc((uint32_t)(f + (f * 45875 >> 16) + 200), hs) - F2, (uint32_t)mi);
-            pa = og + ((K.fa - og + 3u) & 7u);
-            pb = og + ((K.fb - og + 3u) & 7u);
+            pa = K.pa; pb = K.pb;
             mt_ogc(mc, gg, hh, &K, oc1);                 /* (V5.3) ramped across the step from where the last ended */
-            for (k = 0; k < 6u; k++)
+            for (k = 0; k < 8u; k++)
                 od[k] = mt_m(oc1[k] - oc[k], (uint32_t)mi);
         }
         for (i = 0; i < len; i++) {
@@ -458,12 +485,12 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             pre += mt_p(y - pre, c85); y -= pre;         /* 85 Hz high-pass */
             lo += mt_p(y - lo, c260);                    /* the low band */
             if (og)                                      /* (V5.2) the mid and the air from both voices (the layer .4) */
-                y += mt_p(y2 - pre - y, 13107);
+                y += mt_p(y2 - pre - y, oc[6]);
             mid += mt_p(y - mid, cm >> 9);               /* the mid's corner: 650 + 2100 FORMANT + 500 DEPTH hh Hz */
             body = mid - lo;
             air = y - mid;
             if (og)
-                for (k = 0; k < 6u; k++) oc[k] += od[k];
+                for (k = 0; k < 8u; k++) oc[k] += od[k];
             body = (mt_tanh(mt_d(body, og ? oc[0] : K.drv) + K.bias) - K.tb) * 512;
             los = lo;
             if (og) {                                    /* (V5.2) the two formants moving in the body (Chamberlin, the
@@ -486,9 +513,9 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             sum = (((b0 >> 11) * (int32_t)mt_gain(e0)) >> 4) + (((b1 >> 11) * (int32_t)mt_gain(e1)) >> 4);
             dc += mt_m(sum - dc, c25);
             post += mt_p(sum - dc - post, (int32_t)K.cpost);
-            sig = post - (post >> 2) + ((sine_i(ph) * (og ? 10486 : 14090)) >> 6);   /* post x .75 + .43 sin(phase) */
-            if (og)                                      /* (V5.2) the sub .32 under, .22 at the note */
-                sig += (sine_i(ph << 1) * 7209) >> 6;
+            sig = post - (post >> 2) + ((sine_i(ph) * (og ? (10486 * oc[7]) >> 8 : 14090)) >> 6);   /* post x .75 + .43 sin(phase) */
+            if (og)                                      /* (V5.2) the sub .32 under, .22 at the note (V5.4: the family's) */
+                sig += (sine_i(ph << 1) * ((7209 * oc[7]) >> 8)) >> 6;
             if (og) {
                 gs += mt_m(gt - gs, (uint32_t)cg);
                 sig = mt_m(sig, (uint32_t)gs);
@@ -499,7 +526,7 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         }
         c0 = c1;
         if (og)
-            for (k = 0; k < 6u; k++) oc[k] = oc1[k];
+            for (k = 0; k < 8u; k++) oc[k] = oc1[k];
         g0[0] = g1[0]; g0[1] = g1[1]; g0[2] = g1[2];
         for (k = 0; k < 8u; k++) mp0[k] = mc[k];
         r0 = r1;
@@ -531,22 +558,22 @@ static const preset_t MUTANT_PRESETS[] = {
     {"ALIEN", {86, 80, 65, 65, 64, 40, 80, 80}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2)},
     {"LIQUID", {100, 45, 40, 40, 91, 20, 70, 55}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2)},
     /* (V5) BANK OG: the OG 140 sounds, BRIGHT open, the part's OTT deep (xp: OTT DEPTH), some DIST */
-    {"OG YOY", {0, 60, 55, 70, 0, 40, 90, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 78,
-     MODS(P_KEY, 1, P_MORPH, 90)},
-    {"OG TALK", {14, 70, 60, 75, 18, 35, 95, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 80,
-     MODS(P_KEY, 1, P_MORPH, 80)},
-    {"OG SCRAP", {29, 75, 70, 90, 82, 50, 90, 50}, MT_ENV, 0, 1 | TAG(BASS), FX(35, 0, 0, 0), PAT(2), .xp = 85,
-     MODS(P_KEY, 1, P_MORPH, 100)},
-    {"OG FOLD", {43, 65, 50, 85, 9, 45, 95, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(30, 0, 0, 0), PAT(2), .xp = 80,
-     MODS(P_KEY, 1, P_MORPH, 95)},
-    {"OG SYNC", {57, 70, 60, 80, 45, 30, 90, 65}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 78,
-     MODS(P_KEY, 1, P_MORPH, 85)},
-    {"OG WARP", {71, 65, 75, 80, 36, 40, 85, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 78,
-     MODS(P_KEY, 1, P_MORPH, 80)},
-    {"OG VOWEL", {86, 80, 60, 70, 64, 40, 85, 80}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 78,
-     MODS(P_KEY, 1, P_MORPH, 85)},
-    {"OG SUB", {100, 50, 40, 60, 91, 25, 75, 55}, MT_ENV, 0, 1 | TAG(BASS), FX(15, 0, 0, 0), PAT(2), .xp = 70,
+    {"OG WUB", {0, 40, 45, 45, 0, 45, 90, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(10, 0, 0, 0), PAT(2), .xp = 70,
+     MODS(P_KEY, 1, P_MORPH, 40)},
+    {"OG PULSE", {14, 55, 40, 70, 18, 45, 95, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 78,
      MODS(P_KEY, 1, P_MORPH, 60)},
+    {"OG REESE", {29, 50, 50, 60, 0, 23, 60, 0}, MT_ENV, 0, 1 | TAG(BASS), FX(15, 0, 0, 0), PAT(2), .xp = 75,
+     MODS(P_KEY, 1, P_MORPH, 70)},
+    {"OG YOY", {43, 70, 60, 75, 9, 45, 95, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 80,
+     MODS(P_KEY, 1, P_MORPH, 85)},
+    {"OG VOWEL", {57, 75, 55, 70, 64, 34, 90, 50}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 78,
+     MODS(P_KEY, 1, P_MORPH, 80)},
+    {"OG FOLD", {71, 65, 60, 85, 36, 45, 90, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(30, 0, 0, 0), PAT(2), .xp = 80,
+     MODS(P_KEY, 1, P_MORPH, 95)},
+    {"OG SYNC", {86, 70, 70, 80, 45, 56, 85, 60}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 82,
+     MODS(P_KEY, 1, P_MORPH, 100)},
+    {"OG CRUSH", {100, 60, 50, 90, 91, 45, 90, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(35, 0, 0, 0), PAT(2), .xp = 85,
+     MODS(P_KEY, 1, P_MORPH, 100)},
 };
 static const engine_t ENG_MUTANT = {
     .name = "MUTANT",

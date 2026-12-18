@@ -78,6 +78,17 @@ After the owner's reference (Massive + OTT + saturation: a dense, bright, choppe
     0..4. TALK, SYNC and WARP keep sharp corners in every cycle of their waveforms (the engine alone has them):
     their timbre, not clicks.
   - CPU: one OG voice ~1345 instructions a sample, V4's ~1026.
+- V5.4 (the owner: DNA far wider, the families far apart, "a one trick pony"): BANK OG's eight families
+  redrawn as eight classes of waveform, DNA walking them from the roundest to the most broken: WUB (a sine to
+  a soft saw), PULSE (a squared sine, 50 % .. 5 %), SAW (a saw and its shifted octave), YOY (FM growl), VOWEL
+  (A E I O U formants), FOLD (a wavefolder), SYNC (hard sync, the screech), CRUSH (FM on a phase stepped 64 .. 4
+  times a cycle). TALK, SCRAP, WARP and SUBFM gone (close to YOY and FOLD). Each family also has its own voicing
+  (MT_OGV: the layer's level and family, the detune, the formants, the body's drive, the air, the post low-pass,
+  the sub, the output's drive), mixed between neighbours as the waves are, so a DNA turn changes the whole chain,
+  not only the wave. The eight OG presets moved onto them (OG WUB, OG PULSE, OG REESE, OG YOY, OG VOWEL, OG FOLD,
+  OG SYNC, OG CRUSH), their levels within 2 dB. In the emulator's riff the presets' spectral centroids span
+  79..330 Hz (was 217..351), their mean pairwise spectral distance 10.9 dB (was 8.4; V4's 9.7).
+  CPU: one OG voice ~1430 instructions a sample (a DNA between two families: four formulas a sample).
 - Next: tempo-synced RATE, more families from the reference, listening and tuning with the owner.
 
 ## How the sound is kept

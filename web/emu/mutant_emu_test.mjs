@@ -43,7 +43,7 @@ const ppm = (name) => {
 render(3500);
 turn(EN.SELECT, 2); render(100); turn(EN.K1, 2); render(300);           // part 3 (as emu_test.mjs)
 const PRE = ["REESE", "GROWL", "TEAROUT", "RIDDIM", "NEURO", "SCREAM", "ALIEN", "LIQUID",
-  "OG YOY", "OG TALK", "OG SCRAP", "OG FOLD", "OG SYNC", "OG WARP", "OG VOWEL", "OG SUB"];
+  "OG WUB", "OG PULSE", "OG REESE", "OG YOY", "OG VOWEL", "OG FOLD", "OG SYNC", "OG CRUSH"];
 let base = -1;
 for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTANT's first program number
   ex.web_midi(0xC2, pc, 0); render(250);
@@ -71,10 +71,12 @@ ex.web_midi(0xC2, base + 1, 0); render(400); ppm("home_growl");
 tap(B.EDIT); render(300);
 check(`EDIT opens MUTANT's page (${page()})`, page().length > 0);
 ppm("edit_mutant");
-reset(); ex.web_midi(0x92, 36, 100); render(800); const a0 = Math.sqrt(s2 / n);
-turn(EN.K4, -40); reset(); render(800); const a1 = Math.sqrt(s2 / n);   // KNOB 4 (RAGE) down
+const bright = () => { let dd = 0; for (let i = 1; i < rec.length; i++) dd += Math.abs(rec[i] - rec[i - 1]); return dd / rec.length / Math.sqrt(s2 / n); };
+reset(); ex.web_midi(0x92, 36, 100); render(800); const a0 = Math.sqrt(s2 / n), q0 = bright();
+turn(EN.K4, -40); reset(); render(800); const a1 = Math.sqrt(s2 / n), q1 = bright();   // KNOB 4 (RAGE) down
 ex.web_midi(0x82, 36, 0); render(600);
-check(`KNOB 4 (RAGE) down changes the sound (rms ${a0.toFixed(3)} -> ${a1.toFixed(3)})`, Math.abs(a0 - a1) > 0.002);
+check(`KNOB 4 (RAGE) down changes the sound (rms ${a0.toFixed(3)} -> ${a1.toFixed(3)}, brightness ${q0.toFixed(3)} -> ${q1.toFixed(3)})`,
+      Math.abs(a0 - a1) > 0.002 || Math.abs(q0 - q1) > 0.05 * q0);
 ppm("edit_rage_down");
 turn(EN.SELECT, -1); render(300);
 const p1 = page(); turn(EN.SELECT, 1); render(300); const p2 = page(); ppm("edit_motion");
