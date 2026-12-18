@@ -303,6 +303,41 @@ int main(int argc, char **argv)
         }
         ok(worst < 2.5, "a retrigger (TEAROUT, OG WUB): no step at the new note (its block's worst curvature %.2f x the held note's)", worst);
     }
+    {   /* (V5.5) OG RT: the motion from each note's start (two notes struck on different points of the bar move alike;
+         * OG on the tempo: they do not) */
+        double cr[2];
+        uint32_t m;
+        for (m = 0; m < 2u; m++) {
+            static double env[2][300];
+            static int32_t blk[CTL];
+            track_t *t = &trk[0];
+            uint32_t n, b, k, bs = beat_samples();
+            double sa = 0, sb2 = 0, sab = 0, ma = 0, mb = 0;
+            for (n = 0; n < 2u; n++) {
+                memset(trk, 0, sizeof trk);
+                host_tracks_init();
+                host_preset(t, ENGI_MUTANT, 11u);       /* (OG YOY) */
+                t->p[P_KEY] = (int16_t)(m ? 1 : 2);
+                t->p[P_DIST] = t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
+                deq_beat = 0;
+                for (b = 0; b < (n ? 37u : 10u) + 300u; b++) {
+                    if (b == (n ? 37u : 10u)) trk_note_on(t, 36, 100);
+                    track_render(t, blk, CTL);
+                    deq_beat += (CTL << 16) / bs;
+                    if (b >= (n ? 37u : 10u)) {
+                        double e = 0;
+                        for (k = 0; k < CTL; k++) e += (double)blk[k] * blk[k];
+                        env[n][b - (n ? 37u : 10u)] = sqrt(e / CTL);
+                    }
+                }
+            }
+            for (k = 20; k < 300u; k++) { ma += env[0][k]; mb += env[1][k]; }
+            ma /= 280; mb /= 280;
+            for (k = 20; k < 300u; k++) { sa += (env[0][k] - ma) * (env[0][k] - ma); sb2 += (env[1][k] - mb) * (env[1][k] - mb); sab += (env[0][k] - ma) * (env[1][k] - mb); }
+            cr[m] = sab / sqrt(sa * sb2 + 1e-9);
+        }
+        ok(cr[0] > 0.97 && cr[1] < cr[0] - 0.1, "OG RT: two notes on different beats move alike (%.3f), OG on the tempo apart (%.3f)", cr[0], cr[1]);
+    }
     printf("mutant: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

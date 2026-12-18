@@ -89,6 +89,17 @@ After the owner's reference (Massive + OTT + saturation: a dense, bright, choppe
   OG SYNC, OG CRUSH), their levels within 2 dB. In the emulator's riff the presets' spectral centroids span
   79..330 Hz (was 217..351), their mean pairwise spectral distance 10.9 dB (was 8.4; V4's 9.7).
   CPU: one OG voice ~1430 instructions a sample (a DNA between two families: four formulas a sample).
+- V5.5 (the owner: OG close to the aim; a retrigger on/off; fewer computations):
+  - BANK gains a third value, OG RT: OG's motion (the euclidean rhythm, the wobble) from each note's beat instead
+    of the transport's, every note's rhythm from its start (test: two notes on different beats move alike, 1.000
+    correlation; on the tempo -0.301). OG stays on the tempo, continuous across notes.
+  - CPU: the formulas read sin P and their window only where the family uses them (two table reads a formula
+    saved elsewhere); the modulators', the windows' and the sub's sines by a polynomial (within 0.12 %, the third
+    harmonic -76 dB), no table; the pitch modulation's sine read once for the sub and the layer too; no layer
+    where the family has none (PULSE). One OG voice ~1130 instructions a sample (was ~1290, -12 % on x86), and
+    sine-table reads a sample down from 12 to 2 (YOY): on the FM-1 the flash's data reads are the dearer part.
+  - BANK OG's post low-pass opened (4.5..9.5 kHz + BRIGHT's, was 1.9..4.5): little measured change (the
+    families' own spectra set the top).
 - Next: tempo-synced RATE, more families from the reference, listening and tuning with the owner.
 
 ## How the sound is kept
