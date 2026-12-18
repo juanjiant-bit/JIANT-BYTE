@@ -172,15 +172,19 @@ static void mt_draw(const track_t *t, int32_t cx, int32_t cy, int32_t r)
 {
     int16_t y[96];                                      /* (on the stack: the RAM's layout as before) */
     const char *nm = mt_wave_now(t, y, 96u);
-    int32_t en = bg_energy(), w = r * 3, h = r * (150 + en / 3) / 256, k, px = cx - w / 2, x0 = px, y0 = cy - ((y[0] * h) >> 15);
-    uint16_t c = heat_col(110 + en / 2);
-    og_line(px, cy, px + w, cy, T_DIM);
+    int32_t en = bg_energy(), w = 224 * 16, hb = r * 300 / 256, h = hb + r * en / 512, k, px = cx - w / 2, x0 = px,
+            y0 = cy - ((y[0] * h) >> 15);
+    uint16_t c = heat_col(120 + en / 2);
+    (void)cx;
+    og_line(px, cy, px + w, cy, T_DIM);                  /* (the panel's width, the wave twice as tall as the being was:
+                                                         * the owner's "mucho mas grandes"; a line two pixels thick) */
     for (k = 1; k <= 96; k++) {
         int32_t x1 = px + (w * k) / 96, y1 = cy - ((y[k % 96] * h) >> 15);
         og_line(x0, y0, x1, y1, c);
+        og_line(x0, y0 + 16, x1, y1 + 16, c);
         x0 = x1; y0 = y1;
     }
-    cv_text_in((cx >> 4) - 50, ((cy - r) >> 4) - 18, 100, &AF_S, nm, T_THEME, T_SURF);
+    cv_text_in((cx >> 4) - 80, ((cy - hb) >> 4) - 22, 160, &AF_M, nm, T_THEME, T_SURF);
 }
 /* .. at (cx, cy), radius r (Q4: the EDIT lens's SOUND draws it on the left) */
 static void graph_being_at(const track_t *t, int32_t cx, int32_t cy, int32_t r)
