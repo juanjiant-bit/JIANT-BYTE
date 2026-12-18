@@ -82,13 +82,18 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python3 tools/build.py 2>&1 | tee build/device.log
+          mkdir -p build
+          # the sound changed on this branch (new engine / presets): the audio layout is recorded anew, as
+          # tools/build.py asks (FELUCCA_REPIN=1), and printed below so it can be committed after review
+          FELUCCA_REPIN=1 python3 tools/build.py 2>&1 | tee build/device.log
       - name: Resource report
         if: always()
         shell: bash
         run: |
           echo "=== MUTANT RESOURCE REPORT ==="
-          grep -E "image .* B of the|RAM \.data|pool|reach|flash budget|budget|free\)" build/device.log | tail -n 60 || true
+          tail -n 80 build/device.log || true
+          echo "=== audio_layout.txt diff (after REPIN) ==="
+          git diff --stat tools/audio_layout.txt || true
           ls -la build/felucca.bin build/felucca.fwsc 2>/dev/null || true
           if [ -f build/felucca.map ]; then
             echo "=== MUTANT symbols ==="
