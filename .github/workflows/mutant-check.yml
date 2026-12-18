@@ -5,9 +5,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: mutant-check-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   emulator:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write          # only to publish the built emulator to the build-output branch mutant-emu-build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,7 +28,81 @@ jobs:
           for t in emu pm formula func_panel roll editor_emu stems midi alien_keys minigen arp; do
             node web/emu/${t}_test.mjs build/emu/felucca.wasm || exit 1
           done
+      - name: MUTANT engine checks (host, C vs V4 golden)
+        run: |
+          if [ -f tests/mutant_test.c ]; then
+            cc -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_test tests/mutant_test.c -lm
+            build/mutant_test
+          fi
+      - name: Publish the built emulator (build-output branch, never main / gh-pages)
+        run: |
+          set -e
+          cd build/emu
+          git init -q -b mutant-emu-build
+          git config user.name "mutant-ci"
+          git config user.email "mutant-ci@users.noreply.github.com"
+          echo "$GITHUB_SHA" > SOURCE_COMMIT
+          git add -A
+          git commit -q -m "MUTANT emulator built from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" mutant-emu-build
       - uses: actions/upload-artifact@v4
         with:
           name: mutant-emulator
           path: build/emu
+  device:
+    runs-on: ubuntu-24.04
+    env:
+      AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+      JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: JieLi toolchain and pinned SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          retry() { for d in 0 5 15 30; do sleep "$d"; "$@" && return 0; done; return 1; }
+          test -x "$JIELI_TOOLCHAIN/pi32v2/bin/clang" || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          T="$AC79_SDK/cpu/wl82/tools"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK"
+            git -C "$AC79_SDK" sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin
+            retry git -C "$AC79_SDK" checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+      - name: FM-1 firmware build (memory, reach and budget checks; not deployed)
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 tools/build.py 2>&1 | tee build/device.log
+      - name: Resource report
+        if: always()
+        shell: bash
+        run: |
+          echo "=== MUTANT RESOURCE REPORT ==="
+          grep -E "image .* B of the|RAM \.data|pool|reach|flash budget|budget|free\)" build/device.log | tail -n 60 || true
+          ls -la build/felucca.bin build/felucca.fwsc 2>/dev/null || true
+          if [ -f build/felucca.map ]; then
+            echo "=== MUTANT symbols ==="
+            grep -iE "mutant|mt_" build/felucca.map | head -n 80 || true
+          fi
+          if [ -f build/felucca.dis ] && [ -f tests/target_budget.txt ]; then
+            python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutant-device
+          path: |
+            build/device.log
+            build/felucca.bin
+            build/felucca.fwsc
+            build/felucca.map
