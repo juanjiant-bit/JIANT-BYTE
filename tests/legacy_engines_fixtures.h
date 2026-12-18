@@ -123,7 +123,7 @@ static const uint8_t LEG_FUNC_FIXTURE[3840] = {
     96,112,108,0,74,112,118,24,30,40,66,14,54,36,60,76,20,74,27,63,10,14,16,46,70,24,20,30,60,22,64,0,
     44,34,6,68,0,54,46,28,0,0,4,0,0,0,0,0,79,76,68,32,69,78,71,73,78,69,83,0,17,200,24,47,
 };
-#define LEG_NCASES (3u * NENGINES + 3u)            /* (NENGINES: 20 until v1.7.0, 21 since: ALIEN appended) x PROJECT USER ENGINE, then FUNC PROGRAM FIXTURE */
+#define LEG_NCASES (3u * 21u + 3u)            /* (NENGINES: 20 until v1.7.0, 21 since: ALIEN appended) x PROJECT USER ENGINE, then FUNC PROGRAM FIXTURE */
 /* v1.4.3 (1d3e2704)'s results of tests/legacy_engines_test.c (LEGACY_PRINT=1 there); (v1.4.6) but for engine 17's ENGINE
  * case: HIVE asked for is the new HIVE, the body (hive2), its own defaults (0x351D6B36 in v1.4.3); its PROJECT and USER
  * cases unchanged (hv_convert runs on the device, after bt_hw_seg); (v1.6.0) engine 18 (ALIEN, FUNC's number) and 19 (FUNC's

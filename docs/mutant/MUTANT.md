@@ -96,5 +96,9 @@ FM-1 the real cost also depends on the flash cache (a line ~1 us): not measured 
 
 - Device timing on hardware (the CPU above is instruction counts).
 - JIANT FM (`juanjiant-bit/JIANT`): not started; BYTE first, as planned.
-- `tests/wave_test.c` "the 28 moving presets move" fails on this branch before MUTANT (the six
-  M presets of WAVE, commit 86b7644).
+- Host suite (`tests/run_byte_tests.sh`'s 61 tests, each run alone): 57 pass. Four fail exactly
+  as they do on this branch before MUTANT (a64b0a3): `wave` (the 28 moving presets: the six M
+  presets of WAVE, commit 86b7644), `wavetable_play` (SOUND DICE), `legacy_engines` (PROGRAM
+  CHANGE 0..127 and the engines' hashes against v1.4.3). `nav`, `ext` and `legacy_engines`'s
+  case count were brought up to engine 21 (the favourites' revision 12, MUTANT after EXT in the
+  program order, v1.4.3's 21 engines).
