@@ -60,6 +60,8 @@ jobs:
           path: build/emu
   device:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write          # only to publish the experimental package to the build-output branch mutant-device-build
     env:
       AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
@@ -138,36 +140,21 @@ jobs:
           if [ -f build/felucca.dis ] && [ -f tests/target_budget.txt ]; then
             python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || true
           fi
-      - name: RAM code against V5.5 (9ec7f87), function by function
-        if: always()
+      - name: Publish the experimental package (build-output branch, never main / gh-pages)
         shell: bash
         run: |
-          git fetch -q --depth=1 origin 9ec7f87d9ceb9ff49ff9925cff6f5b3167835467 || true
-          git worktree add -q /tmp/base 9ec7f87d9ceb9ff49ff9925cff6f5b3167835467 || exit 0
-          (cd /tmp/base && FELUCCA_REPIN=1 python3 tools/build.py > /tmp/base.log 2>&1 || true)
-          python3 - <<'PY'
-          import re
-          def secs(path):
-              out = {}
-              try:
-                  L = open(path, errors="replace").read().split("\n")
-              except OSError:
-                  return out
-              for i, ln in enumerate(L):
-                  m = re.match(r"^ (\.(?:hot|ram|c1)_text\S*)(?:\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+))?", ln)
-                  if not m: continue
-                  size = m.group(3)
-                  if not size and i + 1 < len(L):
-                      n = re.match(r"^\s+(0x[0-9a-f]+)\s+(0x[0-9a-f]+)", L[i + 1])
-                      if n: size = n.group(2)
-                  if size: out[m.group(1)] = out.get(m.group(1), 0) + int(size, 16)
-              return out
-          a, b = secs("/tmp/base/build/felucca.map"), secs("build/felucca.map")
-          print("RAM sections:", len(a), "in V5.5,", len(b), "now; totals", sum(a.values()), sum(b.values()))
-          for k in sorted(set(a) | set(b)):
-              if a.get(k, 0) != b.get(k, 0):
-                  print(f"  {k:60s} {a.get(k, 0):6d} -> {b.get(k, 0):6d}")
-          PY
+          set -e
+          test -s build/felucca.fwsc
+          mkdir -p /tmp/pkg && cp build/felucca.fwsc /tmp/pkg/JIANT-BYTE-MUTANT-V6.fwsc
+          cd /tmp/pkg
+          sha256sum JIANT-BYTE-MUTANT-V6.fwsc > SHA256
+          echo "$GITHUB_SHA" > SOURCE_COMMIT
+          git init -q -b mutant-device-build
+          git config user.name "mutant-ci"
+          git config user.email "mutant-ci@users.noreply.github.com"
+          git add -A
+          git commit -q -m "MUTANT experimental package built from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" mutant-device-build
       - uses: actions/upload-artifact@v4
         if: always()
         with:
