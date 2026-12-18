@@ -1789,6 +1789,9 @@ static void set_engine_of(track_t *t, uint32_t ei)
     if (e == &ENG_DRUM)                               /* (V10.6r) DRUM-X: the EXTENDED key map (a kit's load keeps it) */
         t->p[P_DKEYMODE] = 1;
     t->eng_req = (uint8_t)(ei % NENGINES);
+    if (eng_idx(was) == ENGI_MUTANT && ei != ENGI_MUTANT)   /* (MUTANT V6) its sounds set the part's OTT (their xp): off
+                                                         * again when the part leaves it, as before it came */
+        ott_v[trk_index(t)][OT_DEPTH] = 0;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
     apply_preset_to(t, 0u);

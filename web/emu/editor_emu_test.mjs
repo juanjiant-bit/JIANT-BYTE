@@ -111,7 +111,7 @@ for (const e of E.BYTE_ENG_ORDER) {
         !bad.length && specials >= 12 && E.BYTE_FX_PAGES.some((p) => p[1] === "OTT") && E.BYTE_FX_PAGES.some((p) => p[1] === "EQ"));
   const t2 = E.parse[E.CMD.TRACK_PARAM](await rq(E.req.trackParam(65, 0x50, 70)));
   const t1 = E.parse[E.CMD.TRACK_PARAM](await rq(E.req.trackParam(64, 0x50)));
-  check("FX > OTT: T2's DEPTH 70 through TRACK_PARAM 65, T1's untouched", t2.value === 70 && t1.value === 0);
+  check(`FX > OTT: T2's DEPTH 70 through TRACK_PARAM 65, T1's untouched (${t2.value}, ${t1.value})`, t2.value === 70 && t1.value === 0);
 }
 
 /* the steps and the tracks */
