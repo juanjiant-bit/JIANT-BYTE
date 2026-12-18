@@ -720,10 +720,22 @@ static const preset_t WAVE_PRESETS[] = {
           P_MS0 + 4, 18, P_MS0 + 5, 72, P_MS0 + 6, 108, P_MS0 + 7, 54)},
     {"HYPER SAW", {4, 0, 0, 0, 0, 0, 100, 0}, {10, 90, 110, 70}, 0, TAG(PAD), FX(0, 30, 30, 60), PAT(5),
      MODS(P_MORPH, 7, P_DXIMG, 127, P_LRTRG, 40)},
+    {"M TEAROUT", {16, 57, 0, 0, 0, 0, 0, 100}, {0, 70, 110, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2),
+     MODS(P_FCUT, 110, MLFO(LW_SIN, -5, 0, 20), MMOD(1, PS_LFO, PD_SHP, 40))},
+    {"M RIDDIM", {17, 44, 0, 0, 0, 0, 0, 100}, {0, 70, 110, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2),
+     MODS(P_FCUT, 110, MLFO(LW_SIN, -8, 0, 20), MMOD(1, PS_LFO, PD_SHP, 50))},
+    {"M GROWL", {18, 64, 0, 0, 0, 0, 0, 100}, {0, 70, 110, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2),
+     MODS(P_FCUT, 110, MLFO(LW_SIN, -5, 0, 20), MMOD(1, PS_LFO, PD_SHP, 45))},
+    {"M SCREECH", {19, 70, 0, 0, 0, 0, 0, 100}, {0, 70, 110, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2),
+     MODS(P_FCUT, 110, MLFO(LW_SIN, -8, 0, 20), MMOD(1, PS_LFO, PD_SHP, 35))},
+    {"M NEURO", {20, 55, 0, 0, 0, 0, 0, 100}, {0, 70, 110, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2),
+     MODS(P_FCUT, 110, MLFO(LW_SIN, -5, 0, 20), MMOD(1, PS_LFO, PD_SHP, 50))},
+    {"M IMPACT", {21, 35, 0, 0, 0, 0, 0, 100}, {0, 70, 110, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2),
+     MODS(P_FCUT, 110, MLFO(LW_SIN, -8, 0, 20), MMOD(1, PS_LFO, PD_SHP, 40))},
 };
 /* browsing: KEYS PLUCK, PAD, LEAD VOX, BASS, BELL, FX, INIT */
 static const uint8_t WAVE_ORDER[] = {1, 20, 21, 26, 27, 2, 13, 14, 15, 16, 17, 18, 19, 25, 28, 7, 3, 22, 4, 8, 9, 10, 11, 12, 6,
-                                    23, 5, 24, 0};
+                                    23, 5, 24, 0, 29, 30, 31, 32, 33, 34};
 _Static_assert(sizeof WAVE_ORDER == NELEM(WAVE_PRESETS), "WAVE's browsing order: every preset once");
 
 static void wave_render_x(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m);
