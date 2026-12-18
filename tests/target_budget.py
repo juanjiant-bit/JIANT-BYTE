@@ -39,7 +39,7 @@ FUNCS = ["digital_render", "digital_render_legacy", "digital_render_custom", "lo
          "eq_block",                                       # (p9) the master EQ (fx.c), while a band is off 0
          "track_comb", "tf_run", "tf_lp24",                # (0.9.9-snd1) the FILTER after the voices: COMB / COMB-, the SVF,
                                                             # (codex/filters2: MS20 retired) LP24 and its DRIVE
-         "mutant_render", "mt_pts",                         # (MUTANT) engine 21: its sample loop, a table point's 24 harmonics
+         "mutant_render", "mt_ogp",                         # (MUTANT) engine 21: its sample loop, its waves' formulas
          "fn_drive"]                                        # (codex/filters2) FILTER's DRIVE, while on (filter2-mod: fn_tex,
                                                             # the textures, gone; METAL's coefficients out of line, fn_coef)
 # built only with FELUCCA_FM4=1 (DIGITAL, src/eng_digital.c; not in the default build, so not in BUDGET): absent,

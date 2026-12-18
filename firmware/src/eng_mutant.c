@@ -521,6 +521,15 @@ static const char *const MT_RT_NM[2] = {"OFF", "ON"};   /* (a list of pointers: 
 static const param_desc_t MUTANT_XDESC[6] = {{"SUB", F_PCT, 0, 127, 127, 0}, {"RETRIG", F_ENUM, 0, 1, 0, MT_RT_NM},
                                              {"JUMP", F_PCT, 0, 127, 0, 0}, {"TONE", F_PCT, 0, 127, 0, 0},
                                              {"CHAOS", F_PCTINV, 0, 127, 127, 0}, {"BRIGHT", F_CUTOFF, 0, 127, 127, 0}};
+static __attribute__((noinline)) const param_desc_t *mt_desc(uint32_t id)
+{
+    static const uint8_t I[6] = {P_MORPH, P_KEY, P_DXIMG, P_LRTRG, P_WRDEP, P_FCUT};
+    uint32_t k;
+    for (k = 0; k < 6u; k++)
+        if (id == I[k])
+            return &MUTANT_XDESC[k];
+    return 0;
+}
 #define MT_ENV {29, 64, 127, 70}
 /* name, {WAVE MORPH VOWEL DRIVE, PATTERN SPEED AMOUNT SHIFT} (0..100), ATK DEC SUS REL, the part's DIST, OTT (xp);
  * RETRIG SUB JUMP TONE CHAOS BRIGHT (MT_SEQ; BRIGHT open: the part's filter off, no cost, each wave its own

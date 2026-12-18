@@ -443,10 +443,12 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     if (en == &ENG_WAVE && (id == P_MORPH || id == P_DXIMG || id == P_LRTRG || id == P_KEY))   /* (waveframes) VOICES WIDTH
                                                          * BLEND FRAMES, in slots WAVE never read (0: as before) */
         return &WAVE_XDESC[id == P_MORPH ? 0 : id == P_DXIMG ? 1 : id == P_LRTRG ? 2 : 3];
-    if (en == &ENG_MUTANT && (id == P_MORPH || id == P_KEY || id == P_DXIMG || id == P_LRTRG || id == P_WRDEP || id == P_FCUT))
-        return &MUTANT_XDESC[id == P_MORPH ? 0 : id == P_KEY ? 1 : id == P_DXIMG ? 2 : id == P_LRTRG ? 3 : id == P_WRDEP ? 4 : 5];
-                                                         /* (MUTANT V6) SUB RETRIG JUMP TONE CHAOS in slots it never read
-                                                         * otherwise; the part's CUT named BRIGHT */
+    {   /* (MUTANT V6) SUB RETRIG JUMP TONE CHAOS in slots it never read otherwise; the part's CUT named BRIGHT (one call:
+         * mod_track_desc inlines this in the RAM code) */
+        const param_desc_t *md = en == &ENG_MUTANT ? mt_desc(id) : 0;
+        if (md)
+            return md;
+    }
     if (id == P_FDST && en != &ENG_DRUM && 1 /* (BYTE: always) */)   /* (filter2-mod) a synth's DEST (VOICE's CONS above) */
         return &FN_DESC[8];
     if (id >= P_FKEY && id <= P_FDRV && en != &ENG_DRUM && 1 /* (BYTE: always) */)   /* (filters2) a synth's FILTER 2, DRIVE */
