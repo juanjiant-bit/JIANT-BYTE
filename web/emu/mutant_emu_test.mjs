@@ -62,7 +62,8 @@ for (let k = 0; k < PRE.length && base >= 0; k++) {
   render(600);
 }
 check("the sixteen presets differ (levels apart)", new Set(rms.map((r) => r.toFixed(3))).size >= 10);
-check(`BANK OG louder and brighter-driven than V4 (OTT on: ${(rms.slice(8).reduce((a, b) => a + b) / 8).toFixed(3)} vs ${(rms.slice(0, 8).reduce((a, b) => a + b) / 8).toFixed(3)})`, rms.slice(8).reduce((a, b) => a + b) > 1.3 * rms.slice(0, 8).reduce((a, b) => a + b));
+{ const og = rms.slice(8).reduce((a, b) => a + b) / 8, v4 = rms.slice(0, 8).reduce((a, b) => a + b) / 8;
+  check(`BANK OG through its deep OTT, levelled (V5.2): as loud as V4 within -3 .. +4.5 dB (${og.toFixed(3)} vs ${v4.toFixed(3)})`, og > 0.7 * v4 && og < 1.68 * v4); }
 ex.web_midi(0xC2, base + 1, 0); render(400); ppm("home_growl");
 tap(B.EDIT); render(300);
 check(`EDIT opens MUTANT's page (${page()})`, page().length > 0);

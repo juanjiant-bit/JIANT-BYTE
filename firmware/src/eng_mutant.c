@@ -36,6 +36,21 @@ enum { MT_DNA, MT_MUT, MT_FOR, MT_RAGE, MT_PAT_, MT_RATE, MT_DEPTH, MT_FLOW };
 static struct { int32_t a[8], b[8]; uint32_t on; } mt_tr[NTRK];   /* the macros, Q24 (1 << 24 = 1): their smoothed values
                                                          * at the block's start (a) and the knobs' (b): within the block
                                                          * b + (a - b) (1 - c)^n, as the HTML's one-pole sample by sample */
+/* (V5.2) BANK OG's voice state past v->s[]: the unison's phase, the two moving mid formants (state-variable filters'
+ * low-pass and band-pass, Q24) */
+static struct { uint32_t ph2; int32_t f[4]; } mt_vx[NTRK][NVOICE];
+/* 2^x, x Q16 (0 .. 4), Q16 out (within 0.2 %) */
+static inline uint32_t mt_exp2(int32_t x)
+{
+    uint32_t i = (uint32_t)x >> 16, f = (uint32_t)x & 0xFFFFu;
+    return (65536u + ((f * (43028u + ((f * 22508u) >> 16))) >> 16)) << i;
+}
+/* a state-variable band-pass's coefficient 2 sin(pi f / fs) for f in Hz (the rate hs folded in), Q15, kept stable */
+static inline int32_t mt_svc(uint32_t hz, uint32_t hs)
+{
+    int32_t c = sine_i((hz << hs) * 48696u) * 2;
+    return c > 28000 ? 28000 : c;
+}
 
 static inline int32_t mt_m(int32_t a, uint32_t k) { return mulq16(a, k); }   /* a x k / 65536, k < 65536 (dsp.c) */
 /* a x k / 65536 for k up to 2^19 (a drive, 1 .. 6): its whole part a product, the rest mulq16 */
@@ -214,6 +229,11 @@ static void mutant_note_on(track_t *t, voice_t *v)
     v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
     v->s[5] = v->s[6] = 2013266;                         /* (the envelopes from .12) */
     v->s[7] = 0;
+    {
+        uint32_t tr = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) % NVOICE;
+        mt_vx[tr][vi].ph2 = 0x40000000u;                 /* (the unison a quarter turn on: no doubled attack) */
+        mt_vx[tr][vi].f[0] = mt_vx[tr][vi].f[1] = mt_vx[tr][vi].f[2] = mt_vx[tr][vi].f[3] = 0;
+    }
 }
 /* once a block and part: the last block's smoothing carried to this block's start, the knobs' values (the matrix's
  * in them: mod_begin ran) the new targets */
@@ -272,6 +292,11 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     uint32_t ci = 0xFFFFFFFFu, cj = 0xFFFFFFFFu, cf = 0xFFFFFFFFu;
     mt_ctl_t c0, c1;
     mt_cst_t K;
+    /* (V5.2) BANK OG: the unison (a second voice of the formula 7 .. 21 cents up, MUTATE: the body's and the air's
+     * movement, the low band from the first alone), the two moving mid formants, the low band saturated */
+    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, ph2 = mt_vx[tr][vi].ph2, inc2 = 0;
+    int32_t fl1 = mt_vx[tr][vi].f[0], fb1 = mt_vx[tr][vi].f[1], fl2 = mt_vx[tr][vi].f[2], fb2 = mt_vx[tr][vi].f[3];
+    int32_t F1 = 0, F2 = 0, sq = 16384, wd = 32768, wb = 0, ldr = 4096, y2 = 0;
     if (!bt_hw_seg())                                    /* (MT_AMP: the segment's; checked at power-on, cached) */
         return;
     if (!mt_tr[tr].on)
@@ -279,6 +304,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     mt_macros(tr, 0, sh, mp0, &r0);
     mt_ctl(mp0, gg, hh, gate, hs, &c0);
     mt_gest3(mp0, mp, g0);
+    if (og)
+        inc2 = m->inc + (uint32_t)mulq16((int32_t)m->inc, 459u + (((uint32_t)clamp(mp0[MT_MUT], 0, 65535) * 918u) >> 16));
     for (o = 0; o < n; o += MT_SUB) {
         uint32_t len = n - o < MT_SUB ? n - o : MT_SUB, A = MT_CSUB[hs][len], B = MT_BSUB[hs][len];
         int32_t z, dz, pm, dpm, cm, dcm, gt, dgt, mi;
@@ -300,8 +327,23 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         pm = c0.pm; dpm = mt_m(c1.pm - c0.pm, (uint32_t)mi);
         cm = c0.cm; dcm = mt_m(c1.cm - c0.cm, (uint32_t)mi);   /* (Q16 << 8: Q24, mt_p takes cm >> 9) */
         gt = c0.gt; dgt = mt_m(c1.gt - c0.gt, (uint32_t)mi);
+        if (og) {                                        /* (V5.2) the formants' corners at the step's end: 280 x 2^(3.2 u)
+                                                         * Hz and 1.7 x that + 200, u = .2 + .45 FORMANT + .9 DEPTH (gg - .5)
+                                                         * + .125 (hh - .5); Q 2 .. 3.3 with DEPTH */
+            int32_t dp = clamp(mc[MT_DEPTH], 0, 65536), u, f;
+            u = 13107 + ((clamp(mc[MT_FOR], 0, 65536) * 29491) >> 16) + ((((gg - 32768) * (dp >> 4)) >> 12) * 58982 >> 16) +
+                ((hh - 32768) >> 3);
+            u = clamp(u, 0, 65535);
+            f = (int32_t)((280u * mt_exp2((u * 205) >> 6)) >> 16);
+            F1 = mt_svc((uint32_t)f, hs);
+            F2 = mt_svc((uint32_t)(f + (f * 45875 >> 16) + 200), hs);
+            sq = 16384 - ((dp * 6554) >> 16);
+            wd = 32768 - ((dp * 14746) >> 16);
+            wb = 9830 + ((dp * 19661) >> 16);
+            ldr = 6144 + ((clamp(mc[MT_RAGE], 0, 65536) * 10240) >> 16);
+        }
         for (i = 0; i < len; i++) {
-            int32_t y, body, air, b0, b1, a, sum, sig;
+            int32_t y, body, air, b0, b1, a, sum, sig, los;
             uint32_t p, ti, r, j, zf;
             z += dz; pm += dpm; cm += dcm; gt += dgt;
             cb += ib;                                    /* (the octave down's lost bit, carried: the phase exact) */
@@ -317,8 +359,14 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * harmonic, no table's 64), at the note (V4's an octave under: the
                                                          * sub keeps it), the frame z continuous */
                 int32_t zz = (int32_t)(((uint32_t)z * 4369u) >> 16), A = mt_ogp(K.fa, zz, p << 1);
+                uint32_t p2;
                 if (K.df) A += ((mt_ogp(K.fb, zz, p << 1) - A) * (int32_t)(K.df >> 1)) >> 14;
                 y = A * 512;
+                ph2 += inc2;                             /* (V5.2) the unison, at the note */
+                p2 = ph2 + (uint32_t)(pm * sine_i(ph2) * 2);
+                A = mt_ogp(K.fa, zz, p2);
+                if (K.df) A += ((mt_ogp(K.fb, zz, p2) - A) * (int32_t)(K.df >> 1)) >> 14;
+                y2 = A * 512;
                 goto mt_chain;
             }
             if (ti != ci || j != cj || key != cf) {     /* the table's points the phase reached */
@@ -351,12 +399,24 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         mt_chain:
             pre += mt_p(y - pre, c85); y -= pre;         /* 85 Hz high-pass */
             lo += mt_p(y - lo, c260);                    /* the low band */
+            if (og)                                      /* (V5.2) the mid and the air from both voices */
+                y = (y + y2 - pre) >> 1;
             mid += mt_p(y - mid, cm >> 9);               /* the mid's corner: 650 + 2100 FORMANT + 500 DEPTH hh Hz */
             body = mid - lo;
             air = y - mid;
             body = (mt_tanh(mt_d(body, K.drv) + K.bias) - K.tb) * 512;
+            los = lo;
+            if (og) {                                    /* (V5.2) the two formants moving in the body (Chamberlin, the
+                                                         * body at half in), the low band saturated (1.5 .. 4 RAGE) */
+                int32_t x = body >> 1, h;
+                fl1 += mt_p(fb1, F1); h = x - fl1 - mt_p(fb1, sq); fb1 += mt_p(h, F1);
+                fl2 += mt_p(fb2, F2); h = x - fl2 - mt_p(fb2, sq); fb2 += mt_p(h, F2);
+                body = mt_p(body, wd) + mt_p(fb1, wb) + mt_p(fb2, (wb * 3) >> 2);
+                los = mt_tanh(mt_d(lo, ldr)) * 384 + (lo >> 2);
+            }
             air = mt_tanh(mt_d(air, K.adrv)) * K.airg >> 6;   /* x .35 (V4) .. 1 (BRIGHT), Q24 */
-            b0 = mt_p(lo, 21299) + body;                 /* low x .65 + body */
+            b0 = mt_p(los, 21299) + body;                /* low x .65 + body */
+
             b1 = air;
             a = b0 < 0 ? -b0 : b0;                       /* the levellers' envelopes: 45 Hz up, 5 Hz down (Q24 cR) */
             e0 += a > e0 ? mt_m(a - e0, cA) : mulq16((a - e0) * 8, cR) >> 11;
@@ -365,7 +425,9 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             sum = (((b0 >> 11) * (int32_t)mt_gain(e0)) >> 4) + (((b1 >> 11) * (int32_t)mt_gain(e1)) >> 4);
             dc += mt_m(sum - dc, c25);
             post += mt_p(sum - dc - post, (int32_t)K.cpost);
-            sig = post - (post >> 2) + ((sine_i(ph) * 14090) >> 6);   /* post x .75 + .43 sin(phase) */
+            sig = post - (post >> 2) + ((sine_i(ph) * (og ? 10486 : 14090)) >> 6);   /* post x .75 + .43 sin(phase) */
+            if (og)                                      /* (V5.2) the sub .32 under, .22 at the note */
+                sig += (sine_i(ph << 1) * 7209) >> 6;
             sig = mt_m(sig, (uint32_t)gt);               /* x (1 - .85 DEPTH + .85 DEPTH gate) */
             y = (mt_tanh(mt_d(sig, K.odrv)) * 25559) >> 15;   /* tanh(x (1.25 + .85 RAGE)) x .78, Q15 */
             out[o + i] += voice_amp(y, m, o + i);
@@ -378,6 +440,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     v->ph[0] = ph;
     v->ph[1] = mp;
     v->ph[2] = (uint32_t)clamp(gg, 0, 65535) | (uint32_t)clamp(hh, 0, 65535) << 16;
+    mt_vx[tr][vi].ph2 = ph2;
+    mt_vx[tr][vi].f[0] = fl1; mt_vx[tr][vi].f[1] = fb1; mt_vx[tr][vi].f[2] = fl2; mt_vx[tr][vi].f[3] = fb2;
     v->s[0] = pre; v->s[1] = lo; v->s[2] = mid; v->s[3] = post; v->s[4] = dc; v->s[5] = e0; v->s[6] = e1;
     v->s[7] = (int32_t)((uint32_t)clamp(gate, 0, 65535) | cb << 30);   /* (the gate's gesture, Q16; bit 30 the phase's half LSB) */
 }

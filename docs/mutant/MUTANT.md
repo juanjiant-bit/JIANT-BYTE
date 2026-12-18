@@ -42,6 +42,20 @@ After the owner's reference (Massive + OTT + saturation: a dense, bright, choppe
 - Eight presets OG YOY .. OG SUB: BANK OG, BRIGHT open, the part's OTT at 70..85 and some DIST.
   In the emulator the 140 BPM riff's spectral centroid rises from 60..210 Hz (V4) to 120..350 Hz.
 - CPU: one OG voice ~830 instructions a sample (OTT included), cheaper than V4's ~1010.
+- V5.2 (the owner: more depth and complexity in the lows, movement in the mids, the OTT not to
+  blow the level up), BANK OG only (V4 bit for bit as before):
+  - a unison: the formula twice, the second 7..21 cents up with MUTATE, the mid and air bands
+    from both (their beating), the low band from the first alone;
+  - two resonant mid formants (state-variable band-passes) in the body, swept by the pattern's
+    gestures: 280..2580 Hz and 1.7x + 200 Hz, Q 2..3.3 and their level with DEPTH, base FORMANT;
+  - the low band saturated (1.5..4 with RAGE), the sub .32 an octave under and .22 at the note;
+  - a MUTANT part's OTT levelled (fx.c ott_block's lim): the output's gain follows the ratio of
+    the input's and the output's mean levels (~190 ms), never above 0 dB, plus up to +5 dB at
+    DEPTH 100; after the soft clip, so no peak past -0.3 dBFS. A wobbling 55 Hz saw at DEPTH 100:
+    +19..+37 dB before, +3 dB now (tests/ott_test.c 14). Other engines' OTT unchanged.
+  - In the emulator's riff the mid band's centroid moves about twice as much (std 66..173 Hz in
+    six of eight presets, was 67..130), the OG presets at V4's level.
+  - CPU: one OG voice ~1225 instructions a sample (the second formula), V4's ~1017.
 - Next: tempo-synced RATE, more families from the reference, listening and tuning with the owner.
 
 ## How the sound is kept

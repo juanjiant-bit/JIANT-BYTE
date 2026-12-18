@@ -505,7 +505,7 @@ static void track_crush(track_t *t, int32_t *b, uint32_t n)
 #define OT_GUP 1531                                     /* +36 dB (log2 Q8) */
 #define OT_GDN 1531                                     /* -36 dB */
 #define OT_DRV 383                                      /* +9 dB: the drive into the soft clip at the full weight */
-typedef struct { int32_t lp; int16_t lv[2], g[4]; } ott_t;   /* lv: the bands' levels (0: not yet heard), g their gains, the
+typedef struct { int32_t lp; int16_t lv[2], g[4], ag, pad; uint32_t li, lo; } ott_t;   /* lv: the bands' levels (0: not yet heard), g their gains, the
                                                          * drive and the drive under 0 (log2 Q8; the same to DEPTH 80) */
 static ott_t ott_s[NTRK] __attribute__((section(".bss.tape")));
 static int32_t ott_log2(uint32_t p)                     /* log2 Q8 of p >= 1 (within ~0.1 dB) */
@@ -525,9 +525,14 @@ static int32_t ot_w(int32_t d)                          /* DEPTH 0 .. 100 to its
     int32_t v = 100 - d;
     return d <= 70 ? d * d : 10000 - ((v * v * v * 12379) >> 16);
 }
-static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_t n)   /* (ott_v within its ranges:
-                                                         * the knobs', ott_put's) */
+/* (MUTANT V5.2) lim: the part's OTT levelled (a MUTANT part's, the owner's ask: the OTT not to blow the level up). The
+ * block's mean level in and out (before this gain) compared in log2: the output's gain (ag, log2 Q8, never above 0 dB)
+ * follows the difference plus the loudness OTT may add (+5 dB at DEPTH 100), the two levels each a mean over ~190 ms, held in
+ * quiet; ramped across the block after the soft clip, so the peaks stay under its ceiling too */
+static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_t n, uint32_t lim)   /* (ott_v within
+                                                         * its ranges: the knobs', ott_put's) */
 {
+    uint32_t sin_ = 1, sout = 1;
     uint32_t i, k;
     ott_t *s = &ott_s[ti];
     const int16_t *v = ott_v[ti];
@@ -542,6 +547,7 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
         int32_t x = clamp(b[i], -262144, 262143), h;
         c += ((x - c) * a) >> 12;
         h = x - c;
+        sin_ += (uint32_t)(x < 0 ? -x : x);
         x = c < 0 ? -c : c;
         pk[0] = x > pk[0] ? x : pk[0];
         x = h < 0 ? -h : h;
@@ -569,6 +575,7 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
         s->g[k] = (int16_t)g;
     }
     if (dep | g0[0] | g0[1] | (g0[2] - 4096)) {
+        int32_t l0 = ott_lin(s->ag), dl;
         for (i = 0; i < n; i++) {
             int32_t x = clamp(b[i], -262144, 262143), h;
             lp += ((x - lp) * a) >> 12;
@@ -581,12 +588,34 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
                                                          * in 32 bits) */
             b[i] = softclip((x * (g0[x < 0 ? 3 : 2] >> 2)) >> 12) << 2;   /* (the drive, x1 .. x2.8, x7.9 at 100, into
                                                          * the soft clip: Q12 >> 2, the part's 2^17 its 2^15) */
+            sout += (uint32_t)(b[i] < 0 ? -b[i] : b[i]);
+        }
+        if (lim) {                                      /* the level matched (the gain from this block's measure on) */
+            int32_t d, ag = s->ag;
+            if (ott_log2(sin_) > OT_FLOOR + 6 * 256) {  /* (a block's sum: 64 samples, 6 octaves over a sample's level;
+                                                         * quiet: held) */
+                sin_ = sin_ > (1u << 24) ? 1u << 24 : sin_; sout = sout > (1u << 24) ? 1u << 24 : sout;
+                if (!s->li) s->li = sin_ << 6, s->lo = sout << 6;   /* (the means over ~190 ms, the first block's at once) */
+                s->li += (int32_t)((sin_ << 6) - s->li) >> 7;
+                s->lo += (int32_t)((sout << 6) - s->lo) >> 7;
+                d = ott_log2(s->li | 1u) - ott_log2(s->lo | 1u) + ((213 * dep) / 10000);
+                d = d > 0 ? 0 : d < -1536 ? -1536 : d;
+                ag += (d - ag) >> 2;
+            }
+            s->ag = (int16_t)ag;
+            dl = (ott_lin(ag) - l0) >> CTL_LOG2;
+            for (i = 0; i < n; i++) {
+                l0 += dl;
+                b[i] = (b[i] >> 4) * l0 >> 8;
+            }
         }
     }
     if (!dep && !s->g[0] && !s->g[1] && !s->g[2]) {     /* (relieved, or DEPTH 0, back at unity: out until DEPTH again,
                                                          * from what it hears) */
         s->lp = 0;
         s->lv[0] = s->lv[1] = 0;
+        s->ag = 0;
+        s->li = s->lo = 0;
         return;
     }
     s->lp = lp;
@@ -3202,9 +3231,9 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         track_dist(t, b, n);
         track_crush(t, b, n);                           /* (V10.7.33) CRUSH, the track's own */
         if (ott_on(ti)) {                               /* (BYTE ott) OTT, after it (in the flash, through a register) */
-            void (*f)(uint32_t, int32_t *, uint32_t) = ott_block;
+            void (*f)(uint32_t, int32_t *, uint32_t, uint32_t) = ott_block;
             FM1_OPAQUE(f);
-            f(ti, b, n);
+            f(ti, b, n, t->engine == ENGI_MUTANT);
         }
         int32_t pm0 = 32768, pm1 = 32768;               /* (0.6.48: drum_mix's; pf.mg counts only while muting) */
         if ((pf.mute >> (t - trk)) & 1u) {
