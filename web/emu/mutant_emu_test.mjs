@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-// (MUTANT) the browser build with MUTANT (engine 21), as the worklet runs it: PROGRAM CHANGE reaches each of its eight
-// presets on part 3 (MUTANT appended last in the program order: older program numbers name what they named), a held
-// key sounds (bounded, no DC), its EDIT page opens, the macros on the knobs move the sound; the screens as PPM.
+// (MUTANT) the browser build with MUTANT V6 (engine 21), as the worklet runs it: PROGRAM CHANGE reaches each of its
+// sixteen presets on part 3 (MUTANT appended last in the program order: older program numbers name what they named), a
+// held key sounds (bounded, no DC), its four pages (SOUND RHYTHM SEQ OUTPUT) open, the knobs move the sound, a
+// sequenced preset's timbre moves on its steps; the screens as PPM.
 //   node web/emu/mutant_emu_test.mjs build/emu/felucca.wasm [OUTDIR]
 import fs from "fs";
 const wasmPath = process.argv[2] || "build/emu/felucca.wasm", outDir = process.argv[3];
@@ -42,8 +43,8 @@ const ppm = (name) => {
 };
 render(3500);
 turn(EN.SELECT, 2); render(100); turn(EN.K1, 2); render(300);           // part 3 (as emu_test.mjs)
-const PRE = ["REESE", "GROWL", "TEAROUT", "RIDDIM", "NEURO", "SCREAM", "ALIEN", "LIQUID",
-  "OG WUB", "OG PULSE", "OG REESE", "OG YOY", "OG VOWEL", "OG FOLD", "OG SYNC", "OG CRUSH"];
+const PRE = ["WUB", "PULSE", "REESE", "YOY", "VOWEL", "FOLD", "SYNC", "CRUSH",
+  "MUTATOR", "TALKER", "SHIFTER", "GLITCH", "RIDDIM", "SCREAMER", "BROKEN", "EVOLVE"];
 let base = -1;
 for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTANT's first program number
   ex.web_midi(0xC2, pc, 0); render(250);
@@ -65,23 +66,46 @@ for (let k = 0; k < PRE.length && base >= 0; k++) {
   render(600);
 }
 check("the sixteen presets differ (level and brightness: 14 or more distinct)", new Set(rms.map((r, k) => r.toFixed(3) + "/" + br[k].toFixed(2))).size >= 14);
-{ const og = rms.slice(8).reduce((a, b) => a + b) / 8, v4 = rms.slice(0, 8).reduce((a, b) => a + b) / 8;
-  check(`BANK OG through its deep OTT, levelled (V5.2): as loud as V4 within -3 .. +4.5 dB (${og.toFixed(3)} vs ${v4.toFixed(3)})`, og > 0.7 * v4 && og < 1.68 * v4); }
-ex.web_midi(0xC2, base + 1, 0); render(400); ppm("home_growl");
+{ const w = rms.slice(0, 8), lo = Math.min(...w), hi = Math.max(...w);
+  check(`the eight waves through their levelled OTT within 6 dB of each other (${lo.toFixed(3)} .. ${hi.toFixed(3)})`, hi < 2 * lo); }
+ex.web_midi(0xC2, base + 3, 0); render(400); ppm("home_yoy");
 tap(B.EDIT); render(300);
 check(`EDIT opens MUTANT's page (${page()})`, page().length > 0);
 ppm("edit_mutant");
 const bright = () => { let dd = 0; for (let i = 1; i < rec.length; i++) dd += Math.abs(rec[i] - rec[i - 1]); return dd / rec.length / Math.sqrt(s2 / n); };
 reset(); ex.web_midi(0x92, 36, 100); render(800); const a0 = Math.sqrt(s2 / n), q0 = bright();
-turn(EN.K4, -40); reset(); render(800); const a1 = Math.sqrt(s2 / n), q1 = bright();   // KNOB 4 (RAGE) down
+turn(EN.K4, -40); reset(); render(800); const a1 = Math.sqrt(s2 / n), q1 = bright();   // KNOB 4 (DRIVE) down
 ex.web_midi(0x82, 36, 0); render(600);
-check(`KNOB 4 (RAGE) down changes the sound (rms ${a0.toFixed(3)} -> ${a1.toFixed(3)}, brightness ${q0.toFixed(3)} -> ${q1.toFixed(3)})`,
+check(`KNOB 4 (DRIVE) down changes the sound (rms ${a0.toFixed(3)} -> ${a1.toFixed(3)}, brightness ${q0.toFixed(3)} -> ${q1.toFixed(3)})`,
       Math.abs(a0 - a1) > 0.002 || Math.abs(q0 - q1) > 0.05 * q0);
-ppm("edit_rage_down");
+ppm("edit_drive_down");
 turn(EN.SELECT, -1); render(300);
-const p1 = page(); turn(EN.SELECT, 1); render(300); const p2 = page(); ppm("edit_motion");
-check(`SELECT steps to the second EDIT page, MOTION (${p1} -> ${p2})`, p2 !== p1);
-turn(EN.SELECT, 1); render(300); const p3 = page(); ppm("edit_punch");
-check(`SELECT steps on to the third, PUNCH (${p3})`, p3.startsWith("PUNCH"));
+const p1 = page(); turn(EN.SELECT, 1); render(300); const p2 = page(); ppm("edit_rhythm");
+check(`SELECT steps to the second page, RHYTHM (${p1} -> ${p2})`, p1.startsWith("EDIT 1") && p2.startsWith("EDIT 2"));   // (EDIT 1 / 2:
+                                                       // SOUND / RHYTHM on the screen, the engine's page titles)
+turn(EN.SELECT, 1); render(300); const p3 = page(); ppm("edit_seq");
+check(`SELECT steps on to the third, SEQ (${p3})`, p3.startsWith("SEQ"));
+{   // on SEQ: a sequenced preset (MUTATOR), its timbre moved on its steps: the brightness's spread over 50 ms windows with
+    // its JUMP and TONE, and with both turned to 0 (KNOB 1, 2): the sequence's share
+  const mv = () => {
+    reset(); ex.web_midi(0x92, 36, 100); render(2500); ex.web_midi(0x82, 36, 0); render(10);
+    const W = 2205, v = [];
+    for (let k = 4410; k + W < rec.length; k += W) {
+      let d = 0, e = 0;
+      for (let i = k + 1; i < k + W; i++) { d += Math.abs(rec[i] - rec[i - 1]); e += Math.abs(rec[i]); }
+      v.push(d / (e + 1e-9));
+    }
+    const m = v.reduce((a, b) => a + b) / v.length;
+    render(600);
+    return Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length) / m;
+  };
+  ex.web_midi(0xC2, base + 8, 0); render(400);
+  const seq = mv();
+  turn(EN.K1, -130); turn(EN.K2, -130); render(200); ppm("seq_off");
+  const plain = mv();
+  check(`MUTATOR's timbre moves on its steps: brightness spread ${(seq * 100).toFixed(0)} % (JUMP TONE 0: ${(plain * 100).toFixed(0)} %)`, seq > 1.3 * plain);
+}
+turn(EN.SELECT, 1); render(300); const p4 = page(); ppm("edit_output");
+check(`.. and the fourth, OUTPUT (${p4})`, p4.startsWith("OUTPUT"));
 console.log(`mutant-emu: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);

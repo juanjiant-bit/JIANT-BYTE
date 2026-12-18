@@ -4,10 +4,8 @@
  * mix_block: sequencer, parts, buses, master), beside WAVE's and an idle block:
  *   mt/idle         nothing sounding
  *   mt/WAVE.8       WAVE SAW PAD, eight notes held (cpu_vg.c's eng/WAVE)
- *   mt/MUTANT.8     MUTANT TEAROUT, eight notes held (48 .. 72: its oscillator an octave under)
- *   mt/MUTANT.1     MUTANT GROWL, one note (C2), the bass as played
- *   mt/MUTANT.1hi   MUTANT GROWL, one note at C6 (its table's points reached fastest)
- *   mt/MUTANT.OG1   MUTANT OG YOY (BANK OG, the part's OTT on), one note; .OG8 eight
+ *   mt/MUTANT.1     MUTANT YOY (the part's OTT on), one note (C2), the bass as played; .8 eight
+ *   mt/MUTANT.SEQ1  MUTANT SHIFTER (its sequence: WAVE between two waves, four formulas a sample), one note; .SEQ8 eight
  *   valgrind --tool=callgrind --instr-atstart=no build/mutant_cpu ; tests/mutant_cpu.py prints instructions / sample */
 #define UI_TEST_NO_MAIN
 #define HOST_LIFE 0
@@ -53,13 +51,9 @@ int main(void)
     vpol_on = 0;
     part(0, "", 0, 0); section("mt/idle");
     part(ENGI_WAVE, "SAW PAD", N8, 8); section("mt/WAVE.8");
-    part(ENGI_MUTANT, "TEAROUT", N8, 8);
-    for (k = n = 0; k < NVOICE; k++) n += trk[0].v[k].active;
-    if (n < 8u) { printf("mutant_cpu: %u voices sounding, not 8\n", n); return 1; }
-    section("mt/MUTANT.8");
-    part(ENGI_MUTANT, "GROWL", C2, 1); section("mt/MUTANT.1");
-    part(ENGI_MUTANT, "GROWL", C6, 1); section("mt/MUTANT.1hi");
-    part(ENGI_MUTANT, "OG YOY", C2, 1); section("mt/MUTANT.OG1");   /* (V5) BANK OG: two formulas a sample, OTT on */
-    part(ENGI_MUTANT, "OG YOY", N8, 8); section("mt/MUTANT.OG8");
+    part(ENGI_MUTANT, "YOY", C2, 1); section("mt/MUTANT.1");
+    part(ENGI_MUTANT, "YOY", N8, 8); section("mt/MUTANT.8");
+    part(ENGI_MUTANT, "SHIFTER", C2, 1); section("mt/MUTANT.SEQ1");
+    part(ENGI_MUTANT, "SHIFTER", N8, 8); section("mt/MUTANT.SEQ8");
     return 0;
 }

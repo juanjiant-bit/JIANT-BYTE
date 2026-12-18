@@ -166,9 +166,29 @@ static void bg_excite(bfeat_t *f, int32_t en, int32_t k)
 /* the page's being: its engine's genome, its four knobs by what they are */
 static void graph_being_at(const track_t *t, int32_t cx, int32_t cy, int32_t r);
 static void graph_being(const track_t *t) { graph_being_at(t, 120 * 16, 61 * 16, 36 * 16); }
+/* (MUTANT V6) its pages' picture: the wave sounding now (eng_mutant.c mt_wave_now: its sequence's step, its frame),
+ * one cycle as a line warmed and swollen by the level, its name over it */
+static void mt_draw(const track_t *t, int32_t cx, int32_t cy, int32_t r)
+{
+    static int16_t y[96];
+    const char *nm = mt_wave_now(t, y, 96u);
+    int32_t en = bg_energy(), w = r * 3, h = r * (150 + en / 3) / 256, k, px = cx - w / 2, x0 = px, y0 = cy - ((y[0] * h) >> 15);
+    uint16_t c = heat_col(110 + en / 2);
+    og_line(px, cy, px + w, cy, T_DIM);
+    for (k = 1; k <= 96; k++) {
+        int32_t x1 = px + (w * k) / 96, y1 = cy - ((y[k % 96] * h) >> 15);
+        og_line(x0, y0, x1, y1, c);
+        x0 = x1; y0 = y1;
+    }
+    cv_text_in((cx >> 4) - 50, ((cy - r) >> 4) - 18, 100, &AF_S, nm, T_THEME, T_SURF);
+}
 /* .. at (cx, cy), radius r (Q4: the EDIT lens's SOUND draws it on the left) */
 static void graph_being_at(const track_t *t, int32_t cx, int32_t cy, int32_t r)
 {
+    if (trk_eng(t) == ENGI_MUTANT) {                    /* (MUTANT V6) the wave, not a being */
+        mt_draw(t, cx, cy, r);
+        return;
+    }
     static uint32_t tm, f0;                              /* its time runs with the sound: in silence it rests */
     const genome_t *g = &GENOME[EGEN[trk_eng(t)]];
     const page_t *pg = cur_page();

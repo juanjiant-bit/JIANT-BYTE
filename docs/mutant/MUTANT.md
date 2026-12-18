@@ -1,10 +1,48 @@
-# MUTANT V4 HARMONIC on JIANT BYTE (engine 21)
+# MUTANT V6 on JIANT BYTE (engine 21)
 
-Branch `feature/mutant` only. Not merged, not deployed. The approved sound is
-`docs/mutant/MUTANT-V4-Harmonic.html` (the prototype's `bass()`); this is its port to the
-FM-1 firmware, `firmware/src/eng_mutant.c`.
+Branch `feature/mutant` only. Not merged, not deployed. `firmware/src/eng_mutant.c`.
 
-## What it is
+V6 (the owner's choices): the V4 HARMONIC bank retired (git keeps it, up to V5.5; the
+prototype `docs/mutant/MUTANT-V4-Harmonic.html` stays as the reference it was), the engine is
+the OG one: eight classes of waveform moved on the tempo by twelve euclidean rhythms that also
+sequence the timbre, four pages named by what they do, the wave sounding drawn on the screen.
+
+## The controls
+
+| page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+| --- | --- | --- | --- | --- |
+| SOUND | WAVE | MORPH | VOWEL | DRIVE |
+| RHYTHM | PATTERN | SPEED | AMOUNT | SHIFT |
+| SEQ | JUMP | TONE | CHAOS | RETRIG |
+| OUTPUT | OTT | DIST | BRIGHT | SUB |
+
+- WAVE: the waveform, WUB PULSE SAW YOY VOWEL FOLD SYNC CRUSH (neighbours mixed), each with
+  its own voicing (layer, detune, formants, drive, air, corner, sub, level). MORPH: inside the
+  wave. VOWEL: the mid's formants and corner. DRIVE: the saturation.
+- PATTERN: twelve euclidean rhythms on the bar's sixteen 1/16 steps (steady, E3 E5 E7 x2,
+  E3 x4, E5 x1.5, E4 offbeats x2, E5 x3, E9 x2, E3 x1/2, E7 x4, E11 x3): on their hits the wobble
+  runs faster and the timbre steps. SPEED: the wobble on the tempo, 0 1/1, 12 1/2, 23 1/4,
+  34 1/4T, 45 1/8, 56 1/8T, 67 1/16, 78 1/16T, 89 1/32. AMOUNT: how far the motion moves the
+  frame, the gate, the formants, the drive. SHIFT: the rhythm rotated (and the curve bent).
+- SEQ: on the rhythm's steps the sound moves: JUMP how far the wave jumps (up to half the
+  WAVE range either way), TONE how far MORPH and VOWEL move and DRIVE rises, CHAOS more steps
+  and a sequence 1, 2 or 4 bars long, RETRIG ON the motion and the sequence from each note
+  (OFF: on the song's beat). Repeatable and generative: each step's offsets are a hash of the
+  note, the pattern, the step (and the bar with CHAOS), so a note plays its sequence the same
+  every time and another note plays another one; the offsets glide in ~4 ms (no click).
+- OUTPUT: the part's OTT (levelled), DIST, BRIGHT (the part's filter's CUT: open in every
+  preset, the filter then off and free) and SUB.
+- Sixteen presets: the eight waves (WUB PULSE REESE YOY VOWEL FOLD SYNC CRUSH) and eight
+  sequences (MUTATOR TALKER SHIFTER GLITCH RIDDIM SCREAMER BROKEN EVOLVE).
+- The screen: on every MUTANT page the wave sounding now (its sequence's step, its frame) as
+  one cycle, warmed and swollen by the level, its name over it (eng_mutant.c mt_wave_now,
+  ui_being.c mt_draw).
+- The parameters live in slots a MUTANT part read nowhere else (params.c track_desc): SUB
+  P_MORPH, RETRIG P_KEY, JUMP P_DXIMG, TONE P_LRTRG, CHAOS P_WRDEP (stored inverted, 127 = 0 %).
+
+## History (V4 .. V5.5)
+
+### V4 HARMONIC (retired in V6)
 
 Eight macros, 0..100 (the prototype's sliders, their 0.01 steps):
 

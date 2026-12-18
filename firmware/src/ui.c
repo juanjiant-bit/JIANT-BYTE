@@ -757,8 +757,9 @@ static int page_visible(uint32_t i)
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if (PAGES[i].id[3] == ID_MO0 + 2u)                  /* (v1.9.6) EDIT > LEVEL (GAIN LEVEL PAN OCTAVE): every engine's */
         return 1;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_OT0)   /* (MUTANT V5) PUNCH: OTT DIST BRIGHT BANK, MUTANT's */
-        return te == ENGI_MUTANT;
+    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == ID_OT0 || (PAGES[i].id[0] == P_DXIMG && PAGES[i].id[2] == P_WRDEP)))
+        return te == ENGI_MUTANT;                       /* (MUTANT V6) OUTPUT (OTT DIST BRIGHT SUB) and SEQ (JUMP TONE
+                                                         * CHAOS RETRIG), MUTANT's */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].id[0] - ID_XC0 < 4u) return te == ENGI_RADIO;   /* (v1.9.0) RADIO's CAPTURE, HARM */
     if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */

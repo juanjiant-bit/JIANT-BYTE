@@ -28,12 +28,11 @@ jobs:
           for t in emu pm formula func_panel roll editor_emu stems midi alien_keys minigen arp; do
             node web/emu/${t}_test.mjs build/emu/felucca.wasm || exit 1
           done
-      - name: MUTANT engine checks (the C engine against the approved V4 HTML's own output)
+      - name: MUTANT engine checks (V6: voices, extremes, tempo, retrigger, RETRIG, the sequence, the screen's wave)
         run: |
           set -e
           python3 tools/mutant/gen_mutant.py /tmp/mutant_tab.h && cmp /tmp/mutant_tab.h firmware/src/mutant_tab.h
           python3 tools/gen_editor_engines.py --check
-          node tools/mutant/v4_golden.mjs docs/mutant/MUTANT-V4-Harmonic.html build/mutant/golden
           cc -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_test tests/mutant_test.c -lm
           build/mutant_test
           SAN="-fsanitize=address,undefined -fsanitize=signed-integer-overflow,shift -fno-sanitize-recover=all"

@@ -19,7 +19,7 @@ for f in glob.glob(pre + "*"):
     if m and s:
         now[m.group(1)] = int(s.group(1)) / SAMPLES
 idle = now.get("mt/idle", 0)
-for k in ["mt/idle", "mt/WAVE.8", "mt/MUTANT.8", "mt/MUTANT.1", "mt/MUTANT.1hi", "mt/MUTANT.OG1", "mt/MUTANT.OG8"]:
+for k in ["mt/idle", "mt/WAVE.8", "mt/MUTANT.1", "mt/MUTANT.8", "mt/MUTANT.SEQ1", "mt/MUTANT.SEQ8"]:
     if k in now:
         v = now[k]
         nv = 8 if k.endswith("8") else 1 if k != "mt/idle" else 0
