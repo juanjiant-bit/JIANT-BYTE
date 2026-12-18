@@ -56,6 +56,28 @@ After the owner's reference (Massive + OTT + saturation: a dense, bright, choppe
   - In the emulator's riff the mid band's centroid moves about twice as much (std 66..173 Hz in
     six of eight presets, was 67..130), the OG presets at V4's level.
   - CPU: one OG voice ~1225 instructions a sample (the second formula), V4's ~1017.
+- V5.3 (the owner: more complexity, no clicks, RATE quantized, the patterns changing the wobble's rate as
+  euclidean rhythms):
+  - BANK OG's motion on the tempo: the pattern's phase from the transport's beat (fx.c deq_beat; its own clock at
+    the tempo while stopped), the same at every note and never reset. RATE in nine steps (a wobble a 1/1 1/2 1/4
+    1/4T 1/8 1/8T 1/16 1/16T 1/32, 0..100 across them); each of the twelve patterns a euclidean rhythm on the bar's
+    sixteen 1/16 steps (MT_EUC: steady, E3 E5 E7 x2, E3 x4, E5 x1.5, E4 offbeats x2, E5 x3, E9 x2, E3 x1/2, E7 x4,
+    E11 x3), the wobble that much faster on its hits; FLOW rotates the rhythm (and still bends the curve). The
+    phase is the rate's integral over the bar: continuous through every step and bar (tests: 12 x 9 x 3, no jump,
+    each bar's cycles exact).
+  - Complexity: the second voice is a layer, the family three on in the bank at the opposite frame (when one
+    opens the other closes), 7..21 cents up, .4 of the mid and air; the body's drive moved by the main gesture
+    (x .55..1.45 at DEPTH 100), the air's level by the second.
+  - Clicks: a note struck while the last still sounds (a mono riff, a steal) keeps every state (it reset the
+    filters and envelopes: a step at each note; both banks, the fidelity cases start fresh and are unchanged;
+    test: 83x the note's curvature before, 2.5x now); both voices from phase 0; OG's gate smoothed again (~2.5 ms);
+    the formants' coefficients and the step values ramped per sample; a MUTANT part's OTT ramps its gains down
+    too (they stepped down at each block's start) and carries each ramp's true end into the next block (the
+    rounding left a step every 64 samples), its level gain back to 1 smoothly when DEPTH goes to 0. In the
+    emulator's riff, events at the notes' starts and ends: V4 13..18 -> 0..1, OG YOY SCRAP FOLD VOWEL SUB 16..32 ->
+    0..4. TALK, SYNC and WARP keep sharp corners in every cycle of their waveforms (the engine alone has them):
+    their timbre, not clicks.
+  - CPU: one OG voice ~1345 instructions a sample, V4's ~1026.
 - Next: tempo-synced RATE, more families from the reference, listening and tuning with the owner.
 
 ## How the sound is kept

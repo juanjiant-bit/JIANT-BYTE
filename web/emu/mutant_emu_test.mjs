@@ -50,18 +50,21 @@ for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTA
   if (page().split("|")[3] === "21") base = pc;
 }
 check(`PROGRAM CHANGE ${base} on channel 3: part 3 plays MUTANT (engine 21)`, base > 0);
-const rms = [];
+const rms = [], br = [];
 for (let k = 0; k < PRE.length && base >= 0; k++) {
   ex.web_midi(0xC2, base + k, 0); render(400);
   reset();
   ex.web_midi(0x92, 36, 100); render(1500); ex.web_midi(0x82, 36, 0); render(10);
   const r = Math.sqrt(s2 / n), d = dc / n;
+  let dd = 0;                                          // (brightness: the mean slope over the rms)
+  for (let i = 1; i < rec.length; i++) dd += Math.abs(rec[i] - rec[i - 1]);
   rms.push(r);
+  br.push(dd / rec.length / r);
   check(`${PRE[k].padEnd(8)} C2 held 1.5 s: rms ${r.toFixed(3)} peak ${peak.toFixed(3)} dc ${d.toFixed(4)}`, r > 0.02 && peak < 1 && Math.abs(d) < 0.01);
   if (outDir) fs.writeFileSync(`${outDir}/${PRE[k]}.f32`, Buffer.from(new Float32Array(rec).buffer));
   render(600);
 }
-check("the sixteen presets differ (levels apart)", new Set(rms.map((r) => r.toFixed(3))).size >= 10);
+check("the sixteen presets differ (level and brightness: 14 or more distinct)", new Set(rms.map((r, k) => r.toFixed(3) + "/" + br[k].toFixed(2))).size >= 14);
 { const og = rms.slice(8).reduce((a, b) => a + b) / 8, v4 = rms.slice(0, 8).reduce((a, b) => a + b) / 8;
   check(`BANK OG through its deep OTT, levelled (V5.2): as loud as V4 within -3 .. +4.5 dB (${og.toFixed(3)} vs ${v4.toFixed(3)})`, og > 0.7 * v4 && og < 1.68 * v4); }
 ex.web_midi(0xC2, base + 1, 0); render(400); ppm("home_growl");

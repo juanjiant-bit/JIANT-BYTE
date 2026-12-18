@@ -33,12 +33,38 @@
 #endif
 #define MT_SUB 8u                                        /* samples a control step (mt_ctl) */
 enum { MT_DNA, MT_MUT, MT_FOR, MT_RAGE, MT_PAT_, MT_RATE, MT_DEPTH, MT_FLOW };
-static struct { int32_t a[8], b[8]; uint32_t on; } mt_tr[NTRK];   /* the macros, Q24 (1 << 24 = 1): their smoothed values
+static struct { int32_t a[8], b[8]; uint32_t on, b24, bi; } mt_tr[NTRK];   /* (V5.3) b24 the block's beat (Q24), bi a
+                                                         * sample's (Q24 beats) */   /* the macros, Q24 (1 << 24 = 1): their smoothed values
                                                          * at the block's start (a) and the knobs' (b): within the block
                                                          * b + (a - b) (1 - c)^n, as the HTML's one-pole sample by sample */
 /* (V5.2) BANK OG's voice state past v->s[]: the unison's phase, the two moving mid formants (state-variable filters'
  * low-pass and band-pass, Q24) */
-static struct { uint32_t ph2; int32_t f[4]; } mt_vx[NTRK][NVOICE];
+static struct { uint32_t ph2; int32_t f[4]; int16_t F[2]; uint16_t gs, pad; } mt_vx[NTRK][NVOICE];   /* (V5.3) F the
+                                                         * formants' coefficients where they were, gs the gate smoothed */
+/* (V5.3) BANK OG's motion on the tempo: the pattern's phase from the transport's beat (fx.c mac_tick's deq_beat, Q16; its
+ * own clock at the tempo while stopped), RATE quantized to MT_DIV (cycles a beat, Q16: 1/1 1/2 1/4 1/4T 1/8 1/8T 1/16
+ * 1/16T 1/32 as a wobble's note), and each pattern a euclidean rhythm of the rate on the bar's sixteen 1/16 steps:
+ * on its hits the wobble m2 / 2 times as fast (MT_EUC: hits, rotation, m2; FLOW rotates it on). The phase the integral
+ * of the rate over the bar, continuous through every step and bar (wrapping in Q32 turns), the same at every note */
+static uint32_t deq_beat;                                /* (fx.c) */
+static uint32_t beat_samples(void);                      /* (fx.c) */
+static const uint32_t MT_DIV[9] = {16384, 32768, 65536, 98304, 131072, 196608, 262144, 393216, 524288};
+static const uint8_t MT_EUC[12][3] = {{0, 0, 2}, {3, 0, 4}, {5, 0, 4}, {7, 0, 4}, {3, 2, 8}, {5, 1, 3},
+                                      {4, 2, 4}, {5, 0, 6}, {9, 0, 4}, {3, 0, 1}, {7, 3, 8}, {11, 0, 6}};
+static __attribute__((noinline)) uint32_t mt_sphase(uint32_t b24, const int32_t *mc)
+{
+    uint32_t st = b24 >> 22, fr = (b24 >> 6) & 0xFFFFu, s = st & 15u, j, w = 0, c, ch, k, r;
+    uint32_t pi = ((uint32_t)clamp(mc[MT_PAT_], 0, 65536) * 11u + 32768u) >> 16, ri = ((uint32_t)clamp(mc[MT_RATE], 0, 65536) * 9u) >> 16;
+    const uint8_t *e = MT_EUC[pi > 11u ? 11u : pi];
+    c = MT_DIV[ri > 8u ? 8u : ri] >> 2;                  /* (turns a 1/16 step, Q16) */
+    ch = (c * e[2]) >> 1;
+    k = e[0];
+    r = e[1] + (((uint32_t)clamp(mc[MT_FLOW], 0, 65536) * 15u) >> 16);
+    for (j = 0; j < s; j++)
+        w += (((j + r) * k) & 15u) < k ? ch : c;
+    w = (w << 16) + ((((s + r) * k) & 15u) < k ? ch : c) * fr;
+    return (st >> 4) * (((16u - k) * c + k * ch) << 16) + w;   /* (the bars before, then this one's) */
+}
 /* 2^x, x Q16 (0 .. 4), Q16 out (within 0.2 %) */
 static inline uint32_t mt_exp2(int32_t x)
 {
@@ -222,17 +248,33 @@ static void mt_const(const int32_t *mc, uint32_t hs, uint32_t og, int32_t br, mt
     k->airg = 11469 + (((br >> 8) * 21298) >> 7);
 }
 
+/* (V5.3) BANK OG's values a step: the body's drive moved by the main gesture (x .55 .. 1.45 at DEPTH 100), the air's
+ * level by the second, the formants' damping (.5 .. .3) and their mix with DEPTH, the low band's drive (1.5 .. 4 RAGE) */
+static void mt_ogc(const int32_t *mc, int32_t gg, int32_t hh, const mt_cst_t *K, int32_t *c)
+{
+    int32_t dp = clamp(mc[MT_DEPTH], 0, 65536);
+    c[0] = (K->drv * ((65536 + ((((gg - 32768) * (dp >> 4)) >> 12) * 58982 >> 16)) >> 4)) >> 12;
+    c[1] = (K->airg * ((65536 + (((hh - 32768) * (dp >> 4)) >> 12)) >> 2)) >> 14;
+    c[2] = 16384 - ((dp * 6554) >> 16);
+    c[3] = 32768 - ((dp * 14746) >> 16);
+    c[4] = 9830 + ((dp * 19661) >> 16);
+    c[5] = 6144 + ((clamp(mc[MT_RAGE], 0, 65536) * 10240) >> 16);
+}
 static void mutant_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
+    if (v->env > 0)                                      /* (V5.3) a retrigger or a steal: every state kept (voice.c keeps
+                                                         * the phases), the attack from the level it is at: no click */
+        return;
     v->ph[0] = v->ph[1] = v->ph[2] = 0;                  /* (the HTML: every note from 0, its gestures from 0) */
     v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
     v->s[5] = v->s[6] = 2013266;                         /* (the envelopes from .12) */
     v->s[7] = 0;
     {
         uint32_t tr = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) % NVOICE;
-        mt_vx[tr][vi].ph2 = 0x40000000u;                 /* (the unison a quarter turn on: no doubled attack) */
+        mt_vx[tr][vi].ph2 = 0;                           /* (both voices from 0: no step at the start) */
         mt_vx[tr][vi].f[0] = mt_vx[tr][vi].f[1] = mt_vx[tr][vi].f[2] = mt_vx[tr][vi].f[3] = 0;
+        mt_vx[tr][vi].F[0] = mt_vx[tr][vi].F[1] = 0;
+        mt_vx[tr][vi].gs = 0;
     }
 }
 /* once a block and part: the last block's smoothing carried to this block's start, the knobs' values (the matrix's
@@ -246,6 +288,8 @@ static void mutant_block(track_t *t)
         mt_tr[tr].b[k] = g;
     }
     mt_tr[tr].on = 1;
+    mt_tr[tr].b24 = deq_beat << 8;
+    mt_tr[tr].bi = (1u << 24) / (beat_samples() | 1u);
 }
 /* the macros k samples into the block (k 0 .. 64): mc Q16, RATE also Q24 (*r24: its phase's rate to 1e-6) */
 static void mt_macros(uint32_t tr, uint32_t k, int32_t sh, int32_t *mc, int32_t *r24)
@@ -296,13 +340,22 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
      * movement, the low band from the first alone), the two moving mid formants, the low band saturated */
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, ph2 = mt_vx[tr][vi].ph2, inc2 = 0;
     int32_t fl1 = mt_vx[tr][vi].f[0], fb1 = mt_vx[tr][vi].f[1], fl2 = mt_vx[tr][vi].f[2], fb2 = mt_vx[tr][vi].f[3];
-    int32_t F1 = 0, F2 = 0, sq = 16384, wd = 32768, wb = 0, ldr = 4096, y2 = 0;
+    int32_t F1 = mt_vx[tr][vi].F[0], F2 = mt_vx[tr][vi].F[1], dF1 = 0, dF2 = 0, y2 = 0;
+    int32_t oc[6] = {0}, oc1[6], od[6] = {0};            /* (V5.3) BANK OG's step values (mt_ogc), now, at the step's end, a
+                                                         * sample's ramp */
+    int32_t gs = mt_vx[tr][vi].gs, cg = 590 << hs;      /* (V5.3) the gate smoothed again (~2.5 ms): its edges no clicks */
+    uint32_t pa = 0, pb = 0;                             /* (V5.3) the layer's families: three on in the bank (DNA's mix) */
     if (!bt_hw_seg())                                    /* (MT_AMP: the segment's; checked at power-on, cached) */
         return;
     if (!mt_tr[tr].on)
         mutant_block(t);
     mt_macros(tr, 0, sh, mp0, &r0);
     mt_ctl(mp0, gg, hh, gate, hs, &c0);
+    if (og) {
+        mp = mt_sphase(mt_tr[tr].b24, mp0);
+        mt_const(mp0, hs, og, t->mo_cur, &K);
+        mt_ogc(mp0, gg, hh, &K, oc);                     /* (the block's start: the last block's end, the same inputs) */
+    }
     mt_gest3(mp0, mp, g0);
     if (og)
         inc2 = m->inc + (uint32_t)mulq16((int32_t)m->inc, 459u + (((uint32_t)clamp(mp0[MT_MUT], 0, 65535) * 918u) >> 16));
@@ -315,7 +368,10 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         key = K.fa | K.fb << 4 | (K.df ? 256u : 0u);
         /* the pattern's phase (the rate's mean over the step), its three gestures, each smoothed at 95 Hz exactly as a
          * one-pole sample by sample does for an input ramping across the step */
-        mp += (((mt_minc(r0) + mt_minc(r1)) >> 1) * len) << hs;
+        if (og)                                          /* (V5.3) on the tempo, from the transport's beat */
+            mp = mt_sphase(mt_tr[tr].b24 + (kk < 64u ? kk : 64u) * mt_tr[tr].bi, mc);
+        else
+            mp += (((mt_minc(r0) + mt_minc(r1)) >> 1) * len) << hs;
         mt_gest3(mc, mp, g1);
         gg += mt_m(g0[0] - gg, A) + mt_m(g1[0] - g0[0], B);
         hh += mt_m(g0[1] - hh, A) + mt_m(g1[1] - g0[1], B);
@@ -335,12 +391,13 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 ((hh - 32768) >> 3);
             u = clamp(u, 0, 65535);
             f = (int32_t)((280u * mt_exp2((u * 205) >> 6)) >> 16);
-            F1 = mt_svc((uint32_t)f, hs);
-            F2 = mt_svc((uint32_t)(f + (f * 45875 >> 16) + 200), hs);
-            sq = 16384 - ((dp * 6554) >> 16);
-            wd = 32768 - ((dp * 14746) >> 16);
-            wb = 9830 + ((dp * 19661) >> 16);
-            ldr = 6144 + ((clamp(mc[MT_RAGE], 0, 65536) * 10240) >> 16);
+            dF1 = mt_m(mt_svc((uint32_t)f, hs) - F1, (uint32_t)mi);   /* (ramped across the step) */
+            dF2 = mt_m(mt_svc((uint32_t)(f + (f * 45875 >> 16) + 200), hs) - F2, (uint32_t)mi);
+            pa = og + ((K.fa - og + 3u) & 7u);
+            pb = og + ((K.fb - og + 3u) & 7u);
+            mt_ogc(mc, gg, hh, &K, oc1);                 /* (V5.3) ramped across the step from where the last ended */
+            for (k = 0; k < 6u; k++)
+                od[k] = mt_m(oc1[k] - oc[k], (uint32_t)mi);
         }
         for (i = 0; i < len; i++) {
             int32_t y, body, air, b0, b1, a, sum, sig, los;
@@ -364,8 +421,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 y = A * 512;
                 ph2 += inc2;                             /* (V5.2) the unison, at the note */
                 p2 = ph2 + (uint32_t)(pm * sine_i(ph2) * 2);
-                A = mt_ogp(K.fa, zz, p2);
-                if (K.df) A += ((mt_ogp(K.fb, zz, p2) - A) * (int32_t)(K.df >> 1)) >> 14;
+                A = mt_ogp(pa, 65535 - zz, p2);          /* (V5.3) a layer: the family three on, its frame opposite */
+                if (K.df) A += ((mt_ogp(pb, 65535 - zz, p2) - A) * (int32_t)(K.df >> 1)) >> 14;
                 y2 = A * 512;
                 goto mt_chain;
             }
@@ -399,22 +456,25 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         mt_chain:
             pre += mt_p(y - pre, c85); y -= pre;         /* 85 Hz high-pass */
             lo += mt_p(y - lo, c260);                    /* the low band */
-            if (og)                                      /* (V5.2) the mid and the air from both voices */
-                y = (y + y2 - pre) >> 1;
+            if (og)                                      /* (V5.2) the mid and the air from both voices (the layer .4) */
+                y += mt_p(y2 - pre - y, 13107);
             mid += mt_p(y - mid, cm >> 9);               /* the mid's corner: 650 + 2100 FORMANT + 500 DEPTH hh Hz */
             body = mid - lo;
             air = y - mid;
-            body = (mt_tanh(mt_d(body, K.drv) + K.bias) - K.tb) * 512;
+            if (og)
+                for (k = 0; k < 6u; k++) oc[k] += od[k];
+            body = (mt_tanh(mt_d(body, og ? oc[0] : K.drv) + K.bias) - K.tb) * 512;
             los = lo;
             if (og) {                                    /* (V5.2) the two formants moving in the body (Chamberlin, the
                                                          * body at half in), the low band saturated (1.5 .. 4 RAGE) */
                 int32_t x = body >> 1, h;
-                fl1 += mt_p(fb1, F1); h = x - fl1 - mt_p(fb1, sq); fb1 += mt_p(h, F1);
-                fl2 += mt_p(fb2, F2); h = x - fl2 - mt_p(fb2, sq); fb2 += mt_p(h, F2);
-                body = mt_p(body, wd) + mt_p(fb1, wb) + mt_p(fb2, (wb * 3) >> 2);
-                los = mt_tanh(mt_d(lo, ldr)) * 384 + (lo >> 2);
+                F1 += dF1; F2 += dF2;
+                fl1 += mt_p(fb1, F1); h = x - fl1 - mt_p(fb1, oc[2]); fb1 += mt_p(h, F1);
+                fl2 += mt_p(fb2, F2); h = x - fl2 - mt_p(fb2, oc[2]); fb2 += mt_p(h, F2);
+                body = mt_p(body, oc[3]) + mt_p(fb1, oc[4]) + mt_p(fb2, (oc[4] * 3) >> 2);
+                los = mt_tanh(mt_d(lo, oc[5])) * 384 + (lo >> 2);
             }
-            air = mt_tanh(mt_d(air, K.adrv)) * K.airg >> 6;   /* x .35 (V4) .. 1 (BRIGHT), Q24 */
+            air = mt_tanh(mt_d(air, K.adrv)) * (og ? oc[1] : K.airg) >> 6;   /* x .35 (V4) .. 1 (BRIGHT), Q24 */
             b0 = mt_p(los, 21299) + body;                /* low x .65 + body */
 
             b1 = air;
@@ -428,11 +488,17 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             sig = post - (post >> 2) + ((sine_i(ph) * (og ? 10486 : 14090)) >> 6);   /* post x .75 + .43 sin(phase) */
             if (og)                                      /* (V5.2) the sub .32 under, .22 at the note */
                 sig += (sine_i(ph << 1) * 7209) >> 6;
-            sig = mt_m(sig, (uint32_t)gt);               /* x (1 - .85 DEPTH + .85 DEPTH gate) */
+            if (og) {
+                gs += mt_m(gt - gs, (uint32_t)cg);
+                sig = mt_m(sig, (uint32_t)gs);
+            } else
+                sig = mt_m(sig, (uint32_t)gt);           /* x (1 - .85 DEPTH + .85 DEPTH gate) */
             y = (mt_tanh(mt_d(sig, K.odrv)) * 25559) >> 15;   /* tanh(x (1.25 + .85 RAGE)) x .78, Q15 */
             out[o + i] += voice_amp(y, m, o + i);
         }
         c0 = c1;
+        if (og)
+            for (k = 0; k < 6u; k++) oc[k] = oc1[k];
         g0[0] = g1[0]; g0[1] = g1[1]; g0[2] = g1[2];
         for (k = 0; k < 8u; k++) mp0[k] = mc[k];
         r0 = r1;
@@ -441,6 +507,7 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     v->ph[1] = mp;
     v->ph[2] = (uint32_t)clamp(gg, 0, 65535) | (uint32_t)clamp(hh, 0, 65535) << 16;
     mt_vx[tr][vi].ph2 = ph2;
+    mt_vx[tr][vi].F[0] = (int16_t)F1; mt_vx[tr][vi].F[1] = (int16_t)F2; mt_vx[tr][vi].gs = (uint16_t)clamp(gs, 0, 65535);
     mt_vx[tr][vi].f[0] = fl1; mt_vx[tr][vi].f[1] = fb1; mt_vx[tr][vi].f[2] = fl2; mt_vx[tr][vi].f[3] = fb2;
     v->s[0] = pre; v->s[1] = lo; v->s[2] = mid; v->s[3] = post; v->s[4] = dc; v->s[5] = e0; v->s[6] = e1;
     v->s[7] = (int32_t)((uint32_t)clamp(gate, 0, 65535) | cb << 30);   /* (the gate's gesture, Q16; bit 30 the phase's half LSB) */

@@ -244,6 +244,64 @@ int main(int argc, char **argv)
             }
         ok(!bad && pk > 1000, "extremes: BANK V4 and OG, macros 0 / 100, notes 0..127, peak %d (bounded)", pk);
     }
+    {   /* (V5.3) BANK OG's motion on the tempo (mt_sphase): continuous through every step and bar (each pattern, rate and
+         * rotation, the phase's step a sample never past the fastest rate's), each rate's cycles a bar exact, a pattern's
+         * euclidean hits as many as its spec */
+        int32_t mc[8] = {0};
+        uint32_t pi, ri, fl, bad = 0, badbar = 0, bs = 44100u * 60u / 140u, bi = (1u << 24) / bs;
+        for (pi = 0; pi < 12u; pi++)
+            for (ri = 0; ri < 9u; ri++)
+                for (fl = 0; fl < 3u; fl++) {
+                    uint32_t b = 0, q = 0, p0, x, k, cyc;
+                    double mx = (double)MT_DIV[ri] / 65536.0 * 4.0 / bs * 4294967296.0 * 1.05 + 4096;   /* (turns a sample, Q32) */
+                    mc[MT_PAT_] = (int32_t)((pi * 65536u + 5u) / 11u); mc[MT_RATE] = (int32_t)((ri * 65536u + 32768u) / 9u);
+                    mc[MT_FLOW] = (int32_t)(fl * 30000u);
+                    p0 = mt_sphase(0, mc);
+                    for (x = 0; x < bs * 9u; x++) {      /* (two bars and a beat) */
+                        uint32_t p1 = mt_sphase(b + bi, mc);
+                        int32_t d = (int32_t)(p1 - p0);
+                        if ((double)(d < 0 ? -d : d) > mx) bad++;
+                        p0 = p1; b += bi;
+                    }
+                    (void)q;
+                    k = MT_EUC[pi][0];
+                    cyc = (16u - k) * (MT_DIV[ri] >> 2) + k * (((MT_DIV[ri] >> 2) * MT_EUC[pi][2]) >> 1);   /* (Q16 turns a bar) */
+                    if ((uint32_t)(mt_sphase(4u << 24, mc) - mt_sphase(0, mc)) != (cyc << 16)) badbar++;
+                }
+        ok(!bad && !badbar, "OG on the tempo: 12 patterns x 9 rates x 3 rotations, the phase continuous (%u jumps), a bar's cycles exact (%u off)", bad, badbar);
+    }
+    {   /* (V5.3) a note struck again while the last one sounds (a mono riff's): no step, the states kept (both banks) */
+        uint32_t bank, b, k;
+        double worst = 0;
+        for (bank = 0; bank < 2u; bank++) {
+            track_t *t = &trk[0];
+            static int32_t blk[CTL];
+            int32_t last = 0, d1 = 0;
+            double r2 = 0, jmax = 0;
+            uint32_t nr = 0;
+            memset(trk, 0, sizeof trk);
+            host_tracks_init();
+            host_preset(t, ENGI_MUTANT, bank ? 10u : 2u);
+            t->p[P_DIST] = t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
+            trk_note_on(t, 36, 100);
+            for (b = 0; b < 600u; b++) {
+                if (b % 100u == 83u) trk_note_off(t, 36);   /* (released, struck again 23 ms later: the voice still sounding) */
+                if (b % 100u == 99u) trk_note_on(t, 36, 100);
+                track_render(t, blk, CTL);
+                for (k = 0; k < CTL; k++) {
+                    int32_t d = blk[k] - last, dd = d - d1;
+                    if (b > 20u) {
+                        r2 += (double)dd * dd; nr++;
+                        if (b % 100u == 99u && fabs(dd) > jmax) jmax = fabs(dd);
+                    }
+                    d1 = d; last = blk[k];
+                }
+            }
+            r2 = sqrt(r2 / nr);
+            if (jmax / r2 > worst) worst = jmax / r2;
+        }
+        ok(worst < 6, "a retrigger (TEAROUT, OG SCRAP): no step at the new note (its block's worst curvature %.1f x the note's rms)", worst);
+    }
     printf("mutant: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

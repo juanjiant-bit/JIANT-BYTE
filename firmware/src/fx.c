@@ -505,7 +505,8 @@ static void track_crush(track_t *t, int32_t *b, uint32_t n)
 #define OT_GUP 1531                                     /* +36 dB (log2 Q8) */
 #define OT_GDN 1531                                     /* -36 dB */
 #define OT_DRV 383                                      /* +9 dB: the drive into the soft clip at the full weight */
-typedef struct { int32_t lp; int16_t lv[2], g[4], ag, pad; uint32_t li, lo; } ott_t;   /* lv: the bands' levels (0: not yet heard), g their gains, the
+typedef struct { int32_t lp; int16_t lv[2], g[4], ag, gv; uint32_t li, lo; int32_t ge[5]; } ott_t;   /* (lim: ge the gains
+                                                         * where the last block's ramps ended, gv their validity) */   /* lv: the bands' levels (0: not yet heard), g their gains, the
                                                          * drive and the drive under 0 (log2 Q8; the same to DEPTH 80) */
 static ott_t ott_s[NTRK] __attribute__((section(".bss.tape")));
 static int32_t ott_log2(uint32_t p)                     /* log2 Q8 of p >= 1 (within ~0.1 dB) */
@@ -567,16 +568,18 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
             ((OT_DRV * dep * 105) >> 20) + ((ex * OT_DRV) >> 10) - (k & 1u ? ex >> 3 : 0);   /* (the extreme zone: the drive
                                                          * +18 dB at 100, under 0 3 dB less) */
         g = L > 0 ? g : 0;
-        g0[k] = ott_lin(s->g[k]);
+        g0[k] = lim && s->gv ? s->ge[k] : ott_lin(s->g[k]);   /* (lim: from where the ramp ended, not its rounded target) */
         dg[k] = ott_lin(g) - g0[k];
-        if (dg[k] < 0 && k < 2u)                        /* (down: at once, the hit in its first sample; up: ramped) */
+        if (dg[k] < 0 && k < 2u && !lim)                /* (down: at once, the hit in its first sample; up: ramped. A
+                                                         * MUTANT part both ramped: a step down each block clicks under a
+                                                         * held bass; the soft clip takes the block's overshoot) */
             g0[k] += dg[k], dg[k] = 0;
         dg[k] >>= CTL_LOG2;
         g0[k] -= 4096 * (k < 2u);
         s->g[k] = (int16_t)g;
     }
-    if (dep | g0[0] | g0[1] | (g0[2] - 4096)) {
-        int32_t l0 = ott_lin(s->ag), dl;
+    if (dep | g0[0] | g0[1] | (g0[2] - 4096) | s->ag) {
+        int32_t l0 = lim && s->gv ? s->ge[4] : ott_lin(s->ag), dl;
         for (i = 0; i < n; i++) {
             int32_t x = clamp(b[i], -262144, 262143), h;
             lp += ((x - lp) * a) >> 12;
@@ -592,6 +595,9 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
             sout += (uint32_t)(b[i] < 0 ? -b[i] : b[i]);
         }
         if (lim) {                                      /* the level matched (the gain from this block's measure on) */
+            for (k = 0; k < 4u; k++)
+                s->ge[k] = g0[k] + (k < 2u ? 4096 : 0);
+            s->gv = 1;
             int32_t d, ag = s->ag;
             if (ott_log2(sin_) > OT_FLOOR + 6 * 256) {  /* (a block's sum: 64 samples, 6 octaves over a sample's level;
                                                          * quiet: held) */
@@ -603,15 +609,24 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
                 d = d > 0 ? 0 : d < -1536 ? -1536 : d;
                 ag += (d - ag) >> 2;
             }
+            if (!dep)                                   /* (DEPTH 0: the gain back to 1 over a few blocks, then out: no
+                                                         * step) */
+                ag = (ag * 3) / 4;
             s->ag = (int16_t)ag;
             dl = (ott_lin(ag) - l0) >> CTL_LOG2;
             for (i = 0; i < n; i++) {
                 l0 += dl;
                 b[i] = (b[i] >> 4) * l0 >> 8;
             }
+            s->ge[4] = l0;
         }
     }
-    if (!dep && !s->g[0] && !s->g[1] && !s->g[2]) {     /* (relieved, or DEPTH 0, back at unity: out until DEPTH again,
+    else
+        s->gv = 0;
+    if (s->ag && !dep)                                  /* (the level's gain still on its way back: mix_part keeps calling,
+                                                         * ott_on reads the drive's slot, a hair over 1: +0.02 dB) */
+        s->g[2] = 1;
+    if (!dep && !s->g[0] && !s->g[1] && !s->g[2] && !s->ag) {     /* (relieved, or DEPTH 0, back at unity: out until DEPTH again,
                                                          * from what it hears) */
         s->lp = 0;
         s->lv[0] = s->lv[1] = 0;
