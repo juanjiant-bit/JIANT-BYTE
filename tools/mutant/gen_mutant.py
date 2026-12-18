@@ -139,7 +139,11 @@ def header(path):
          f"#define MT_AS {AS}               /* MT_AMP's scale: a / peak x MT_AS */",
          "/* MT_AMP[(family * 16 + frame) * 24 + h - 1]: harmonic h's amplitude over the frame's peak (the HTML's table, frame",
          " * by frame, is sum_h a_h sin(2 pi h i / 128 + phi) / peak: the same 128 points, rebuilt on demand, 81.7 dB) */"]
-    L += arr("MT_AMP", "int16_t", aq.reshape(-1), 24)
+    L += ["#ifndef MT_AMP_AT",
+          "#define MT_AMP_AT                 /* (eng_mutant.c: the Bluetooth segment's data on the FM-1, BTAPP_RO) */",
+          "#endif"]
+    L += [ln.replace("static const int16_t MT_AMP[3072]", "static const int16_t MT_AMP[3072] MT_AMP_AT", 1)
+          for ln in arr("MT_AMP", "int16_t", aq.reshape(-1), 24)]
     L += ["/* MT_PH[(family * 24 + h - 1) * 2 + 0 / 1]: cos / sin of the family's phase 0.28 sin(h (k + 1) 0.7), Q15 */"]
     L += arr("MT_PH", "int16_t", phl, 16)
     L += ["/* MT_SIN[k]: sin(2 pi k / 128), Q15 */"]

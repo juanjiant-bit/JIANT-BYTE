@@ -23,6 +23,10 @@
  * State: v->ph[0] the oscillator's phase, ph[1] the pattern's, ph[2] two gestures (gg | hh << 16, Q16); v->s[0..4]
  * the high-pass, low band, mid band, post low-pass and DC blocker (Q24), s[5] s[6] the bands' envelopes (Q24), s[7] the
  * gate's gesture (Q16; bit 30 the half LSB of the octave-down phase). A part: the macros' values at the block's start and end (mt_tr, 16 words), nothing more */
+/* (flash) the 6 KB of amplitudes in the Bluetooth segment's data (as VOICE's dictionary and ABOUT's texts were: the
+ * slot is full); read through the plain XIP window bt_hw_seg() sets at power-on, before the sound starts. Without
+ * the segment (a torn install) MUTANT is silent, as the segment's other code is absent */
+#define MT_AMP_AT BTAPP_RO
 #include "mutant_tab.h"
 #ifndef ENGI_MUTANT
 #define ENGI_MUTANT 21u
@@ -205,6 +209,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     uint32_t ci = 0xFFFFFFFFu, cj = 0xFFFFFFFFu, cf = 0xFFFFFFFFu;
     mt_ctl_t c0, c1;
     mt_cst_t K;
+    if (!bt_hw_seg())                                    /* (MT_AMP: the segment's; checked at power-on, cached) */
+        return;
     if (!mt_tr[tr].on)
         mutant_block(t);
     mt_macros(tr, 0, sh, mp0, &r0);

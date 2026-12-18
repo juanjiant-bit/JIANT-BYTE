@@ -704,7 +704,10 @@ def build_app():
             # nothing across sections), so they come out as they were, only in RAM (app.ld)
             tc("cc", *cf, "-S", "-emit-llvm", "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca_opt.ll")
             ir, n = hot_sections((OUT / "felucca_opt.ll").read_text())
-            mv = os.environ.get("FELUCCA_C2_MOVE")   # (v1.4b2, the flash audit) cold functions given to the second
+            # (MUTANT) on by default: the slot full with engine 21, the listed cold functions (all their callers there)
+            # go to the second segment; FELUCCA_C2_MOVE=0 builds without
+            mv = os.environ.get("FELUCCA_C2_MOVE", str(SRC / "tools" / "c2_movers.txt"))
+            mv = None if mv == "0" else mv               # (v1.4b2, the flash audit) cold functions given to the second
             if mv:                                   # segment (tools/c2_movers.txt: all their callers there), up to
                 cap, tot, names = int(os.environ.get("FELUCCA_C2_MAX", "1000000")), 0, []   # FELUCCA_C2_MAX bytes
                 for ln in Path(mv).read_text().split("\n"):

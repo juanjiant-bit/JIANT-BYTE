@@ -9,7 +9,10 @@
 #define MT_AS 30720               /* MT_AMP's scale: a / peak x MT_AS */
 /* MT_AMP[(family * 16 + frame) * 24 + h - 1]: harmonic h's amplitude over the frame's peak (the HTML's table, frame
  * by frame, is sum_h a_h sin(2 pi h i / 128 + phi) / peak: the same 128 points, rebuilt on demand, 81.7 dB) */
-static const int16_t MT_AMP[3072] = {
+#ifndef MT_AMP_AT
+#define MT_AMP_AT                 /* (eng_mutant.c: the Bluetooth segment's data on the FM-1, BTAPP_RO) */
+#endif
+static const int16_t MT_AMP[3072] MT_AMP_AT = {
     22048,7911,3735,1717,722,341,346,564,854,1106,1247,1246,1111,884,620,375,190,85,54,73,112,146,158,146,
     22630,7853,3489,1458,565,349,527,874,1214,1427,1453,1297,1014,683,385,178,81,82,138,206,248,249,212,154,
     23479,7855,3261,1229,474,457,815,1263,1595,1694,1545,1210,800,430,185,92,127,226,324,370,350,277,183,99,
