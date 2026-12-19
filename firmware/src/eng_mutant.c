@@ -260,13 +260,10 @@ C2_FN static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint
         y = mt_sin(q + mt_tw(mt_psin(q * 3u) >> 2, 20861u));
         if (dt && (ds = dt << (6u - e)) < 32768u) {
             u = (P >> (10u + e)) & 0xFFFFu;              /* (the phase within the step, Q16) */
-            if (u < ds) {
-                uint32_t q0 = q - st;
-                a = y - mt_sin(q0 + mt_tw(mt_psin(q0 * 3u) >> 2, 20861u));
-                y += (a * mt_blep(u, ds, rd >> (6u - e))) >> 16;
-            } else if (u > 65536u - ds) {
-                uint32_t q1 = q + st;
-                a = mt_sin(q1 + mt_tw(mt_psin(q1 * 3u) >> 2, 20861u)) - y;
+            if (u < ds || u > 65536u - ds) {             /* (the step before or after: its jump, y's side of it) */
+                uint32_t qn = u < ds ? q - st : q + st;
+                a = mt_sin(qn + mt_tw(mt_psin(qn * 3u) >> 2, 20861u)) - y;
+                if (u < ds) a = -a;
                 y += (a * mt_blep(u, ds, rd >> (6u - e))) >> 16;
             }
         }
