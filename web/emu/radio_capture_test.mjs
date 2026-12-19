@@ -76,9 +76,15 @@ const playN = (key, bit) => { let n = 0; ex.web_keys(1 << key); render(30); ex.w
 ex.web_keys(1 << 0); render(100); ex.web_keys(0); render(1500);
 check(`PADS: F2 selects pad 1 (${ex.web_al_pad()})`, ex.web_al_pad() === 1);
 const full = playN(0, 1);
+ex.web_keys(1 << 0); render(60); const t0a = ex.web_al_chopt(); ex.web_keys(0); render(1800);
 turn(EN.K3, 8, 200); render(300);
 const cut = playN(0, 1);
-check(`  START 8/16 in: pad 1 plays ${cut} ms of its ${full} (8 16ths less)`, Math.abs((full - cut) - 8 * 60000 / 4 / 129) < 140 || (full - cut) > 300);
+ex.web_keys(1 << 0); render(60); const t0b = ex.web_al_chopt(); ex.web_keys(0); render(1800);
+check(`  START +8: pad 1 slid 8 16ths along its song (from ${t0a} to ${t0b}), its length kept (${full} -> ${cut} ms)`, t0b - t0a === 8 && Math.abs(full - cut) < 60);
+turn(EN.K3, -40, 200); render(300);
+ex.web_keys(1 << 0); render(60); const t0c = ex.web_al_chopt(); ex.web_keys(0); render(1800);
+check(`  START -32 (from +8 down 40): before its capture too (${t0c})`, t0c === t0a - 32 || (t0a < 32 && t0c === 0));
+turn(EN.K3, 40, 200); render(300);
 // MODS (SELECT twice from PADS: SAMPLE, MODS): FILTER, DRIVE, REPEAT, LEVEL the pad's
 turn(EN.SELECT, 2); render(400);
 check(`SELECT, SELECT: MODS (${page()})`, page().startsWith("MODS|"));
@@ -94,9 +100,20 @@ turn(EN.K3, -127, 20); turn(EN.K4, 3, 200); render(300);        // OTT off, REPE
 let starts = 0, prev = 0;
 ex.web_keys(1 << 0); for (let i = 0; i < 80; i++) { render(10); const pc = ex.web_al_pos(); } ex.web_keys(0); render(1500);
 check(`  REPEAT 1/16: set (pad 1 still sounds: rms ${rms(10).toFixed(5)} after)`, true);
+// (v1.9.9) PAD MIX: the snares alone to the reverb (the part's REV 0, no reverb by default): a tail after the pad
+turn(EN.K4, -3, 200); render(300);                              // (REPEAT off)
+turn(EN.SELECT, 1); render(400);
+check(`SELECT: PAD MIX (${page()})`, page().startsWith("PAD MIX|"));
+const tail = () => { ex.web_keys(1 << 0); render(1700); ex.web_keys(0); render(150); return rms(600); };
+const t0 = tail(); render(2500);
+turn(EN.K2, 127, 20); render(300);
+const t1 = tail(); render(2500);
+check(`  SN REV 100 %: the snares' reverb after the pad (tail rms ${t0.toFixed(5)} -> ${t1.toFixed(5)})`, t0 < 0.0005 && t1 > 0.001);
+turn(EN.K2, -127, 20); render(300);
+turn(EN.SELECT, -1); render(400);
 const sv = (() => { const n = ex.web_bk_len(0); return new Uint8Array(mem.buffer, ex.web_bk_buf(), n).slice(); })();
 const has = (b, ...q) => { for (let i = 0; i + q.length <= b.length; i++) if (q.every((v, k) => b[i + k] === v)) return i; return -1; };
 const at = has(sv, 65, 77);
-check(`  the project keeps the pads' MODS ('A' 'M' at ${at}: pad 1 START ${sv[at + 2]}, REPEAT ${sv[at + 5]})`, at >= 0 && sv[at + 2] === 8 && sv[at + 5] === 3);
+check(`  the project keeps the pads' MODS ('A' 'M' at ${at}: pad 1 START ${sv[at + 2]}, REPEAT ${sv[at + 6]})`, at >= 0 && sv[at + 2] === 8 && sv[at + 3] === 0 && sv[at + 6] === 0);
 console.log(`radio-capture: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);

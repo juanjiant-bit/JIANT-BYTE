@@ -58,8 +58,9 @@ check(`OCT- alone: the octave down (${o0} -> ${ex.web_octave()})`, ex.web_octave
 // PROGRAM CHANGE into another engine's sound (WAVE's first): nothing of the radio held on it, quiet with no key
 const rms = (ms) => { const n = Math.round(ms * 44.1); let s = 0, c = 0; for (let k = 0; k < n; k += 128) { const m = Math.min(128, n - k); ex.web_render(m); for (const v of new Float32Array(ex.memory.buffer, ex.web_out_l(), m)) { s += v * v; c++; } } return Math.sqrt(s / c); };
 render(1500);
+ex.web_keys(1 << W1);                                          // (v1.9.8: the radio heard only on SAMPLE with PLAY: a chop held)
 const r0 = rms(500);
-ex.web_midi(0xC0, 0, 0); render(3000);
+ex.web_midi(0xC0, 0, 0); render(200); ex.web_keys(0); render(2800);
 const r1 = rms(1000);
 check(`RADIO -> another engine (PROGRAM CHANGE): quiet (rms ${r0.toFixed(4)} -> ${r1.toFixed(5)})`, r0 > 0.002 && r1 < 0.0005);
 console.log(`alien-keys: ${fails ? fails + " FAILED" : "all ok"}`);

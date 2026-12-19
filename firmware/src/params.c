@@ -386,8 +386,11 @@ static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* 
                                                          * xc_desc) */
 static const param_desc_t *xc_desc(uint32_t k, int16_t **valp);
 static int xc_start(const param_desc_t *d, int32_t v, char *val);
+#define ID_XM0 0xA0u                                    /* (v1.9.9) RADIO's MIX: LEVEL SN REV SN DLY (alien_smp.c xm_desc; was
+                                                         * DRUM-F's SOUND, retired) */
+static const param_desc_t *xm_desc(uint32_t k, int16_t **valp);
 #define XA_PG(pg) ((pg)->scope == SC_TRACK && (pg)->fam == FAM_EDIT ? ((pg)->id[2] == ID_XC0 + 2u ? 1u : \
-                   (pg)->id[0] == P_E4 && (pg)->id[3] == P_E3 ? 3u : (pg)->id[0] == P_E5 && (pg)->id[1] == ID_XC0 ? 4u : 0u) : 0u)   /* (v1.9.8)
+                   (pg)->id[0] == P_E4 && (pg)->id[3] == P_E3 ? 3u : (pg)->id[0] == P_E5 && (pg)->id[1] == ID_XC0 ? 4u : (pg)->id[0] == ID_XM0 ? 5u : 0u) : 0u)   /* (v1.9.8)
                                                          * RADIO's SAMPLE 1, PADS 3; (v1.9.9) MODS 4 */
 #define ID_AR0 0x90u                                    /* (v1.5.0) the ARP's new knobs (arp_desc): ID_AR0 + AX_* */
 #define ID_CL0 0xC0u                                    /* (BYTE) DRONE CLAY's CLAY_NF and its MOD (eng_form.c CL_*, CL_SEL; clay.c clay_desc) */
@@ -1284,6 +1287,7 @@ static const page_t PAGES[] = {
     {"PADS", FAM_EDIT, SC_TRACK, GR_NONE, {P_E4, P_E6, P_E2, P_E3}},   /* (v1.9.9) PAD PITCH START MODE */
     {"SAMPLE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E0, P_E1, ID_XC0 + 2u, ID_XC0 + 3u}},
     {"MODS", FAM_EDIT, SC_TRACK, GR_NONE, {P_E5, ID_XC0, P_E7, ID_XC0 + 1u}},   /* (v1.9.9) the pad's FILTER SAT OTT REPEAT */
+    {"PAD MIX", FAM_EDIT, SC_TRACK, GR_NONE, {ID_XM0, ID_XM0 + 1u, ID_XM0 + 2u, 0xFF}},   /* (v1.9.9) its LEVEL, its snares' sends */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1482,6 +1486,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &fp_kp[song.sel % NTRK][FK_SPEED];
         return &MATH_SPEED;
     }
+    if (id - ID_XM0 < 3u)                               /* (v1.9.9) RADIO's MIX (alien_smp.c) */
+        return xm_desc(id - ID_XM0, valp);
     if (id - ID_XC0 < 4u)                               /* (v1.9.0) RADIO's CAPTURE, HARM (alien_smp.c) */
         return xc_desc(id - ID_XC0, valp);
     if (id >= ID_CL0 && id <= ID_CL0 + CL_KEYS)          /* (BYTE) DRONE CLAY's (clay.c clay_page_desc) */

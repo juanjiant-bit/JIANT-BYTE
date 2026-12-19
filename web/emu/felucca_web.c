@@ -710,6 +710,7 @@ EXPORT void web_test_alien(void)
 EXPORT uint32_t web_al_caps(uint32_t tr) { return xa_caps_mask(tr % NTRK); }   /* (v1.8.0) the RADIO part's captures */
 EXPORT int32_t web_al_radio(uint32_t tr) { return xa_in[0].on && xa.tr == tr % NTRK; }   /* (v1.8.0) its station playing */
 EXPORT uint32_t web_al_play(void) { return xa.play; }
+EXPORT uint32_t web_al_chopt(void) { uint32_t k; for (k = 1; k <= XA_NV; k++) if (xa_in[k].on && xa_in[k].slot < 16u) return xa_in[k].t0 >> 12; return 0xFFFFFFFFu; }   /* (v1.9.9) a chop's start, 16ths */
 EXPORT int32_t web_al_pad(void) { return trk[song.sel % NTRK].p[P_E4]; }   /* (v1.9.7) the PAD knob (1 .. 16) */
 EXPORT uint32_t web_al_heard(void) { return xa.rdue | (uint32_t)xa.capg << 4; }   /* (v1.9.7) the radio heard; the page's kind */
 EXPORT uint32_t web_al_pic(uint32_t k) { uint32_t j, n = 0; if (!XA_THOK(k % 16u, xa_cap(0, k % 16u))) return 0; for (j = 0; j < XA_TB; j++) n += xa_th[k % 16u][j] != 0; return n; }   /* .. a pad's picture: its levels drawn */

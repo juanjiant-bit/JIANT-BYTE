@@ -76,6 +76,13 @@ C2_IN static void xa_pwave(uint32_t k, const xa_cap_t *c, int32_t x, int32_t cy,
         cv_rect(x + (int32_t)j * bw, cy - v, bw > 2 ? bw - 1 : 1, 2 * v + 1, col);
     }
 }
+/* (v1.9.9) a pad's place in its song as START slid it: bar.beat.16th */
+C2_IN static void xa_posfmt(char *s, const xa_cap_t *c, int32_t st)
+{
+    int32_t p = (int32_t)c->bar * 16 + (c->sv & 15) + st;
+    if (p < 0) p = 0;
+    fmt_int(s, p / 16 + 1); str_cat(s, ".", 12u); fmt_cat(s, p % 16 / 4 + 1); str_cat(s, ".", 12u); fmt_cat(s, p % 4 + 1);
+}
 /* (v1.9.9) MODS: the pad selected large: its waveform, START where it begins (the part before dimmed), REPEAT's
  * returns as lines, the FILTER's curve (LP falling, HP rising) and DRIVE's fold beside it, the values in words */
 C2_IN static void xa_mdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int32_t w, int32_t h)
@@ -84,20 +91,18 @@ C2_IN static void xa_mdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int
     const xa_cap_t *c = xa_cap(tr, sel);
     const xa_pm_t *pm = &xa_pm[sel];
     char s[40];
-    int32_t wx = xx + 4, ww = w - 8, wy = y + 16, wh = 50, j, l16 = xa_valid(c) ? (int32_t)(xa_clen(c) >> 12) : 16, sx;
+    int32_t wx = xx + 4, ww = w - 8, wy = y + 16, wh = 50, j, l16 = xa_valid(c) ? (int32_t)(xa_clen(c) >> 12) : 16;
     uint16_t col = (xa.play >> sel & 1u) ? T_ACCENT : T_THEME;
     str_cpy(s, "PAD ", sizeof s); fmt_cat(s, (int32_t)sel + 1);
+    if (xa_valid(c)) { str_cat(s, "  AT ", sizeof s - str_len(s)); xa_posfmt(s + str_len(s), c, pm->st); }
     cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_TEXT);
     if (!xa_valid(c)) { cv_text(xx + (w - text_w(&AF_M, "EMPTY PAD")) / 2, y + 40 - AF_M_CAP_Y, &AF_M, "EMPTY PAD", T_MID); return; }
     s[0] = 0; fmt_cat(s, l16); str_cat(s, "/16 LONG", sizeof s - str_len(s));
     cv_text_r(xx + w - 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_MID, T_BG);
     xa_pwave(sel, c, wx, wy + wh / 2, ww, wh / 2 - 2, col);
-    sx = wx + ww * (pm->st < l16 ? pm->st : l16 - 1) / (l16 ? l16 : 1);
-    if (pm->st) cv_rect(wx, wy, sx - wx, wh, T_BG), cv_rect(wx, wy + wh / 2, sx - wx, 1, T_DIM);   /* (before START: out) */
-    cv_rect(sx, wy - 2, 2, wh + 4, T_TEXT);             /* START */
     if (pm->rep) {                                      /* REPEAT's returns */
         int32_t pr = pm->rep == 1 ? 4 : pm->rep == 2 ? 2 : 1, x;   /* (16ths: 4 2 1, 1/32 drawn as 1) */
-        for (j = pm->st + pr; j < l16; j += pr) { x = wx + ww * j / l16; cv_rect(x, wy, 1, wh, T_REC); }
+        for (j = pr; j < l16; j += pr) { x = wx + ww * j / l16; cv_rect(x, wy, 1, wh, T_REC); }
     }
     {                                                   /* the FILTER's curve, DRIVE's fold */
         int32_t fx = xx + 4, fy = y + 74, fw = w / 2 - 10, fh = 26, k, a = pm->flt < 0 ? -pm->flt : pm->flt;
@@ -119,6 +124,27 @@ C2_IN static void xa_mdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int
         fmt_cat(s, (int32_t)pm->ott * 100 / 127); str_cat(s, "%", sizeof s - str_len(s));
         cv_text(fx, fy + fh + 6 - AF_X_CAP_Y, &AF_X, s, pm->drv || pm->ott ? T_TEXT : T_MID);
         if (pm->rep) { str_cpy(s, "REPEAT ", sizeof s); str_cat(s, RN[pm->rep % 5u], sizeof s - str_len(s)); cv_text_r(xx + w - 2, y + 2 + 10 - AF_X_CAP_Y, &AF_X, s, T_REC, T_BG); }
+    }
+    (void)h;
+}
+/* (v1.9.9) PAD MIX: the pad selected, its LEVEL and its snares' sends as three bars */
+C2_IN static void xa_xdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int32_t w, int32_t h)
+{
+    static const char *const NM[3] C2_RO = {"LEVEL", "SNARES > REVERB", "SNARES > DELAY"};
+    const xa_cap_t *c = xa_cap(tr, sel);
+    const xa_pm_t *pm = &xa_pm[sel];
+    char s[24];
+    int32_t k, v[3];
+    str_cpy(s, "PAD ", sizeof s); fmt_cat(s, (int32_t)sel + 1);
+    cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_TEXT);
+    if (!xa_valid(c)) { cv_text(xx + (w - text_w(&AF_M, "EMPTY PAD")) / 2, y + 40 - AF_M_CAP_Y, &AF_M, "EMPTY PAD", T_MID); return; }
+    xa_pwave(sel, c, xx + 4, y + 26, w - 8, 12, (xa.play >> sel & 1u) ? T_ACCENT : T_THEME);
+    v[0] = c->level & 127; v[1] = pm->snr; v[2] = pm->snd;
+    for (k = 0; k < 3; k++) {
+        int32_t by = y + 48 + k * 18, bw = (w - 8) * v[k] / 127;
+        cv_text(xx + 4, by - AF_X_CAP_Y, &AF_X, NM[k], v[k] ? T_TEXT : T_MID);
+        cv_rect(xx + 4, by + 9, w - 8, 2, T_LINE);
+        if (bw) cv_rect(xx + 4, by + 8, bw, 4, k ? T_ACCENT : T_THEME);
     }
     (void)h;
 }
@@ -144,10 +170,6 @@ C2_IN static void xa_pdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int
         cv_text_r(cx + cw - 4, cy + 4 - AF_X_CAP_Y, &AF_X, KN[k], lit ? T_INK : T_DIM, lit ? T_THEME : T_BG);
         if (!full) { cv_rect(cx + cw / 2 - 3, cy + ch / 2 + 3, 7, 1, T_LINE); cv_rect(cx + cw / 2, cy + ch / 2, 1, 7, T_LINE); continue; }
         xa_pwave(k, c, cx + 5, cy + ch / 2 + 4, cw - 10, ch / 2 - 7, fg);
-        if (xa_pm[k].st) {                              /* (v1.9.9) its START */
-            int32_t l = (int32_t)(xa_clen(c) >> 12), q = xa_pm[k].st < l ? xa_pm[k].st : l - 1;
-            cv_rect(cx + 5 + (cw - 10) * q / (l ? l : 1), cy + ch / 2 - 4, 1, ch / 2 + 1, lit ? T_INK : T_TEXT);
-        }
         for (j = 1; j < sl; j++) cv_rect(cx + 5 + (int32_t)j * (cw - 10) / (int32_t)sl, cy + ch / 2 - 2, 1, ch / 2 - 1, lit ? T_INK : T_LINE);   /* (SLICES) */
     }
     if (!xa_caps_mask(tr)) {                            /* (none yet: where to fill them) */
@@ -172,6 +194,7 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     if (k == 1u) { xa_sdraw(r, on, xx, y, w, h - 16); goto pads; }   /* (v1.9.7) SAMPLE */
     if (k == 3u) { xa_pdraw(tr, sel, xx, y, w, h); return; }   /* .. PADS */
     if (k == 4u) { xa_mdraw(tr, sel, xx, y, w, h - 16); goto pads; }   /* (v1.9.9) MODS */
+    if (k == 5u) { xa_xdraw(tr, sel, xx, y, w, h - 16); goto pads; }   /* .. PAD MIX */
     if (on) {
         str_cpy(s, XA_GNAME_OF(r->gen), sizeof s);   /* the station: its genre and its number on the dial */
         str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->dial + 1);
