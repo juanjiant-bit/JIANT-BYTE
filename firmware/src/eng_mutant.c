@@ -193,7 +193,8 @@ static inline int32_t mt_blep(uint32_t t, uint32_t dt, uint32_t rd)
 /* the wave of family f, frame z, at phase P (Q32 turns); dt (Q16) and rd its increment a sample and 2^30 / dt for
  * the band-limited jumps (dt 0: the naive wave, the screen's) */
 static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint32_t rd);
-static __attribute__((noinline)) int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint32_t rd)
+/* (V7, the flash: the app slot full) in the second code segment: the render and the screen ask bt_hw_seg() first */
+C2_FN static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint32_t rd)
 {
     int32_t s1, win, y, a;                               /* sin P; (1 - cos P) / 2: each read where its family needs it (V5.5:
                                                          * two table reads saved where it does not) */
@@ -567,6 +568,10 @@ static const char *mt_wave_now(const track_t *t, int16_t *y, uint32_t n)
     int32_t mc[8], z, gg = 32768, d;
     int16_t none[4] = {0, 0, 0, 0};
     const int16_t *so = none;
+    if (!bt_hw_seg()) {                                  /* (V7: mt_ogp in the second code segment) */
+        for (k = 0; k < n; k++) y[k] = 0;
+        return MT_WNAME[0];
+    }
     for (k = 0; k < NVOICE; k++)
         if (t->v[k].active && t->v[k].env > 0) {
             so = mt_vx[tr][k].so;
