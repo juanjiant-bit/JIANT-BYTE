@@ -203,7 +203,7 @@ SONGS = [
   'hat': role('hat', '1111111121111111', 1, p=P['hat02'], gain=50),
   'bass': role('808', '1000001000100000', 1, [28, None, None, None, None, None, 31, None, None, None, 26, None, None, None, None, None], 1, p=(60, 12, 2, 100), gain=60),
   'lead': None,
-  'pad': role('super', None, 1, [ch(52, 55, 59), ch(52, 55, 59), ch(53, 56, 60), ch(50, 53, 57)], 16, p=(30, 80, 600, 0), gain=24),
+  'pad': None,                                          # (no pad: the lines model's worst block 54 % with one)
   'tex': role('crackle', p=(50, 10, 0, 0), gain=34)}),
  song('EBM', 124, {                                     # EBM: the four on the floor, the snare on 2 and 4, the 16ths bass
   'kick': role('kick06', '1000100010001000', 1, p=(2600, 10, 46, 70), gain=62),
