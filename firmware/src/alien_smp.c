@@ -186,8 +186,6 @@ static struct {
     uint8_t hfree, rsv6;                                /* .. HARM (0 FOLLOW, 1 FREE: the project's, 'A' 'H') */
 } xa __attribute__((section(".pool"), aligned(4), used));   /* (used: kept whole, not split into its fields) */
 
-static xa_cap_t xa_aud __attribute__((section(".pool"), aligned(4)));   /* (v1.9.0) the CAPTURE page's loop, not yet stored
-                                                         * (xa_poll's; a key on the page plays it, a white stores it) */
 static int16_t xc_v[8] __attribute__((section(".pool"), aligned(4)));   /* .. its START (bar 1 ..), STEP (1 .. 16), LENGTH
                                                          * (XA_N_CL) as the knobs show them */
 /* (v1.9.7, the owner: "the radio never stops, what I capture is not heard") the radio heard only on its SAMPLE and
@@ -1922,10 +1920,6 @@ static void xa_note_on(track_t *t, voice_t *v)
     if (xa.rkey == 3u && v->note == XA_ANOTE) {        /* (v1.9.8) SAMPLE's black: the pad last recorded, whole */
         slot = xa_rec.pad % XA_NCAP; sl = 0; nsl = 1; semi = 0;
         if (!xa_valid(c = xa_cap(tr, slot))) return;
-    } else if (xa.rkey == 2u && v->note == XA_ANOTE) {   /* (v1.9.0) the CAPTURE page's loop, whole, at its pitch, in SLOT's place */
-        slot = (uint32_t)clamp(t->p[P_E4] - 1, 0, 15); sl = 0; nsl = 1; semi = 0;
-        c = &xa_aud;
-        if (!xa_valid(c)) return;
     } else {
         slot = xa_map(t, v->note, &sl, &nsl, &semi);
         if (slot > 15u || !xa_valid(c = xa_cap(tr, slot))) return;
@@ -2217,7 +2211,6 @@ static void xa_epoch_up(uint32_t save) { xa.ep++; xa.epw = (uint8_t)(xa.epw | sa
 /* (v1.9.0) the CAPTURE page (params.c PAGES' last; ui_input.c sets xa.capg): opened, its START the bar the radio plays,
  * STEP 1; each poll its loop as a capture would store it (xa_aud: the playing song, START's bar and step, LENGTH), the
  * keys' (xa_kb) */
-static const char *const XA_N_CL[] = {"1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BAR", "4 BAR", "8 BAR", 0};
 static __attribute__((noinline)) void xa_cpoll(const track_t *t)   /* (v1.9.9: the SAMPLE page records; its loop gone) */
 {
     (void)t;
@@ -2231,7 +2224,6 @@ static const char *const XA_N_REP[] = {"OFF", "1/4", "1/8", "1/16", "1/32", 0};
 static const char *const XA_N_SNAP[] = {"1/16", "1/8", "BEAT", "BAR", 0};
 #define LB XC_LB
 /* (v1.9.7) START's value: the bar and its beat (params.c param_format) */
-static int xc_start(const param_desc_t *d, int32_t v, char *val) { (void)d; (void)v; (void)val; return 0; }   /* (v1.9.9: none) */
 static const param_desc_t *xc_desc(uint32_t k, int16_t **valp)
 {
     static const char *const HN[3] = {"FOLLW", "FREE", 0};   /* (a card's value: 5 letters, params.c param_format; the

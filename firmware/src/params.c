@@ -385,7 +385,6 @@ static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* 
 #define ID_XC0 0xBCu                                    /* (v1.9.0) RADIO's CAPTURE: START STEP LENGTH; + 3 HARM (alien_smp.c
                                                          * xc_desc) */
 static const param_desc_t *xc_desc(uint32_t k, int16_t **valp);
-static int xc_start(const param_desc_t *d, int32_t v, char *val);
 #define ID_XM0 0xA0u                                    /* (v1.9.9) RADIO's MIX: LEVEL SN REV SN DLY (alien_smp.c xm_desc; was
                                                          * DRUM-F's SOUND, retired) */
 static const param_desc_t *xm_desc(uint32_t k, int16_t **valp);
@@ -706,8 +705,6 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
-    if (xc_start(d, v, val))                            /* (v1.9.7) RADIO's SAMPLE START: the bar and its beat */
-        return;
     if (d == &ENG_RADIO.edit[0]) {                      /* RADIO's DIAL: 87.5 .. 113.0, its MHz */
         fmt_fix(val, 875 + (v + 128), 1);
         return;
