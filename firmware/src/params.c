@@ -1294,8 +1294,8 @@ static const page_t PAGES[] = {
     {"OUTPUT", FAM_EDIT, SC_TRACK, GR_NONE, {ID_OT0, P_DIST, P_FCUT, P_MORPH}},   /* (MUTANT V6) its fourth page: the
                                                          * part's OTT DEPTH, DIST, BRIGHT (its filter's CUT) and SUB
                                                          * (P_MORPH) (ui.c page_visible: MUTANT's alone) */
-    {"SEQ", FAM_EDIT, SC_TRACK, GR_NONE, {P_DXIMG, P_LRTRG, P_WRDEP, P_KEY}},   /* (MUTANT V6) its third: JUMP TONE CHAOS
-                                                         * RETRIG, the sequence's (eng_mutant.c mt_seq) */
+    {"MOUTH", FAM_EDIT, SC_TRACK, GR_NONE, {P_DXIMG, P_LRTRG, P_WRDEP, P_KEY}},   /* (MUTANT V9) its third: MOUTH SIZE
+                                                         * RESO ATTACK (eng_mutant.c mt_desc; V6's SEQ there before) */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */

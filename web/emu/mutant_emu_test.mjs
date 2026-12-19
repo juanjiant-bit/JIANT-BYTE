@@ -43,7 +43,7 @@ const ppm = (name) => {
 };
 render(3500);
 turn(EN.SELECT, 2); render(100); turn(EN.K1, 2); render(300);           // part 3 (as emu_test.mjs)
-const PRE = ["YOY", "WUB", "GROWL", "RIDDIM", "METAL", "CRUSH"];   // (V8: JIANT FM's)
+const PRE = ["YOY", "WUB", "GROWL", "RIDDIM", "METAL", "CRUSH", "TALKER", "YOI", "WAH", "SQUELCH", "OI BOI"];   // (V8: JIANT FM's; V9: TALK)
 let base = -1;
 for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTANT's first program number
   ex.web_midi(0xC2, pc, 0); render(250);
@@ -101,6 +101,8 @@ check(`SELECT steps to the second page, YOY (${p1} -> ${p2})`, p1.startsWith("ED
   check(`WUB's vowel moves on its steps: the highs' share spread ${yoy.toFixed(2)} (log; AMOUNT 0: ${still.toFixed(2)})`, yoy > 2 * still);
 }
 turn(EN.SELECT, 1); render(300); const p4 = page(); ppm("edit_output");
-check(`.. and the third, OUTPUT (V8: SEQ gone) (${p4})`, p4.startsWith("OUTPUT"));
+check(`.. and the third, MOUTH (V9) (${p4})`, p4.startsWith("MOUTH"));
+turn(EN.SELECT, 1); render(300); const p5 = page(); ppm("edit_output");
+check(`.. and the fourth, OUTPUT (${p5})`, p5.startsWith("OUTPUT"));
 console.log(`mutant-emu: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);

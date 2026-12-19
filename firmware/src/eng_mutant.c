@@ -33,9 +33,29 @@ static const uint8_t MT_SPD[6] = {1, 2, 4, 6, 8, 16};  /* half cycles a beat: 1/
  * YOU 2.5 -> 0.9, EOW 2.0 -> 1.1, AYE 1.3 -> 2.5, OUI 0.9 -> 2.5 kHz */
 static const uint16_t MT_YP[10][2] = {{20590, 22901}, {19100, 23104}, {16309, 20590}, {22901, 20590}, {21745, 19100},
                                       {17611, 21200}, {22901, 17611}, {21745, 18650}, {19515, 22901}, {17611, 22901}};
+/* (V9, the owner: "sí, en MUTANT de BYTE", YOI-BOI's talking bass the reference, its technique ours, not its code)
+ * MOUTH TALK: three formants, band passes in parallel, from a table of vowels (F1 F2 F3 as tsvf cutoffs, their
+ * gains x the bands' weights .72 1.28 1.10 / 1.41, /256): EE EH AH OH OO, and the onsets' mouths W and Y */
+static const struct { uint16_t c[3]; uint8_t g[3]; } MT_VW[7] = {
+    {{11922, 22355, 23930}, {131, 193, 86}},             /* EE  300 2250 3050 Hz */
+    {{14567, 21341, 23394}, {131, 186, 88}},             /* EH  500 1850 2750 */
+    {{16527, 19633, 23003}, {131, 174, 96}},             /* AH  730 1330 2550 */
+    {{14966, 18052, 22689}, {131, 195, 86}},             /* OH  540  980 2400 */
+    {{12570, 17315, 22355}, {131, 172, 72}},             /* OO  340  850 2250 */
+    {{11922, 15597, 22120}, {131, 163, 60}},             /* W   300  610 2150 */
+    {{11377, 22446, 23862}, {131, 186, 90}},             /* Y   270 2290 3010 */
+};
+/* each VOWEL's two vowels for TALK, (closed) -> (open): YOY i-o, YAH i-a, WOW u-a, OI o-i, YEA e-a, WAH u-o, YOU i-u,
+ * EOW e-o, AYE a-i, OUI u-i */
+static const uint8_t MT_VP[10][2] = {{0, 3}, {0, 2}, {4, 2}, {3, 0}, {1, 2}, {4, 3}, {0, 4}, {1, 3}, {2, 0}, {4, 0}};
+/* ATTACK's consonants (T K CH: a noise burst's band and decay) */
+static const uint16_t MT_CC[3] = {26693, 21480, 24789}, MT_CK[3] = {2731, 1638, 4551}, MT_CD[3] = {247, 165, 59};
+/* (V9) TALK's per voice: the formants' states, the burst's filter, its envelope (Q15), the note's age (samples, to
+ * 70 ms), the noise */
+static struct { int32_t f[6], c[2]; uint16_t be, age; uint32_t ns; } mt_mx[NTRK][NVOICE];
+enum { MT_NONE, MT_T, MT_K, MT_CH, MT_W, MT_Y };
 static void mutant_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
     if (!v->env) {                                       /* (silent: from zero; BYTE: the filters' too, a voice another
                                                          * engine left) */
         v->ph[0] = v->ph[1] = v->ph[2] = 0;
@@ -43,6 +63,15 @@ static void mutant_note_on(track_t *t, voice_t *v)
     }
     v->s[2] = 0;                                         /* (the gesture from the note's start: its beats) */
     v->s[3] = (int32_t)deq_beat;
+    {                                                    /* (V9) TALK: its onset and its consonant from each note */
+        uint32_t tr = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) % NVOICE, k;
+        if (!v->env) for (k = 0; k < 6u; k++) mt_mx[tr][vi].f[k] = 0;
+        mt_mx[tr][vi].c[0] = mt_mx[tr][vi].c[1] = 0;
+        mt_mx[tr][vi].age = 0;
+        k = (uint32_t)clamp(t->p[P_KEY], 0, 5);
+        mt_mx[tr][vi].be = k - 1u < 3u ? 32767 : 0;   /* (T K CH) */
+        if (!mt_mx[tr][vi].ns) mt_mx[tr][vi].ns = 0x9E3779B9u;
+    }
 }
 static __attribute__((noinline)) int32_t mt_osc(uint32_t w, uint32_t ph, uint32_t ph2, int32_t mo)
 {
@@ -82,6 +111,38 @@ static __attribute__((noinline)) int32_t mt_curve(uint32_t q, uint32_t sp, uint3
     if (pat && !((pat >> ((pos >> 16) & 15u)) & 1u)) return 0;
     return (int32_t)((uint32_t)am * ((uint32_t)(32768 - sine_i((pos << 16) + 0x40000000u)) >> 1) >> 7);
 }
+/* (V9) a band pass on the trapezoidal SVF (dsp.c tsvf_lp's, its band output) */
+static inline int32_t mt_bp(const tsvf_t *c, int32_t in, int32_t *st)
+{
+    int32_t v3 = in - st[1], v1 = (c->a1 * st[0] + c->a2 * v3) >> 13, v2 = st[1] + ((c->a2 * st[0] + c->a3 * v3) >> 13);
+    st[0] = clamp(2 * v1 - st[0], -150000, 150000);
+    st[1] = clamp(2 * v2 - st[1], -150000, 150000);
+    return v1;
+}
+/* (V9) TALK's three formants at the gesture g (Q15): the vowel pair's closed -> open, SIZE's shift (so, cutoff
+ * units), the onset's mouth (W Y) for its first 70 ms; their coefficients and gains (Q8) */
+static __attribute__((noinline)) void mt_pose(uint32_t vi, int32_t g, int32_t so, uint32_t at, uint32_t age, int32_t k,
+                                              tsvf_t *f, int32_t *gn)
+{
+    uint32_t i, a = MT_VP[vi][0], b = MT_VP[vi][1];
+    int32_t w = 0, gw;
+    if ((at == MT_W || at == MT_Y) && age < 3087u) {    /* (the onset: smoothstep from W or Y's mouth) */
+        int32_t q = (int32_t)(age * 10870u >> 10);      /* (Q15: age / 3087) */
+        w = 32768 - ((q * q >> 15) * (98304 - 2 * q) >> 15);
+    }
+    gw = 32768 - w;
+    for (i = 0; i < 3u; i++) {
+        int32_t c = MT_VW[a].c[i] + ((MT_VW[b].c[i] - MT_VW[a].c[i]) * g >> 15);
+        int32_t gg = MT_VW[a].g[i] + ((MT_VW[b].g[i] - MT_VW[a].g[i]) * g >> 15);
+        if (w) {
+            uint32_t o = at == MT_W ? 5u : 6u;
+            c = (c * gw + MT_VW[o].c[i] * w) >> 15;
+            gg = (gg * gw + MT_VW[o].g[i] * w) >> 15;
+        }
+        tsvf_coef_k(&f[i], c + so, k);
+        gn[i] = gg;
+    }
+}
 static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -94,7 +155,10 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     int32_t ic1 = v->s[0], ic2 = v->s[1], hold = v->s[6], dc = v->s[4];
     uint32_t dclk = (uint32_t)v->s[7] & 0xFFFFu;
     int32_t sh = (v->s[7] >> 16) * 2;                     /* (the held sample, 16 bits over its step's: s[7]) */
-    tsvf_t f1;
+    tsvf_t f1, fx[3], fc;
+    uint32_t tk = clamp(p[P_DXIMG], 0, 1), at = (uint32_t)clamp(p[P_KEY], 0, 5), tr = (uint32_t)(t - trk) % NTRK;
+    int32_t so = 1742 - clamp(p[P_LRTRG], 0, 127) * 3589 / 127, kq = 40960 / (28 + clamp(p[P_WRDEP], 0, 127) * 72 / 127), gn[3];
+    __typeof__(&mt_mx[0][0]) X = &mt_mx[tr][(uint32_t)(v - t->v) % NVOICE];
     if (n > CTL) n = CTL;
     d = b - (uint32_t)v->s[3];                           /* (the song's beats this block, Q16) */
     v->s[3] = (int32_t)b;
@@ -105,6 +169,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     md = mt_curve((uint32_t)v->s[2], sp, pat, am);
     c1 = MT_YP[vi][0] + ((MT_YP[vi][1] - MT_YP[vi][0]) * md >> 15);   /* (the peak from one corner to the other) */
     tsvf_coef_k(&f1, c1, 340);                           /* (the peak: resonant, Q ~12) */
+    if (at - 1u < 3u && X->be)                           /* (V9) the consonant's band */
+        tsvf_coef_k(&fc, MT_CC[at - 1u], MT_CK[at - 1u]);
     wb = clamp(p[P_E0], 0, 127) * (MT_NW - 1) * 256 / 127;
     wv = wb << 8;
     mb = mo; mo = md0 * 128; dm = ((md - md0) * 128) / (int32_t)(n ? n : 1u);   /* (the gesture, Q22: a ramp) */
@@ -131,7 +197,25 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         }
         mo += dm;
         x = softclip(x * drv >> 12) >> 1;
-        y = tsvf_lp(&f1, x, &ic1, &ic2) * 3 >> 1;         /* (the resonant low pass: its peak and the body under it) */
+        if (!tk)
+            y = tsvf_lp(&f1, x, &ic1, &ic2) * 3 >> 1;     /* (FILTER: the resonant low pass, its peak and the body) */
+        else {                                           /* (V9) TALK: the three formants, each its band x k (its peak
+                                                         * 1) x its gain, over a little of the source (YOI-BOI's .065) */
+            int32_t xi = x >> 2, sm;
+            if (!(i & 15u))                              /* (the pose every 16 samples, the gesture's ramp) */
+                mt_pose(vi, (mo >> 7) > 32767 ? 32767 : mo >> 7, so, at, X->age, kq, fx, gn);
+            sm = ((mt_bp(&fx[0], xi, &X->f[0]) * kq >> 12) * gn[0] + (mt_bp(&fx[1], xi, &X->f[2]) * kq >> 12) * gn[1] +
+                  (mt_bp(&fx[2], xi, &X->f[4]) * kq >> 12) * gn[2]) >> 8;
+            y = (x * 102 >> 8) + (sm * 14304 >> 8);       /* (x6: FILTER's level) */
+        }
+        if (X->be && at - 1u < 3u) {                     /* (V9) T K CH: band-limited noise, ~0.5 ms in, decaying */
+            int32_t nz = (int32_t)noise32((int32_t *)&X->ns) >> 18, bb = mt_bp(&fc, nz, X->c) * MT_CK[at - 1u] >> 12;
+            int32_t ea = X->age < 22u ? (int32_t)X->be * (int32_t)X->age / 22 : X->be;
+            y += (bb * ea >> 15) * 5;
+            X->be = (uint16_t)(X->be - ((X->be * MT_CD[at - 1u]) >> 16) - 1u);
+            if (X->be > 32767u) X->be = 0;
+        }
+        if (X->age < 65535u) X->age++;
         if (!ds) sh = y;
         else {
             uint32_t sg = ((v->ph[0] >> 20) * ds) >> 12;  /* (the cycle's step) */
@@ -166,14 +250,26 @@ static const char *mt_wave_now(const track_t *t, int16_t *y, uint32_t n)
     }
     return N_MTWV[(wq & 255) >= 128 ? w1 : w0];
 }
-/* (params.c track_desc) the part's MORPH TIME slot as SUB, its filter's CUT as BRIGHT: OUTPUT's */
-static const param_desc_t MUTANT_XDESC[2] = {{"SUB", F_PCT, 0, 127, 127, 0}, {"BRIGHT", F_CUTOFF, 0, 127, 127, 0}};
+/* (params.c track_desc) the part's slots MUTANT reads beside its own: OUTPUT's SUB (MORPH TIME) and BRIGHT (the
+ * filter's CUT); (V9) MOUTH's MOUTH (FILTER: the peak and its image, JIANT FM's; TALK: three formants), SIZE (the
+ * formants 1.4x .. 0.7x), RESO (their Q 2.8 .. 10) and ATTACK (OFF, T K CH a consonant, W Y an onset's mouth) */
+static const char *const N_MTMO[2] = {"FILTER", "TALK"};
+static const char *const N_MTAT[6] = {"OFF", "T", "K", "CH", "W", "Y"};
+static const param_desc_t MUTANT_XDESC[6] = {{"SUB", F_PCT, 0, 127, 127, 0}, {"BRIGHT", F_CUTOFF, 0, 127, 127, 0},
+                                             {"MOUTH", F_ENUM, 0, 1, 0, N_MTMO}, {"SIZE", F_PCT, 0, 127, 64, 0},
+                                             {"RESO", F_PCT, 0, 127, 64, 0}, {"ATTACK", F_ENUM, 0, 5, 0, N_MTAT}};
 static __attribute__((noinline)) const param_desc_t *mt_desc(uint32_t id)
 {
-    return id == P_MORPH ? &MUTANT_XDESC[0] : id == P_FCUT ? &MUTANT_XDESC[1] : 0;
+    static const uint8_t I[6] = {P_MORPH, P_FCUT, P_DXIMG, P_LRTRG, P_WRDEP, P_KEY};
+    uint32_t k;
+    for (k = 0; k < 6u; k++)
+        if (id == I[k]) return &MUTANT_XDESC[k];
+    return 0;
 }
 /* {WAVE, MORPH, DRIVE, COMB, PATTERN, SPEED, AMOUNT, VOWEL}, {A D S R}, fenv, mono; the sub full, BRIGHT open */
-#define MT_OUT MODS(P_MORPH, 127, P_FCUT, 127)
+#define MT_OUT MODS(P_MORPH, 127, P_FCUT, 127, P_DXIMG, 0, P_LRTRG, 64, P_WRDEP, 64, P_KEY, 0)
+/* (V9) TALK's: MOUTH TALK, SIZE, RESO, ATTACK */
+#define MT_TLK(sz, rs, at) MODS(P_MORPH, 127, P_FCUT, 127, P_DXIMG, 1, P_LRTRG, sz, P_WRDEP, rs, P_KEY, at)
 static const preset_t MUTANT_PRESETS[] = {
     {"YOY", {42, 70, 88, 0, 0, 2, 127, 0}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_OUT},
     {"WUB", {0, 90, 90, 0, 0, 1, 127, 2}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_OUT},
@@ -181,6 +277,12 @@ static const preset_t MUTANT_PRESETS[] = {
     {"RIDDIM", {127, 40, 90, 40, 3, 3, 127, 1}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_OUT},
     {"METAL", {42, 70, 80, 110, 0, 2, 127, 7}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_OUT},
     {"CRUSH", {85, 60, 124, 0, 1, 2, 127, 8}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_OUT},
+    /* (V9) TALK: the three formants (YOI-BOI's way) */
+    {"TALKER", {42, 70, 40, 0, 0, 2, 127, 0}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_TLK(64, 80, MT_Y)},
+    {"YOI", {85, 80, 60, 0, 0, 1, 127, 0}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_TLK(70, 100, MT_T)},
+    {"WAH", {127, 50, 30, 0, 0, 2, 120, 5}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_TLK(56, 70, MT_W)},
+    {"SQUELCH", {42, 90, 80, 0, 3, 4, 127, 4}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_TLK(40, 127, MT_K)},
+    {"OI BOI", {60, 60, 50, 30, 2, 3, 127, 3}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), MT_TLK(76, 90, MT_CH)},
 };
 static const engine_t ENG_MUTANT = {
     .name = "MUTANT",

@@ -8,6 +8,8 @@
  *   the note   the gesture from the note's start: a note struck on another beat the same samples
  *   PATTERN    E3: its gaps (each step's last eighth) silent, the rest a third; STEADY never silent
  *   SUB        the sine under it: the fundamental's energy with SUB 127 over SUB 0
+ *   TALK       (V9) the formants at the vowels': EE closed (F2 2 .. 2.6 kHz over 0.8 .. 1.2 kHz), OH open (the reverse);
+ *              ATTACK T: a burst over 4 kHz in the note's first 10 ms; W: the onset's first 20 ms darker than Y's
  *   screen     the wave mt_wave_now draws: bounded, named
  *   cc -O2 -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_test tests/mutant_test.c -lm && build/mutant_test */
 #include <stdarg.h>
@@ -78,6 +80,13 @@ static void knobs(track_t *t) { uint32_t k; for (k = 0; k < 8u; k++) if (kn[k] >
 static void sub0(track_t *t) { t->p[P_MORPH] = 0; }
 static void am0(track_t *t) { t->p[P_E6] = 0; t->p[P_E0] = 0; }   /* (WUB: no twin beating) */
 static void pat_e3(track_t *t) { t->p[P_E4] = 1; t->p[P_E5] = 1; }
+static void talk_base(track_t *t) { t->p[P_MORPH] = 0; t->p[P_E0] = 0; t->p[P_E7] = 0; t->p[P_E4] = 0; t->p[P_KEY] = 0; }
+static void talk_closed(track_t *t) { talk_base(t); t->p[P_E6] = 0; }
+static void talk_open(track_t *t) { talk_base(t); t->p[P_E6] = 127; t->p[P_E5] = 0; }   /* (1/2: a slow yoy, its middle at 0.5 s) */
+static void talk_t(track_t *t) { talk_base(t); t->p[P_E6] = 0; t->p[P_KEY] = 1; }
+static void talk_off(track_t *t) { talk_base(t); t->p[P_E6] = 0; }
+static void talk_w(track_t *t) { talk_base(t); t->p[P_E6] = 0; t->p[P_KEY] = 4; }
+static void talk_y(track_t *t) { talk_base(t); t->p[P_E6] = 0; t->p[P_KEY] = 5; }
 
 int main(int argc, char **argv)
 {
@@ -152,6 +161,26 @@ int main(int argc, char **argv)
         play(0, 36u, 300u, Y, sub0, 0);
         b = band(Y, 8192, 8192, 60, 72);
         ok(a > 2.0 * b, "SUB: the note's fundamental with SUB 127 x%.1f SUB 0's (2 or more)", a / (b + 1));
+    }
+    {   /* (V9) TALK: TALKER (YOY: EE closed, OH open), SUB 0, WUB under it (no twin) */
+        static void (*tw)(track_t *);
+        double e2, e1, o2, o1, a0, a1;
+        uint32_t tp = 6u;
+        play(tp, 36u, 120u, Y, 0, 0);
+        (void)tw;
+        for (p = 0; p < ENG_MUTANT.npresets; p++) if (!strcmp(ENG_MUTANT.presets[p].name, "TALKER")) tp = p;
+        play(tp, 36u, 300u, Y, talk_closed, 0);
+        e2 = band(Y, 8192, 4096, 2000, 2600); e1 = band(Y, 8192, 4096, 800, 1200);
+        play(tp, 36u, 500u, Y, talk_open, 0);           /* (the step's middle: 0.5 s) */
+        o2 = band(Y, 20000, 4096, 2000, 2600); o1 = band(Y, 20000, 4096, 800, 1200);
+        ok(e2 / (e1 + 1) > 2 * (o2 / (o1 + 1)), "TALK: the vowel moves: 2..2.6 kHz over 0.8..1.2 kHz, EE closed x%.1f OH open's (2 or more)",
+           (e2 / (e1 + 1)) / (o2 / (o1 + 1) + 1e-9));
+        play(tp, 36u, 40u, Y, talk_t, 0); a1 = band(Y, 0, 441, 4000, 8000);
+        play(tp, 36u, 40u, Y, talk_off, 0); a0 = band(Y, 0, 441, 4000, 8000);
+        ok(a1 > 3 * a0, "TALK: ATTACK T a burst over 4 kHz in the first 10 ms (x%.1f OFF's)", a1 / (a0 + 1));
+        play(tp, 36u, 40u, Y, talk_w, 0); a0 = band(Y, 220, 882, 1800, 3000) / (band(Y, 220, 882, 450, 800) + 1);
+        play(tp, 36u, 40u, Y, talk_y, 0); a1 = band(Y, 220, 882, 1800, 3000) / (band(Y, 220, 882, 450, 800) + 1);
+        ok(a1 > 2 * a0, "TALK: the onset's mouth: Y's 2..3 kHz over 0.45..0.8 x%.1f W's in its first 25 ms", a1 / (a0 + 1e-12));
     }
     {   /* the screen */
         static int16_t w[96];
