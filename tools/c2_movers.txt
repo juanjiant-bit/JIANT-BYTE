@@ -1,6 +1,7 @@
 # (v1.4b2, the flash audit) cold functions whose callers are all in the second segment, with their sizes: tools/build.py
 # FELUCCA_C2_MOVE=tools/c2_movers.txt FELUCCA_C2_MAX=<bytes> moves them there (v1.4b3: al_gen al_prog al_rh gidm_edit gbass_tone moved, C2_IN /
 # C2_FN in the source; al_radio al_dkn have callers in the slot: not movers)
+# (MUTANT V7) mod_dst_ok back in the slot: the second segment holds MUTANT's waves (mt_ogp)
 gvoice 846
 uh_parse_uac 642
 ed_args_ok 506
@@ -17,7 +18,6 @@ gdna 202
 gpcm 150
 dlevel 150
 gprog_ok 148
-mod_dst_ok 136
 vd_next 132
 gseed 122
 gl_near 120
