@@ -2230,7 +2230,9 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
 #endif
             MATH_PUBLISH_UNLOCK();
         }
-        {   static int16_t pq[5];                       /* (v1.9.9) the pad's START FILTER SAT REPEAT OTT as last seen */
+        {   static int16_t pq[6] __attribute__((section(".pool"), aligned(4)));   /* (v1.9.9) the pad's START FILTER SAT REPEAT OTT
+                                                         * as last seen (in the pool: the .bss as before, the RAM code's
+                                                         * encodings) */
             xa_pm_t *pm = &xa_pm[clamp(t->p[P_E4] - 1, 0, 15)];
             if (t->p[P_E4] != xa.psl) {                 /* (another pad: its PITCH LEVEL, its MODS on the knobs) */
                 xa.psl = (uint8_t)t->p[P_E4];
