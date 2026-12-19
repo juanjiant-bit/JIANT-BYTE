@@ -162,7 +162,7 @@ static const char *mt_wave_now(const track_t *t, int16_t *y, uint32_t n)
     uint32_t k, w0 = (uint32_t)wq >> 8, w1 = (w0 + 1u) & (MT_NW - 1u);
     for (k = 0; k < n; k++) {
         uint32_t P = (uint32_t)((k << 16) / n) << 16;
-        y[k] = (int16_t)clamp(mt_mix(w0, w1, wq & 255, P, P + 0x2000000u, mo), -32767, 32767);
+        y[k] = (int16_t)clamp(mt_mix(w0, w1, wq & 255, P, P + (1u << 25), mo), -32767, 32767);
     }
     return N_MTWV[(wq & 255) >= 128 ? w1 : w0];
 }
