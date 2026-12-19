@@ -1485,14 +1485,15 @@ static void xa_govern(uint32_t tr)                      /* (each block of the AL
  * metal's ratio, the band, the noise), and the bass, the lead and the pad each a SYN of a wave (or its own voice) */
 static __attribute__((noinline)) uint32_t xa_tv(const xa_in_t *s)
 {
-    uint32_t h = xa_h(s->seed ^ 0x7E1B3Au);
+    uint32_t h = xa_h(s->seed ^ 0x7E1B3Au ^ xa_h(s->sid + 0x3C6EF372u));   /* (v1.9.8, the owner: "the radio should
+                                                         * never make the same song": each song its own timbres, every one) */
 #ifdef XA_DBG
     if (xa_dbg & (128u | 256u | 1024u)) return 0;       /* (1024: no timbre) */
 #endif
 #ifdef XA_NOVAR
     return 0;
 #endif
-    return (h & 3u) == 0u ? 0u : h | 1u;
+    return h | 1u;
 }
 static int32_t xa_scl(int32_t v, uint32_t h, int32_t lo, int32_t hi, int32_t mn, int32_t mx)   /* v x (lo .. hi) / 100, kept in mn .. mx */
 {
@@ -1535,7 +1536,22 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
         rr->p[3] = (int16_t)xa_scl(r->p[3], h >> 16, 70, 130, 4000, 14000);
         return 1;
     }
-    if (k < 3u || k > 5u || (h & 7u) < 3u || !(base = xa_vbase(r))) return 0;   /* (3 in 8: its own voice) */
+    if (k < 3u || k > 5u || (h & 7u) < 3u || !(base = xa_vbase(r))) {   /* (3 in 8: its own voice; v1.9.8: its knobs moved,
+                                                         * each song its own) */
+        uint32_t q, any = 0;
+        if (r->v == XV_808) {                           /* the 808: its drop, its sweep, its decay, its drive (to the extreme) */
+            rr->p[0] = (int16_t)(16 + (h >> 4) % 70u); rr->p[1] = (int16_t)xa_scl(r->p[1] ? r->p[1] : 20, h >> 11, 50, 200, 6, 60);
+            rr->p[2] = (int16_t)xa_scl(r->p[2] ? r->p[2] : 4, h >> 17, 40, 180, 1, 30); rr->p[3] = (int16_t)xa_scl(r->p[3] ? r->p[3] : 16, h >> 23, 70, 400, 8, 120);
+            return 1;
+        }
+        if (r->v == XV_REESE) {                         /* the reese: its detune, its cutoff, its q, its wobble's rate */
+            rr->p[0] = (int16_t)xa_scl(r->p[0] ? r->p[0] : 6, h >> 4, 50, 300, 2, 60); rr->p[1] = (int16_t)xa_scl(r->p[1], h >> 11, 55, 190, 12, 220);
+            rr->p[2] = (int16_t)xa_scl(r->p[2] ? r->p[2] : 20, h >> 17, 60, 160, 10, 92); rr->p[3] = (int16_t)((h >> 24) % 5u == 4u ? 0 : (h >> 24) % 4u);
+            return 1;
+        }
+        for (q = 0; q < 4u; q++) if (r->p[q]) { rr->p[q] = (int16_t)xa_scl(r->p[q], h >> (5u + q * 6u), 80, 125, r->p[q] > 0 ? 1 : -32768, 32767); any = 1; }
+        return (int)any;                                /* (the kick, the others: each knob 80 .. 125 %) */
+    }
     kd = (h >> 3) % 7u;                                 /* (saw square PWM tri FM sync table) */
     if (kd == 6u) kd += (h >> 6) & 1u;
     rr->v = r->v >= XV_CH ? XV_SYN3 : XV_SYN;
