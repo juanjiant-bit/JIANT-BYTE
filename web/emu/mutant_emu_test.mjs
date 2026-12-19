@@ -43,7 +43,8 @@ const ppm = (name) => {
 };
 render(3500);
 turn(EN.SELECT, 2); render(100); turn(EN.K1, 2); render(300);           // part 3 (as emu_test.mjs)
-const PRE = ["YOY", "WUB", "GROWL", "RIDDIM", "METAL", "CRUSH", "TALKER", "YOI", "WAH", "SQUELCH", "OI BOI"];   // (V8: JIANT FM's; V9: TALK)
+const PRE = ["YOY", "WUB", "GROWL", "RIDDIM", "METAL", "CRUSH", "TALKER", "YOI", "WAH", "SQUELCH", "OI BOI",
+  "WOW", "YOYO", "STUTTER", "DROP", "BELL", "RISER"];   // (V8: JIANT FM's; V9: TALK; V10: shapes, FM)
 let base = -1;
 for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTANT's first program number
   ex.web_midi(0xC2, pc, 0); render(250);

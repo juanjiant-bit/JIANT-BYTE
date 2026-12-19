@@ -10,6 +10,8 @@
  *   SUB        the sine under it: the fundamental's energy with SUB 127 over SUB 0
  *   TALK       (V9) the formants at the vowels': EE closed (F2 2 .. 2.6 kHz over 0.8 .. 1.2 kHz), OH open (the reverse);
  *              ATTACK T: a burst over 4 kHz in the note's first 10 ms; W: the onset's first 20 ms darker than Y's
+ *   shapes     (V10) WOW open at its step's start (2..4 kHz there x its middle's), RISE closed there; DROP an octave
+ *              under the note (its half harmonics); STUTTER four gaps a step
  *   screen     the wave mt_wave_now draws: bounded, named
  *   cc -O2 -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_test tests/mutant_test.c -lm && build/mutant_test */
 #include <stdarg.h>
@@ -80,6 +82,11 @@ static void knobs(track_t *t) { uint32_t k; for (k = 0; k < 8u; k++) if (kn[k] >
 static void sub0(track_t *t) { t->p[P_MORPH] = 0; }
 static void am0(track_t *t) { t->p[P_E6] = 0; t->p[P_E0] = 0; }   /* (WUB: no twin beating) */
 static void pat_e3(track_t *t) { t->p[P_E4] = 1; t->p[P_E5] = 1; }
+static void sh_base(track_t *t) { t->p[P_MORPH] = 0; t->p[P_E0] = 0; t->p[P_E5] = 0; t->p[P_E6] = 127; t->p[P_E2] = 0; }
+static void sh_wow(track_t *t) { sh_base(t); t->p[P_E4] = 4; }
+static void sh_rise(track_t *t) { sh_base(t); t->p[P_E4] = 7; }
+static void sh_stut(track_t *t) { sh_base(t); t->p[P_E4] = 6; }
+static void sh_drop(track_t *t) { sh_base(t); t->p[P_E0] = 127; t->p[P_E6] = 0; t->p[P_E1] = 100; }
 static void talk_base(track_t *t) { t->p[P_MORPH] = 0; t->p[P_E0] = 0; t->p[P_E7] = 0; t->p[P_E4] = 0; t->p[P_KEY] = 0; }
 static void talk_closed(track_t *t) { talk_base(t); t->p[P_E6] = 0; }
 static void talk_open(track_t *t) { talk_base(t); t->p[P_E6] = 127; t->p[P_E5] = 0; }   /* (1/2: a slow yoy, its middle at 0.5 s) */
@@ -111,7 +118,7 @@ int main(int argc, char **argv)
             for (nt = 0; nt < 128u; nt += 21u) {
                 int32_t pk = 0;
                 for (k = 0; k < 8u; k++) kn[k] = V[(c >> k) & 1u];
-                kn[4] = kn[4] ? 3 : 0; kn[5] = kn[5] ? 5 : 0; kn[7] = kn[7] ? 9 : 0;
+                kn[4] = kn[4] ? 7 : 0; kn[5] = kn[5] ? 5 : 0; kn[7] = kn[7] ? 13 : 0;   /* (V10: RISE, UHI) */
                 play(0, nt, 120u, Y, knobs, 0);
                 for (i = 0; i < 120u * CTL; i++) if (abs(Y[i]) > pk) pk = abs(Y[i]);
                 if (pk >= 2000000) bad++;
@@ -181,6 +188,21 @@ int main(int argc, char **argv)
         play(tp, 36u, 40u, Y, talk_w, 0); a0 = band(Y, 220, 882, 1800, 3000) / (band(Y, 220, 882, 450, 800) + 1);
         play(tp, 36u, 40u, Y, talk_y, 0); a1 = band(Y, 220, 882, 1800, 3000) / (band(Y, 220, 882, 450, 800) + 1);
         ok(a1 > 2 * a0, "TALK: the onset's mouth: Y's 2..3 kHz over 0.45..0.8 x%.1f W's in its first 25 ms", a1 / (a0 + 1e-12));
+    }
+    {   /* (V10) the shapes: 1/2 (a step: 1 s), FILTER YOY, WAVE WUB (no twin) */
+        double s0, s1, h, f;
+        uint32_t g, gaps = 0;
+        play(0, 36u, 700u, Y, sh_wow, 0);
+        s0 = band(Y, 2048, 2048, 2000, 4000); s1 = band(Y, 22050 - 1024, 2048, 2000, 4000);
+        play(0, 36u, 700u, Y, sh_rise, 0);
+        h = band(Y, 2048, 2048, 2000, 4000); f = band(Y, 44100 - 4096, 2048, 2000, 4000);
+        ok(s0 > 1.5 * s1 && f > 1.5 * h, "shapes: WOW open at its start (x%.1f its middle), RISE open at its end (x%.1f its start)", s0 / (s1 + 1), f / (h + 1));
+        play(0, 36u, 700u, Y, sh_drop, 0);
+        h = band(Y, 8192, 8192, 30, 36); f = band(Y, 8192, 8192, 60, 72);
+        ok(h > 0.1 * f, "shapes: DROP an octave under the note (32.7 Hz x%.2f the note's 65.4)", h / (f + 1));
+        play(0, 36u, 700u, Y, sh_stut, 0);
+        for (g = 0; g < 4u; g++) if (rms(Y, g * 11025u + 10400u, g * 11025u + 10800u) < 50) gaps++;
+        ok(gaps == 4u, "shapes: STUTTER at 1/2: four gaps in its step (%u)", gaps);
     }
     {   /* the screen */
         static int16_t w[96];
