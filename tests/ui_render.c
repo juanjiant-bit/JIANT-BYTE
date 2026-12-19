@@ -1858,7 +1858,8 @@ static void sweep_columns(void)
                     draw_columns();
                     lint();
                     nsweep++;
-                    if (v - d->min > 300) v = d->max - 1;      /* wide ranges: the ends */
+                    if (v - d->min > 300 && v < d->max - 1) v = d->max - 1;   /* wide ranges: the ends (v1.9.9: once,
+                                                         * not round again from max - 1) */
                 }
                 *vp = (int16_t)v0;
             }
