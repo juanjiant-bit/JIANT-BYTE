@@ -306,7 +306,7 @@ def emit(f):
         assert w <= 56, '%s: %d state words, over XA_SW (56)' % (sg['name'], w)
     rows = []
     for sg in SONGS:
-        rows.append('    {"%s", %d, %d, 0x%02Xu, %s, %d, {0x%02X, 0x%02X, 0}, {' % (sg['name'], sg['bpm'], sg['bspan'], sg['trs'], sg['out'], sg['gain'], *key_of(sg)))
+        rows.append('    {%s, %d, %d, 0x%02Xu, %s, %d, {0x%02X, 0x%02X, 0}, {' % (ss(sg['name']), sg['bpm'], sg['bspan'], sg['trs'], sg['out'], sg['gain'], *key_of(sg)))
         for r in ROLES: rows.append(row(sg['roles'].get(r)))
         rows[-1] = rows[-1].rstrip(',')
         rows.append('    }},')
