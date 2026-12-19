@@ -1283,7 +1283,7 @@ static const page_t PAGES[] = {
      * heard while PLAY runs, a white held records into its own pad) */
     {"PADS", FAM_EDIT, SC_TRACK, GR_NONE, {P_E4, P_E6, P_E2, P_E3}},   /* (v1.9.9) PAD PITCH START MODE */
     {"SAMPLE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E0, P_E1, ID_XC0 + 2u, ID_XC0 + 3u}},
-    {"MODS", FAM_EDIT, SC_TRACK, GR_NONE, {P_E5, ID_XC0, ID_XC0 + 1u, P_E7}},   /* (v1.9.9) the pad's FILTER DRIVE REPEAT LEVEL */
+    {"MODS", FAM_EDIT, SC_TRACK, GR_NONE, {P_E5, ID_XC0, P_E7, ID_XC0 + 1u}},   /* (v1.9.9) the pad's FILTER SAT OTT REPEAT */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */

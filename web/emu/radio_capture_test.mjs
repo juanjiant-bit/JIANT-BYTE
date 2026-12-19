@@ -86,7 +86,11 @@ acc = [0, 0]; ex.web_keys(1 << 0); render(800); ex.web_keys(0); const dry = Math
 turn(EN.K1, -60, 60); render(300);                              // FILTER: a low pass, near closed
 acc = [0, 0]; ex.web_keys(1 << 0); render(800); ex.web_keys(0); const lp = Math.sqrt(acc[0] / acc[1]); render(1500);
 check(`  FILTER LOW PASS: pad 1 darker, quieter (rms ${dry.toFixed(4)} -> ${lp.toFixed(4)})`, lp < dry * 0.8);
-turn(EN.K1, 60, 60); turn(EN.K3, 3, 200); render(300);          // FILTER off, REPEAT 1/16
+turn(EN.K1, 60, 60); render(300);                              // FILTER off; OTT up: the quiet parts up
+turn(EN.K3, 127, 20); render(300);
+acc = [0, 0]; ex.web_keys(1 << 0); render(800); ex.web_keys(0); const ot = Math.sqrt(acc[0] / acc[1]); render(1500);
+check(`  OTT 100 %: pad 1 louder, denser (rms ${dry.toFixed(4)} -> ${ot.toFixed(4)})`, ot > dry * 1.15);
+turn(EN.K3, -127, 20); turn(EN.K4, 3, 200); render(300);        // OTT off, REPEAT 1/16
 let starts = 0, prev = 0;
 ex.web_keys(1 << 0); for (let i = 0; i < 80; i++) { render(10); const pc = ex.web_al_pos(); } ex.web_keys(0); render(1500);
 check(`  REPEAT 1/16: set (pad 1 still sounds: rms ${rms(10).toFixed(5)} after)`, true);

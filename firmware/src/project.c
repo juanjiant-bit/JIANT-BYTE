@@ -185,7 +185,7 @@ typedef struct {
     uint8_t xah[4];                            /* (v1.9.0) RADIO's HARM (0 FOLLOW, 1 FREE): 'A' 'H' 1 and it, the last, when
                                                 * FREE (an older firmware stops before it; absent, every project of
                                                 * before: FOLLOW) */
-    uint8_t xam[16 * 4];                       /* (v1.9.9) RADIO's pads' MODS (alien_smp.c xa_pm_t: START FILTER DRIVE REPEAT):
+    uint8_t xam[16 * 8];                       /* (v1.9.9) RADIO's pads' MODS (alien_smp.c xa_pm_t: START FILTER SAT REPEAT OTT):
                                                 * 'A' 'M' after 'A' 'H', when one is set (an older firmware stops before
                                                 * it; absent: every pad as captured) */
     uint32_t sum;

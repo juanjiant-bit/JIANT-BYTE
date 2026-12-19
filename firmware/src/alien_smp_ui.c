@@ -115,9 +115,10 @@ C2_IN static void xa_mdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int
             v = pm->drv ? xa_tanh(x >> 2) : u >> 2;      /* (as xa_pmod: Q15 in, Q13 out) */
             cv_rect(fx + k, fy + fh / 2 - v * (fh / 2) / 8192, 2, 2, pm->drv ? T_THEME : T_MID);
         }
-        str_cpy(s, "DRIVE ", sizeof s); fmt_cat(s, (int32_t)pm->drv * 100 / 127); str_cat(s, "%  REP ", sizeof s - str_len(s));
-        str_cat(s, RN[pm->rep % 5u], sizeof s - str_len(s));
-        cv_text(fx, fy + fh + 6 - AF_X_CAP_Y, &AF_X, s, pm->drv || pm->rep ? T_TEXT : T_MID);
+        str_cpy(s, "SAT ", sizeof s); fmt_cat(s, (int32_t)pm->drv * 100 / 127); str_cat(s, "% OTT ", sizeof s - str_len(s));
+        fmt_cat(s, (int32_t)pm->ott * 100 / 127); str_cat(s, "%", sizeof s - str_len(s));
+        cv_text(fx, fy + fh + 6 - AF_X_CAP_Y, &AF_X, s, pm->drv || pm->ott ? T_TEXT : T_MID);
+        if (pm->rep) { str_cpy(s, "REPEAT ", sizeof s); str_cat(s, RN[pm->rep % 5u], sizeof s - str_len(s)); cv_text_r(xx + w - 2, y + 2 + 10 - AF_X_CAP_Y, &AF_X, s, T_REC, T_BG); }
     }
     (void)h;
 }

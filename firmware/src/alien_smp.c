@@ -38,9 +38,10 @@ _Static_assert(sizeof(xa_cap_t) == 12u, "a capture is 12 B");
 static xa_cap_t xa_caps[XA_NCAP] __attribute__((section(".pool"), aligned(4)));   /* (the playing ALIEN part's: one
                                                          * set, as one ALIEN part plays) */
 /* (v1.9.9, the owner: "a page of modifiers per pad") each pad's START (16ths past its capture's), FILTER (-64 .. -1 a low
- * pass, 1 .. 63 a high pass), DRIVE (0 .. 127), REPEAT (0 OFF, 1/4 1/8 1/16 1/32): 0 0 0 0 the pad as captured (the
- * project's 'A' 'M') */
-typedef struct { uint8_t st; int8_t flt; uint8_t drv, rep; } xa_pm_t;
+ * pass, 1 .. 63 a high pass), SAT (DRIVE: 0 .. 127), REPEAT (0 OFF, 1/4 1/8 1/16 1/32), OTT (0 .. 127): all 0 the pad as
+ * captured (the project's 'A' 'M') */
+typedef struct { uint8_t st; int8_t flt; uint8_t drv, rep, ott, rsv[3]; } xa_pm_t;   /* (v1.9.9: and its OTT; the owner: "a
+                                                         * saturator amount and OTT") */
 static xa_pm_t xa_pm[XA_NCAP] __attribute__((section(".pool"), aligned(4)));
 #ifdef XA_DBG
 static uint32_t xa_dbg;                                 /* (tests: 1 2 4 8 16 32 a voice muted, 128 every voice, from the
@@ -147,10 +148,12 @@ typedef struct {
     int32_t ratio;                                      /* the pitch (Q16) */
     int16_t vg[8];                                      /* the roles' gains (Q15: kick snare hat bass lead pad texture), to the
                                                          * section's (no clicks) */
-    int32_t f1, f2;                                     /* (v1.9.9) a chop's pad FILTER (two one-poles) */
-    uint32_t t0;                                        /* .. its start (t): REPEAT's way back */
     xa_form_t f;
     union { uint32_t w[XA_SW]; } u;                     /* (the song's voices' states, one after the other) */
+    int32_t f1, f2;                                     /* (v1.9.9) a chop's pad FILTER (two one-poles); last: the fields
+                                                         * before at their offsets (the RAM code's encodings) */
+    uint32_t t0;                                        /* .. its start (t): REPEAT's way back */
+    int32_t olo, oel, oeh, ogl, ogh;                    /* .. its OTT: the low band, the bands' envelopes, their gains (Q12) */
 } xa_in_t;
 static xa_in_t xa_in[XA_NV + 1u] __attribute__((section(".pool"), aligned(4)));   /* [0] the radio, [1 + voice] */
 static struct {
@@ -1923,7 +1926,31 @@ static void xa_thput(uint32_t slot, const xa_cap_t *c, uint32_t from_strip)
 /* (v1.9.9) a pad's FILTER (two one-poles: below 0 their low pass, above their high pass, 2^(-a / 8) of the rate's
  * from 16 kHz down to ~30 Hz) and DRIVE (x 1 .. 17 into tanh, 3/4 back) on its chop's block (Q15) */
 static const uint16_t XA_FR8[8] = {32767, 30048, 27554, 25268, 23170, 21247, 19484, 17867};
-static __attribute__((noinline)) void xa_pmod(xa_in_t *s, int32_t *b, uint32_t n)
+static __attribute__((noinline)) void xa_pott(xa_in_t *s, int32_t *b, uint32_t n, int32_t o)   /* (v1.9.9) OTT: two bands
+                                                         * (under ~200 Hz, over), each up toward -3 dBFS, the highs -4 (to x 16), and down past
+                                                         * it (to / 4), by its envelope (the blocks' peaks, the last block's);
+                                                         * o (0 .. 127) how far; the gains ramped over the block */
+{
+    int32_t pl = 0, ph = 0, gl, gh, dl, dh, lo, hi, y;
+    uint32_t i;
+    if (!s->ogl) s->ogl = s->ogh = 4096;
+    gl = s->oel > 250 ? 24000 * 4096 / s->oel : 65536; gh = s->oeh > 250 ? 22000 * 4096 / s->oeh : 65536;
+    gl = gl > 65536 ? 65536 : gl < 1024 ? 1024 : gl; gh = gh > 65536 ? 65536 : gh < 1024 ? 1024 : gh;
+    gl = 4096 + (gl - 4096) * o / 127; gh = 4096 + (gh - 4096) * o / 127;
+    dl = (gl - s->ogl) / (int32_t)n; dh = (gh - s->ogh) / (int32_t)n;
+    for (i = 0; i < n; i++) {
+        s->olo += ((b[i] - s->olo) >> 1) * 934 >> 14;   /* (one pole, ~200 Hz) */
+        lo = s->olo; hi = b[i] - lo;
+        pl = lo > pl ? lo : -lo > pl ? -lo : pl; ph = hi > ph ? hi : -hi > ph ? -hi : ph;
+        s->ogl += dl; s->ogh += dh;
+        y = (lo >> 2) * (s->ogl >> 2) >> 8;            /* (x gain, Q12: in 32 bits) */
+        y += (hi >> 2) * (s->ogh >> 2) >> 8;
+        b[i] = y > 98304 ? 98304 : y < -98304 ? -98304 : y;
+    }
+    s->ogl = gl; s->ogh = gh;
+    s->oel = pl > s->oel ? pl : s->oel - (s->oel >> 3); s->oeh = ph > s->oeh ? ph : s->oeh - (s->oeh >> 3);
+}
+static __attribute__((noinline)) void xa_pmod(xa_in_t *s, int32_t *b, uint32_t n)   /* FILTER, OTT, SAT in turn */
 {
     const xa_pm_t *pm = &xa_pm[s->slot];
     int32_t a = pm->flt < 0 ? -pm->flt : pm->flt, k = (int32_t)(XA_FR8[a & 7] >> (a >> 3)), d = pm->drv, x;
@@ -1935,9 +1962,14 @@ static __attribute__((noinline)) void xa_pmod(xa_in_t *s, int32_t *b, uint32_t n
             s->f2 += ((s->f1 - s->f2) >> 1) * k >> 14;
             x = pm->flt < 0 ? s->f2 : x - s->f2;
         }
-        if (d) { x = x * (8 + d) >> 3; x = x > 98304 ? 98304 : x < -98304 ? -98304 : x; x = xa_tanh(x >> 2) * 3; }
         b[i] = x;
     }
+    if (pm->ott) xa_pott(s, b, n, pm->ott);
+    if (pm->ott || d)                                   /* SAT (and OTT's overs): x 1 .. 17 into tanh */
+        for (i = 0; i < n; i++) {
+            x = b[i] * (8 + d) >> 3; x = x > 98304 ? 98304 : x < -98304 ? -98304 : x;
+            b[i] = xa_tanh(x >> 2) * (d ? 3 : 4);
+        }
 }
 /* a chop's n samples into out: in over its first 3 ms, out over 0.7 ms when it goes (GATE let go, its end, a choke) */
 static void xa_chop(xa_in_t *s, int gate, int32_t *out, uint32_t n, const vmod_t *m)
@@ -1963,7 +1995,8 @@ static void xa_chop(xa_in_t *s, int gate, int32_t *out, uint32_t n, const vmod_t
         *q = (uint8_t)(*q ? (*q * 3 + pk + 2) >> 2 : pk ? pk : 1);   /* (its level there: the blocks' peaks smoothed) */
     }
     s->rem = s->rem > tn ? s->rem - tn : 0u;
-    if (s->slot < XA_NCAP && (xa_pm[s->slot].flt || xa_pm[s->slot].drv)) xa_pmod(s, b, n);   /* (v1.9.9) its pad's FILTER, DRIVE */
+    if (s->slot < XA_NCAP && (xa_pm[s->slot].flt || xa_pm[s->slot].drv || xa_pm[s->slot].ott)) xa_pmod(s, b, n);   /* (v1.9.9) its
+                                                         * pad's FILTER, OTT, SAT */
     for (i = 0; i < n; i++) {
         int32_t g = s->fade ? 32767 * (int32_t)(n - i) / (int32_t)n : x0 + i < 128u ? (int32_t)(x0 + i) << 8 : 32767;   /* (in over
                                                          * 3 ms: a song's DC, its bass's, no click) */
@@ -2135,7 +2168,7 @@ static __attribute__((noinline)) void xa_cpoll(const track_t *t)   /* (v1.9.9: t
 }
 /* .. its knobs (params.c page_desc: ids ID_XC0 + 0 .. 2): START (the song's bar), STEP, LENGTH; + 3 the HARM page's */
 static param_desc_t xc_d __attribute__((section(".pool"), aligned(4)));
-static const char *const XC_LB[4] = {"DRIVE", "REPEAT", "SNAP", "HARM"};   /* (v1.9.8: LENGTH SNAP, the recording's grid;
+static const char *const XC_LB[4] = {"SAT", "REPEAT", "SNAP", "HARM"};   /* (v1.9.8: LENGTH SNAP, the recording's grid;
                                                          * v1.9.9: START STEP the pad's DRIVE REPEAT, MODS) */
 static const char *const XA_N_REP[] = {"OFF", "1/4", "1/8", "1/16", "1/32", 0};
 static const char *const XA_N_SNAP[] = {"1/16", "1/8", "BEAT", "BAR", 0};
@@ -2197,23 +2230,21 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
 #endif
             MATH_PUBLISH_UNLOCK();
         }
-        {   static int16_t pq[4];                       /* (v1.9.9) the pad's START FILTER DRIVE REPEAT as last seen */
+        {   static int16_t pq[5];                       /* (v1.9.9) the pad's START FILTER SAT REPEAT OTT as last seen */
             xa_pm_t *pm = &xa_pm[clamp(t->p[P_E4] - 1, 0, 15)];
             if (t->p[P_E4] != xa.psl) {                 /* (another pad: its PITCH LEVEL, its MODS on the knobs) */
                 xa.psl = (uint8_t)t->p[P_E4];
-                if (xa_valid(c)) { t->p[P_E6] = c->pitch; t->p[P_E7] = (int16_t)(c->level & 127u); }
-                t->p[P_E2] = pm->st; t->p[P_E5] = pm->flt; xc_v[0] = pm->drv; xc_v[1] = pm->rep;
+                if (xa_valid(c)) t->p[P_E6] = c->pitch;
+                t->p[P_E2] = pm->st; t->p[P_E5] = pm->flt; xc_v[0] = pm->drv; xc_v[1] = pm->rep; t->p[P_E7] = pm->ott;
             } else {
-                if (xa_valid(c) && (t->p[P_E6] != xa.pk[1] || t->p[P_E7] != xa.pk[2])) {
-                    c->pitch = (int8_t)clamp(t->p[P_E6], -24, 24); c->level = (uint8_t)((c->level & 0x80u) | (uint32_t)clamp(t->p[P_E7], 0, 127));
-                    xa_cap_seal(c);
-                }
-                if (t->p[P_E2] != pq[0] || t->p[P_E5] != pq[1] || xc_v[0] != pq[2] || xc_v[1] != pq[3]) {
+                if (xa_valid(c) && t->p[P_E6] != xa.pk[1]) { c->pitch = (int8_t)clamp(t->p[P_E6], -24, 24); xa_cap_seal(c); }
+                if (t->p[P_E2] != pq[0] || t->p[P_E5] != pq[1] || xc_v[0] != pq[2] || xc_v[1] != pq[3] || t->p[P_E7] != pq[4]) {
                     pm->st = (uint8_t)clamp(t->p[P_E2], 0, 63); pm->flt = (int8_t)clamp(t->p[P_E5], -64, 63);
                     pm->drv = (uint8_t)clamp(xc_v[0], 0, 127); pm->rep = (uint8_t)clamp(xc_v[1], 0, 4);
+                    pm->ott = (uint8_t)clamp(t->p[P_E7], 0, 127);
                 }
             }
-            pq[0] = t->p[P_E2]; pq[1] = t->p[P_E5]; pq[2] = xc_v[0]; pq[3] = xc_v[1];
+            pq[0] = t->p[P_E2]; pq[1] = t->p[P_E5]; pq[2] = xc_v[0]; pq[3] = xc_v[1]; pq[4] = t->p[P_E7];
         }
         xa.pk[0] = t->p[P_E5]; xa.pk[1] = t->p[P_E6]; xa.pk[2] = t->p[P_E7];
         for (k = 0, xa.play = 0; k < NVOICE; k++) {
@@ -2231,7 +2262,7 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
 
 static const char *const XA_N_MODE[] = {"GATE", "1SHOT", 0};
 static const preset_t XA_PRESETS[] = {
-    {"RADIO", {0, 1, 0, 1, 1, 0, 0, 110}, {0, 0, 127, 10}, 0, TAG(FX), FX(0, 0, 40, 45)},
+    {"RADIO", {0, 1, 0, 1, 1, 0, 0, 0}, {0, 0, 127, 10}, 0, TAG(FX), FX(0, 0, 40, 45)},
 };
 static const engine_t ENG_RADIO = {
     .poly = XA_NV,                                      /* (the keeper and three chops) */
@@ -2248,7 +2279,7 @@ static const engine_t ENG_RADIO = {
         {"PAD", F_INT, 1, 16, 1, 0},   /* (v1.9.7, was SLOT) */
         {"FILTER", F_INT, -64, 63, 0, 0},   /* (v1.9.9, was SLICES) the pad's: below 0 LP, above HP */
         {"PITCH", F_INT_ST, -24, 24, 0, 0},
-        {"LEVEL", F_PCT, 0, 127, 110, 0},
+        {"OTT", F_PCT, 0, 127, 0, 0},   /* (v1.9.9, was LEVEL: the capture's own, 110) the pad's OTT */
     },
     .presets = XA_PRESETS,
     .npresets = NELEM(XA_PRESETS),
