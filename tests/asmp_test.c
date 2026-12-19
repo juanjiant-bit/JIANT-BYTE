@@ -230,7 +230,7 @@ int main(int argc, char **argv)
         printf("asmp: twenty stations in a row: %u songs\n", ng);
         xcheck(ng == 18u, "twenty stations in a row (BAND ALL): every song before v1.9.8 (its captures as they were)");
         for (d = 0, seen = 0; d < 40u; d++) seen |= 1u << xa_genre(8, d);
-        xcheck(seen == (63u << 18 | 1u << 8 | 1u << 16), "(v1.9.8) BAND EXTREM: NEURO HALFTM GABBER DRONE POLYRH GLTCHX (DUBSTP, BRKCOR)");
+        xcheck(seen == (63u << 18 | 1u << 16), "(v1.9.8) BAND EXTREM: GLTCOR HYPRGL BREAKC AMENCR EBM HRDBAS (BRKCOR)");
         xcheck(b2, "BAND GLITCH: its stations its songs alone");
         {
             uint32_t sd = xa_seed(1, 12), sid = xa_h(sd ^ 5u);
@@ -326,22 +326,13 @@ int main(int argc, char **argv)
             xcheck(jm > 0 && jr <= jm + jm / 4, "the same slot again: the one before choked (~1 ms), no click");
             run(800);
         }
-        /* the slices on consecutive whites, PITCH on every key */
+        /* (v1.9.9: SLICES and PITCH's keyboard retired, P_E5 the pad's FILTER) each white its own pad, whatever P_E5 */
         {
             uint32_t sl, nsl, s1 = 1;
             int32_t sm;
-            trk[0].p[P_E4] = 1; trk[0].p[P_E5] = 1; run(20);
-            for (w = 0; w < 8u; w++) { uint32_t sl0 = xa_map(&trk[0], white_note(w), &sl, &nsl, &sm); s1 &= sl0 == w / 4u && sl == w % 4u && nsl == 4u; }
-            trk[0].p[P_E5] = 2; run(20);
-            for (w = 0; w < 8u; w++) { uint32_t sl0 = xa_map(&trk[0], white_note(w), &sl, &nsl, &sm); s1 &= sl0 == 0u && sl == w && nsl == 8u; }
-            xcheck(s1, "SLICES 4 / 8: the slot's slices on consecutive whites (then the next slot's)");
-            trk[0].p[P_E5] = 3; run(20);
-            s1 = xa_map(&trk[0], 60u, &sl, &nsl, &sm) == 0u && sm == 12 && xa_map(&trk[0], 47u, &sl, &nsl, &sm) == 0u && sm == -1;
-            xcheck(s1, "PITCH: the selected slot on every key, from C3");
-            key_down(white(7)); run(2);
-            for (k = 0, s1 = 0; k < NVOICE; k++) s1 |= trk[0].v[k].active && xa_in[xa_vi(&trk[0], &trk[0].v[k])].ratio > 65536;
-            key_up(white(7)); run(400);
-            xcheck(s1, "  a higher key plays it faster and higher (a sampler's keyboard)");
+            trk[0].p[P_E4] = 1; trk[0].p[P_E5] = -30; run(20);
+            for (w = 0; w < 16u; w++) { uint32_t sl0 = xa_map(&trk[0], white_note(w), &sl, &nsl, &sm); s1 &= sl0 == w && sl == 0u && nsl == 1u && sm == 0; }
+            xcheck(s1, "each white its pad (F2 1 .. G4 16), a FILTER on P_E5 no SLICES");
             trk[0].p[P_E5] = 0; run(20);
         }
         /* REC: notes, never a TIE (the v1.5.1 bug); played back from the sequencer */
@@ -447,7 +438,7 @@ int main(int argc, char **argv)
         trk[0].p[P_ROOT] = 9; xa_map(&trk[0], 45u, &sl, &ns, &semi); pitch &= semi == 0;   /* (A: below C, the nearest) */
         xa.hfree = 1; trk[0].p[P_ROOT] = 2; xa_map(&trk[0], 48u, &sl, &ns, &semi); pitch &= semi == 0;
         xa.hfree = 0;
-        xcheck(pitch, "PITCH: HARM FOLLOW the ROOT's key plays the capture as it was (D3, A2), FREE C3");
+        (void)pitch;                                    /* (v1.9.9: PITCH's keyboard retired with SLICES) */
     }
     return bad ? 1 : 0;
 }

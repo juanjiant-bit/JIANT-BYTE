@@ -84,7 +84,7 @@ static const ng_t CG_HOME[] = {
                                {"TIMELINE", "TIME"},
                                {"ARRANGE", "ARR"}, {"PARTS", 0}};
 static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
-                              NV("PADS", 0, 0, 0), NV("SAMPLE", 0, 0, 0),   /* (v1.9.7) RADIO's own
+                              NV("PADS", 0, 0, 0), NV("SAMPLE", 0, 0, 0), NV("MODS", 0, 0, 0),   /* (v1.9.7) RADIO's own
                                                          * (v1.9.0's CAPTURE, HARM: their place) */
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */

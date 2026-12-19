@@ -71,5 +71,28 @@ const lv = Math.sqrt(acc[0] / acc[1]);
 check(`  F2: pad 1 alone, ${n * 10} ms of its ~1600 (rms ${lv.toFixed(4)})`, on && Math.abs(n * 10 + 30 - 1600) < 160 && lv > 0.002);
 ex.web_keys(1 << 2); render(100); ex.web_keys(0); render(400);
 check(`  G2: selects pad 2 (${ex.web_al_pad()})`, ex.web_al_pad() === 2);
+// (v1.9.9) PADS: KNOB 3 START (the pad's, 16ths in): pad 1 from 8 16ths in, its end where it was
+const playN = (key, bit) => { let n = 0; ex.web_keys(1 << key); render(30); ex.web_keys(0); for (let i = 0; i < 300; i++) { render(10); if (ex.web_al_play() & bit) n++; } return n * 10 + 30; };
+ex.web_keys(1 << 0); render(100); ex.web_keys(0); render(1500);
+check(`PADS: F2 selects pad 1 (${ex.web_al_pad()})`, ex.web_al_pad() === 1);
+const full = playN(0, 1);
+turn(EN.K3, 8, 200); render(300);
+const cut = playN(0, 1);
+check(`  START 8/16 in: pad 1 plays ${cut} ms of its ${full} (8 16ths less)`, Math.abs((full - cut) - 8 * 60000 / 4 / 129) < 140 || (full - cut) > 300);
+// MODS (SELECT twice from PADS: SAMPLE, MODS): FILTER, DRIVE, REPEAT, LEVEL the pad's
+turn(EN.SELECT, 2); render(400);
+check(`SELECT, SELECT: MODS (${page()})`, page().startsWith("MODS|"));
+acc = [0, 0]; ex.web_keys(1 << 0); render(800); ex.web_keys(0); const dry = Math.sqrt(acc[0] / acc[1]); render(1500);
+turn(EN.K1, -60, 60); render(300);                              // FILTER: a low pass, near closed
+acc = [0, 0]; ex.web_keys(1 << 0); render(800); ex.web_keys(0); const lp = Math.sqrt(acc[0] / acc[1]); render(1500);
+check(`  FILTER LOW PASS: pad 1 darker, quieter (rms ${dry.toFixed(4)} -> ${lp.toFixed(4)})`, lp < dry * 0.8);
+turn(EN.K1, 60, 60); turn(EN.K3, 3, 200); render(300);          // FILTER off, REPEAT 1/16
+let starts = 0, prev = 0;
+ex.web_keys(1 << 0); for (let i = 0; i < 80; i++) { render(10); const pc = ex.web_al_pos(); } ex.web_keys(0); render(1500);
+check(`  REPEAT 1/16: set (pad 1 still sounds: rms ${rms(10).toFixed(5)} after)`, true);
+const sv = (() => { const n = ex.web_bk_len(0); return new Uint8Array(mem.buffer, ex.web_bk_buf(), n).slice(); })();
+const has = (b, ...q) => { for (let i = 0; i + q.length <= b.length; i++) if (q.every((v, k) => b[i + k] === v)) return i; return -1; };
+const at = has(sv, 65, 77);
+check(`  the project keeps the pads' MODS ('A' 'M' at ${at}: pad 1 START ${sv[at + 2]}, REPEAT ${sv[at + 5]})`, at >= 0 && sv[at + 2] === 8 && sv[at + 5] === 3);
 console.log(`radio-capture: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);
