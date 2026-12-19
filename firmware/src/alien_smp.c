@@ -186,9 +186,10 @@ static uint8_t xa_th[XA_NCAP][XA_TB] __attribute__((aligned(4)));
 static uint32_t xa_thk[XA_NCAP] __attribute__((aligned(4)));   /* (the capture each picture is of: xa_ckey; bit 0 clear:
                                                          * the strip's, its own sound draws it again as it plays) */
 static uint32_t xa_hsid;                                /* (the song the strip is of) */
-static struct { uint8_t on, k, pad, rsv; uint32_t t0, sid; uint16_t len, s16; } xa_rec;   /* (v1.9.8) SAMPLE: a white held,
+static struct { uint8_t on, k, pad, rsv; uint32_t t0, sid; uint16_t len, s16; } xa_rec __attribute__((section(".pool"), aligned(4)));   /* (v1.9.8) SAMPLE: a white held,
                                                          * recording into its pad: its key, the radio's place it began (t),
-                                                         * its song; len: the last's 16ths (the screen) */
+                                                         * its song; len: the last's 16ths (the screen); in the pool: the
+                                                         * .bss's layout (the RAM code's encodings) as v1.9.7's */
 static uint8_t xa_fl;                                   /* (the SAMPLE page: the pad last stored (+ 1), shown xa_flt blocks) */
 static uint16_t xa_flt;
 static uint32_t xa_ckey(const xa_cap_t *c) { return xa_h(c->sid ^ (uint32_t)c->bar << 8 ^ (uint32_t)c->sv << 16 ^ (uint32_t)c->rsv << 24 ^ c->bl) | 1u; }

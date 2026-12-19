@@ -10,7 +10,7 @@
  * WHITE KEY, REC PAD n, SAVED IN PAD n) */
 C2_IN static void xa_sdraw(const xa_in_t *r, uint32_t on, int32_t xx, int32_t y, int32_t w, int32_t h)
 {
-    char s[48];
+    char s[48], s2[40];
     const char *big, *sub;
     uint32_t bars = r->f.bars ? r->f.bars : 1u, nb = bars * 4u, now = (r->t >> 14) % nb, j, sec, sb, ws;
     int32_t sx = xx + 2, sw = w - 4, zy = y + 24, zh = 30, mid = zy + zh / 2, cw = sw / 16, hm = 0, hl = 255;
@@ -46,7 +46,6 @@ C2_IN static void xa_sdraw(const xa_in_t *r, uint32_t on, int32_t xx, int32_t y,
     else if (!song.playing || xa_fl == 0xFFu) { big = "PRESS PLAY"; sub = "THE RADIO PLAYS WHILE PLAY RUNS"; bc = xa_flt ? T_ACCENT : T_TEXT; }
     else if (xa_rec.on) {
         uint32_t e = ((r->sid == xa_rec.sid ? r->t : xa_rec.t0) - xa_rec.t0) >> 12;
-        static char s2[40];
         str_cpy(s, "REC PAD ", sizeof s); fmt_cat(s, (int32_t)xa_rec.pad + 1); big = s; bc = T_REC;
         str_cpy(s2, "LET GO TO SAVE: ", sizeof s2);  /* (its length so far: bars, beats, 16ths) */
         if (e >= 16u) { fmt_cat(s2, (int32_t)(e / 16u)); str_cat(s2, " BAR ", sizeof s2 - str_len(s2)); }
