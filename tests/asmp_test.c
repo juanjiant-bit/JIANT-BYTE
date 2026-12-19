@@ -430,6 +430,19 @@ int main(int argc, char **argv)
         xcheck(ton, "  CHR: the song's tonic on the ROOT");
         xcheck(mv, "  the play's harmony and motif moves: only those leaving the scale refused");
         xcheck(frees, "HARM FREE: each play one of its song's keys, every move (as before)");
+        {   /* (v1.9.9) a chop on SCL > HARMONY's chord: the key's fit moved by the chord's root (C major: IV, +5), its
+             * own harmony's moves out */
+            uint32_t ok = 1, sc = SCALE_MASK[1] & 0xFFFu;
+            for (g = 0; g < XA_NS; g++) {
+                int32_t t0;
+                xa.key = (uint16_t)sc; hs.gen = (uint8_t)g; hs.sid = 99u + g; hs.rsv4 = 0; xa_key(&hs); t0 = hs.tr;
+                hs.rsv4 = 0x80u | 5u; xa_key(&hs);
+                ok &= ((hs.tr - t0) % 12 + 12) % 12 == 5 && (hs.hok & 7u) == 0u;
+                hs.rsv4 = 0;
+            }
+            xa.key = 0;
+            xcheck(ok, "a chop on SCL > HARMONY's chord IV: every song up its root's interval, its own moves out");
+        }
         alien_part();                                   /* PITCH: the ROOT's key the capture as it was (FOLLOW), C3's (FREE) */
         c = xa_cap(0, 0); memset(c, 0, sizeof *c); c->sid = 5; c->bl = 0x80u | 1u; xa_cap_seal(c);
         trk[0].p[P_E4] = 1; trk[0].p[P_E5] = 3; trk[0].p[P_ROOT] = 2;

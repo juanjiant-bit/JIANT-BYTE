@@ -138,6 +138,8 @@ typedef struct {
     uint16_t lvl;                                       /* a chop's level (its capture's LEVEL x the velocity, Q15) */
     uint8_t bpm, var;                                   /* this play's tempo and its pattern (xa_mut) */
     uint8_t vt, hr, hok, rsv4;                          /* the roles it should play now (the section's and the governor's);
+                                                         * rsv4: (v1.9.9) a chop's SCL > HARMONY chord, 0x80 | its root over the
+                                                         * key's (0 .. 11), 0 none (xa_key, xa_render);
                                                          * hr: (v1.8.0) its harmony slowed (xa_hr); hok: (v1.9.0) the play's
                                                          * moves the project's key allows (xa_key: bits 0 .. 2 the harmony's
                                                          * iv bVII bVI, 3 4 the motif's -1 +2) */
@@ -1741,14 +1743,21 @@ static __attribute__((noinline)) void xa_key(xa_in_t *s)
         for (k = 0, c = h % (c ? c : 1u) + 1u; k < 8u && c; k++) c -= g->trs >> k & 1u;
         s->tr = XA_TRS[k ? k - 1u : 0u];
     } else {
+        uint32_t ch = s->rsv4 & 0x80u;
         for (u = 0; u < 12u; u++) {
             uint32_t sh = u <= 5u ? u : 12u - u, sco = (12u - xa_out(m, u, sc)) << 5 | (((g->rsv[1] >> 4) + u) % 12u == root) << 4 | (15u - sh);
             if (sco > bs) { bs = sco; bu = u; }
         }
-        s->tr = (int8_t)(bu <= 5u ? (int32_t)bu : (int32_t)bu - 12);
         b0 = xa_out(m, bu, sc);
         for (k = 0; k < 5u; k++)
             if (xa_out(m, (bu + 12u + (uint32_t)(int32_t)MV[k]) % 12u, sc) > b0) s->hok &= (uint8_t)~(1u << k);
+        if (ch) {                                       /* (v1.9.9, the owner: "the chops should follow the global chords")
+                                                         * SCL > HARMONY's chord: the key's fit moved by its root's interval, as a
+                                                         * sampler's pad follows a progression; its own harmony's moves out */
+            bu = (bu + (s->rsv4 & 15u)) % 12u;
+            s->hok &= (uint8_t)~7u;
+        }
+        s->tr = (int8_t)(bu <= 5u ? (int32_t)bu : (int32_t)bu - 12);
     }
 #ifdef XA_DBG
     if (xa_dbg & 256u) s->tr = 0;
@@ -2071,6 +2080,10 @@ static void xa_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     }
     if (xa.ghv == vi) { xa_chop(&xa_gh, 0, out, n, m); if (!xa_gh.on) xa.ghv = 0; }
     if (s->slot > 15u || !s->on) return;
+    {   uint32_t hc = hm_on(t) && !xa.hfree ? 0x80u | (uint32_t)(((hm_semi(t) % 12) + 12) % 12) : 0u;   /* (v1.9.9) SCL > HARMONY's
+                                                         * chord now: the chop's key on it, again when it moves */
+        if (hc != s->rsv4) { s->rsv4 = (uint8_t)hc; xa_key(s); }
+    }
     if (xa_pm[s->slot].rep && !s->fade && !s->wait && s->t - s->t0 >= 32768u >> xa_pm[s->slot].rep && !xa.ghv) {
         uint32_t t0 = s->t0, rm = s->rem, sid = s->sid;   /* (v1.9.9) REPEAT: back to its start each 1/4 .. 1/32, the one
                                                          * before faded out beside it (xa_gh) */

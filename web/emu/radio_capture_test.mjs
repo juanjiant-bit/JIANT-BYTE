@@ -115,5 +115,16 @@ const sv = (() => { const n = ex.web_bk_len(0); return new Uint8Array(mem.buffer
 const has = (b, ...q) => { for (let i = 0; i + q.length <= b.length; i++) if (q.every((v, k) => b[i + k] === v)) return i; return -1; };
 const at = has(sv, 65, 77);
 check(`  the project keeps the pads' MODS ('A' 'M' at ${at}: pad 1 START ${sv[at + 2]}, REPEAT ${sv[at + 6]})`, at >= 0 && sv[at + 2] === 8 && sv[at + 3] === 0 && sv[at + 6] === 0);
+// (v1.9.9) SCL > HARMONY on, PLAY: pad 1 on each chord follows it (its key the chord's root over the key's)
+ex.web_hm_prog(2); render(100);
+tap(B.PLAY); render(200);
+const seen = new Map();
+for (let i = 0; i < 40 && seen.size < 3; i++) {
+  ex.web_keys(1 << 0); render(80); const tr = ex.web_al_choptr(), hc = ex.web_hm_now() & 255; ex.web_keys(0); render(400);
+  if (tr !== -99 && !seen.has(hc)) seen.set(hc, tr);
+}
+const trs = [...seen.values()];
+check(`HARMONY PROG 2, PLAY: pad 1 on ${seen.size} chords, its keys ${trs.join(" ")} (one a chord)`, seen.size >= 2 && new Set(trs).size >= 2);
+tap(B.PLAY); ex.web_hm_prog(0); render(300);
 console.log(`radio-capture: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);
