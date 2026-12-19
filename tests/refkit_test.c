@@ -152,10 +152,13 @@ int main(int argc, char **argv)
     for (id = 0; id < 10u; id++) {                       /* (1) the default pad: the radio's voice bit for bit */
         uint32_t w = radio(id, ra, RK_N), e, same = 0;
         char m[160];
+        uint32_t kk = id == 0u || id == 4u || id == 7u, sn = id == 1u || id == 5u || id == 8u, f0 = kk ? FS * 16u / 640u : sn ? FS * 16u / 800u : 0u;
         pad(id, 0, 0, 0, pa, RK_N, &e);
-        for (i = 0; i < w; i++) same += ra[i] == pa[i];
-        snprintf(m, sizeof m, "%-7s at 64 64 64 the radio's own, bit for bit: %u of %u samples (rms %.0f), its hit over at %u", NM[id], same, w, rms(ra, w), e);
-        rk_ok(same == w && rms(ra, w) > 100.0 && e > 0u, m);
+        for (i = f0; i < w; i++) same += ra[i] == pa[i];   /* (v1.9.7: a kick's and a snare's front, JIANT FM's, over their
+                                                          * first 25 / 20 ms: louder there, the radio's own after) */
+        snprintf(m, sizeof m, "%-7s at 64 64 64 the radio's own, bit for bit past its front (%u ms): %u of %u samples (rms %.0f), front x%.2f, its hit over at %u",
+                 NM[id], f0 * 1000u / FS, same, w - f0, rms(ra, w), f0 ? rms(pa, f0) / rms(ra, f0) : 1.0, e);
+        rk_ok(same == w - f0 && rms(ra, w) > 100.0 && e > 0u && (!f0 || rms(pa, f0) > 1.2 * rms(ra, f0)), m);
     }
     for (id = 0; id < 10u; id++) {                       /* (2) TUNE DECAY COLOR each move it; back at 64 the same */
         static int32_t p0[RK_N], p1[RK_N];

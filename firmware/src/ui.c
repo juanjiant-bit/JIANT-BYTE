@@ -2266,12 +2266,12 @@ static void pl_fav(void)                                /* REC: the sound picked
 static uint8_t dx_ui_lane, dx_ui_side;
 static uint32_t dx_pagen(const page_t *pg)            /* SOUND 1..3; (0.5.1) X-MOD 4; (0.6.54) SOUND 4: 8 */
 {
-    if (pg->title[0] == 'F') return pg->title[4] == ' ' ? 10u : 9u;
     {                                                 /* (DRUM-W, its own pages: ui_dx.c DWP_*) */
-        static const char *const T[12] = {"PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND", "SNARE", "KICK", "CURVE"};
+        static const char *const T[14] = {"PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND", "SNARE", "KICK", "CURVE", "TONAL", "FLAM"};
         uint32_t k;
-        for (k = 0; k < 12u; k++) if (str_eq(pg->title, T[k])) return 20u + k;
+        for (k = 0; k < 14u; k++) if (str_eq(pg->title, T[k])) return 20u + k;
     }
+    if (pg->title[0] == 'F') return pg->title[4] == ' ' ? 10u : 9u;   /* (v1.9.7: after DRUM-W's own: FLAM one) */
     if (pg->title[0] == 'K')                          /* (V10.7.33: KIT LFO, was X-MOD) */
         return 4u;
     return pg->title[5] == ' ' ? (pg->title[6] == '4' ? 8u : (uint32_t)(pg->title[6] - '0')) : 1u;

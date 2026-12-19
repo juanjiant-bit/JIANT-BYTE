@@ -1,11 +1,12 @@
 # tests/ui_render.c's findings at BYTE (tests/ui_render_check.py --update): per screen and kind, every palette
 # counted together; then the report's totals. A check fails on more, never on fewer.
 24 FIND splash the splash shows 'JIANT BYTE|BYTE v#.#.# � by Ju
-8 LINT ENV overlaps
+9 LINT ENV overlaps
 7 LINT LARGE DRUM-W/BODY      overlaps
 7 LINT LARGE DRUM-W/COLOR     overlaps
 7 LINT LARGE DRUM-W/CURVE     overlaps
 2 LINT LARGE DRUM-W/ENV       overlaps
+7 LINT LARGE DRUM-W/FLAM      overlaps
 7 LINT LARGE DRUM-W/GAIN      overlaps
 7 LINT LARGE DRUM-W/KICK      overlaps
 7 LINT LARGE DRUM-W/KIT 3     overlaps
@@ -21,12 +22,14 @@
 7 LINT LARGE DRUM-W/SHAPE     overlaps
 7 LINT LARGE DRUM-W/SNARE     overlaps
 7 LINT LARGE DRUM-W/STEREO    overlaps
+7 LINT LARGE DRUM-W/TONAL     overlaps
 7 LINT LARGE DRUM-W/VOICES    overlaps
 7 LINT LARGE DRUM-W/VOICES 3  overlaps
 7 LINT LARGE DRUM-W/WAVE      overlaps
 1 LINT LARGE EXT/ENV          overlaps
 2 LINT LARGE HIVE/ENV         overlaps
 1 LINT LARGE MATH/ENV         overlaps
+1 LINT LARGE MUTANT/ENV       overlaps
 2 LINT LARGE RADIO/ENV        overlaps
 2 LINT LARGE WAVE/AUTO KNOBS  cut by its canvas
 1 LINT LARGE WAVE/AUTO KNOBS  hidden in part by a later draw
@@ -130,10 +133,10 @@
 12 LINT voice hidden in part by a later draw
 12 LINT voice overlaps
 0 TOTAL alignment off
-620 TOTAL ellipsised free texts
+626 TOTAL ellipsised free texts
 7 TOTAL inks on their own colour
 469 TOTAL inks under contrast
-2807 TOTAL lint findings
+2829 TOTAL lint findings
 1 free CHORD
 1 free key_chord
 1 free message

@@ -390,19 +390,30 @@ static uint8_t dx_lay[8] __attribute__((section(".data.dx_lay"), aligned(4)));  
  * the noise's gain at the block's start and end, gn and *g1 (Q23), times 1 + the hands in. Hand k strikes at its own
  * moment (this hit's dice, v->hseed, 3 .. 45 ms), at its own level, then decays as the hit: in the sum it is the hit's
  * envelope times its level over where that envelope was when it struck, so one sum carries them all (v->hsum, Q12) */
+static uint8_t dw_fm[8][3];                             /* (v1.9.7, below: FLAM; the CLAP's its roll) */
+static int32_t dw_flam_lvl(uint32_t ln, uint32_t k);
+static uint32_t dx_clap_p(void) { return dw_fm[DV_CLAP][0] ? 96u + dw_fm[DV_CLAP][1] * 5u / 2u : 256u; }   /* (a clap's period, half-rate samples) */
+static uint32_t dx_clap_n(void) { return 3u + (dw_kit[DV_CLAP].ta < DW_REF ? dw_fm[DV_CLAP][0] : 0u); }   /* (its claps) */
 static __attribute__((noinline)) int32_t dx_hands_step(dx_voice_t *v, uint32_t n, int32_t gn, int32_t *g1, int32_t en1)
 {
     uint32_t k, nh = dx_hands ? 1u + (uint32_t)dx_hands * 5u / 15u : 0u, span = 60u + (uint32_t)dx_hands * 60u, p0 = v->hpos;
     int32_t s0 = v->hsum, s = s0, w = 2 * 23 / (int32_t)(2u * nh + 1u);   /* (V10.6q: the more hands the softer each: the
                                                           * crowd about as loud as a few, was +10.6 dB at 15) */
-    if (p0 < 768u) {                                     /* (V10.6q) the 808's: three claps 11.6 ms apart, each a falling
-                                                          * saw (squared) on the noise, then the tail */
-        int32_t a = 256 - (int32_t)(p0 & 255u), b = 255 - (int32_t)((p0 + n - 1u) & 255u);
-        gn = (gn >> 16) * a * a;
-        if (p0 + n < 768u)
-            *g1 = (*g1 >> 16) * b * b;
+    uint32_t P = dx_clap_p(), C = dx_clap_n();
+    if (p0 < P * C) {                                    /* (V10.6q) the 808's: three claps 11.6 ms apart, each a falling
+                                                          * saw on the noise, then the tail; (v1.9.7, JIANT FM V10.9.40-46)
+                                                          * each a cube (a sharper snap), the 808's "reverb" VCA under them
+                                                          * from the first (~0.3), FLAM COUNT more claps (its ROLL), GAP
+                                                          * their period, SLOPE their levels */
+        uint32_t kc = p0 / P, fl = C > 3u ? (uint32_t)dw_flam_lvl(DV_CLAP, kc * (C - 3u) / (C - 1u)) >> 7 : 255u;
+        int32_t a = 256 - (int32_t)((p0 % P) * 256u / P), b = 255 - (int32_t)(((p0 + n - 1u) % P) * 256u / P);
+        a = (a * a >> 8) * a >> 8; b = (b * b >> 8) * b >> 8;
+        a = (77 + (a * 179 >> 8)) * (int32_t)fl >> 8; b = (77 + (b * 179 >> 8)) * (int32_t)fl >> 8;
+        gn = (gn >> 8) * a;
+        if (p0 + n < P * C)
+            *g1 = (*g1 >> 8) * b;
     }
-    for (k = 0; k < nh && p0 < 1200u; k++) {             /* (all in by ~54 ms: then the sum alone) */
+    for (k = 0; k < nh && p0 < 432u + P * C; k++) {             /* (all in by ~54 ms: then the sum alone) */
         uint32_t h = ((uint32_t)v->hseed + k * 0x9E37u) * 2654435761u, on = 66u + (h >> 8) % span;
         if (on >= p0 && on < p0 + n) {
             int32_t f = (int32_t)((1u << 30) / (uint32_t)((en1 >> 12) | 1));   /* 1 / the envelope there, Q12 */
@@ -505,6 +516,61 @@ static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit
         y[i] = clamp(y[i] + o, -32767, 32767);
     }
     dw_sn[pt].ns = s;
+}
+/* (v1.9.7, the owner: "le falta una capa de tono con envelope al pitch bajo para darle cuerpo al snare, y el flam roll
+ * para claps") each pad's TONE and FLAM, the kit's (the project's 'D' 'T' and 'D' 'R'; 0: the pad as before, bit for bit):
+ *   TONE   a sine under the pad: LEVEL, PITCH (30 .. 600 Hz, its own: a body under a high pad), BEND (it starts up to
+ *          three octaves over it, falling in ~25 ms: the hit's thump); it dies with the pad's DECAY (x 0.6, 15 .. 800 ms)
+ *   FLAM   the pad struck again: COUNT (1 .. 7 more strikes, 0 off), GAP (2 .. 40 ms between them), SLOPE (64 even,
+ *          under it each softer, over it each louder: a flam into the hit, a roll); every strike the whole pad (its
+ *          tables, its noise, its layers) from where it rings
+ * The state a part's and a pad's (one voice a pad) */
+static uint8_t dw_tn[8][3];
+static struct { uint32_t ph, ib, it; int32_t pe, ae; } dw_ts[NPART][8];
+static struct { uint16_t tmr, bg; uint8_t left, k; } dw_fs[NPART][8];   /* (bg: the strike's burst, Q15, while more to come) */
+/* (v1.9.7) the factory kit's: the SNARE a body (150 Hz, from 2 octaves over), the TOM a thump; the CLAP three strikes
+ * ~9 ms apart into the hit, the RIM a flam */
+static const uint8_t DW_TN_DEF[1][24] = {{0, 0, 0, 70, 68, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 46, 60, 0, 0, 0, 0, 0, 0}};
+static const uint8_t DW_FM_DEF[1][24] = {{0, 0, 0, 0, 0, 0, 1, 64, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 60, 40, 0, 0, 0}};
+static void dw_tone_set(const uint8_t *k) { uint32_t i; for (i = 0; i < 24u; i++) (&dw_tn[0][0])[i] = k[i] & 127u; memset(dw_ts, 0, sizeof dw_ts); }
+static void dw_flam_set(const uint8_t *k) { uint32_t i; for (i = 0; i < 24u; i++) (&dw_fm[0][0])[i] = k[i] & 127u; memset(dw_fs, 0, sizeof dw_fs); }
+static uint32_t dw_gap(uint32_t g) { return 88u + g * 1676u / 127u; }   /* (GAP: samples, 2 .. 40 ms) */
+/* a strike's level (Q15): strike k of the hit's count + 1, SLOPE s (64 even) */
+static int32_t dw_flam_lvl(uint32_t ln, uint32_t k)
+{
+    int32_t n = dw_fm[ln][0], sl = dw_fm[ln][2] ? dw_fm[ln][2] : 64, a = 32767, b = 32767;
+    if (!n) return 32767;
+    if (sl < 64) b = 6000 + (sl * 26767) / 64;           /* (each softer: the last down to ~0.2) */
+    else a = 6000 + ((127 - sl) * 26767) / 63;           /* (each louder: the first from ~0.2) */
+    return a + (b - a) * (int32_t)k / n;
+}
+static __attribute__((noinline)) void dw_tone(uint32_t pt, uint32_t ln, int hit, int32_t lvl, uint32_t ta, uint32_t vel, int32_t *y, uint32_t n)
+{
+    uint32_t i, ka, tu;
+    int32_t lv = dw_tn[ln][0], ae, pe;
+    if (hit) {
+        int32_t pp = 16 * (23 + (int32_t)dw_tn[ln][1] * 51 / 127);   /* (30 .. 600 Hz, 1/16 semitones) */
+        dw_ts[pt][ln].ib = pitch_inc((uint32_t)clamp(pp, 0, 2047));
+        dw_ts[pt][ln].it = pitch_inc((uint32_t)clamp(pp + (int32_t)dw_tn[ln][2] * 576 / 127, 0, 2047));   /* (BEND: up to 36 st) */
+        dw_ts[pt][ln].pe = 1 << 20;
+        dw_ts[pt][ln].ae = (int32_t)(((uint32_t)lvl * vel * vel) >> 9);   /* (Q20: the strike's level x the hit's velocity squared) */
+    }
+    ae = dw_ts[pt][ln].ae; pe = dw_ts[pt][ln].pe;
+    if (ae < 64) return;
+    tu = ta * 6u / 10u;                                  /* (its decay: the pad's, x 0.6, 15 .. 800 ms) */
+    tu = tu < 15000u ? 15000u : tu > 800000u ? 800000u : tu;
+    ka = (uint32_t)(65536u * 16u / (tu * 441u / 10000u + 1u));   /* (a sample's fall, Q16 x 16) */
+    for (i = 0; i < n; i++) {
+        uint32_t inc = dw_ts[pt][ln].ib + (((dw_ts[pt][ln].it - dw_ts[pt][ln].ib) >> 10) * (uint32_t)(pe >> 10));
+        int32_t o = sine_i(dw_ts[pt][ln].ph) * (ae >> 5) >> 15;
+        dw_ts[pt][ln].ph += inc;
+        ae -= ((ae >> 4) * (int32_t)ka >> 16) + 1;
+        pe -= ((pe >> 4) * 951 >> 16) + 1;                /* (~25 ms) */
+        if (pe < 0) pe = 0;
+        if (ae < 0) ae = 0;
+        y[i] = clamp(y[i] + (o * lv * 36 >> 13), -32767, 32767);   /* (127: about -5 dB of the voice's full scale) */
+    }
+    dw_ts[pt][ln].ae = ae; dw_ts[pt][ln].pe = pe;
 }
 /* (v14h, the owner: "as close to the references as possible, their techniques as they are") the CURVE page, the kit's
  * (the project's 'D' 'C'; 0 0 0 0: every pad as before, bit for bit), each the reference's own law in place of the pad
@@ -652,6 +718,41 @@ static __attribute__((noinline)) void dw_ref(const dx_lane_t *L, dx_voice_t *v, 
     v->ea = v->live ? (z ? 1 << 30 : 1 << 28) : 0;     /* (the screens' glow: sounding) */
     dw_live[ln] = (uint16_t)(v->live ? 0x8000u : 0u);
 }
+#define DW_ROLL(ln) ((ln) == DV_CLAP && dw_kit[DV_CLAP].ta < DW_REF)   /* (v1.9.7) the CLAP's FLAM: its 808's claps, more of them */
+/* (v1.9.7) after a pad's voice: FLAM's strike a short burst while more are to come (gone in about a GAP, the last the
+ * pad's own); TONAL's sine under it; a REF kick's or snare's front (JIANT FM V10.9.40: up to ~1.65x / 1.7x over its first
+ * ~25 / 20 ms, falling as a square, and a click / crack of the noise over its first ~3 ms) */
+static __attribute__((noinline)) void dw_post(dx_voice_t *v, uint32_t ln, int hit, int32_t flv, uint32_t ta, int32_t *y, uint32_t n)
+{
+    uint32_t i, pt = dw_spt[MC_CPU() & 1u] % NPART;
+    if (dw_kit[ln].ta >= DW_REF) {                       /* (the front: KICK06 01 02, SNR06 01 02) */
+        uint32_t id = dw_kit[ln].ta - DW_REF, kk = id == 0u || id == 4u || id == 7u, sn = id == 1u || id == 5u || id == 8u;
+        uint32_t a0 = v->dwage >= n ? v->dwage - n : 0u, b = kk ? 640u : 800u, e0 = FS * 16u / b;
+        if ((kk | sn) && a0 < e0) {
+            for (i = 0; i < n && a0 + i < e0; i++) {
+                int32_t t = 32768 - (int32_t)((a0 + i) * (b * 12176u >> 10) >> 8), c, ns, s;
+                t = t < 0 ? 0 : t;
+                t = 32768 + ((t * t >> 15) * (kk ? 21000 : 23000) >> 15);
+                c = 32768 - (int32_t)((a0 + i) * (5400u * 12176u >> 10) >> 8);
+                c = c < 0 ? 0 : c * c >> 15;
+                ns = (int32_t)(((a0 + i) * 0x9E3779B1u ^ (a0 + i) >> 3) * 0x85EBCA77u) >> 18;
+                s = (y[i] >> 1) * (t >> 1) >> 13;
+                if (c) s += (ns - ((a0 + i) & 1u ? ns >> 1 : -(ns >> 1))) * c >> (kk ? 15 : 14);
+                y[i] = clamp(s, -32767, 32767);
+            }
+        }
+    }
+    if (dw_fs[pt][ln].left) {
+        uint32_t kb = 65536u * 4u / dw_gap(dw_fm[ln][1]), g = dw_fs[pt][ln].bg;
+        for (i = 0; i < n; i++) { y[i] = (y[i] >> 1) * (int32_t)g >> 14; g -= (g * kb >> 16) + 1u; if ((int32_t)g < 0) g = 0; }
+        dw_fs[pt][ln].bg = (uint16_t)g;
+    }
+    if (dw_tn[ln][0]) {
+        dw_tone(pt, ln, hit, flv, ta, v->sv ? v->sv : 127u, y, n);
+        if (dw_ts[pt][ln].ae > 1 << 10) v->live = 1;     /* (a REF pad's voice done, its TONAL still ringing) */
+    }
+    if (dw_fs[pt][ln].left) v->live = 1;
+}
 static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
                                              uint32_t n, int32_t scan)
@@ -661,10 +762,35 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     tsvf_t c;
     uint32_t nf = n, ln = L >= dx_kit && L < dx_kit + 8 ? (uint32_t)(L - dx_kit) : 0u;
     if (flt == DXF_GR) flt = DXF_BP;                     /* (DRUM-W: no guiro; its filter a band) */
+    int32_t flv = 32767;                                 /* (v1.9.7) FLAM: this block's strike's level */
+    {
+        uint32_t pt = dw_spt[MC_CPU() & 1u] % NPART;
+        if (v->trig && L == dx_kit + ln) {               /* (a hit: its strikes from now; the CLAP's its 808 roll instead) */
+            dw_fs[pt][ln].left = DW_ROLL(ln) ? 0u : dw_fm[ln][0] > 7u ? 7u : dw_fm[ln][0];
+            dw_fs[pt][ln].k = 0;
+            dw_fs[pt][ln].tmr = (uint16_t)dw_gap(dw_fm[ln][1]);
+            dw_fs[pt][ln].bg = 32767;
+            if (!DW_ROLL(ln)) flv = dw_flam_lvl(ln, 0);
+        } else if (dw_fs[pt][ln].left && L == dx_kit + ln) {
+            if (dw_fs[pt][ln].tmr > nf) dw_fs[pt][ln].tmr = (uint16_t)(dw_fs[pt][ln].tmr - nf);
+            else {                                       /* (the next strike, on this block) */
+                dw_fs[pt][ln].left--;
+                dw_fs[pt][ln].k++;
+                dw_fs[pt][ln].tmr = (uint16_t)dw_gap(dw_fm[ln][1]);
+                flv = dw_flam_lvl(ln, dw_fs[pt][ln].k);
+                dw_fs[pt][ln].bg = 32767;
+                v->trig = 1;
+            }
+        }
+    }
     if (dw_kit[ln].ta >= DW_REF && L == dx_kit + ln) {   /* (v1.8.1) a REF pad: a RADIO voice (the flash's, a register) */
         void (*f)(const dx_lane_t *, dx_voice_t *, uint32_t, int32_t, int32_t, int32_t, int32_t *, uint32_t) = dw_ref;
+        void (*g)(dx_voice_t *, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_post;
+        int hit = v->trig;
         FM1_OPAQUE(f);
         f(L, v, ln, morph, tune16, dofs, y, n);
+        FM1_OPAQUE(g);                                   /* (v1.9.7) its FLAM's bursts, its TONAL: as a table pad's */
+        g(v, ln, hit, flv, 120000u, y, nf);
         return;
     }
     if (!v->live && !v->trig) {
@@ -722,7 +848,7 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
         }
         v->trig = 0;
         v->live = 1;
-        v->ea = v->en = 1 << 30;
+        v->ea = v->en = flv == 32767 ? 1 << 30 : flv << 15;   /* (v1.9.7 FLAM: a strike's own level) */
         v->ep = 32767;
         if (!v->rng)
             v->rng = 0x2545F491;
@@ -781,7 +907,7 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     gn = mulq15(ng >> 3, v->en >> 15) << 11;             /* the noise's (ng up to x8: >> 3) */
     {
         int32_t g1 = mulq15(ng >> 3, en1 >> 15) << 11;
-        if (ln == DV_CLAP && (v->hpos < 1200u || v->hsum))   /* (V10.6q) the 808's claps; (0.7.9) HANDS: more hands */
+        if (ln == DV_CLAP && (v->hpos < 432u + dx_clap_p() * dx_clap_n() || v->hsum))   /* (V10.6q) the 808's claps; (0.7.9) HANDS: more hands */
             gn = dx_hands_step(v, n, gn, &g1, en1);
         dgn = (g1 - gn) / (int32_t)n;
     }
@@ -886,13 +1012,20 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
                                                          * kick's rattle, CLICK, DRIVE; none: as before) */
         dw_snare(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
     }
+    if (L == dx_kit + ln) {                              /* (v1.9.7) FLAM's bursts, TONAL */
+        void (*g)(dx_voice_t *, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_post;
+        FM1_OPAQUE(g);
+        g(v, ln, hit, flv, ta, y, nf);
+    }
     v->ea = ea1;
     v->en = en1;
     v->ep = ep1;
     v->inc = inc1;
     if (v->ea < (1 << 19) && v->en < (1 << 19) && !(ln == 1u && (dw_snr[0] | dw_snr[2]) &&
         (dw_sn[dw_spt[MC_CPU() & 1u] % NPART].we > 1 << 14 || dw_sn[dw_spt[MC_CPU() & 1u] % NPART].be > 1 << 14)) &&
-        !((dw_crv[0] | dw_crv[1] | dw_crv[2]) && dw_law_live(dw_spt[MC_CPU() & 1u] % NPART, ln))) {   /* -66 dB
+        !((dw_crv[0] | dw_crv[1] | dw_crv[2]) && dw_law_live(dw_spt[MC_CPU() & 1u] % NPART, ln)) &&
+        !(dw_tn[ln][0] && dw_ts[dw_spt[MC_CPU() & 1u] % NPART][ln].ae > 1 << 10) &&   /* (v1.9.7: the TONE rung out, */
+        !dw_fs[dw_spt[MC_CPU() & 1u] % NPART][ln].left) {   /* .. no FLAM strike to come) */   /* -66 dB
                                                          * (0.6.14: was -84: a tail computed below hearing); the snare's
                                                          * layer rung out too */
         v->live = 0;
@@ -914,7 +1047,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1), {0, 95, 100, 4, 20}, {2, 110, 92, 10, 60}},   /* KICK (DRUM-W: CyDrums' curve, 200 > 34 Hz over 300 ms, long) */
             {DX_MODE(DXW_FM, DXF_BP, 0), {40, 30, 52, 80, 90}, {46, 18, 64, 104, 70}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 46, 127, 84}, {54, 0, 58, 127, 76}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 58, 127, 70}, {54, 0, 63, 127, 70}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {100, 0, 22, 96, 116}, {108, 0, 14, 112, 122}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {100, 0, 62, 96, 112}, {108, 0, 74, 112, 118}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1), {30, 40, 66, 14, 54}, {36, 60, 76, 20, 74}},   /* TOM */
@@ -927,7 +1060,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1) | DX_DRIVE, {7, 90, 68, 4, 50}, {12, 120, 84, 10, 90}},   /* KICK */
             {DX_MODE(DXW_FM, DXF_BP, 0), {40, 34, 60, 92, 104}, {46, 22, 72, 116, 84}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 52, 127, 88}, {54, 0, 64, 127, 80}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 63, 127, 74}, {54, 0, 64, 127, 70}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {106, 0, 16, 96, 126}, {114, 0, 8, 112, 127}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {106, 0, 66, 96, 122}, {114, 0, 78, 112, 127}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1), {32, 54, 66, 14, 68}, {38, 74, 76, 20, 88}},   /* TOM */
@@ -940,7 +1073,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1) | DXM_LONG << 5, {3, 40, 102, 0, 6}, {8, 70, 118, 6, 46}},   /* KICK */
             {DX_MODE(DXW_SINE, DXF_BP, 0), {36, 18, 46, 90, 66}, {42, 6, 58, 114, 46}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {56, 0, 50, 127, 70}, {50, 0, 62, 127, 62}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {56, 0, 62, 127, 70}, {50, 0, 63, 127, 62}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {92, 0, 14, 96, 118}, {100, 0, 6, 112, 124}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {92, 0, 60, 96, 114}, {100, 0, 72, 112, 120}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1) | DXM_LONG << 5, {24, 26, 82, 14, 42}, {30, 46, 92, 20, 62}},   /* TOM */
@@ -953,7 +1086,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1), {11, 78, 58, 14, 0}, {16, 108, 74, 20, 40}},   /* KICK */
             {DX_MODE(DXW_FM, DXF_BP, 1), {44, 30, 36, 104, 68}, {50, 18, 48, 127, 48}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {62, 0, 36, 127, 60}, {56, 0, 48, 127, 52}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {62, 0, 48, 127, 60}, {56, 0, 60, 127, 52}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_BP, 0), {104, 0, 12, 96, 124}, {112, 0, 4, 112, 127}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_BP, 0), {104, 0, 48, 96, 120}, {112, 0, 60, 112, 126}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1), {32, 40, 52, 20, 34}, {38, 60, 62, 30, 54}},   /* TOM */
@@ -966,7 +1099,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_FM, DXF_LP, 1) | DX_DRIVE, {7, 104, 80, 18, 64}, {12, 127, 96, 24, 104}},   /* KICK */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {42, 54, 64, 102, 124}, {48, 42, 76, 126, 104}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 54, 127, 108}, {54, 0, 66, 127, 100}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 63, 127, 94}, {54, 0, 66, 127, 86}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {100, 0, 32, 106, 127}, {108, 0, 24, 122, 127}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {100, 0, 76, 106, 127}, {108, 0, 88, 122, 127}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1) | DX_DRIVE, {30, 64, 76, 20, 88}, {36, 84, 86, 30, 108}},   /* TOM */
@@ -979,7 +1112,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1), {9, 60, 64, 12, 0}, {14, 90, 80, 18, 34}},   /* KICK */
             {DX_MODE(DXW_BELL, DXF_BP, 0), {38, 30, 56, 98, 74}, {44, 18, 68, 122, 54}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {58, 0, 48, 127, 66}, {52, 0, 60, 127, 58}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {58, 0, 60, 127, 66}, {52, 0, 63, 127, 58}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {96, 0, 18, 96, 116}, {104, 0, 10, 112, 122}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {96, 0, 66, 96, 112}, {104, 0, 78, 112, 118}},   /* HAT OP */
             {DX_MODE(DXW_BELL, DXF_HP, 1), {28, 28, 70, 20, 8}, {34, 48, 80, 30, 28}},   /* TOM */
@@ -992,7 +1125,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1) | DXM_LONG << 5, {3, 58, 92, 4, 0}, {8, 88, 108, 10, 38}},   /* KICK */
             {DX_MODE(DXW_FM, DXF_BP, 0), {34, 30, 64, 88, 80}, {40, 18, 76, 112, 60}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {58, 0, 52, 127, 72}, {52, 0, 64, 127, 64}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {58, 0, 63, 127, 72}, {52, 0, 64, 127, 64}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {98, 0, 20, 96, 122}, {106, 0, 12, 112, 127}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {98, 0, 68, 96, 118}, {106, 0, 80, 112, 124}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1), {26, 40, 76, 14, 44}, {32, 60, 86, 20, 64}},   /* TOM */
@@ -1005,7 +1138,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_FM, DXF_LP, 1) | DX_DRIVE, {7, 96, 74, 10, 56}, {12, 126, 90, 16, 96}},   /* KICK */
             {DX_MODE(DXW_FM, DXF_HP, 0), {40, 40, 46, 102, 110}, {46, 28, 58, 126, 90}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 48, 127, 94}, {54, 0, 60, 127, 86}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 60, 127, 80}, {54, 0, 63, 127, 72}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {104, 0, 14, 100, 127}, {112, 0, 6, 116, 127}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {104, 0, 62, 100, 127}, {112, 0, 74, 116, 127}},   /* HAT OP */
             {DX_MODE(DXW_METAL, DXF_HP, 1), {30, 52, 68, 16, 46}, {36, 72, 78, 26, 66}},   /* TOM */
@@ -1018,7 +1151,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1), {11, 78, 68, 12, 32}, {16, 108, 84, 18, 72}},   /* KICK */
             {DX_MODE(DXW_FM, DXF_BP, 1), {42, 38, 54, 96, 112}, {48, 26, 66, 120, 92}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 48, 127, 94}, {54, 0, 60, 127, 86}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 60, 127, 80}, {54, 0, 63, 127, 72}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_BP, 0), {100, 0, 26, 102, 116}, {108, 0, 18, 118, 122}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_BP, 0), {100, 0, 70, 102, 112}, {108, 0, 82, 118, 118}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1), {32, 48, 66, 18, 66}, {38, 68, 76, 28, 86}},   /* TOM */
@@ -1032,7 +1165,7 @@ static const dx_kit_t DX_KITS[] = {
         {
             {DX_MODE(DXW_SINE, DXF_LP, 1), {6, 84, 74, 8, 26}, {10, 112, 90, 16, 62}},   /* KICK */
             {DX_MODE(DXW_FM, DXF_BP, 1), {38, 34, 62, 106, 82}, {44, 22, 76, 124, 62}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {58, 0, 42, 127, 76}, {52, 0, 54, 127, 66}},   /* CLAP */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {58, 0, 54, 127, 70}, {52, 0, 63, 127, 66}},   /* CLAP */
             {DX_MODE(DXW_METAL, DXF_BP, 0), {98, 0, 12, 96, 116}, {106, 0, 6, 112, 122}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_BP, 0), {98, 0, 54, 96, 110}, {106, 0, 66, 112, 116}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_HP, 1), {26, 36, 70, 14, 40}, {32, 56, 80, 20, 60}},   /* TOM */

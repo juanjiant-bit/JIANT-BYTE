@@ -170,6 +170,9 @@ typedef struct {
                                                 * 'D' 'Y', when not 0 0 */
     uint8_t ddp[NTRK];                         /* (v14g) each part's DUCK depth (fx.c duck_dp, 0 MASTER's): 'D' 'P' after
                                                 * 'D' 'K', when one is set */
+    uint8_t dwtn[24], dwfl[24];                /* (v1.9.7) DRUM-W's pads' TONE (LEVEL PITCH BEND) and FLAM (COUNT GAP
+                                                * SLOPE) (drumx_voice.c dw_tn dw_fm): 'D' 'N' and 'D' 'H' after 'D' 'C',
+                                                * when not all 0 (absent: none, every pad as before) */
     uint8_t dwc[4];                            /* (v14h) DRUM-W's CURVE: SWEEP SNAP METAL CUBE (drumx_voice.c dw_crv): 'D' 'C'
                                                 * after 'D' 'P', when not all 0 */
     uint8_t dwy[4];                            /* (v1.4b2) the DRUM-W SNARE's layer (drumx_voice.c dw_snr: BODY TUNE WIRES
@@ -1029,6 +1032,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_blk(b, pos, PB('D', 'K'), q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) its KICK's CLICK DRIVE */
     pos = proj_blk(b, pos, PB('D', 'P'), q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
     pos = proj_blk(b, pos, PB('D', 'C'), q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
+    pos = proj_blk(b, pos, PB('D', 'N'), q->dwtn, sizeof q->dwtn, PB_ANY);   /* (v1.9.7) the pads' TONE */
+    pos = proj_blk(b, pos, PB('D', 'H'), q->dwfl, sizeof q->dwfl, PB_ANY);   /* (v1.9.7) .. their FLAM */
     pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge, PB_ANY);   /* (FM V10.8.89) GLOBAL ENVELOPE, when a knob is off
                                                          * its middle (an older firmware stops before it: OFF) */
     b[pos++] = 'H'; b[pos++] = 'C';                     /* (v1.4.4) HIVE's knobs the body's, always (none: a project of
@@ -1422,6 +1427,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->dwk, b, pos, room, PB('D', 'K'), sizeof q->dwk);   /* (v14g) the KICK's (else 0 0) */
             pos = proj_get(q->ddp, b, pos, room, PB('D', 'P'), sizeof q->ddp);   /* (v14g) the DUCK depths (else MASTER's) */
             pos = proj_get(q->dwc, b, pos, room, PB('D', 'C'), sizeof q->dwc);   /* (v14h) CURVE (else 0: none) */
+            pos = proj_get(q->dwtn, b, pos, room, PB('D', 'N'), sizeof q->dwtn);   /* (v1.9.7) TONE (else 0: none) */
+            pos = proj_get(q->dwfl, b, pos, room, PB('D', 'H'), sizeof q->dwfl);   /* (v1.9.7) FLAM (else 0: none) */
             pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);   /* (FM V10.8.89) GLOBAL ENVELOPE (else OFF) */
             proj_hc = (uint8_t)proj_at(b, pos, room, 2u, PB('H', 'C'));   /* (v1.4.4) HIVE's knobs the body's */
             if (proj_hc) {                              /* (v1.5.0) the ARP's new settings (else 0: the defaults) */
@@ -1679,6 +1686,8 @@ static void project_capture(project_t *p)
     memcpy(p->dwk, dw_kck, sizeof p->dwk);              /* (v14g) its KICK's */
     memcpy(p->ddp, duck_dp, sizeof p->ddp);             /* (v14g) the DUCK depths */
     memcpy(p->dwc, dw_crv, sizeof p->dwc);              /* (v14h) CURVE */
+    memcpy(p->dwtn, dw_tn, sizeof p->dwtn);             /* (v1.9.7) the pads' TONE, FLAM */
+    memcpy(p->dwfl, dw_fm, sizeof p->dwfl);
     wt_want_get(p->wtid);                               /* (v1.3b5) the user wavetables it plays: which ones */
     memcpy(p->mac_form, macro_f, sizeof p->mac_form);   /* (JIANT BYTE) */
     {                                                   /* (0.6.52) FUGUE */
@@ -1849,6 +1858,8 @@ static void sound_put(project_t *p, uint32_t k)
         dw_snr_set(p->dwy);
         dw_kck_set(p->dwk);
         dw_crv_set(p->dwc);
+        dw_tone_set(p->dwtn);
+        dw_flam_set(p->dwfl);
     }
     fm1_irq_on();
     if (t == TSEL)
@@ -1921,6 +1932,8 @@ static int project_restore_runtime(const project_t *input)
     dw_snr_set(p->dwy);                                 /* (v1.4b2) its SNARE's layer */
     dw_kck_set(p->dwk);                                 /* (v14g) its KICK's */
     dw_crv_set(p->dwc);                                 /* (v14h) CURVE */
+    dw_tone_set(p->dwtn);                               /* (v1.9.7) the pads' TONE, FLAM */
+    dw_flam_set(p->dwfl);
     for (uint32_t d = 0; d < NTRK; d++) duck_dp[d] = p->ddp[d] > 101u ? 101u : p->ddp[d];
     wt_want_set(p->wtid);                               /* (v1.3b5) the user wavetables it was saved with ("U3 ?": another) */
     memcpy(macro_f, p->mac_form, sizeof macro_f);       /* (JIANT BYTE: its macros' equations) */
@@ -2084,6 +2097,8 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     dw_snr_set(DX_KIT_SNR[0]);                          /* (v1.4b2) a new project: the factory kit's SNARE layer */
     memset(dw_kck, 0, sizeof dw_kck); memset(duck_dp, 0, sizeof duck_dp);   /* (v14g) no CLICK DRIVE, MASTER's DUCK */
     memset(dw_crv, 0, sizeof dw_crv);                   /* (v14h) no CURVE */
+    dw_tone_set(DW_TN_DEF[0]); dw_flam_set(DW_FM_DEF[0]);   /* (v1.9.7) the factory kit's TONE (the SNARE's body) and FLAM
+                                                         * (the CLAP's) */
     memset(macro_f, 0, sizeof macro_f);                 /* (JIANT BYTE) every macro its knob */
     memset(fg_set, 0, sizeof fg_set);                   /* (0.6.52) no FUGUE */
     live_reset();                                       /* (p2) no LIVE modifier (seq_live.c) */

@@ -691,9 +691,9 @@ static __attribute__((noinline)) void drum_glue(uint32_t ti, int32_t *out, uint3
         g0 = g1;
         dg = 0;
     }
-    mk = 4096 + ((((x * x) >> 8) * x >> 8) * 2458 >> 8);   /* the makeup, Q12: 1 + 0.6 x^3 (the middle's peaks no
-                                                         * higher, the top's limit loud) */
-    kn = 24000 - x * 8000 / 256;
+    mk = 4096 + ((((x * x) >> 8) * x >> 8) * 6554 >> 8);   /* (v1.9.7, JIANT FM V10.9.46, the owner: "el GLUE con mucho más
+                                                         * power y clipping") the makeup, Q12: 1 + 1.6 x^3 (was 0.6 x^3) .. */
+    kn = 24000 - x * 15000 / 256;                       /* .. into a knee down to 9000 (was 16000): a clipper at the top */
     for (i = 0; i < n; i++) {
         int32_t s = out[i] >> 1, gm = ((g0 + dg * (int32_t)(i + 1u)) * mk) >> 12;   /* Q15, < 2^16 */
         int32_t y = soft_knee((clamp(s, -65535, 65535) * (gm >> 1)) >> 14, kn);
@@ -765,6 +765,11 @@ static void dx_kit_load(uint32_t k)
     memcpy(dx_snd, K->snd, sizeof dx_snd);
     memcpy(dw_kit, DW_DEF, sizeof dw_kit);              /* (DRUM-W) the lanes' tables, scans, noises, ticks */
     dw_snr_set(DX_KIT_SNR[k <= DXK_REF ? k : 0u]);      /* (v1.4b2) its SNARE's body and wires */
+    {                                                   /* (v1.9.7) TONE and FLAM: the factory kit's, none on the others */
+        static const uint8_t Z[24] = {0};
+        dw_tone_set(k ? Z : DW_TN_DEF[0]);
+        dw_flam_set(k ? Z : DW_FM_DEF[0]);
+    }
     if (k == DX_NKIT) {                                 /* explicit all-formula kit; existing presets unchanged */
         for (l = 0; l < 8u; l++) dx_kit[l].a[DXP_NOISE] = dx_kit[l].b[DXP_NOISE] = 0;
     }
