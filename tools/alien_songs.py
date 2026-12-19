@@ -223,6 +223,55 @@ SONGS = [
                                                                   81, 81, 84, 84, 81, 81, 79, 79, 77, 77, 76, 76, 74, 74, None, None], 1, p=P['lead06'], gain=46),
   'pad': None, 'tex': None}),
 
+ # (v1.9.9, the owner: "more variety in the radio, more IDM") the IDM band's six
+ song('BOCDRF', 88, {                                   # dusty, detuned, melancholic: warped EP chords, a soft 808, a lone pluck
+  'kick': role('kick02', '1000000000100000', 1, p=(700, 60, 46, 70), gain=50),
+  'snare': role('snare06', '0000100000001000', 1, p=(1400, 140, 60, 150), gain=40),
+  'hat': role('hat01', '0010001000100011', 1, gain=36),
+  'bass': role('808', '1000000000000000', 4, [33, 33, 29, 31], 16, p=(20, 30, 3, 14), gain=50),
+  'pad': role('ep', '10000000', 2, [ch(57, 60, 64), ch(57, 60, 64), ch(53, 57, 62), ch(55, 59, 62)], 16, p=(34, 4, 0, 0), gain=46),
+  'lead': role('pluck', '0000000000100000', 1, [None, None, None, None, None, None, None, None, None, None, 76, None, None, None, None, None,
+                                                None, None, None, None, None, None, None, None, None, None, 74, None, None, None, None, None], 1, p=(60, 20, 40, 40), gain=30),
+  'tex': role('crackle', p=(30, 30, 0, 0), gain=34)}),
+ song('DRILNB', 172, {                                  # drill'n'bass: the rolls, the chopped snare, the acid 808, a chromatic arp
+  'kick': role('kick01', '1000000100100010', 1, gain=60),
+  'snare': role('snare01', '0000100101001101', 1, gain=58),
+  'hat': role('hat01', '1111111111111111', 1, gain=50),
+  'bass': role('808', '1001001010010010', 1, [28, None, None, 40, None, None, 31, None, 28, None, None, 35, None, None, 33, None], 1, p=(30, 14, 8, 60), gain=54),
+  'lead': role('arp01', None, 1, [64, 65, 68, 64, 71, 64, 65, 70, 64, 63, 68, 64, 75, 64, 65, 66], 1, gain=70, p=(0, 0, 3, 75)),
+  'pad': None, 'tex': role('crackle', p=(20, 40, 0, 0), gain=22)}, out='XO_01', gain=40),
+ song('ECHRE', 104, {                                   # angular, broken: kicks off the grid, a hat in fives, tritones
+  'kick': role('kick02', '1000010010000100', 1, p=(1100, 80, 52, 90), gain=58),
+  'snare': role('snare02', '0001000001000011', 1, p=(2800, 160, 0, 0), gain=48),
+  'hat': role('hat', '1101010110110101', 1, p=P['hat02'], gain=40),
+  'bass': role('bass02', None, 1, [24, 24, 30, 24, 29, 24, 31, 27], 2, p=P['bass02'], gain=60),
+  'lead': role('mel02', None, 1, [60, 66, 61, 67, 63, 69, 58, 64, 60, 66, 70, 64, 61, 67, 59, 65], 2, p=P['mel02'], gain=50),
+  'pad': None, 'tex': role('crackle', p=(80, 6, 0, 0), gain=26)}, out='XO_02', gain=40),
+ song('ACIDID', 132, {                                  # acid IDM: the 303-like 16ths, the four on the floor, a held chord
+  'kick': role('kick06', '1000100010001000', 1, p=(2800, 12, 44, 80), gain=60),
+  'snare': role('snare02', '0000100000001000', 1, p=P['snare02'], gain=50),
+  'hat': role('hat01', '0010001000100010', 1, gain=46),
+  'bass': role('bass06', None, 1, [21, 33, 21, 24, 21, 36, 22, 21, 33, 21, 26, 21, 31, 21, 24, 33], 1, p=(2199, 220, 0, 0), gain=56),
+  'lead': role('lead06', '1000000000001000', 2, [69, 69, 72, 72, 64, 64, 67, 67, 69, 69, 76, 76, 64, 64, 62, 62], 2, p=P['lead06'], gain=34),
+  'pad': role('chords02', None, 1, [ch(33, 24, 28), ch(33, 24, 28), ch(31, 24, 26), ch(29, 24, 28)], 16, gain=40),
+  'tex': None}),
+ song('PLKIDM', 118, {                                  # playful, Aphex-ish: a plucked 16ths melody over broken REF01 drums
+  'kick': role('kick01', '1001000010010000', 1, gain=58),
+  'snare': role('snare01', '0000100000101000', 1, gain=54),
+  'hat': role('hat01', '1011101110111011', 1, gain=44),
+  'bass': role('bass01', None, 1, [27, 27, 34, 27, 30, 30, 37, 30, 25, 25, 32, 25, 29, 29, 36, 32], 2, gain=58),
+  'lead': role('pluck', '1011010110110101', 1, [75, 79, 82, 79, 87, 82, 79, 75, 74, 77, 82, 77, 86, 82, 77, 74], 1, p=(120, 30, 30, 20), gain=34, nb=12),
+  'pad': role('ep', '1000000000000000', 4, [ch(63, 67, 70), ch(63, 67, 70), ch(58, 62, 65), ch(60, 63, 67)], 16, p=(20, 5, 0, 0), gain=34),
+  'tex': None}),
+ song('GLASS', 96, {                                    # ambient IDM: glass bells over a warm pad and a drone, barely a beat
+  'kick': role('kick02', '1000000000000000', 2, p=(600, 50, 42, 60), gain=44),
+  'snare': None,
+  'hat': role('hat', '0000000100000001', 1, p=P['hat02'], gain=28),
+  'bass': role('bass02', None, 1, [24, 24, 22, 27], 32, p=P['bass02'], gain=52),
+  'pad': role('super', None, 1, [ch(60, 64, 67), ch(60, 64, 67), ch(57, 60, 64), ch(55, 59, 62)], 32, p=(14, 50, 500, 0), gain=30),
+  'lead': role('pluck', '1000010000100100', 1, [84, None, None, None, None, 91, None, None, None, None, 88, None, None, 86, None, None], 1, p=(40, 10, 70, 60), gain=34, nb=12),
+  'tex': role('crackle', p=(10, 60, 0, 0), gain=24)}, bspan=1),
+
 ]
 SIZES = {'kick06': 3, 'snare06': 5, 'hat': 12, 'lead06': 6, 'bass06': 10, 'arp01': 16, 'bass01': 4, 'hat01': 2, 'kick01': 3,
          'snare01': 2, 'kick02': 3, 'snare02': 5, 'mel02': 13, 'bass02': 11, '808': 4, 'reese': 7, 'pluck': 6, 'crackle': 2,

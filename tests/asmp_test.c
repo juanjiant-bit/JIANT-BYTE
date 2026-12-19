@@ -231,6 +231,8 @@ int main(int argc, char **argv)
         xcheck(ng == 18u, "twenty stations in a row (BAND ALL): every song before v1.9.8 (its captures as they were)");
         for (d = 0, seen = 0; d < 40u; d++) seen |= 1u << xa_genre(8, d);
         xcheck(seen == (63u << 18 | 1u << 16), "(v1.9.8) BAND EXTREM: GLTCOR HYPRGL BREAKC AMENCR EBM HRDBAS (BRKCOR)");
+        for (d = 0, seen = 0; d < 40u; d++) seen |= 1u << xa_genre(9, d);
+        xcheck(seen == (63u << 24 | 1u << 15 | 1u << 2), "(v1.9.9) BAND IDM: BOCDRF DRILNB ECHRE ACIDID PLKIDM GLASS (IDM, REF02)");
         xcheck(b2, "BAND GLITCH: its stations its songs alone");
         {
             uint32_t sd = xa_seed(1, 12), sid = xa_h(sd ^ 5u);

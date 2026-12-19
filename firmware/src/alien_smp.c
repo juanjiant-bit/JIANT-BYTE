@@ -57,11 +57,13 @@ static uint32_t xa_dbg;                                 /* (tests: 1 2 4 8 16 32
 #define XA_NS (3u + XA_NSG)                             /* (the songs: XA_SONGS, the three references first) */
 #define XA_GNAME_OF(g) (XA_SONGS[(g) % XA_NS].name)
 /* the BANDs: OFF (the radio silent, the chops still play), ALL (every song in turn), and six bands of the songs */
-static const char *const XA_BNAME[9] = {"OFF", "ALL", "CHILL", "DUSTY", "BREAKS", "CLUB", "RETRO", "GLITCH", "EXTREM"};
-static const uint8_t XA_BAND[7][9] = {{4, 17, 14, 0, 3, 255}, {3, 4, 5, 0, 255}, {6, 7, 16, 15, 1, 255},   /* (CHILL DUSTY
+static const char *const XA_BNAME[10] = {"OFF", "ALL", "CHILL", "DUSTY", "BREAKS", "CLUB", "RETRO", "GLITCH", "EXTREM", "IDM"};
+static const uint8_t XA_BAND[8][9] = {{4, 17, 14, 0, 3, 255}, {3, 4, 5, 0, 255}, {6, 7, 16, 15, 1, 255},   /* (CHILL DUSTY
                                                          * BREAKS CLUB RETRO GLITCH: XA_SONGS' rows) */
                                       {10, 9, 11, 12, 2, 255}, {13, 14, 12, 1, 255}, {15, 16, 8, 2, 255},
-                                      {18, 19, 20, 21, 22, 23, 16, 255}};   /* (v1.9.8) EXTREM: GLTCOR HYPRGL BREAKC AMENCR
+                                      {18, 19, 20, 21, 22, 23, 16, 255},
+                                      {24, 25, 26, 27, 28, 29, 15, 2, 255}};   /* (v1.9.9) IDM: BOCDRF DRILNB ECHRE ACIDID
+                                                         * PLKIDM GLASS, IDM, REF02 */   /* (v1.9.8) EXTREM: GLTCOR HYPRGL BREAKC AMENCR
                                                          * EBM HRDBAS, BRKCOR */
 static uint32_t xa_h(uint32_t x) { x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; return x ^ (x >> 16); }
 /* a station (band 1 .. 7, dial 0 .. 255): its song and its 32-bit seed */
@@ -69,8 +71,8 @@ static uint32_t xa_genre(uint32_t band, uint32_t dial)
 {
     uint32_t n;
     if (band <= 1u) return dial % 18u;                  /* (ALL: the 18 songs before v1.9.8, its captures as they were) */
-    for (n = 0; XA_BAND[(band - 2u) % 7u][n] != 255u; n++) {}
-    return XA_BAND[(band - 2u) % 7u][dial % n] % XA_NS;
+    for (n = 0; XA_BAND[(band - 2u) % 8u][n] != 255u; n++) {}
+    return XA_BAND[(band - 2u) % 8u][dial % n] % XA_NS;
 }
 static uint32_t xa_seed(uint32_t band, uint32_t dial) { return xa_h(dial * 0x9E3779B1u + xa_genre(band, dial) * 7919u + 1u); }
 
@@ -220,10 +222,11 @@ static int xa_lis(uint32_t tr) { return ((xa.capg == 1u && song.playing) || XA_L
 #define XA_ANOTE 126u                                   /* (the CAPTURE page's chop: xa_kb's note) */
 static xa_cap_t *xa_cap(uint32_t tr, uint32_t k) { (void)tr; return &xa_caps[k % XA_NCAP]; }
 static uint32_t xa_csum(const xa_cap_t *c) { return (xa_h(c->sid) + c->dial * 7u + c->bl * 13u + c->bar * 5u + c->sv * 11u + 1u) & 255u; }
-/* (v1.9.8) EXTREM, band 8, past the capture's 3 bits: ALL's 1 there, its level's bit 7 set (a level 0 .. 127) */
-#define XA_BL(b) ((uint32_t)(b) == 8u ? 1u : (uint32_t)(b))
-#define XA_LH(b) ((uint32_t)(b) == 8u ? 0x80u : 0u)
-#define XA_CBAND(c) ((c)->level & 0x80u ? 8u : (c)->bl & 7u)
+/* (v1.9.8) EXTREM, band 8, past the capture's 3 bits: ALL's 1 there, its level's bit 7 set (a level 0 .. 127);
+ * (v1.9.9) IDM, band 9, the same with 2 */
+#define XA_BL(b) ((uint32_t)(b) >= 8u ? (uint32_t)(b) - 7u : (uint32_t)(b))
+#define XA_LH(b) ((uint32_t)(b) >= 8u ? 0x80u : 0u)
+#define XA_CBAND(c) ((c)->level & 0x80u ? 7u + ((c)->bl & 7u) : (c)->bl & 7u)
 static int xa_valid(const xa_cap_t *c) { return (c->bl & 0x80u) && (c->bl & 7u) && (c->sv >> 4) == XA_VER && c->chk == xa_csum(c); }
 static void xa_caps_clear(void) { memset(xa_caps, 0, sizeof xa_caps); }
 static uint32_t xa_caps_mask(uint32_t tr)
@@ -2269,7 +2272,7 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
     xa.ready = 1;
     {
         track_t *t = &trk[f];
-        int32_t dial = t->p[P_E0] + 128, band = clamp(t->p[P_E1], 0, 8);
+        int32_t dial = t->p[P_E0] + 128, band = clamp(t->p[P_E1], 0, 9);
         xa_cap_t *c = xa_cap(f, (uint32_t)clamp(t->p[P_E4] - 1, 0, 15));
         if (f != xa.tr || dial != xa.dial || band != xa.band || !xa_in[0].on) {   /* (tuned: a song in its middle, as a
                                                          * radio found: a station's song and bar drawn by its seed) */
@@ -2347,7 +2350,7 @@ static const engine_t ENG_RADIO = {
     .page_title = {"RADIO", "CHOP"},
     .edit = {
         {"DIAL", F_INT, -128, 127, 0, 0},
-        {"BAND", F_ENUM, 0, 8, 1, (const char *const *)XA_BNAME},
+        {"BAND", F_ENUM, 0, 9, 1, (const char *const *)XA_BNAME},
         {"START", F_INT, -2048, 2047, 0, 0},   /* (v1.9.9, was LEN) the pad's START: 16ths along its song */
         {"MODE", F_ENUM, 0, 1, 1, XA_N_MODE},
         {"PAD", F_INT, 1, 16, 1, 0},   /* (v1.9.7, was SLOT) */

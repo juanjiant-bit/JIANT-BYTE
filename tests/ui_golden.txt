@@ -71,12 +71,12 @@ math_user_edit_play 48460fc4fcaf81cb
 math_user_edit_more eef7672508baff13
 math_user_edit_level ec412df3a79fbd04
 radio_edit_pads 4b6326f607fdea03
-radio_edit_sample 2761ee15533d3c7d
+radio_edit_sample 322d4bb16c940e4e
 radio_edit_mods d835ce9d36f05cd0
 radio_edit_pad_mix a7cfd26f6964d41d
 radio_edit_filter 91af9120fe4e992a
 radio_edit_tone 3fde64509d67dfce
-radio_edit_focus cc44efb2544a432e
+radio_edit_focus 5a4118bd4156ed4d
 radio_edit_play 3eb99bd8bb179b76
 radio_edit_more 840a392ab4506842
 radio_edit_level f3886ee71a2a3208
@@ -288,8 +288,8 @@ layer_lfo_macro_map d2806b1570a9bb5f
 layer_lfo_macro_knobs aca7b982280b042e
 layer_lfo_macro_state b7ad87f14fc28141
 radio_on_pads f8e057feba538093
-radio_on_sample 1347257faa99ca3c
-radio_on_tuning 409e88d7455e6dcf
+radio_on_sample 550a394c79f52f27
+radio_on_tuning aaf8a77c62654798
 roll_step efa9395ce1e6cbbd
 roll_note cb29aed6f73058a9
 roll_step_cond 681270fe45d5d702
