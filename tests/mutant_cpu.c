@@ -5,7 +5,7 @@
  *   mt/idle         nothing sounding
  *   mt/WAVE.8       WAVE SAW PAD, eight notes held (cpu_vg.c's eng/WAVE)
  *   mt/MUTANT.1     MUTANT YOY (the part's OTT on), one note (C2), the bass as played; .8 eight
- *   mt/MUTANT.SEQ1  MUTANT SHIFTER (its sequence: WAVE between two waves, four formulas a sample), one note; .SEQ8 eight
+ *   mt/MUTANT.SEQ1  MUTANT GROWL (V8: its COMB on, two waves twice a sample), one note; .SEQ8 eight
  *   valgrind --tool=callgrind --instr-atstart=no build/mutant_cpu ; tests/mutant_cpu.py prints instructions / sample */
 #define UI_TEST_NO_MAIN
 #define HOST_LIFE 0
@@ -53,7 +53,7 @@ int main(void)
     part(ENGI_WAVE, "SAW PAD", N8, 8); section("mt/WAVE.8");
     part(ENGI_MUTANT, "YOY", C2, 1); section("mt/MUTANT.1");
     part(ENGI_MUTANT, "YOY", N8, 8); section("mt/MUTANT.8");
-    part(ENGI_MUTANT, "SHIFTER", C2, 1); section("mt/MUTANT.SEQ1");
-    part(ENGI_MUTANT, "SHIFTER", N8, 8); section("mt/MUTANT.SEQ8");
+    part(ENGI_MUTANT, "GROWL", C2, 1); section("mt/MUTANT.SEQ1");
+    part(ENGI_MUTANT, "GROWL", N8, 8); section("mt/MUTANT.SEQ8");
     return 0;
 }

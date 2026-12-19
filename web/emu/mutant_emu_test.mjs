@@ -43,8 +43,7 @@ const ppm = (name) => {
 };
 render(3500);
 turn(EN.SELECT, 2); render(100); turn(EN.K1, 2); render(300);           // part 3 (as emu_test.mjs)
-const PRE = ["WUB", "RIDDIM", "REESE", "YOY", "GROWL", "VOWEL", "METAL", "TEAROUT",
-  "HEAVY", "WOBBLE", "NEURO", "GRIT", "MUTATOR", "TALKER", "SHIFTER", "GLITCH"];
+const PRE = ["YOY", "WUB", "GROWL", "RIDDIM", "METAL", "CRUSH"];   // (V8: JIANT FM's)
 let base = -1;
 for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTANT's first program number
   ex.web_midi(0xC2, pc, 0); render(250);
@@ -65,47 +64,43 @@ for (let k = 0; k < PRE.length && base >= 0; k++) {
   if (outDir) fs.writeFileSync(`${outDir}/${PRE[k]}.f32`, Buffer.from(new Float32Array(rec).buffer));
   render(600);
 }
-check("the sixteen presets differ (level and brightness: 14 or more distinct)", new Set(rms.map((r, k) => r.toFixed(3) + "/" + br[k].toFixed(3))).size >= 14);   // (V7: their levels evened, brightness to 0.1 %)
-{ const w = rms.slice(0, 8), lo = Math.min(...w), hi = Math.max(...w);
-  check(`the eight waves through their levelled OTT within 6 dB of each other (${lo.toFixed(3)} .. ${hi.toFixed(3)})`, hi < 2 * lo); }
-ex.web_midi(0xC2, base + 3, 0); render(400); ppm("home_yoy");
+check("the six presets differ (level and brightness)", new Set(rms.map((r, k) => r.toFixed(3) + "/" + br[k].toFixed(3))).size === PRE.length);
+ex.web_midi(0xC2, base + 0, 0); render(400); ppm("home_yoy");
 tap(B.EDIT); render(300);
 check(`EDIT opens MUTANT's page (${page()})`, page().length > 0);
 ppm("edit_mutant");
 const bright = () => { let dd = 0; for (let i = 1; i < rec.length; i++) dd += Math.abs(rec[i] - rec[i - 1]); return dd / rec.length / Math.sqrt(s2 / n); };
 reset(); ex.web_midi(0x92, 36, 100); render(800); const a0 = Math.sqrt(s2 / n), q0 = bright();
-turn(EN.K4, -40); reset(); render(800); const a1 = Math.sqrt(s2 / n), q1 = bright();   // KNOB 4 (DRIVE) down
+turn(EN.K3, -60); reset(); render(800); const a1 = Math.sqrt(s2 / n), q1 = bright();   // KNOB 3 (DRIVE) down
 ex.web_midi(0x82, 36, 0); render(600);
-check(`KNOB 4 (DRIVE) down changes the sound (rms ${a0.toFixed(3)} -> ${a1.toFixed(3)}, brightness ${q0.toFixed(3)} -> ${q1.toFixed(3)})`,
+check(`KNOB 3 (DRIVE) down changes the sound (rms ${a0.toFixed(3)} -> ${a1.toFixed(3)}, brightness ${q0.toFixed(3)} -> ${q1.toFixed(3)})`,
       Math.abs(a0 - a1) > 0.002 || Math.abs(q0 - q1) > 0.05 * q0);
 ppm("edit_drive_down");
 turn(EN.SELECT, -1); render(300);
 const p1 = page(); turn(EN.SELECT, 1); render(300); const p2 = page(); ppm("edit_rhythm");
-check(`SELECT steps to the second page, RHYTHM (${p1} -> ${p2})`, p1.startsWith("EDIT 1") && p2.startsWith("EDIT 2"));   // (EDIT 1 / 2:
-                                                       // SOUND / RHYTHM on the screen, the engine's page titles)
-turn(EN.SELECT, 1); render(300); const p3 = page(); ppm("edit_seq");
-check(`SELECT steps on to the third, SEQ (${p3})`, p3.startsWith("SEQ"));
-{   // on SEQ: a sequenced preset (MUTATOR), its timbre moved on its steps: the brightness's spread over 50 ms windows with
-    // its JUMP and TONE, and with both turned to 0 (KNOB 1, 2): the sequence's share
+check(`SELECT steps to the second page, YOY (${p1} -> ${p2})`, p1.startsWith("EDIT 1") && p2.startsWith("EDIT 2"));   // (EDIT 1 / 2:
+                                                       // SOUND / YOY on the screen, the engine's page titles)
+{   // on YOY: the vowel moved on its steps: the brightness's spread over 50 ms windows with AMOUNT full, and with
+    // AMOUNT 0 (KNOB 3)
   const mv = () => {
     reset(); ex.web_midi(0x92, 36, 100); render(2500); ex.web_midi(0x82, 36, 0); render(10);
     const W = 2205, v = [];
     for (let k = 4410; k + W < rec.length; k += W) {
       let d = 0, e = 0;
-      for (let i = k + 1; i < k + W; i++) { d += Math.abs(rec[i] - rec[i - 1]); e += Math.abs(rec[i]); }
-      v.push(d / (e + 1e-9));
+      for (let i = k + 2; i < k + W; i++) { const h = rec[i] - 2 * rec[i - 1] + rec[i - 2]; d += h * h; e += rec[i] * rec[i]; }
+      v.push(Math.log(d / (e + 1e-12) + 1e-12));       // (the highs' share, log: the peak's place)
     }
     const m = v.reduce((a, b) => a + b) / v.length;
     render(600);
-    return Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length) / m;
+    return Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length);
   };
-  ex.web_midi(0xC2, base + 12, 0); render(400);
-  const seq = mv();
-  turn(EN.K1, -130); turn(EN.K2, -130); render(200); ppm("seq_off");
-  const plain = mv();
-  check(`MUTATOR's timbre moves on its steps: brightness spread ${(seq * 100).toFixed(0)} % (JUMP TONE 0: ${(plain * 100).toFixed(0)} %)`, seq > 1.3 * plain);
+  ex.web_midi(0xC2, base + 1, 0); render(400);       // (WUB: no twin beating under it)
+  const yoy = mv();
+  turn(EN.K3, -130); render(200); ppm("yoy_off");
+  const still = mv();
+  check(`WUB's vowel moves on its steps: the highs' share spread ${yoy.toFixed(2)} (log; AMOUNT 0: ${still.toFixed(2)})`, yoy > 2 * still);
 }
 turn(EN.SELECT, 1); render(300); const p4 = page(); ppm("edit_output");
-check(`.. and the fourth, OUTPUT (${p4})`, p4.startsWith("OUTPUT"));
+check(`.. and the third, OUTPUT (V8: SEQ gone) (${p4})`, p4.startsWith("OUTPUT"));
 console.log(`mutant-emu: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);
