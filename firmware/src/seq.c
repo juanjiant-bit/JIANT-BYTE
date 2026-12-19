@@ -911,6 +911,20 @@ static uint8_t cin_flush;                       /* the count-in ended in this bl
 static uint8_t cin_note[NTRK][4], cin_vel[NTRK][4], cin_n[NTRK], cin_up[NTRK];   /* kept notes; cin_up bit k: let go */
 static uint8_t cin_oct[NTRK][4];                /* (0.8.5) .. a kit's octave: its hits a step (bits 0-3), TOUCH (4-5) */
 static int seq_counting(void) { return cin_left != 0u; }
+/* (V10.9.29, a user: "Free-Tempo Live Looping (Auto-Tempo from First Loop)") MENU > COUNT-IN FREE: PLAY from stop with a
+ * track armed starts a free take (cin_left CIN_FREE: no click, nothing plays, the keys sound as in a count-in); the notes
+ * played into armed tracks are kept as played (fr_ev: sample, track, note; fr_vel); PLAY again closes the loop (fr_close):
+ * its length makes the tempo (the selected track's LEN at it: halved / doubled to 70..180 BPM), the notes go onto the
+ * steps as REC would have put them there (REC Q, holds, ties, chords, a kit's lanes), and the sequencer starts at step 1
+ * still recording (overdub). STOP (or the track disarmed) drops the take */
+#define CIN_FREE 0xFFu
+#define FR_MAX 160u
+static uint32_t fr_pos;                         /* samples since the take began */
+static uint16_t fr_n;
+static uint32_t fr_ev[FR_MAX];                  /* sample >> 3 (21 bits) << 11 | track (3) << 8 | on (1) << 7 | note */
+static uint8_t fr_vel[FR_MAX];
+static uint8_t fr_res;                          /* the UI's message: 1 closed (song.g[G_BPM] the tempo), 2 dropped */
+static int seq_free(void) { return cin_left == CIN_FREE; }
 static uint32_t click_beat_len(void) { return 4u * div_samples(2); }   /* DIV 2: 1/16 */
 static int click_wanted(void)                  /* CLICK REC: while a track is armed (not in a song: no recording) */
 {
@@ -1360,6 +1374,13 @@ static void rec_release(track_t *t, uint32_t note)
 static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t i = trk_index(t), k;
+    if (cin_left == CIN_FREE) {                     /* (V10.9.29) a free take: kept as played */
+        if (i < NTRK && ((song.rec >> i) & 1u) && !t->p[P_AMODE] && fr_n < FR_MAX && fr_pos < (1u << 24)) {
+            fr_ev[fr_n] = (fr_pos >> 3) << 11 | i << 8 | 1u << 7 | (note & 127u);
+            fr_vel[fr_n++] = (uint8_t)(vel ? vel : 1u);
+        }
+        return;
+    }
     if (cin_left != 1u || cin_pos < click_beat_len() / 2u || !((song.rec >> i) & 1u) || t->p[P_AMODE])
         return;
     for (k = 0; k < cin_n[i] && cin_note[i][k] != note; k++)
@@ -1402,6 +1423,8 @@ static void input_off(track_t *t, uint32_t note)
         return;
     if (cin_left) {                                 /* a kept note let go before step 1: recorded, then let go */
         uint32_t i = trk_index(t), k;
+        if (cin_left == CIN_FREE && i < NTRK && fr_n < FR_MAX && fr_pos < (1u << 24))   /* (V10.9.29: a free take's) */
+            fr_ev[fr_n++] = (fr_pos >> 3) << 11 | i << 8 | (note & 127u);
         for (k = 0; k < cin_n[i]; k++)
             if (cin_note[i][k] == note)
                 cin_up[i] |= (uint8_t)(1u << k);
@@ -2640,6 +2663,9 @@ static void seq_stop(void)
     if (song.playing && mo_clock_on())             /* (0.6.72) MIDI OUT CLOCK / ALL: STOP */
         mo_send(0xFCu, 0, 0);
     song.playing = 0;
+    if (cin_left == CIN_FREE)                      /* (V10.9.29) a free take: dropped */
+        fr_res = 2;
+    fr_n = 0;
     cin_left = 0;                                  /* (a count-in: cancelled, nothing recorded) */
     cin_flush = 0;
     memset(cin_n, 0, sizeof cin_n);
@@ -3349,6 +3375,15 @@ static __attribute__((noinline)) void cin_begin(void)
 static __attribute__((noinline)) void cin_block(uint32_t n)
 {
     uint32_t b = click_beat_len();
+    if (cin_left == CIN_FREE) {                     /* (V10.9.29) a free take: its length, no beats */
+        if (!song.rec) {                            /* (disarmed: dropped) */
+            cin_left = 0;
+            fr_n = 0;
+            fr_res = 2;
+        }
+        fr_pos += n;
+        return;
+    }
     cin_pos += n;
     if (cin_pos < b)
         return;
@@ -3379,6 +3414,91 @@ static __attribute__((noinline)) void cin_record(void)
             }
         cin_n[i] = 0;
     }
+}
+/* (V10.9.29) COUNT-IN FREE: the take begins (PLAY from stop, a track armed) */
+static __attribute__((noinline)) void fr_begin(void)
+{
+    cin_left = CIN_FREE;
+    cin_total = 0;
+    cin_pos = 0;
+    fr_pos = 0;
+    fr_n = 0;
+    memset(cin_n, 0, sizeof cin_n);
+}
+/* the take onto track ti's steps (the tempo already its own): each note where its place in the take falls in a pattern
+ * of LEN steps as long as the take, through REC's own writer (rec_note / rec_hold / rec_release: REC Q, holds, ties) */
+static __attribute__((noinline)) void fr_track(track_t *t, uint32_t ti, uint32_t L)
+{
+    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, period = div_samples((uint32_t)t->p[P_SDIV]);
+    uint32_t total = 0, st = 0, i, e = 0;
+    for (i = 0; i < len; i++)
+        total += step_samples(t, period, i);
+    t->rh_n = 0;
+    t->rskip_n = 0;
+    t->ext = 0;
+    for (i = 0; i < len; i++) {
+        uint32_t sl = step_samples(t, period, i);
+        t->seq_idx = (uint16_t)i;
+        rec_hold(t, i, len);
+        for (; e < fr_n; e++) {
+            uint32_t v = fr_ev[e], pos = (uint32_t)((uint64_t)((v >> 11) << 3) * total / (L ? L : 1u));
+            if (pos >= st + sl && i + 1u < len)
+                break;
+            if (((v >> 8) & 7u) != ti)
+                continue;
+            t->seq_pos = pos - st + (uint32_t)REC_LAT;
+            if ((v >> 7) & 1u)
+                rec_note(t, v & 127u, fr_vel[e]);
+            else
+                rec_release(t, v & 127u);
+        }
+        st += sl;
+    }
+    t->seq_idx = (uint16_t)(len - 1u);              /* held to the take's end: to the last step's */
+    t->seq_pos = step_samples(t, period, len - 1u) + (uint32_t)REC_LAT;
+    for (i = 0; t->rh_n && i < 4u; i++)
+        rec_release(t, t->rh_note[0]);
+    t->rh_n = 0;
+    t->rskip_n = 0;
+    rec_at = 0;
+    rec_late = 0;
+}
+/* PLAY again: the loop closed. Its length the tempo, the selected (else the first) armed track's LEN a loop: halved or
+ * doubled (its steps repeated) to 70..180 BPM; the notes onto every armed track's steps; the sequencer from step 1,
+ * recording on. Nothing played: dropped */
+static __attribute__((noinline)) void fr_close(void)
+{
+    uint32_t L = fr_pos, i, len;
+    uint64_t mb;
+    track_t *r = ((song.rec >> song.sel) & 1u) && song.sel < NTRK ? &trk[song.sel] : 0;
+    cin_left = 0;
+    for (i = 0; !r && i < NTRK; i++)
+        if ((song.rec >> i) & 1u)
+            r = &trk[i];
+    if (!r || !fr_n || L < FS / 4u) {
+        fr_n = 0;
+        fr_res = 2;
+        return;
+    }
+    len = r->p[P_SLEN] > 0 ? (uint32_t)r->p[P_SLEN] : 1u;
+    mb = (uint64_t)song.g[G_BPM] * 1000u * len * div_samples((uint32_t)r->p[P_SDIV]) / L;   /* (milli-BPM) */
+    while (mb < 70000u && len * 2u <= NSTEP) {
+        memcpy(&r->step[len], &r->step[0], len * sizeof r->step[0]);   /* (the loop's steps again: as it played) */
+        len *= 2u;
+        mb *= 2u;
+    }
+    while (mb > 180000u && !(len & 1u) && len >= 8u) {
+        len /= 2u;
+        mb /= 2u;
+    }
+    r->p[P_SLEN] = (int16_t)len;
+    song.g[G_BPM] = (int16_t)clamp((int32_t)((mb + 500u) / 1000u), 40, 240);
+    for (i = 0; i < NTRK; i++)
+        if ((song.rec >> i) & 1u)
+            fr_track(&trk[i], i, L);
+    fr_n = 0;
+    fr_res = 1;
+    seq_start();
 }
 /* the metronome's beat: adv samples on while the transport runs (click.c sounds it in this block) */
 static void click_tick(uint32_t adv)
@@ -3473,8 +3593,12 @@ static __attribute__((noinline)) void ev_transport(uint32_t clock_mode)
     if (transport_req == 1u) {
         if (clock_mode)
             midi_clock_transport(0xFAu, fm1_ms);
+        else if (cin_left == CIN_FREE)
+            fr_close();                             /* (V10.9.29) a free take: PLAY again closes the loop */
         else if (cin_left)
             ;                                       /* counting in already (the UI's PLAY stops it: seq_counting) */
+        else if (cin_bars == 3u && song.rec && !song.playing && !chain.armed)
+            fr_begin();                             /* (V10.9.29) COUNT-IN FREE: the take, no tempo yet */
         else if (cin_bars && song.rec && !song.playing && !chain.armed)
             cin_begin();                            /* recording from stop: the count-in first */
         else

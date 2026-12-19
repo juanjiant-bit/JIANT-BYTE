@@ -1449,7 +1449,7 @@ static __attribute__((noinline)) void layer_state(uint32_t l)
         lst_chip("ARMED", b, (song.rec >> song.sel) & 1u);
         lst_chip(b, rec_clearable() ? "SEQUENCE" : "EMPTY", rec_clearable());
         lst_chip("CLICK", rl_name(0, rp_get(RP_CLICK)), rp_get(RP_CLICK) != 0u);
-        lst_chip("COUNT-IN", COUNTIN_N[rp_get(RP_COUNTIN) % 3u], rp_get(RP_COUNTIN) != 0u);
+        lst_chip("COUNT-IN", COUNTIN_N[rp_get(RP_COUNTIN) % 4u], rp_get(RP_COUNTIN) != 0u);
     } else if (l == LAYER_SAVE) {
         fmt_int(v, (int32_t)song_cur + 1);
         lst_chip("SONG", v, 1);

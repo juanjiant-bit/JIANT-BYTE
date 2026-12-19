@@ -285,7 +285,8 @@ HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reac
     "fvm_run",
     "mul64", "umul64", "mul64_sh15",
     "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
-    "dw_snare",                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    # (v1.9.7: dw_snare, DRUM-W's SNARE layer, 770 B, back in the flash, called through a register: the room of TONAL
+    # and FLAM in dx_run_fx and COUNT-IN FREE; only while a SNARE layer or a KICK's CLICK DRIVE is on)
     # (v1.7.0) ALIEN's every block (alien_smp.c): its run (clock, the templates' uniforms, the half rate's
     # interpolation) (a step's events, xa_step, the clock's rate, the envelopes, the noises, the per-voice render, a
     # chop's and the per-block pass, xa_block, in the flash: the room, 2 KiB kept)

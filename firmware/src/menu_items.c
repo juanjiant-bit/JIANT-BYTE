@@ -117,7 +117,7 @@ static const char HOLD_N[] = "0.3 s\0" "0.4 s\0" "0.5 s\0" "0.6 s";   /* (str_nt
 /* 1.1 (Discussion #131): the metronome (click.c) and the count-in (seq.c); ui.c ui_rec_prefs holds them */
 static const char *const CLICK_N[3] = {"OFF", "REC", "ON"};          /* REC: while a track is armed and playing */
 static const char CLKLVL_N[] = "LOW\0MID\0HIGH";   /* (str_nth: a text each, no pointer each) */
-static const char *const COUNTIN_N[3] = {"OFF", "1 BAR", "2 BARS"};
+static const char *const COUNTIN_N[4] = {"OFF", "1 BAR", "2 BARS", "FREE"};   /* (v1.9.7, JIANT FM V10.9.29) FREE: the first loop sets the tempo (seq.c fr_*) */
 /* 1.1.5: SCREEN OFF (ui.c scr_*: the screen dark after this long without panel input; NEVER the default since 1.1.5.1) */
 static const char SCROFF_N[] = "NEVER\0""5 MIN\0""15 MIN\0""30 MIN\0""60 MIN";   /* (str_nth: a text each, no pointer each) */
 /* (visgen, as JIANT FM V10.8.56) SAVER: HOME > VIS's visual after this long without panel input (ui.c vis_scr) */
@@ -190,7 +190,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     const vel_row_t *vr = vel_row(row);
-    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT || row == MI_LCD ? 3u :
+    return row == MI_COLOR ? NPALETTES : row == MI_COUNTIN ? 4u : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_CLKLVL) || row == MI_LOAD || row == MI_BT || row == MI_LCD ? 3u :
            row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + FELUCCA_USB_HOST : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF || row == MI_SAVER ? 5u : 2u;
 }
 static uint32_t menu_get(uint32_t row)
@@ -250,7 +250,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_HOLD: return str_nth(HOLD_N, v & 3u);
     case MI_CLICK: return CLICK_N[v % 3u];
     case MI_CLKLVL: return str_nth(CLKLVL_N, v % 3u);
-    case MI_COUNTIN: return COUNTIN_N[v % 3u];
+    case MI_COUNTIN: return COUNTIN_N[v % 4u];
     case MI_LOAD: return N_LOAD[v % 3u];
     case MI_MIDIOUT: return str_nth(MIDIOUT_N, v & 3u);
     case MI_OCTBEND: return str_nth(OCTBEND_N, v & 7u);

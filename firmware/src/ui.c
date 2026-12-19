@@ -272,7 +272,7 @@ enum { RP_CLICK, RP_LEVEL, RP_COUNTIN };
 static uint32_t rp_get(uint32_t f)                     /* a field as the MENU steps it: 0..2 */
 {
     uint32_t v = (ui_rec_prefs >> (2u * f)) & 3u;
-    v = v == 3u ? 0u : v;
+    v = v == 3u && f != RP_COUNTIN ? 0u : v;           /* (V10.9.29: COUNT-IN 3, FREE) */
     return f == RP_LEVEL ? (v == 0u ? 1u : v == 1u ? 0u : 2u) : v;   /* (LEVEL: LOW MID HIGH, MID stored as 0) */
 }
 static void rp_apply(void)                             /* the settings into click.c / seq.c (every frame: ui_input) */
@@ -302,7 +302,7 @@ static void load_put(uint32_t v)
 }
 static void rp_put(uint32_t f, uint32_t v)
 {
-    uint32_t st = f == RP_LEVEL ? (v == 1u ? 0u : v == 0u ? 1u : 2u) : v % 3u;
+    uint32_t st = f == RP_LEVEL ? (v == 1u ? 0u : v == 0u ? 1u : 2u) : v % (f == RP_COUNTIN ? 4u : 3u);
     ui_rec_prefs = (uint8_t)((ui_rec_prefs & ~(3u << (2u * f))) | st << (2u * f));
     rp_apply();
 }

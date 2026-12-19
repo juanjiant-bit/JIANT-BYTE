@@ -451,6 +451,7 @@ static void ext_clock(void)
     check("external clock: PLAY on the FM-1 starts as before (as a Start), never a count-in", song.playing && !seq_counting());
 }
 
+#ifndef CLICK_TEST_NO_MAIN                             /* (tests/free_loop_test.c: the harness alone) */
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -464,3 +465,4 @@ int main(void)
     printf(bad ? "click: %d FAILED\n" : "click: all passed\n", bad);
     return bad != 0;
 }
+#endif

@@ -61,9 +61,9 @@ static int settings_import(persist_t *p, int n)
     p->favorites.factory[15][29] = 0;             /* STYLE (retired: 1 LINE, 2 PIXEL): FLAT, the one style (0, as older firmware
                                                     * reads it) */
     {   /* CLICK, CLICK LEVEL, COUNT-IN (ui.c ui_rec_prefs): two bits each, 3 is no value: the default (0) */
-        uint32_t b = p->favorites.factory[15][28], f;
-        for (f = 0; f < 3u; f++)
-            if (((b >> (2u * f)) & 3u) == 3u)
+        uint32_t b = p->favorites.factory[15][28], f, er = (b & 0x3Fu) == 0x3Fu;
+        for (f = 0; f < 3u; f++)   /* (V10.9.29: COUNT-IN's 3 is FREE, but for an erased byte's) */
+            if (((b >> (2u * f)) & 3u) == 3u && (f < 2u || er))
                 b &= ~(3u << (2u * f));
         p->favorites.factory[15][28] = (uint8_t)b;
     }

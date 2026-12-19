@@ -1024,7 +1024,9 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     }
     if (((dw_snr[0] | dw_snr[2]) && ln < 2u) || (!ln && (dw_kck[0] | dw_kck[1]))) {   /* (the SNARE's body and wires, the
                                                          * kick's rattle, CLICK, DRIVE; none: as before) */
-        dw_snare(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
+        void (*f)(uint32_t, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_snare;   /* (v1.9.7: in the flash) */
+        FM1_OPAQUE(f);
+        f(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
     }
     uint32_t keep = 0;
     if (L == dx_kit + ln) {                              /* (v1.9.7) FLAM's bursts, TONAL */
