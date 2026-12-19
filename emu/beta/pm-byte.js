@@ -14,8 +14,8 @@
 // The files, as JIANT Studio reads and writes them on BYTE:
 //   .b1t3   { format: "jiant-b1t3", version: 1, firmware, created, name, gen, web, backup, parts }: Studio's project
 //           editor's file on BYTE (studio.js $("peexport"): format "jiant-b1t3"; its import reads file.backup, a complete
-//           "felucca-backup", and its SEND restores it). gen: the generator's { genre, seed, mood, energy, form, state,
-//           original } when the file is the open project (the emulator's web_gen_state), else null. web.pm.project says
+//           "felucca-backup", and its SEND restores it). gen: the generator's { genre, seed, energy, form, state (null:
+//           retired), original } when the file is the open project (the emulator's web_gen_info), else null. web.pm.project says
 //           which project of the backup the file is (a Studio file: the backup's open project, the index's cur); parts the
 //           project's four sections ({ k, size, crc, data }, as Studio's project library writes them). Read too: Studio's
 //           library files ("jiant-project": parts alone) and "jiant-byte-project" (the same keys)
@@ -32,7 +32,7 @@ const SONG = (n, k) => 40 + 4 * n + k;
 const RC_PROJ = { 1: "refused", 2: "flash", 3: "playing", 4: "occupied" };
 /* the engines by number when no INFO names them (editor.c's INFO on BYTE v1.1b6) */
 export const ENGINES = ["WAVE", "-", "WAVE", "MATH", "-", "WAVE", "-", "MATH", "WAVE", "-", "DRUM-W", "WAVE", "MATH", "WAVE",
-  "MATH", "MATH", "WAVE", "HIVE", "FUNC"];
+  "MATH", "MATH", "WAVE", "HIVE", "FUNC", "FUNC", "FUNC", "MUTANT"];
 const b64 = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const strOf = (a) => [...a].map((c) => c.charCodeAt(0) & 127);
@@ -113,8 +113,8 @@ async function genOf(side) {
   let r = null;
   try { r = await side.pm("gen"); } catch (_) {}
   if (!r || r[0] !== 0 || r.length < 10) return null;
-  const i = r.slice(1, 10), state = r.slice(10);
-  return { genre: i[1], seed: i[2], mood: i[3], energy: i[4], form: i[5], state: state.length ? state : null, original: null };
+  const i = r.slice(1, 10);
+  return { genre: i[1], seed: i[2], energy: i[4], form: i[5], state: null, original: null };
 }
 
 // ---------------------------------------------------------------------------------------------- the adapter

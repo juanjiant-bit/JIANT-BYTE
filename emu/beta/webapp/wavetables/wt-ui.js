@@ -21,9 +21,9 @@ const EN = {
   sending: "Sending to {s}… {p}%", sent: "{n} is in {s} ({w}).", reading: "Reading {s}… {p}%", got: "{s} read from the {w}: loaded here.",
   devDel: "Delete {s} ({n}) on the {w}?", devDeleted: "{s} deleted on the {w}.", devRenamed: "Renamed on the {w}.", devMoved: "Moved on the {w}.",
   devRep: "{s} on the {w} holds {n}: replace it?", devInUse: "the music playing uses it", damaged: "DAMAGED", get: "GET", yes: "yes",
-  wFm1: "FM-1", wEmu: "emulator", devErr: "{w}: {e}",
+  wFm1: "FM-1", wEmu: "emulator", devErr: "{w}: {e}", devNoSlot: "The {w} has {n} slots (U1..U{n}): {s} stays in this library. Move it to U1..U{n} first.",
   eyebrow: "WAV to wavetable, in this browser",
-  lede: "Turn any recording into a wavetable for WAVE, DRUM-W and FUNC's wt(). Nothing is uploaded to a server: the sound stays on this computer. Save your tables here, export them, and send them to the FM-1 or the emulator (U1..U8).",
+  lede: "Turn any recording into a wavetable for WAVE, DRUM-W and FUNC's wt(). Nothing is uploaded to a server: the sound stays on this computer. Save your tables here, export them, and send them to the FM-1 or the emulator (its slots: U1..U6; this library keeps 8).",
   hSource: "Source", bLoad: "Load WAV", bRec: "Record mic", bStop: "Stop", bImport: "Import table", bDemo: "Demo sound",
   srcHint: "also: Serum .wav (2048 frames), single-cycle .wav, .jwt. Or drop a file here.",
   sPitch: "Pitch", sPeriod: "Period", sClarity: "Clarity", sRegion: "Region", sCycles: "Cycles",
@@ -37,7 +37,7 @@ const EN = {
   vEmuWave: "EMULATOR WAVE", keysHint: "Keys A..K on this computer (Z X: octave), or MIDI", bMidi: "MIDI in",
   readerOk: "JS copy of WAVE's frame reader: the same 8 frames, the same bilinear read as the FM-1.",
   hOut: "Name, slot, save", cName: "Name", cSlot: "Slot", tSlot: "Slot", tName: "Name", tFormat: "Format", tSize: "Size",
-  slotWarn: "Projects will name the slot: moving a table to another slot changes what projects that use it play. DRUM-W and wt() reach U1..U8.",
+  slotWarn: "Projects will name the slot: moving a table to another slot changes what projects that use it play. WAVE and DRUM-W reach U1..U6 (BYTE v1.4b3 on: six slots; a project that names U7 or U8 shows \"U7 ?\" and plays its formula).",
   bSave: "Save to library", bSendFm: "Send to FM-1", bSendEmu: "Send to emulator", bJwt: "Export .jwt", bWav: "Export .wav (Serum)",
   foot: "JIANT BYTE · free software (GPL-3.0) for the M-VAVE FM-1",
   frame: "FRAME", frameN: "FRAME {n} (NEIGHBOURS FAINT)", found: "{a} found, {b} taken", empty: "empty", free: "free", replace: "replace",
@@ -62,9 +62,9 @@ const ES = {
   sending: "Mandando a {s}… {p}%", sent: "{n} está en {s} ({w}).", reading: "Leyendo {s}… {p}%", got: "{s} leída del {w}: cargada acá.",
   devDel: "¿Borrar {s} ({n}) en el {w}?", devDeleted: "{s} borrada en el {w}.", devRenamed: "Nombre cambiado en el {w}.", devMoved: "Movida en el {w}.",
   devRep: "{s} en el {w} tiene {n}: ¿reemplazarla?", devInUse: "la música que suena la usa", damaged: "DAÑADA", get: "TRAER", yes: "sí",
-  wFm1: "FM-1", wEmu: "emulador", devErr: "{w}: {e}",
+  wFm1: "FM-1", wEmu: "emulador", devErr: "{w}: {e}", devNoSlot: "El {w} tiene {n} ranuras (U1..U{n}): {s} queda en esta biblioteca. Movela antes a U1..U{n}.",
   eyebrow: "De WAV a wavetable, en este navegador",
-  lede: "Convertí cualquier grabación en una wavetable para WAVE, DRUM-W y wt() de FUNC. No se sube nada a ningún servidor: el sonido se queda en esta compu. Guardá tus tablas acá, exportalas y mandalas al FM-1 o al emulador (U1..U8).",
+  lede: "Convertí cualquier grabación en una wavetable para WAVE, DRUM-W y wt() de FUNC. No se sube nada a ningún servidor: el sonido se queda en esta compu. Guardá tus tablas acá, exportalas y mandalas al FM-1 o al emulador (sus ranuras: U1..U6; esta biblioteca guarda 8).",
   hSource: "Fuente", bLoad: "Cargar WAV", bRec: "Grabar mic", bStop: "Parar", bImport: "Importar tabla", bDemo: "Sonido de prueba",
   srcHint: "también: .wav de Serum (cuadros de 2048), .wav de un ciclo, .jwt. O soltá un archivo acá.",
   sPitch: "Altura", sPeriod: "Período", sClarity: "Claridad", sRegion: "Región", sCycles: "Ciclos",
@@ -78,7 +78,7 @@ const ES = {
   vEmuWave: "WAVE DEL EMULADOR", keysHint: "Teclas A..K de esta compu (Z X: octava), o MIDI", bMidi: "Entrada MIDI",
   readerOk: "Copia en JS del lector de cuadros de WAVE: los mismos 8 cuadros y la misma lectura bilineal que el FM-1.",
   hOut: "Nombre, ranura, guardar", cName: "Nombre", cSlot: "Ranura", tSlot: "Ranura", tName: "Nombre", tFormat: "Formato", tSize: "Tamaño",
-  slotWarn: "Los proyectos nombran la ranura: mover una tabla a otra ranura cambia lo que suenan los proyectos que la usan. DRUM-W y wt() llegan a U1..U8.",
+  slotWarn: "Los proyectos nombran la ranura: mover una tabla a otra ranura cambia lo que suenan los proyectos que la usan. WAVE y DRUM-W llegan a U1..U6 (desde BYTE v1.4b3: seis ranuras; un proyecto que nombra U7 o U8 muestra \"U7 ?\" y toca su fórmula).",
   bSave: "Guardar en la biblioteca", bSendFm: "Mandar al FM-1", bSendEmu: "Mandar al emulador", bJwt: "Exportar .jwt", bWav: "Exportar .wav (Serum)",
   foot: "JIANT BYTE · software libre (GPL-3.0) para el M-VAVE FM-1",
   frame: "CUADRO", frameN: "CUADRO {n} (VECINOS TENUES)", found: "{a} encontrados, {b} tomados", empty: "vacía", free: "libre", replace: "reemplazar",
@@ -623,6 +623,8 @@ async function sendTo(target) {
   await devJob(async () => {
     await ensure(target);
     const s = `U${S.slot + 1}`, cur = D.list && D.list.slots[S.slot];
+    /* (BYTE v1.4b3, JIANT FM) a device with fewer slots than this library (6 of 8): U7, U8 stay here */
+    if (D.list && S.slot >= D.list.nslot) { say(t("devNoSlot", { w: where(), n: D.list.nslot, s }), true); return; }
     if (cur && cur.state && !confirm(t("devRep", { s, w: where(), n: cur.name || s }))) return;
     let done = 0;
     await BK.wtWrite(D.side.request, S.slot, b, (n) => { done += n; say(t("sending", { s, p: Math.round(done * 100 / b.length) })); });

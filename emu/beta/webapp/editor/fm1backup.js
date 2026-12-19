@@ -27,7 +27,8 @@ const BACKUP_CHUNK = 256;
 // moved. A backup file carries them as "wavetables" (beside "objects", version 1 still: a reader of before ignores them;
 // a file of before has none). Firmware without them does not answer WT_LIST: no tables (nothing is said of it).
 export const WT_CMD = { LIST: 101, BEGIN: 102, DATA: 103, END: 104, OP: 105, GET: 106 };
-export const WT_SLOTS = 8, WT_HDR = 256, WT_MAXF = 32;
+export const WT_SLOTS = 8, WT_HDR = 256, WT_MAXF = 32;   // (WT_SLOTS: a backup file's and the library's; a device says
+                                                          // its own in WT_LIST, nslot: BYTE v1.3b5 .. v1.4b2 8, v1.4b3 on 6)
 const WT_RC = { 1: "Invalid table request", 2: "The table failed its check (CRC): nothing changed", 3: "Stop playback first",
                 4: "Flash write failed", 5: "The transfer went stale: send it again", 6: "That slot is empty" };
 function wtCheck(rc) {
@@ -77,7 +78,7 @@ export async function wtRead(request, k, onBytes = () => {}) {
   return r;
 }
 /* record r into slot k: BEGIN (the transport stopped, a sector erased), DATA in 256-byte pieces, END (checked, committed);
- * its id. A failure on the way: the transfer abandoned (nothing changed but, all eight slots full, that slot) */
+ * its id. A failure on the way: the transfer abandoned (nothing changed but, all its slots full, that slot) */
 export async function wtWrite(request, k, r, onBytes = () => {}) {
   wtRecordId(r);
   const ask = (q, o = {}) => request(q, { timeout: 4000, retries: 0, ...o });
@@ -260,10 +261,14 @@ export async function restoreBackup(request, file, onProgress = () => {}) {
    * file has none for are left as they are. A firmware without them: left out, said (wavetablesNotRestored) */
   let wavetablesNotRestored = [];
   if (tabs.length) {
-    let ok = true;
-    try { await wtList(request, { timeout: 1500, retries: 0 }); } catch (_) { ok = false; }
-    if (!ok) { wavetablesNotRestored = tabs.map((w) => w.slot); done += tabs.reduce((n, w) => n + w.size, 0); onProgress(done, total); }
-    else for (const w of tabs) await wtWrite(request, w.slot, w.bytes, (n) => { done += n; onProgress(done, total); });
+    let l = null;
+    try { l = await wtList(request, { timeout: 1500, retries: 0 }); } catch (_) { l = null; }
+    /* (v1.3b9) a device with fewer slots (JIANT FM, BYTE v1.4b3 on: 6): the file's tables past its nslot are left out,
+     * said; never sent (the device refuses a slot past its own) */
+    for (const w of tabs) {
+      if (!l || w.slot >= l.nslot) { wavetablesNotRestored.push(w.slot); done += w.size; onProgress(done, total); }
+      else await wtWrite(request, w.slot, w.bytes, (n) => { done += n; onProgress(done, total); });
+    }
   }
   // Restore live music last. Other objects commit individually; a disconnect can leave a partial restore.
   for (const o of [...archive.objects.slice(2), archive.objects[1], archive.objects[0]]) {

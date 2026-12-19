@@ -17,7 +17,7 @@ export const N = 128;                  // points a frame (WAVE's WF_N)
 export const NF = 32;                  // frames a table (one 4 KiB sector at 8 bits)
 export const NH = 63;                  // harmonics kept (N / 2 - 1)
 export const NAME_LEN = 12;            // the device's name length, ASCII
-export const SLOTS = 8;                // U1..U8
+export const SLOTS = 8;                // U1..U8: the library's (a device lists its own, WT_LIST nslot: BYTE v1.4b3 on 6)
 export const JWT_HDR = 256;            // the .jwt header (one flash page): fields, DRUM-W rows, frame gains
 export const JWT_VERSION = 1;
 export const ENC_LINEAR = 0, ENC_MULAW = 1;

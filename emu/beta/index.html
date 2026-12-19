@@ -27,7 +27,9 @@ a { color: inherit; }
 .device svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .device canvas { position: absolute; image-rendering: crisp-edges; image-rendering: pixelated; background: #000; }
 .hit { position: absolute; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 10px; }
-.hit.knob { cursor: ns-resize; border-radius: 50%; }
+.hit.knob { cursor: grab; border-radius: 50%; }
+.hit.knob:active { cursor: grabbing; }
+.device svg g.turning > circle:nth-of-type(2) { stroke: var(--lit); stroke-width: 4; }
 .hit:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
 .face { transition: fill .05s; }
 .dim .face.btn { fill: #3a3934; }
@@ -38,7 +40,7 @@ a { color: inherit; }
 .face.key { fill: #0c0c0d; stroke: var(--edge); stroke-width: 1.5; }
 .slit { fill: #3a3a3c; transition: fill .05s; }
 .dim .slit { fill: #77777b; }
-.lit .slit { fill: #ececee; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .6)); }
+.lit .slit { fill: #ff7a1a; filter: drop-shadow(0 0 4px rgba(255, 122, 26, .8)); }
 /* #119: what can be pressed breathes, dark .. ~60 % of lit and back (hal/fm1_input.h fm1_led_breath, ~1.1 s; MENU >
  * LEDS DIM LO ~30 %): the peaks between dark and lit at ~0.8 / ~0.58 on screen (the LED's share, gamma-encoded) */
 @keyframes breath-btn { 0%, 100% { fill: #3a3934; } 50% { fill: #d8cfb6; } }
@@ -55,8 +57,11 @@ a { color: inherit; }
   .breath .slit { fill: #a1a1a3; }
 }
 /* the DRUM grid's beats (hal/fm1_input.h fm1_led_mid): a steady level between the glow and lit, ~15 % (DIM LO ~10 %) */
-.mid .slit { fill: #9a9a9e; }
-.dimlo .mid .slit { fill: #8a8a8e; }
+.mid .slit { fill: #a99bc0; }
+.dimlo .mid .slit { fill: #948aa8; }
+/* (v1.9.3) DIM HI's brighter steady level (hal/fm1_input.h fm1_led_hi: lit on a third of the mid phases): the DRUM
+   grid's beat starts and SCALE LEDS' root over the glow; a key lit stays lit */
+.hi:not(.lit) .slit { fill: #c4c4c8; }
 .held .face { stroke: var(--lit); stroke-width: 3; }
 .latched .face { stroke: #79b8ff; stroke-width: 3; }
 .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px;
@@ -76,6 +81,39 @@ footer { margin-top: 12px; font-size: 12px; }
 .stems button { padding: 4px 12px; background: #fff; color: #000; border: 0; cursor: pointer; }
 .stems button:disabled { opacity: .4; cursor: default; }
 .stems a { color: var(--fg); }
+/* (the bar, emu-bar.js) record, a song to stems / audio / MIDI, export: BYTE's thermal palette (violet, red, orange,
+   cream: the site's --heat), its cards outlined in it */
+.emubar { --heat: linear-gradient(90deg, #5b2bff, #b45cff 30%, #ff5a6a 62%, #ff9a2a 82%, #ffe9c2); --panel: #0b0912; --hfg: #f2f0f7;
+          --hdim: #9d94b8; --hacc: #b45cff; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; justify-content: center; margin: 16px auto 0; max-width: 60em; }
+.emubar .emusong { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.emubar .arrow { align-self: center; font-size: 20px; font-weight: 700; color: #ff9a2a; }
+.emubar .hb { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px;
+              align-items: center; align-content: center; padding: 6px 12px; min-height: 46px; min-width: 44px; white-space: nowrap; color: var(--hfg); border-radius: 6px;
+              border: 2px solid transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--heat) border-box; }
+.emubar .hb i { grid-row: 1 / 3; font-style: normal; font-size: 20px; background: var(--heat); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.emubar .hb b { font: 600 12px/1.1 "IBM Plex Mono", ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.emubar .hb small { font: 11px/1.2 "IBM Plex Mono", ui-monospace, Menlo, monospace; color: var(--hdim); }
+.emubar .hb:hover, .emubar .hb:focus-visible { background: linear-gradient(color-mix(in srgb, var(--hacc) 18%, var(--panel)), color-mix(in srgb, var(--hacc) 18%, var(--panel))) padding-box, var(--heat) border-box; }
+.emubar .hb:focus-visible, .emubar select:focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
+.emubar .hb:disabled { opacity: .45; cursor: progress; }
+.emubar .hb.rec i { color: #ff5a6a; background: none; }
+.emubar .hb.rec.on { background: #ff5a6a; border-color: #ff5a6a; color: #000; }
+.emubar .hb.rec.on i, .emubar .hb.rec.on small { color: #000; }
+.emubar .hb.sel { grid-template-columns: auto; cursor: default; row-gap: 2px; }
+.emubar .hb.sel span { font: 10px "IBM Plex Mono", ui-monospace, Menlo, monospace; color: var(--hdim); letter-spacing: .12em; }
+.emubar select { background: #000; color: var(--hfg); border: 1px solid rgba(167, 123, 255, .4); border-radius: 4px; padding: 2px 4px; font: 13px "IBM Plex Mono", ui-monospace, Menlo, monospace; min-height: 26px; }
+.emubar .emustat { flex: 1 1 100%; margin: 0; min-height: 1.4em; text-align: center; color: var(--dim); font: 12px/1.5 "IBM Plex Mono", ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.emubar .emustat a { font-weight: 700; color: #ff9a2a; }
+/* a phone: one column, the song's three renders side by side under its choice */
+@media (max-width: 640px) {
+  .emubar { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .emubar .emusong { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .emubar .emusong .sel { grid-column: 1 / -1; grid-template-columns: auto 1fr; column-gap: 10px; }
+  .emubar .emusong .sel select { width: 100%; }
+  .emubar .arrow { display: none; }
+  .emubar .hb { padding: 6px 10px; min-height: 44px; justify-content: center; }
+  .emubar .hb b { font-size: 11px; }
+}
 footer nav a { margin: 0 6px; }
 footer small { font-size: 11px; opacity: .8; }
 </style>
@@ -126,7 +164,8 @@ footer small { font-size: 11px; opacity: .8; }
   <span><kbd>Shift</kbd>-click holds a button</span>
 </p>
 
-<details class="stems" id="func-editor">
+<div class="emubar" id="emubar"></div>
+<details class="stems" id="func-editor" hidden>   <!-- (v1.5.1) FUNC retired in v1.4: the panel kept for its scripts, not shown -->
   <summary>FUNC · GENERADOR: fórmulas para FUNC, MATH, WAVE y DRUM-W</summary>
 </details>
 <details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
@@ -162,7 +201,7 @@ footer small { font-size: 11px; opacity: .8; }
 
 <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
 <footer>
-  <small class="version">BYTE v1.3b8 · <a href="build.json">1000cc1</a></small><br>
+  <small class="version">BYTE v1.9.6 · <a href="build.json">73aaa22</a></small><br>
   JIANT /B1T3 by Juan Jiant (a fork of JIANT FM) · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   <nav><a href="../">JIANT /B1T3 home</a> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">Source</a> · <a href="../webapp/installer/">Install this version</a> ·
     <a href="../webapp/editor/">Editor</a> · <a href="../webapp/wavetables/">Wavetables</a></nav>
@@ -188,6 +227,21 @@ const STORE = "felucca-emu-flash";
 const ROW1 = ["FX", "SCL", "ENV", "LFO", "EDIT", "GLO"], ROW2 = ["HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"];
 const KNOBS = ["MASTER", "SELECT", "PRESETS", "ALGORITHM", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"];
 const LAYOUTS = {
+  // (the new format) the screen alone on top, never touched; every control under it
+  deck: {
+    w: 1000, h: 1000, screen: [290, 24, 420],
+    knobs: [[80, 524, 32], [190, 524, 32], [300, 524, 32], [410, 524, 32], [590, 524, 38], [700, 524, 38], [810, 524, 38], [920, 524, 38]],
+    trays: [[30, 456, 940, 122], [30, 586, 940, 128]],
+    oct: [[50, 595, 120, 110], [830, 595, 120, 110]],
+    grid: [200, 595, 90, 50, 100, 60], keybed: [36, 726, 928, 256],
+  },
+  stack: {
+    w: 600, h: 1300, screen: [60, 36, 480],
+    knobs: [[90, 624, 34], [230, 624, 34], [370, 624, 34], [510, 624, 34], [90, 756, 40], [230, 756, 40], [370, 756, 40], [510, 756, 40]],
+    trays: [[14, 556, 572, 254], [14, 820, 572, 200]],
+    oct: [[164, 968, 128, 44], [308, 968, 128, 44]],
+    grid: [24, 828, 86, 60, 94, 70], keybed: [14, 1030, 572, 256],
+  },
   wide: {
     w: 1000, h: 624, screen: [292, 44, 256],
     knobs: [[105, 100, 24], [215, 100, 24], [105, 205, 24], [215, 205, 24], [610, 100, 22], [714, 100, 22], [818, 100, 22], [922, 100, 22]],
@@ -232,6 +286,8 @@ function build(name) {
   svg.innerHTML = "";
   svg.setAttribute("viewBox", `0 0 ${L.w} ${L.h}`);
   device.style.aspectRatio = `${L.w} / ${L.h}`;
+  device.style.maxWidth = `calc((100dvh - 64px) * ${L.w} / ${L.h})`;   // (v1.9.3) the whole device fits the window's height
+  device.style.marginInline = "auto";
   for (const d of device.querySelectorAll(".hit")) d.remove();
   knobs.length = buttons.length = keys.length = 0;
   el("rect", { x: 4, y: 4, width: L.w - 8, height: L.h - 8, rx: 40, fill: "var(--body)" });
@@ -241,13 +297,17 @@ function build(name) {
   const inset = ss / 32;                                         // the 240 x 240 panel inside its bezel
   Object.assign(canvas.style, { left: `${(sx + inset) / L.w * 100}%`, top: `${(sy + inset) / L.h * 100}%`,
                                 width: `${(ss - 2 * inset) / L.w * 100}%`, height: `${(ss - 2 * inset) / L.h * 100}%` });
+  const st = document.getElementById("start");                  // (BYTE) "Switch on" over the screen, not over the knobs
+  if (st) Object.assign(st.style, { inset: "auto", left: `${sx / L.w * 100}%`, top: `${sy / L.h * 100}%`,
+                                    width: `${ss / L.w * 100}%`, height: `${ss / L.h * 100}%` });
   KNOBS.forEach((n, i) => {
     const [x, y, r] = L.knobs[i], g = el("g", {});
     el("circle", { cx: x, cy: y, r: r + 5, fill: "var(--tray)" }, g);
     el("circle", { cx: x, cy: y, r, fill: "var(--part)", stroke: "var(--edge)", "stroke-width": 2 }, g);
-    const ind = n === "MASTER" ? el("line", { x1: x, y1: y - r + 5, x2: x, y2: y - r + 14, stroke: "var(--label)", "stroke-width": 3, "stroke-linecap": "round" }, g) : null;
+    const ind = el("line", { x1: x, y1: y - r + 6, x2: x, y2: y - r * 0.42, stroke: "var(--label)", "stroke-width": 4, "stroke-linecap": "round" }, g);
+    label(g, x - r - 9, y + 6, "\u2039", 18, SANS, "var(--edge)"); label(g, x + r + 9, y + 6, "\u203a", 18, SANS, "var(--edge)");
     label(g, x, y - r - 12, n, 16, DOT);
-    el("circle", { cx: x, cy: y, r: r + 12, fill: "transparent" }, g);
+    el("circle", { cx: x, cy: y, r: r + 22, fill: "transparent" }, g);
     knobs.push({ g, ind, x, y, name: n, role: n === "MASTER" ? "master" : EN[n] });
   });
   const button = ([x, y, w, h], n, sub) => {
@@ -368,16 +428,22 @@ function bindKnob(k) {
   k.hit.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     k.hit.setPointerCapture(e.pointerId);
-    drag = { y: e.clientY, acc: 0 };
+    const b = k.hit.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, acc: 0, moved: 0, t: performance.now(), side: e.clientX < b.left + b.width / 2 ? -1 : 1 };
+    k.g.classList.add("turning");
   });
   k.hit.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    drag.acc += drag.y - e.clientY;
-    drag.y = e.clientY;
-    const step = k.role === "master" ? 3 : 8, n = Math.trunc(drag.acc / step);
+    const d = (drag.y - e.clientY) + (e.clientX - drag.x);
+    drag.moved += Math.abs(drag.y - e.clientY) + Math.abs(e.clientX - drag.x);
+    drag.acc += d; drag.x = e.clientX; drag.y = e.clientY;
+    const step = k.role === "master" ? 3 : 7, n = Math.trunc(drag.acc / step);
     if (n) { drag.acc -= n * step; turn(k, n); }
   });
-  const end = () => { drag = null; };
+  const end = (e) => {
+    if (drag && e && e.type === "pointerup" && drag.moved < 6 && performance.now() - drag.t < 400) turn(k, drag.side * (k.role === "master" ? 4 : 1));
+    drag = null; k.g.classList.remove("turning");
+  };
   k.hit.addEventListener("pointerup", end);
   k.hit.addEventListener("pointercancel", end);
   k.hit.addEventListener("wheel", (e) => {
@@ -393,9 +459,9 @@ function bindKnob(k) {
     if (d) { turn(k, d); e.preventDefault(); e.stopPropagation(); }
   });
 }
-const tall = matchMedia("(orientation: portrait) and (max-width: 700px)");
-build(tall.matches ? "tall" : "wide");
-tall.addEventListener("change", () => build(tall.matches ? "tall" : "wide"));
+const tall = matchMedia("(orientation: portrait)");
+build(tall.matches ? "stack" : "deck");
+tall.addEventListener("change", () => build(tall.matches ? "stack" : "deck"));
 document.fonts?.load("16px DotGothic16").then(() => build(layout), () => {});   // the labels' width: the hit areas
 
 // the computer keyboard, every key one control: F3..A#4 on the Z (white) and A (black) rows, B4..G5 on Q..O
@@ -447,7 +513,7 @@ function drawScreen(fb) {
 // the power-on sweep (hal/fm1_led_anim.h): a level per LED, lit frames /64 (| 128: the glow under them), drawn as the
 // LED's share of lit between its dark (or glowing) colour and the lit one, mixed in linear light
 const lin = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
-const ANIM = { btn: [lin("#3a3934"), lin("#3a3934"), lin("#fff4d6")], slit: [lin("#3a3a3c"), lin("#77777b"), lin("#ececee")] };
+const ANIM = { btn: [lin("#3a3934"), lin("#3a3934"), lin("#fff4d6")], slit: [lin("#3a3a3c"), lin("#77777b"), lin("#ff7a1a")] };
 function animFill(kind, q) {
   const [dark, glow, lit] = ANIM[kind], s = Math.min(q & 127, 64) / 64, base = q & 128 ? glow : dark;
   const c = base.map((v, i) => Math.round(255 * (v + (lit[i] - v) * s) ** (1 / 2.2)));
@@ -457,7 +523,7 @@ function drawAnim(anim) {
   for (const b of buttons) b.g.querySelector(".face").style.fill = anim ? animFill("btn", anim[b.bit]) : "";
   keys.forEach((k, i) => { k.g.querySelector(".slit").style.fill = anim ? animFill("slit", anim[14 + i]) : ""; });
 }
-function drawLights([litB, litK, dimB, dimK, dimLo = 0, brB = 0, brK = 0, midK = 0], anim = null) {
+function drawLights([litB, litK, dimB, dimK, dimLo = 0, brB = 0, brK = 0, midK = 0, hiK = 0], anim = null) {
   drawAnim(anim);
   document.documentElement.classList.toggle("dimlo", !!dimLo);   // (the breath's lower peak)
   for (const b of buttons) {
@@ -472,6 +538,7 @@ function drawLights([litB, litK, dimB, dimK, dimLo = 0, brB = 0, brK = 0, midK =
     k.g.classList.toggle("dim", !!(dimK & (1 << i)));
     k.g.classList.toggle("breath", !!(brK & (1 << i)));
     k.g.classList.toggle("mid", !!(midK & (1 << i)));
+    k.g.classList.toggle("hi", !!(hiK & (1 << i)));
   });
 }
 
@@ -588,22 +655,18 @@ window.jiantEmu = {
     tapListeners.add(f);
     if (tapListeners.size === 1) node.port.postMessage({ type: "tap", on: true });
     return () => { tapListeners.delete(f); if (!tapListeners.size && node) node.port.postMessage({ type: "tap", on: false }); };
-  },  /* (studio) the RADIO page: gen(cmd, arg, genres) -> a promise of { info: { radio, genre (-1 EXPLORE, -2 RANDOM),
-     seed, mood, energy, form (0 LOOP 1 PARTS 2 SONG 3 MY LOOP), n (the piece's number), playing }, genres: [names] when
-     asked }. cmd (felucca_web.c web_gen_cmd): 0 RADIO arg, 1 the next piece, 2 GENRE arg, 3 MOOD arg, 4 PLAY 1 / STOP 0;
-     (v1.1b2) 5 track arg & 15 made again (arg >> 4 its salt, 0 a new one: info.salt), 6 section arg & 15 made again
-     (0 A: the whole piece); null: the state alone. Every reply has state: the generator's whole state (19 numbers,
-     felucca_web.c web_gen_state; v1.1b4: 44, the 19 then the regenerations since the piece, [19] their count (-1 past
-     8), a triple each: kind 5 / 6, index, salt); opt.state (the 19 or the 44) sets it first, opt.regen the piece made
-     again from it, its regenerations replayed in order (rc 0, 1 refused, 2 made without them: the log was full);
-     (v1.1b5) cmd 10 RESOUND with seed arg (0..9999; rc 0 done, 1 nothing to resound, 2 a part not packed), 11 its undo
-     (rc 0, 1 nothing to undo); every reply has resound (the build has it) and rs (the last RESOUND's seed, null none) */
+  },  /* (studio) the generator: gen(cmd, arg, genres) -> a promise of { info: { genre (-2 RANDOM), seed, energy, form
+     (0 LOOP 1 PARTS 2 SONG 3 MY LOOP), playing, salt }, genres: [names] when asked }. cmd (felucca_web.c web_gen_cmd):
+     1 the next piece, 2 GENRE arg, 4 PLAY 1 / STOP 0; (v1.1b2) 5 track arg & 15 made again (arg >> 4 its salt, 0 a new
+     one: info.salt), 6 section arg & 15 made again (0 A: the whole piece); null: the info alone. (v1.1b5) cmd 10
+     RESOUND with seed arg (0..9999; rc 0 done, 1 nothing to resound, 2 a part not packed), 11 its undo (rc 0, 1 nothing
+     to undo); every reply has resound (the build has it) and rs (the last RESOUND's seed, null none); state null (the
+     generator's whole state retired with RADIO, MOOD and EXPLORE) */
   gen: (cmd, arg, genres, opt) => new Promise((res, rej) => {
     if (!node) { rej(new Error("emulator off")); return; }
     const id = ++genId;
     genWait.set(id, { res, rej });
-    node.port.postMessage({ type: "gen", id, cmd: typeof cmd === "number" ? cmd : null, arg: arg | 0, genres: !!genres,
-      state: opt && opt.state, regen: !!(opt && opt.regen) });
+    node.port.postMessage({ type: "gen", id, cmd: typeof cmd === "number" ? cmd : null, arg: arg | 0, genres: !!genres });
   }),
   /* (visgen) JIANT Studio's VIS (docs/VISGEN.md): a promise of { seed, recipe, genre (27 none), energy, engines (mask),
      section (0..3), palette (K3: 0 AUTO), mix, deform, react, levels [T1..T6 0..127], hits (bits KICK SNARE HAT PERC
@@ -694,6 +757,12 @@ const panels = [
   })),
 ];
 
+// ------------------------------------------------------------------ the bar (emu-bar.js): ● REC, a song to STEMS / AUDIO / MIDI,
+// EXPORTAR PROYECTO; attached once the emulator is on
+let bar = null;
+import("./emu-bar.js").then((m) => { bar = m.mountBar(document.getElementById("emubar"), window.jiantEmu); if (node) bar.attach(node); },
+                            (e) => console.warn("JIANT: the record / export bar did not load", e));
+
 // ------------------------------------------------------------------ switching on
 const status = document.getElementById("status");
 const say = (t) => { status.textContent = t; status.hidden = !t; };
@@ -757,6 +826,7 @@ async function switchOn() {
     syncKeys();
     send({ type: "visible", on: !document.hidden });
     panels.forEach((p) => p.attach());
+    bar?.attach(node);
     midiOn();
   } catch (err) {
     node = null;

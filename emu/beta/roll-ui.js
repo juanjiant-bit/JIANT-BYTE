@@ -55,7 +55,7 @@ export function mountRoll(root, env) {
   const velBox = h("div", { class: "ro-vel" }), velCv = h("canvas", { "aria-label": "Velocity" });
   const phEl = h("div", { class: "ro-ph", "aria-hidden": "true" });
   const emptyEl = h("div", { class: "ro-empty", role: "note", hidden: true }, h("b", {}, "NO NOTES"),
-    "Nothing in this part yet: generate a piece (HOME > GEN, OCT+; or RADIO) or load a project (the project manager below), then READ.");
+    "Nothing in this part yet: generate a piece (HOME > GEN, OCT+) or load a project (the project manager below), then READ.");
   const insp = h("div", { class: "ro-insp" }), status = h("p", { class: "ro-status", role: "status" });
   const lenVal = h("span", { class: "hud-val" }, "--");
   grid.append(cv, phEl); velBox.append(velCv);
