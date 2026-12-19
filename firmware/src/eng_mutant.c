@@ -157,7 +157,7 @@ static inline int32_t mt_gesture(int32_t pk, uint32_t p)
 }
 /* (V5.5) sin(2 pi ph / 2^32) Q15 by a polynomial (the parabola 4x(1 - |x|) refined: within 0.1 %), no table read: the
  * modulators', the windows' and BANK OG's sub (the carriers keep sine_i's table, exact) */
-static inline int32_t mt_psin(uint32_t ph)
+static inline __attribute__((always_inline)) int32_t mt_psin(uint32_t ph)
 {
     int32_t x = (int32_t)ph >> 16, y = (x * (32767 - (x < 0 ? -x : x))) >> 13, ay = y < 0 ? -y : y;
     return y + ((((y * ay) >> 15) - y) * 7373 >> 15);
@@ -171,13 +171,13 @@ static inline int32_t mt_psin(uint32_t ph)
  *   SYNC    a saw synced at 1 .. 8x, windowed (screech)              CRUSH   FM on a phase stepped 64 .. 4 times a cycle
  * And each its voicing (MT_OGV, mixed between neighbours as the waves are): the layer's level and family, the
  * detune, the formants, the body's drive, the air, the post low-pass, the sub */
-static inline uint32_t mt_tw(int32_t x, uint32_t k) { return (uint32_t)x * k; }   /* (a phase offset, wrapping as turns) */
+static inline __attribute__((always_inline)) uint32_t mt_tw(int32_t x, uint32_t k) { return (uint32_t)x * k; }   /* (a phase offset, wrapping as turns) */
 /* F x P for F Q12 (wrapping as turns: what a sine of it needs) */
-static inline uint32_t mt_fp(uint32_t P, uint32_t f12) { return (P >> 12) * f12; }
+static inline __attribute__((always_inline)) uint32_t mt_fp(uint32_t P, uint32_t f12) { return (P >> 12) * f12; }
 /* (MUTANT V7, the owner: "thin, harsh: aliasing") a step's band-limited correction (polyBLEP): t the phase within
  * the period of the jumps (Q16), dt its increment a sample (Q16), rd 2^30 / dt; Q15, for a jump of 2 (a saw's): the
  * naive wave minus this, h / 2 x this for a jump h */
-static inline int32_t mt_blep(uint32_t t, uint32_t dt, uint32_t rd)
+static inline __attribute__((always_inline)) int32_t mt_blep(uint32_t t, uint32_t dt, uint32_t rd)
 {
     int32_t x;
     if (t < dt) {
@@ -190,6 +190,15 @@ static inline int32_t mt_blep(uint32_t t, uint32_t dt, uint32_t rd)
     }
     return 0;
 }
+/* (V7) sine_i inlined: mt_ogp in the second code segment, out of a call's reach of the slot's or the RAM's copy */
+static inline __attribute__((always_inline)) int32_t mt_sin(uint32_t ph)
+{
+    uint32_t i = ph >> 22, k = i & 255u, m = i & 256u ? 256u - k : k;
+    int32_t a = SINE_Q[m], b = SINE_Q[i & 256u ? m - 1u : m + 1u], s = -(int32_t)((i >> 9) & 1u);
+    a = (a ^ s) - s;
+    b = (b ^ s) - s;
+    return a + (((b - a) * (int32_t)((ph >> 7) & 0x7FFFu)) >> 15);
+}
 /* the wave of family f, frame z, at phase P (Q32 turns); dt (Q16) and rd its increment a sample and 2^30 / dt for
  * the band-limited jumps (dt 0: the naive wave, the screen's) */
 static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint32_t rd);
@@ -201,7 +210,7 @@ C2_FN static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint
     switch (f & 7u) {
     case 0:                                              /* WUB: I = .15 + 1.45 z (Q12) */
         a = 614 + ((z * 5939) >> 16);
-        return sine_i(P + mt_tw((a * mt_psin(P)) >> 12, 20861u));
+        return mt_sin(P + mt_tw((a * mt_psin(P)) >> 12, 20861u));
     case 1: {                                            /* PULSE: the sine over a threshold .9 z, x6, its corners rounded
                                                          * (V7: s - s^3 / 6.75 to 1.5, x .85: no hard clip's fizz) */
         y = (mt_psin(P) - ((z * 29491) >> 16)) * 6;
@@ -221,18 +230,18 @@ C2_FN static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint
     }
     case 3:                                              /* YOY: I = 0.5 + 5.5 z (Q12), the offset I sin(2P) / 2 pi */
         a = 2048 + ((z * 22528) >> 16);
-        return sine_i(P + mt_tw((a * mt_psin(P << 1)) >> 12, 20861u));
+        return mt_sin(P + mt_tw((a * mt_psin(P << 1)) >> 12, 20861u));
     case 4: {                                            /* VOWEL: the formants of A E I O U (z the walk), in harmonics */
         static const uint8_t F1[5] = {7, 4, 2, 4, 3}, F2[5] = {11, 18, 22, 8, 6};
         uint32_t w = (uint32_t)z * 4u, k = w >> 16, q = k < 4u ? k + 1u : 4u, fr = (w >> 4) & 0xFFFu;
         uint32_t f1 = (F1[k] << 12) + ((uint32_t)(F1[q] - F1[k]) * fr), f2 = (F2[k] << 12) + (uint32_t)((int32_t)(F2[q] - F2[k]) * (int32_t)fr);
         s1 = mt_psin(P); win = (32767 - mt_psin(P + 0x40000000u)) >> 1;
-        y = (sine_i(mt_fp(P, f1)) + ((sine_i(mt_fp(P, f2)) * 19661) >> 15)) >> 1;
+        y = (mt_sin(mt_fp(P, f1)) + ((mt_sin(mt_fp(P, f2)) * 19661) >> 15)) >> 1;
         return ((y * win) >> 15) + ((s1 * 13107) >> 15);
     }
     case 5:                                              /* FOLD: g = 1 + 7 z (Q12): turns g s / 4 */
         a = 4096 + ((z * 28672) >> 16);
-        return sine_i(mt_tw((a * mt_psin(P)) >> 12, 32768u));
+        return mt_sin(mt_tw((a * mt_psin(P)) >> 12, 32768u));
     case 6: {                                            /* SYNC: R = 1 + 7 z, a saw at R P, windowed (its master's reset
                                                          * at the window's zero); the slave's jumps band-limited (V7) */
         uint32_t r = 4096u + (((uint32_t)z * 28672u) >> 16), ts = mt_fp(P, r) >> 16;
@@ -248,16 +257,16 @@ C2_FN static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint
     default: {                                           /* CRUSH: the phase in 2^(6 - 4 z) steps, FM 3:1 on it; the steps
                                                          * band-limited (V7: each jump its height, the steps' either side) */
         uint32_t e = ((uint32_t)z * 5u) >> 16, st = 1u << (26u + e), q = P & ~(st - 1u), u, ds;
-        y = sine_i(q + mt_tw(mt_psin(q * 3u) >> 2, 20861u));
+        y = mt_sin(q + mt_tw(mt_psin(q * 3u) >> 2, 20861u));
         if (dt && (ds = dt << (6u - e)) < 32768u) {
             u = (P >> (10u + e)) & 0xFFFFu;              /* (the phase within the step, Q16) */
             if (u < ds) {
                 uint32_t q0 = q - st;
-                a = y - sine_i(q0 + mt_tw(mt_psin(q0 * 3u) >> 2, 20861u));
+                a = y - mt_sin(q0 + mt_tw(mt_psin(q0 * 3u) >> 2, 20861u));
                 y += (a * mt_blep(u, ds, rd >> (6u - e))) >> 16;
             } else if (u > 65536u - ds) {
                 uint32_t q1 = q + st;
-                a = sine_i(q1 + mt_tw(mt_psin(q1 * 3u) >> 2, 20861u)) - y;
+                a = mt_sin(q1 + mt_tw(mt_psin(q1 * 3u) >> 2, 20861u)) - y;
                 y += (a * mt_blep(u, ds, rd >> (6u - e))) >> 16;
             }
         }
