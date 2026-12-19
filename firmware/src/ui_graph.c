@@ -1842,8 +1842,9 @@ static void draw_graph(void)
                 break;
             case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
                 cv_oy = 0;
-                if (dx_pagen(pg) >= 20u || !BYTE_DX_OLD)        /* (DRUM-W) its own pages (KIT LFO: in no chain) */
-                    dw_panel2(dx_pagen(pg));
+                if (dx_pagen(pg) >= 20u || !BYTE_DX_OLD) {      /* (DRUM-W) its own pages (KIT LFO: in no chain) */
+                    if (bt_hw_seg()) dw_panel2(dx_pagen(pg));
+                }
                 else if (pg->title[0] == 'S' || pg->title[0] == 'P' || pg->title[0] == 'A')   /* (0.9.4) PITCH AMP (SOUND 1..4): the drum kit, the sound edited lit (ui_engvis.c) */
                     vx_kit_page(t, (int32_t)(dx_ui_lane & 7u));
                 else

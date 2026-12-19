@@ -28,7 +28,7 @@ static void dx_follow(void)
  *   SOUND    LANE SIDE PITCH PMOD          SOUND 3  LANE MODE PM.TYPE DRIVE
  *   SOUND 2  LANE DECAY NOISE COLOR        SOUND 4  LANE LAYER FEEDBK SEND (the bus and how much on one knob) */
 static void dw_knob(uint32_t pn, uint32_t k, int32_t s);
-static void dw_cards(uint32_t pn);
+BTAPP_FN static void dw_cards(uint32_t pn);   /* (v1.9.7, the slot: in the Bluetooth segment, after bt_hw_seg()) */
 static void dx_lane_turn(int32_t s) { dx_ui_lane = (uint8_t)clamp((int32_t)dx_ui_lane + (s > 0 ? 1 : -1), 0, 7); }
 /* KNOB k (0..3) turned s on a SOUND page or X-MOD */
 static __attribute__((noinline)) void dx_knob(const page_t *pg, uint32_t k, int32_t s)
@@ -63,7 +63,8 @@ static void dx_cards(const page_t *pg)
     uint32_t pn = dx_pagen(pg);
     char val[12];
     dx_follow();
-    if (pn >= 20u || !BYTE_DX_OLD) { dw_cards(pn); return; }   /* (DRUM-W's own pages; KIT LFO in no chain) */
+    if (pn >= 20u || !BYTE_DX_OLD) { if (bt_hw_seg()) dw_cards(pn); return; }   /* (DRUM-W's own pages; KIT LFO in no chain;
+                                                         * v1.9.7: the Bluetooth segment's, none on a torn install) */
     {                                                   /* (JIANT 0.5.1) KIT LFO */
         static const char RT[] = "OFF\0" "4BAR\0" "2BAR\0" "1BAR\0" "1/2\0" "1/4\0" "1/8\0" "1/16\0" "1/32";   /* (str_nth: a text each, no pointer each) */
         static const char SH[] = "SINE\0TRI\0SAW\0RAMP\0S&H";   /* (str_nth: a text each, no pointer each) */
@@ -343,7 +344,7 @@ static void dw_knob(uint32_t pn, uint32_t k, int32_t s)
     case DWP_MIX * 4u + 3u: dx_tone = (uint8_t)((dx_tone & 0xF0u) | (uint32_t)clamp((int32_t)DX_TONE_BP(dx_tone) + st, 0, 15)); break;
     }
 }
-static void dw_cards(uint32_t pn)
+BTAPP_FN static void dw_cards(uint32_t pn)
 {
     const dx_lane_t *L = &dx_kit[dx_ui_lane & 7u];
     const dw_lane_t *D = &dw_kit[dx_ui_lane & 7u];
@@ -752,7 +753,7 @@ static void dw_mix_panel(uint32_t snd)                  /* (v1.2: snd, SEND's: e
         cv_text(x + 4, 98 - AF_S_CAP_Y, &AF_S, DX_LANE_ABBR[k], k == (dx_ui_lane & 7u) ? T_TEXT : T_DIM);
     }
 }
-static void dw_panel2(uint32_t pn)
+BTAPP_FN static void dw_panel2(uint32_t pn)   /* (v1.9.7: the Bluetooth segment's, ui_graph.c after bt_hw_seg()) */
 {
     const dx_lane_t *L = &dx_kit[dx_ui_lane & 7u];
     const dw_lane_t *D = &dw_kit[dx_ui_lane & 7u];

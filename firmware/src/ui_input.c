@@ -2920,7 +2920,7 @@ static void scale_link(void)
         }
 }
 
-static void fr_poll(void)                               /* (v1.9.7, JIANT FM V10.9.29, each frame) COUNT-IN FREE's take: what came of it */
+BTAPP_FN static void fr_poll(void)                      /* (v1.9.7, JIANT FM V10.9.29, each frame) COUNT-IN FREE's take: what came of it */
 {
     static uint8_t was;
     uint32_t r = fr_res, f = (uint32_t)seq_free();
@@ -3589,7 +3589,7 @@ static void ui_input_frame(void)
         else
             go_home();
     }
-    fr_poll();                                          /* (v1.9.7, JIANT FM V10.9.29) COUNT-IN FREE */
+    if (bt_hw_seg()) fr_poll();                         /* (v1.9.7, JIANT FM V10.9.29) COUNT-IN FREE (the Bluetooth segment's) */
     song.grid = (uint8_t)keys_mode();                 /* (seq.c: the keys are the grid's) */
     seq_fill = (uint8_t)((fm1_in.buttons >> panel.btn[B_FX]) & 1u);   /* (0.6.42) FILL steps: FX held */
     lock_keys();                                        /* (a grid key on a hit let go: the hit goes) */
