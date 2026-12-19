@@ -753,6 +753,31 @@ static __attribute__((noinline)) void dw_post(dx_voice_t *v, uint32_t ln, int hi
     }
     if (dw_fs[pt][ln].left) v->live = 1;
 }
+/* (v1.9.7) FLAM's clock, a block's (in the flash: dx_run_fx's RAM room): a hit's strikes from now, the next on its
+ * block (the voice struck again); this block's strike's level (Q15) */
+static __attribute__((noinline)) int32_t dw_flam_clk(const dx_lane_t *L, dx_voice_t *v, uint32_t ln, uint32_t nf)
+{
+    int32_t flv = 32767;
+    uint32_t pt = dw_spt[MC_CPU() & 1u] % NPART;
+    if (v->trig && L == dx_kit + ln) {               /* (a hit: its strikes from now; the CLAP's its 808 roll instead) */
+        dw_fs[pt][ln].left = DW_ROLL(ln) ? 0u : dw_fm[ln][0] > 7u ? 7u : dw_fm[ln][0];
+        dw_fs[pt][ln].k = 0;
+        dw_fs[pt][ln].tmr = (uint16_t)dw_gap(dw_fm[ln][1]);
+        dw_fs[pt][ln].bg = 32767;
+        if (!DW_ROLL(ln)) flv = dw_flam_lvl(ln, 0);
+    } else if (dw_fs[pt][ln].left && L == dx_kit + ln) {
+        if (dw_fs[pt][ln].tmr > nf) dw_fs[pt][ln].tmr = (uint16_t)(dw_fs[pt][ln].tmr - nf);
+        else {                                       /* (the next strike, on this block) */
+            dw_fs[pt][ln].left--;
+            dw_fs[pt][ln].k++;
+            dw_fs[pt][ln].tmr = (uint16_t)dw_gap(dw_fm[ln][1]);
+            flv = dw_flam_lvl(ln, dw_fs[pt][ln].k);
+            dw_fs[pt][ln].bg = 32767;
+            v->trig = 1;
+        }
+    }
+    return flv;
+}
 static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
                                              uint32_t n, int32_t scan)
@@ -762,26 +787,11 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     tsvf_t c;
     uint32_t nf = n, ln = L >= dx_kit && L < dx_kit + 8 ? (uint32_t)(L - dx_kit) : 0u;
     if (flt == DXF_GR) flt = DXF_BP;                     /* (DRUM-W: no guiro; its filter a band) */
-    int32_t flv = 32767;                                 /* (v1.9.7) FLAM: this block's strike's level */
+    int32_t flv;                                         /* (v1.9.7) FLAM: this block's strike's level */
     {
-        uint32_t pt = dw_spt[MC_CPU() & 1u] % NPART;
-        if (v->trig && L == dx_kit + ln) {               /* (a hit: its strikes from now; the CLAP's its 808 roll instead) */
-            dw_fs[pt][ln].left = DW_ROLL(ln) ? 0u : dw_fm[ln][0] > 7u ? 7u : dw_fm[ln][0];
-            dw_fs[pt][ln].k = 0;
-            dw_fs[pt][ln].tmr = (uint16_t)dw_gap(dw_fm[ln][1]);
-            dw_fs[pt][ln].bg = 32767;
-            if (!DW_ROLL(ln)) flv = dw_flam_lvl(ln, 0);
-        } else if (dw_fs[pt][ln].left && L == dx_kit + ln) {
-            if (dw_fs[pt][ln].tmr > nf) dw_fs[pt][ln].tmr = (uint16_t)(dw_fs[pt][ln].tmr - nf);
-            else {                                       /* (the next strike, on this block) */
-                dw_fs[pt][ln].left--;
-                dw_fs[pt][ln].k++;
-                dw_fs[pt][ln].tmr = (uint16_t)dw_gap(dw_fm[ln][1]);
-                flv = dw_flam_lvl(ln, dw_fs[pt][ln].k);
-                dw_fs[pt][ln].bg = 32767;
-                v->trig = 1;
-            }
-        }
+        int32_t (*fc)(const dx_lane_t *, dx_voice_t *, uint32_t, uint32_t) = dw_flam_clk;
+        FM1_OPAQUE(fc);
+        flv = fc(L, v, ln, nf);
     }
     if (dw_kit[ln].ta >= DW_REF && L == dx_kit + ln) {   /* (v1.8.1) a REF pad: a RADIO voice (the flash's, a register) */
         void (*f)(const dx_lane_t *, dx_voice_t *, uint32_t, int32_t, int32_t, int32_t, int32_t *, uint32_t) = dw_ref;
@@ -907,7 +917,7 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     gn = mulq15(ng >> 3, v->en >> 15) << 11;             /* the noise's (ng up to x8: >> 3) */
     {
         int32_t g1 = mulq15(ng >> 3, en1 >> 15) << 11;
-        if (ln == DV_CLAP && (v->hpos < 432u + dx_clap_p() * dx_clap_n() || v->hsum))   /* (V10.6q) the 808's claps; (0.7.9) HANDS: more hands */
+        if (ln == DV_CLAP && (v->hpos < 4600u || v->hsum))   /* (v1.9.7: its claps, 10 at most of 413, and the hands within) */   /* (V10.6q) the 808's claps; (0.7.9) HANDS: more hands */
             gn = dx_hands_step(v, n, gn, &g1, en1);
         dgn = (g1 - gn) / (int32_t)n;
     }
