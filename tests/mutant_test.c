@@ -153,7 +153,7 @@ int main(int argc, char **argv)
             uint32_t nr = 0;
             memset(trk, 0, sizeof trk);
             host_tracks_init();
-            host_preset(t, ENGI_MUTANT, bank ? 8u : 0u);   /* (WUB; MUTATOR: its sequence on) */
+            host_preset(t, ENGI_MUTANT, bank ? 12u : 0u);   /* (WUB; MUTATOR: its sequence on) */
             t->p[P_DIST] = t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
             trk_note_on(t, 36, 100);
             for (b = 0; b < 600u; b++) {
@@ -222,7 +222,7 @@ int main(int argc, char **argv)
                 voice_t *v = &t->v[0];
                 vmod_t m;
                 int32_t *y = r ? b2 : a;
-                host_preset(t, ENGI_MUTANT, 8u);
+                host_preset(t, ENGI_MUTANT, 12u);
                 memset(&m, 0, sizeof m);
                 memset(mt_tr, 0, sizeof mt_tr);
                 memset(v, 0, sizeof *v);
@@ -239,7 +239,7 @@ int main(int argc, char **argv)
             same = !memcmp(a, b2, sizeof a);
             ok(same, "sequence: MUTATOR's note 36 twice, the engine's same samples (repeatable)");
         }
-        host_preset(t, ENGI_MUTANT, 8u);
+        host_preset(t, ENGI_MUTANT, 12u);
         mc[MT_PATN] = 65536 * 2 / 11; mc[MT_SHIFT] = 0;
         for (s = 0; s < 64u; s++) {                      /* (four bars of 1/16 steps) */
             mt_seq(t, 36u, s << 22, mc, o); mt_seq(t, 38u, s << 22, mc, q);
@@ -261,8 +261,8 @@ int main(int argc, char **argv)
         static int32_t a[600 * CTL], c[600 * CTL];
         double wa = 0, wc = 1;
         uint32_t i;
-        play(10u, 36u, 600u, a, seq_full);
-        play(10u, 36u, 600u, c, 0);
+        play(14u, 36u, 600u, a, seq_full);
+        play(14u, 36u, 600u, c, 0);
         for (i = 3; i < 600u * CTL; i++) {
             double da = fabs((double)a[i] - 2.0 * a[i - 1] + a[i - 2]), dc = fabs((double)c[i] - 2.0 * c[i - 1] + c[i - 2]);
             if (i > 40u * CTL && da > wa) wa = da;

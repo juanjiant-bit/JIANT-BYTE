@@ -43,8 +43,8 @@ const ppm = (name) => {
 };
 render(3500);
 turn(EN.SELECT, 2); render(100); turn(EN.K1, 2); render(300);           // part 3 (as emu_test.mjs)
-const PRE = ["WUB", "PULSE", "REESE", "YOY", "VOWEL", "FOLD", "SYNC", "CRUSH",
-  "MUTATOR", "TALKER", "SHIFTER", "GLITCH", "RIDDIM", "SCREAMER", "BROKEN", "EVOLVE"];
+const PRE = ["WUB", "RIDDIM", "REESE", "YOY", "GROWL", "VOWEL", "METAL", "TEAROUT",
+  "HEAVY", "WOBBLE", "NEURO", "GRIT", "MUTATOR", "TALKER", "SHIFTER", "GLITCH"];
 let base = -1;
 for (let pc = 0; pc < 128 && base < 0; pc++) {                           // MUTANT's first program number
   ex.web_midi(0xC2, pc, 0); render(250);
@@ -65,7 +65,7 @@ for (let k = 0; k < PRE.length && base >= 0; k++) {
   if (outDir) fs.writeFileSync(`${outDir}/${PRE[k]}.f32`, Buffer.from(new Float32Array(rec).buffer));
   render(600);
 }
-check("the sixteen presets differ (level and brightness: 14 or more distinct)", new Set(rms.map((r, k) => r.toFixed(3) + "/" + br[k].toFixed(2))).size >= 14);
+check("the sixteen presets differ (level and brightness: 14 or more distinct)", new Set(rms.map((r, k) => r.toFixed(3) + "/" + br[k].toFixed(3))).size >= 14);   // (V7: their levels evened, brightness to 0.1 %)
 { const w = rms.slice(0, 8), lo = Math.min(...w), hi = Math.max(...w);
   check(`the eight waves through their levelled OTT within 6 dB of each other (${lo.toFixed(3)} .. ${hi.toFixed(3)})`, hi < 2 * lo); }
 ex.web_midi(0xC2, base + 3, 0); render(400); ppm("home_yoy");
@@ -99,7 +99,7 @@ check(`SELECT steps on to the third, SEQ (${p3})`, p3.startsWith("SEQ"));
     render(600);
     return Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / v.length) / m;
   };
-  ex.web_midi(0xC2, base + 8, 0); render(400);
+  ex.web_midi(0xC2, base + 12, 0); render(400);
   const seq = mv();
   turn(EN.K1, -130); turn(EN.K2, -130); render(200); ppm("seq_off");
   const plain = mv();

@@ -22,7 +22,7 @@
  * gate and the step's values (each ramped across the samples).
  * State: v->ph[0] the oscillator's phase (an octave under the note: the sub's; the waves at the note), ph[2] two
  * gestures (gg | hh << 16, Q16), ph[1] the layer's phase; v->s[0..4] the high-pass, low band, mid band, post
- * low-pass, DC blocker (Q24), s[5] s[6] the bands' envelopes, s[7] the gate's gesture (Q16, bits 0..16), the gate
+ * low-pass, DC blocker (Q24), s[5] the bands' envelopes (Q14 each, V7), s[6] the drive's DC blocker (V7), s[7] the gate's gesture (Q16, bits 0..16), the gate
  * smoothed (Q13, bits 17..29), the phase's half LSB (bit 30); mt_vx the rest. A part:
  * mt_tr. */
 /* (flash) the tables read by the sound alone in the Bluetooth segment's data (the app slot is full); read through the
@@ -174,8 +174,26 @@ static inline int32_t mt_psin(uint32_t ph)
 static inline uint32_t mt_tw(int32_t x, uint32_t k) { return (uint32_t)x * k; }   /* (a phase offset, wrapping as turns) */
 /* F x P for F Q12 (wrapping as turns: what a sine of it needs) */
 static inline uint32_t mt_fp(uint32_t P, uint32_t f12) { return (P >> 12) * f12; }
-static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P);
-static __attribute__((noinline)) int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P)
+/* (MUTANT V7, the owner: "thin, harsh: aliasing") a step's band-limited correction (polyBLEP): t the phase within
+ * the period of the jumps (Q16), dt its increment a sample (Q16), rd 2^30 / dt; Q15, for a jump of 2 (a saw's): the
+ * naive wave minus this, h / 2 x this for a jump h */
+static inline int32_t mt_blep(uint32_t t, uint32_t dt, uint32_t rd)
+{
+    int32_t x;
+    if (t < dt) {
+        x = (int32_t)((t * rd) >> 14);                   /* t / dt, Q16 */
+        return (2 * x - (((x >> 1) * (x >> 1)) >> 14) - 65536) >> 1;
+    }
+    if (t > 65536u - dt) {
+        x = (int32_t)(((65536u - t) * rd) >> 14);
+        return (65536 - 2 * x + (((x >> 1) * (x >> 1)) >> 14)) >> 1;
+    }
+    return 0;
+}
+/* the wave of family f, frame z, at phase P (Q32 turns); dt (Q16) and rd its increment a sample and 2^30 / dt for
+ * the band-limited jumps (dt 0: the naive wave, the screen's) */
+static int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint32_t rd);
+static __attribute__((noinline)) int32_t mt_ogp(uint32_t f, int32_t z, uint32_t P, uint32_t dt, uint32_t rd)
 {
     int32_t s1, win, y, a;                               /* sin P; (1 - cos P) / 2: each read where its family needs it (V5.5:
                                                          * two table reads saved where it does not) */
@@ -183,12 +201,21 @@ static __attribute__((noinline)) int32_t mt_ogp(uint32_t f, int32_t z, uint32_t 
     case 0:                                              /* WUB: I = .15 + 1.45 z (Q12) */
         a = 614 + ((z * 5939) >> 16);
         return sine_i(P + mt_tw((a * mt_psin(P)) >> 12, 20861u));
-    case 1:                                              /* PULSE: the sine over a threshold .9 z, x6, clipped */
+    case 1: {                                            /* PULSE: the sine over a threshold .9 z, x6, its corners rounded
+                                                         * (V7: s - s^3 / 6.75 to 1.5, x .85: no hard clip's fizz) */
         y = (mt_psin(P) - ((z * 29491) >> 16)) * 6;
-        return y > 28000 ? 28000 : y < -28000 ? -28000 : y;
-    case 2: {                                            /* SAW: .75 saw(P) + .25 z saw(2P + z / 2) */
-        int32_t b = (int32_t)(((P << 1) + ((uint32_t)z << 15)) >> 16) - 32768;
-        a = (int32_t)(P >> 16) - 32768;
+        y = y > 49152 ? 49152 : y < -49152 ? -49152 : y;
+        a = (((y >> 1) * (y >> 1)) >> 13) * (y >> 3) >> 12;   /* y^3, Q15 */
+        return ((y - ((a * 4855) >> 15)) * 27853) >> 15;
+    }
+    case 2: {                                            /* SAW: .75 saw(P) + .25 z saw(2P + z / 2), band-limited (V7) */
+        uint32_t tb = ((P << 1) + ((uint32_t)z << 15)) >> 16, ta = P >> 16;
+        int32_t b = (int32_t)tb - 32768;
+        a = (int32_t)ta - 32768;
+        if (dt) {
+            a -= mt_blep(ta, dt, rd);
+            b -= mt_blep(tb, dt << 1, rd >> 1);
+        }
         return ((a * 3) >> 2) + ((b * (z >> 2)) >> 16);
     }
     case 3:                                              /* YOY: I = 0.5 + 5.5 z (Q12), the offset I sin(2P) / 2 pi */
@@ -205,15 +232,35 @@ static __attribute__((noinline)) int32_t mt_ogp(uint32_t f, int32_t z, uint32_t 
     case 5:                                              /* FOLD: g = 1 + 7 z (Q12): turns g s / 4 */
         a = 4096 + ((z * 28672) >> 16);
         return sine_i(mt_tw((a * mt_psin(P)) >> 12, 32768u));
-    case 6: {                                            /* SYNC: R = 1 + 7 z, a saw at R P, windowed */
-        uint32_t r = 4096u + (((uint32_t)z * 28672u) >> 16);
+    case 6: {                                            /* SYNC: R = 1 + 7 z, a saw at R P, windowed (its master's reset
+                                                         * at the window's zero); the slave's jumps band-limited (V7) */
+        uint32_t r = 4096u + (((uint32_t)z * 28672u) >> 16), ts = mt_fp(P, r) >> 16;
         win = (32767 - mt_psin(P + 0x40000000u)) >> 1;
-        y = (int32_t)(mt_fp(P, r) >> 16) - 32768;
+        y = (int32_t)ts - 32768;
+        if (dt) {
+            uint32_t ds = (dt * r) >> 12;                /* (rd / R: R's reciprocal, MT_RCP: 65536 / (R x 8)) */
+            if (ds < 32768u)
+                y -= mt_blep(ts, ds, (rd >> 13) * MT_RCP[r >> 9]);
+        }
         return (y * win) >> 15;
     }
-    default: {                                           /* CRUSH: the phase in 2^(6 - 4 z) steps, FM 3:1 on it */
-        uint32_t q = P & ~((1u << (26u + (((uint32_t)z * 5u) >> 16))) - 1u);
-        return sine_i(q + mt_tw(mt_psin(q * 3u) >> 2, 20861u));
+    default: {                                           /* CRUSH: the phase in 2^(6 - 4 z) steps, FM 3:1 on it; the steps
+                                                         * band-limited (V7: each jump its height, the steps' either side) */
+        uint32_t e = ((uint32_t)z * 5u) >> 16, st = 1u << (26u + e), q = P & ~(st - 1u), u, ds;
+        y = sine_i(q + mt_tw(mt_psin(q * 3u) >> 2, 20861u));
+        if (dt && (ds = dt << (6u - e)) < 32768u) {
+            u = (P >> (10u + e)) & 0xFFFFu;              /* (the phase within the step, Q16) */
+            if (u < ds) {
+                uint32_t q0 = q - st;
+                a = y - sine_i(q0 + mt_tw(mt_psin(q0 * 3u) >> 2, 20861u));
+                y += (a * mt_blep(u, ds, rd >> (6u - e))) >> 16;
+            } else if (u > 65536u - ds) {
+                uint32_t q1 = q + st;
+                a = sine_i(q1 + mt_tw(mt_psin(q1 * 3u) >> 2, 20861u)) - y;
+                y += (a * mt_blep(u, ds, rd >> (6u - e))) >> 16;
+            }
+        }
+        return y;
     }
     }
 }
@@ -235,26 +282,27 @@ typedef struct {
 /* each wave's voicing: the layer's level (/ 512), its wave (that many on), the detune (/ 128), the formants (/ 256), the
  * body's drive, the air, the post low-pass's corner (each / 128), the sub (/ 256), the output's drive (/ 64: the waves'
  * levels together) */
-static const uint8_t MT_OGV[8][9] = {
-    {30, 0, 100, 170, 50, 26, 35, 255, 255},                  /* WUB: round, dark, the sub full, the formants its vowel */
-    {0, 0, 64, 110, 140, 53, 67, 230, 230},                   /* PULSE: hollow, dry, no layer */
-    {128, 0, 255, 50, 110, 74, 77, 210, 160},                /* SAW: the reese, itself detuned wide, dark */
+static const uint8_t MT_OGV[8][9] = {                   /* (V7, the owner: "more yoy": every wave's formants up) */
+    {30, 0, 100, 230, 50, 26, 35, 255, 255},                  /* WUB: round, dark, the sub full, the formants its vowel */
+    {0, 0, 64, 220, 140, 53, 67, 230, 230},                   /* PULSE: hollow, dry, no layer */
+    {128, 0, 255, 170, 110, 74, 77, 210, 110},               /* SAW: the reese, itself detuned wide, dark */
     {90, 1, 128, 255, 150, 117, 140, 180, 64},               /* YOY: talking, VOWEL under it */
-    {80, 7, 128, 230, 120, 113, 128, 180, 72},               /* VOWEL: YOY under it */
-    {60, 1, 100, 100, 200, 200, 200, 160, 150},               /* FOLD: metal, SYNC under it */
-    {80, 1, 170, 60, 180, 255, 255, 140, 70},                /* SYNC: the screech, open, CRUSH under it */
-    {50, 3, 80, 170, 230, 110, 105, 170, 80},                /* CRUSH: digital grit in the mids, SAW under it */
+    {80, 7, 128, 255, 120, 113, 128, 180, 72},               /* VOWEL: YOY under it */
+    {60, 1, 100, 180, 200, 200, 200, 160, 150},               /* FOLD: metal, SYNC under it */
+    {80, 1, 170, 150, 180, 255, 255, 140, 70},               /* SYNC: the screech, open, CRUSH under it */
+    {50, 3, 80, 200, 230, 110, 105, 170, 80},                /* CRUSH: digital grit in the mids, SAW under it */
 };
 static void mt_ctl(const int32_t *mc, int32_t gg, int32_t hh, int32_t gate, uint32_t hs, mt_ctl_t *c)
 {
-    int32_t mu = mc[MT_MORPH], fo = mc[MT_VOWEL], dp = mc[MT_AMT], d85 = mt_m(dp, 55705u), zn, hz;
+    int32_t mu = mc[MT_MORPH], fo = mc[MT_VOWEL], dp = mc[MT_AMT], d85 = mt_m(dp, 36045u), zn, hz;
     /* the frame: 1.8 + 8.25 MORPH + 12.75 AMOUNT (gg - .5) + 3.6 (VOWEL - .5), of 15, Q20 then Q16 */
     zn = 1887437 + mu * 132 + ((((clamp(dp, 0, 65536) * (gg - 32768)) >> 8) * 51) >> 6) + (((fo - 32768) * 1843) >> 5);
     c->z = clamp(zn, 0, 15 << 20) >> 4;
     c->pm = (mt_m(mu, (uint32_t)(22938 + mt_m(hh, 42598u))) * 4718) >> 17;   /* MORPH .018 (.35 + .65 hh) turns / 32768 */
     hz = 650 * 256 + 2100 * (fo >> 8) + ((500 * (((dp >> 4) * (hh >> 4)) >> 8)) >> 8);   /* 650 + 2100 fo + 500 dp hh Hz x 256 */
     c->cm = (int32_t)mt_coef((uint32_t)hz << hs) << 8;   /* (Q24: ramped across the step) */
-    c->gt = 65536 - mt_m(d85, (uint32_t)clamp(65536 - gate, 0, 65535));   /* 1 - .85 AMOUNT + .85 AMOUNT gate */
+    c->gt = 65536 - mt_m(d85, (uint32_t)clamp(65536 - gate, 0, 65535));   /* 1 - .55 AMOUNT + .55 AMOUNT gate (V7: .85
+                                                         * chopped the mids: the wobble the formants' and the drive's) */
     if (c->gt > 65535) c->gt = 65535;
 }
 /* the step's constants: the waves (WAVE x 7, two neighbours), the drives (DRIVE), the voicing (the waves' MT_OGV mixed);
@@ -292,12 +340,15 @@ static void mt_ogc(const int32_t *mc, int32_t gg, int32_t hh, const mt_cst_t *K,
     int32_t dp = clamp(mc[MT_AMT], 0, 65536);
     c[0] = (K->drv * ((65536 + ((((gg - 32768) * (dp >> 4)) >> 12) * 58982 >> 16)) >> 4)) >> 12;
     c[1] = (K->airg * ((65536 + (((hh - 32768) * (dp >> 4)) >> 12)) >> 2)) >> 14;
-    c[2] = 16384 - ((dp * 6554) >> 16);
-    c[3] = 32768 - ((((dp * 14746) >> 16) * K->fmt) >> 8);
-    c[4] = ((9830 + ((dp * 19661) >> 16)) * K->fmt) >> 8;
+    c[2] = 11469 - ((dp * 5734) >> 16);                 /* (V7, the owner: "more yoy": the formants sharper, .35 .. .18) */
+    c[3] = 32768 - ((((dp * 21299) >> 16) * K->fmt) >> 8);   /* (V7: the dry body to .35, the formants to 1.2) */
+    c[4] = ((14746 + ((dp * 24576) >> 16)) * K->fmt) >> 8;
     c[5] = 6144 + ((clamp(mc[MT_DRIVE], 0, 65536) * 10240) >> 16);
     c[6] = K->lay;
     c[7] = K->sub;
+#if defined(MT_TEST_FREEZE) || defined(MT_TEST_NOLAY)
+    c[6] = 0;
+#endif
 }
 static void mutant_note_on(track_t *t, voice_t *v)
 {
@@ -308,7 +359,8 @@ static void mutant_note_on(track_t *t, voice_t *v)
         return;
     v->ph[0] = v->ph[1] = v->ph[2] = 0;
     v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
-    v->s[5] = v->s[6] = 2013266;                         /* (the envelopes from .12) */
+    v->s[5] = (int32_t)(1966u | 1966u << 16);            /* (the envelopes from .12, Q14 each: V7) */
+    v->s[6] = 0;
     v->s[7] = 0;
     memset(&mt_vx[tr][vi], 0, sizeof mt_vx[tr][vi]);
     mt_vx[tr][vi].nb = mt_tr[tr].b24;
@@ -346,17 +398,22 @@ static void mt_gest3(const int32_t *mc, uint32_t mp, int32_t *g)
     g[0] = mt_gesture(pk, w);
     g[1] = mt_gesture(pk, w + 515396076u + (uint32_t)fl * 15073u);
     g[2] = mt_gesture(pk, w + 171798692u);
+#ifdef MT_TEST_FREEZE                                    /* (tests: the motion held, the wave alone measured) */
+    g[0] = g[1] = 32768; g[2] = 65535;
+#endif
 }
 
 static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     uint32_t tr = (uint32_t)(t - trk) % NTRK, hs = vh_sh_c[MC_CPU() & 1u], vi = (uint32_t)(v - t->v) % NVOICE, o, i, k;
     uint32_t inc = m->inc >> 1, ib = m->inc & 1u, cb = (uint32_t)v->s[7] >> 30, ph = v->ph[0], mp, sb, inc2, pa, pb;
-    uint32_t rn = MT_RCP[n < 64u ? n : 64u];
+    uint32_t rn = MT_RCP[n < 64u ? n : 64u], bdt = (m->inc >> 16) | 1u, brd = (1u << 30) / bdt;   /* (V7: the waves'
+                                                         * increment a sample, Q16 of a cycle, for their band-limited jumps) */
     int32_t c85 = (MT_CK[hs][0] + 1) >> 1, c260 = (MT_CK[hs][1] + 1) >> 1;   /* (Q15: mt_p) */
     uint32_t cA = MT_CK[hs][2], cR = MT_CK[hs][3], c25 = MT_CK[hs][4];
     int32_t gg = (int32_t)(v->ph[2] & 0xFFFFu), hh = (int32_t)(v->ph[2] >> 16), gate = v->s[7] & 0x1FFFF;
-    int32_t pre = v->s[0], lo = v->s[1], mid = v->s[2], post = v->s[3], dc = v->s[4], e0 = v->s[5], e1 = v->s[6];
+    int32_t pre = v->s[0], lo = v->s[1], mid = v->s[2], post = v->s[3], dc = v->s[4], dc2 = v->s[6];
+    int32_t e0 = (int32_t)((uint32_t)v->s[5] & 0xFFFFu) << 10, e1 = (int32_t)((uint32_t)v->s[5] >> 16) << 10;
     int32_t mc[8], mp0[8], g0[3], g1[3], sh = (m->shape - (64 << 8)) * 129 >> 6, su = t->mo_cur >> 8;   /* (the matrix's
                                                          * SHAPE moves MORPH; SUB the part's MORPH slot, slewed) */
     uint32_t ph2 = v->ph[1], cs = (2914u << hs) > 65535u ? 65535u : 2914u << hs;   /* (the sequence's glide, ~4 ms) */
@@ -366,6 +423,7 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     int32_t gs = (int32_t)(((uint32_t)v->s[7] >> 17) & 0x1FFFu) << 3, cg = 590 << hs;   /* the gate smoothed again (~2.5 ms):
                                                          * its edges no clicks */
     int16_t *so = mt_vx[tr][vi].so;
+    int32_t zs = -1;                                     /* (V7: the frame smoothed; the block's start: its own) */
     mt_ctl_t c0, c1;
     mt_cst_t K;
     if (!bt_hw_seg())                                    /* (the tables: the segment's; checked at power-on, cached) */
@@ -403,14 +461,15 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         mt_ctl(mc, gg, hh, gate, hs, &c1);
         mi = (int32_t)MT_RCP[len];                       /* (the ramps across the step: x / len) */
         z = c0.z; dz = mt_m(c1.z - c0.z, (uint32_t)mi);
+        if (zs < 0) zs = z;
         pm = c0.pm; dpm = mt_m(c1.pm - c0.pm, (uint32_t)mi);
         cm = c0.cm; dcm = mt_m(c1.cm - c0.cm, (uint32_t)mi);   /* (Q16 << 8: Q24, mt_p takes cm >> 9) */
         gt = c0.gt; dgt = mt_m(c1.gt - c0.gt, (uint32_t)mi);
         /* the formants' corners at the step's end: 280 x 2^(3.2 u) Hz and 1.7 x that + 200, u = .2 + .45 VOWEL + .9 AMOUNT
          * (gg - .5) + .125 (hh - .5) */
         dp = clamp(mc[MT_AMT], 0, 65536);
-        u = 13107 + ((clamp(mc[MT_VOWEL], 0, 65536) * 29491) >> 16) + ((((gg - 32768) * (dp >> 4)) >> 12) * 58982 >> 16) +
-            ((hh - 32768) >> 3);
+        u = 13107 + ((clamp(mc[MT_VOWEL], 0, 65536) * 29491) >> 16) + ((((gg - 32768) * (dp >> 4)) >> 12) * 85197 >> 16) +
+            ((hh - 32768) >> 3);   /* (V7: the motion 1.3 x AMOUNT: the yoy) */
         u = clamp(u, 0, 65535);
         f = (int32_t)((280u * mt_exp2((u * 205) >> 6)) >> 16);
         dF1 = mt_m(mt_svc((uint32_t)f, hs) - F1, (uint32_t)mi);
@@ -420,7 +479,7 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         for (k = 0; k < 8u; k++)
             od[k] = mt_m(oc1[k] - oc[k], (uint32_t)mi);
         for (i = 0; i < len; i++) {
-            int32_t y, body, air, b0, b1, a, sum, sig, los, sn, zz, x, h, Y;
+            int32_t y, body, air, b0, b1, a, sum, sig, los, sn, zz, x, h, Y, g1;
             uint32_t p;
             z += dz; pm += dpm; cm += dcm; gt += dgt;
             for (k = 0; k < 8u; k++) oc[k] += od[k];
@@ -430,15 +489,17 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             cb &= 1u;
             sn = mt_psin(ph << 1);                       /* (the note's sine: the modulation's, the sub's) */
             p = ph + (uint32_t)(pm * sn);                /* + MORPH .018 sin(2 phase) (.35 + .65 hh) */
-            zz = (int32_t)(((uint32_t)z * 4369u) >> 16);
-            Y = mt_ogp(K.fa, zz, p << 1);                /* the wave at the note, its frame */
-            if (K.df) Y += ((mt_ogp(K.fb, zz, p << 1) - Y) * (int32_t)(K.df >> 1)) >> 14;
+            zs += (z - zs) >> 2;                         /* (V7) the frame smoothed a sample (~1.9 kHz): the steps'
+                                                         * ramps no corners (their images' fizz) */
+            zz = (int32_t)(((uint32_t)zs * 4369u) >> 16);
+            Y = mt_ogp(K.fa, zz, p << 1, bdt, brd);                /* the wave at the note, its frame */
+            if (K.df) Y += ((mt_ogp(K.fb, zz, p << 1, bdt, brd) - Y) * (int32_t)(K.df >> 1)) >> 14;
             y = Y * 512;                                 /* Q24 */
             ph2 += inc2;                                 /* the layer: another wave, detuned, its frame opposite */
             if (oc[6] | od[6]) {
                 uint32_t p2 = ph2 + (uint32_t)(pm * sn * 2);
-                Y = mt_ogp(pa, 65535 - zz, p2);
-                if (K.df) Y += ((mt_ogp(pb, 65535 - zz, p2) - Y) * (int32_t)(K.df >> 1)) >> 14;
+                Y = mt_ogp(pa, 65535 - zz, p2, bdt, brd);
+                if (K.df) Y += ((mt_ogp(pb, 65535 - zz, p2, bdt, brd) - Y) * (int32_t)(K.df >> 1)) >> 14;
                 y2 = Y * 512;
             } else
                 y2 = y;
@@ -461,14 +522,24 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             e0 += a > e0 ? mt_m(a - e0, cA) : mulq16((a - e0) * 8, cR) >> 11;
             a = b1 < 0 ? -b1 : b1;
             e1 += a > e1 ? mt_m(a - e1, cA) : mulq16((a - e1) * 8, cR) >> 11;
-            sum = (((b0 >> 11) * (int32_t)mt_gain(e0)) >> 4) + (((b1 >> 11) * (int32_t)mt_gain(e1)) >> 4);
+            g1 = (int32_t)mt_gain(e1);
+            b0 = clamp(b0, -(1 << 27), 1 << 27);          /* (V7: the formants' peaks to +-8: no product wraps) */
+            sum = (((b0 >> 12) * (int32_t)mt_gain(e0)) >> 3) + (((b1 >> 12) * g1) >> 3);
+            sum = clamp(sum, -(1 << 26), 1 << 26);         /* (V7: +-4, the one-poles' products in 32 bits) */
             dc += mt_m(sum - dc, c25);
-            post += mt_p(sum - dc - post, (int32_t)K.cpost);
-            /* x .75, the sub .32 an octave under and .22 at the note (the wave's, x SUB) */
-            sig = post - (post >> 2) + ((mt_psin(ph) * ((10486 * oc[7]) >> 8)) >> 6) + ((sn * ((7209 * oc[7]) >> 8)) >> 6);
+            post += (((sum - dc - post) >> 11) * (int32_t)K.cpost) >> 4;   /* (mt_p's, to +-8) */
+            /* (V7, the owner: "thin, cheap") the mids alone gated and driven, then their DC out (25 Hz: the drive's
+             * of an uneven wave; s[6]); the sub beside them clean: a sine at the note (.26, x SUB), no octave under,
+             * never in the drive nor the gate (no sub pumping the mids' saturation) */
             gs += mt_m(gt - gs, (uint32_t)cg);
-            sig = mt_m(sig, (uint32_t)gs);               /* x (1 - .85 AMOUNT + .85 AMOUNT gate) */
-            y = (mt_tanh(mt_d(sig, K.odrv)) * 25559) >> 15;   /* tanh x .78, Q15 */
+            sig = mt_m(post - (post >> 2), (uint32_t)gs);   /* x (1 - .55 AMOUNT + .55 AMOUNT gate) */
+            x = mt_tanh(mt_d(sig, K.odrv)) << 9;         /* (Q24) */
+            dc2 += mt_m(x - dc2, c25);
+            y = (((x - dc2) >> 9) * 24248 >> 15) + ((sn * ((8520 * oc[7]) >> 8)) >> 15);   /* tanh x .74, the sub .26 */
+            y = y > 32767 ? 32767 : y < -32767 ? -32767 : y;   /* (the extremes' DC swing: bounded) */
+#ifdef MT_TEST_RAW
+            y = Y >> 1;
+#endif
             out[o + i] += voice_amp(y, m, o + i);
         }
         c0 = c1;
@@ -480,7 +551,9 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     v->ph[1] = ph2;
     mt_vx[tr][vi].F[0] = (int16_t)F1; mt_vx[tr][vi].F[1] = (int16_t)F2;
     mt_vx[tr][vi].f[0] = fl1; mt_vx[tr][vi].f[1] = fb1; mt_vx[tr][vi].f[2] = fl2; mt_vx[tr][vi].f[3] = fb2;
-    v->s[0] = pre; v->s[1] = lo; v->s[2] = mid; v->s[3] = post; v->s[4] = dc; v->s[5] = e0; v->s[6] = e1;
+    v->s[0] = pre; v->s[1] = lo; v->s[2] = mid; v->s[3] = post; v->s[4] = dc; v->s[6] = dc2;
+    v->s[5] = (int32_t)((uint32_t)clamp(e0, 0, 65535 << 10) >> 10 | ((uint32_t)clamp(e1, 0, 65535 << 10) >> 10) << 16);   /* (V7:
+                                                         * both envelopes in one, Q14: s[6] the drive's DC blocker) */
     v->s[7] = (int32_t)((uint32_t)clamp(gate, 0, 65535) | ((uint32_t)clamp(gs, 0, 65535) >> 3) << 17 | cb << 30);
 }
 
@@ -510,8 +583,8 @@ static const char *mt_wave_now(const track_t *t, int16_t *y, uint32_t n)
     z = (int32_t)(((uint32_t)z * 4369u) >> 16);
     for (k = 0; k < n; k++) {
         uint32_t P = (uint32_t)((k << 16) / n) << 16;
-        int32_t Y = mt_ogp(fa, z, P);
-        if (df) Y += ((mt_ogp(fb, z, P) - Y) * (int32_t)(df >> 1)) >> 14;
+        int32_t Y = mt_ogp(fa, z, P, 0, 0);
+        if (df) Y += ((mt_ogp(fb, z, P, 0, 0) - Y) * (int32_t)(df >> 1)) >> 14;
         y[k] = (int16_t)clamp(Y, -32767, 32767);
     }
     return MT_WNAME[df >= 16384u ? fb : fa];
@@ -537,25 +610,29 @@ static __attribute__((noinline)) const param_desc_t *mt_desc(uint32_t id)
  * RETRIG SUB JUMP TONE CHAOS BRIGHT (MT_SEQ; BRIGHT open: the part's filter off, no cost, each wave its own
  * corner) */
 #define MT_SEQ(rt, su, jm, tn, ch, br) MODS(P_KEY, rt, P_MORPH, su, P_DXIMG, jm, P_LRTRG, tn, P_WRDEP, 127 - (ch), P_FCUT, br)
+/* (V7, the owner: "thin and cheap, harsh", toward dubstep / riddim) each sound designed to a spectrum: the sub at the
+ * note, the mids' octaves falling ~3 dB each to the top (tests/ tools: the octaves measured at A1 and E2); the part's
+ * DIST off (the engine's drives band-limited), its OTT moderate. The sequence (JUMP TONE: the generative) off but in
+ * the last four (MUTATE), each note there its own run. (The owner: "more yoy": the formants of every wave up, their
+ * motion with AMOUNT 1.3 x, sharper; each preset its vowel swinging an octave or more on the wobble) */
 static const preset_t MUTANT_PRESETS[] = {
-    /* the eight waves, as they are (no sequence) */
-    {"WUB", {0, 40, 45, 45, 0, 45, 90, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(10, 0, 0, 0), PAT(2), .xp = 70, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    {"PULSE", {14, 55, 40, 70, 18, 45, 95, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 78, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    {"REESE", {29, 50, 50, 60, 0, 23, 60, 0}, MT_ENV, 0, 1 | TAG(BASS), FX(15, 0, 0, 0), PAT(2), .xp = 75, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    {"YOY", {43, 70, 60, 75, 9, 45, 95, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 80, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    {"VOWEL", {57, 75, 55, 70, 64, 34, 90, 50}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 78, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    {"FOLD", {71, 65, 60, 85, 36, 45, 90, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(30, 0, 0, 0), PAT(2), .xp = 80, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    {"SYNC", {86, 70, 70, 80, 45, 56, 85, 60}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 82, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    {"CRUSH", {100, 60, 50, 90, 91, 45, 90, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(35, 0, 0, 0), PAT(2), .xp = 85, MT_SEQ(0, 127, 0, 0, 0, 127)},
-    /* sequences: each note its run of waves, vowels and drive */
-    {"MUTATOR", {43, 65, 55, 70, 18, 45, 90, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 80, MT_SEQ(1, 127, 90, 50, 0, 127)},
-    {"TALKER", {57, 70, 60, 65, 9, 45, 90, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 78, MT_SEQ(1, 120, 30, 110, 30, 127)},
-    {"SHIFTER", {29, 55, 50, 70, 27, 45, 85, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(20, 0, 0, 0), PAT(2), .xp = 78, MT_SEQ(0, 127, 127, 60, 60, 127)},
-    {"GLITCH", {100, 60, 50, 85, 73, 67, 90, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(30, 0, 0, 0), PAT(2), .xp = 85, MT_SEQ(1, 110, 100, 90, 127, 127)},
-    {"RIDDIM", {14, 50, 40, 75, 55, 56, 95, 0}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 80, MT_SEQ(1, 127, 60, 40, 0, 127)},
-    {"SCREAMER", {86, 70, 70, 80, 64, 45, 85, 50}, MT_ENV, 0, 1 | TAG(BASS), FX(25, 0, 0, 0), PAT(2), .xp = 82, MT_SEQ(1, 115, 70, 110, 40, 127)},
-    {"BROKEN", {71, 65, 60, 85, 36, 45, 90, 60}, MT_ENV, 0, 1 | TAG(BASS), FX(30, 0, 0, 0), PAT(2), .xp = 80, MT_SEQ(0, 120, 110, 80, 90, 127)},
-    {"EVOLVE", {0, 50, 50, 55, 100, 23, 85, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(15, 0, 0, 0), PAT(2), .xp = 75, MT_SEQ(0, 127, 80, 60, 100, 127)},
+    {"WUB", {6, 39, 75, 100, 0, 23, 93, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 58, 0, 0, 0, 127)},
+    {"RIDDIM", {21, 48, 70, 38, 55, 45, 97, 0}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 127, 0, 0, 0, 127)},
+    {"REESE", {26, 63, 92, 73, 0, 0, 55, 0}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 125, 0, 0, 0, 127)},
+    {"YOY", {45, 79, 86, 96, 0, 34, 96, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 127, 0, 0, 0, 127)},
+    {"GROWL", {38, 43, 69, 79, 9, 45, 75, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 46, 0, 0, 0, 127)},
+    {"VOWEL", {59, 64, 79, 100, 64, 45, 80, 50}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 88, 0, 0, 0, 127)},
+    {"METAL", {76, 0, 64, 100, 36, 56, 100, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 71, 0, 0, 0, 127)},
+    {"TEAROUT", {86, 97, 90, 92, 45, 67, 91, 60}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 84, 0, 0, 0, 127)},
+    {"HEAVY", {27, 69, 36, 100, 18, 56, 91, 10}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 127, 0, 0, 0, 127)},
+    {"WOBBLE", {14, 39, 69, 100, 0, 23, 94, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 50, 0, 0, 0, 127)},
+    {"NEURO", {31, 51, 93, 76, 27, 67, 41, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 67, 0, 0, 0, 127)},
+    {"GRIT", {98, 49, 79, 75, 82, 45, 71, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 97, 0, 0, 0, 127)},
+    /* MUTATE: the sequence on, each note its run of waves, vowels and drive */
+    {"MUTATOR", {40, 0, 100, 100, 18, 45, 60, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(1, 40, 90, 70, 0, 127)},
+    {"TALKER", {57, 98, 75, 100, 9, 45, 75, 40}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(1, 42, 25, 80, 30, 127)},
+    {"SHIFTER", {20, 67, 69, 83, 27, 45, 94, 20}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(0, 124, 90, 40, 50, 127)},
+    {"GLITCH", {96, 30, 76, 100, 73, 67, 54, 30}, MT_ENV, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2), .xp = 55, MT_SEQ(1, 90, 70, 60, 90, 127)},
 };
 static const engine_t ENG_MUTANT = {
     .name = "MUTANT",
