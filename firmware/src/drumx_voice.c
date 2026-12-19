@@ -722,7 +722,7 @@ static __attribute__((noinline)) void dw_ref(const dx_lane_t *L, dx_voice_t *v, 
 /* (v1.9.7) after a pad's voice: FLAM's strike a short burst while more are to come (gone in about a GAP, the last the
  * pad's own); TONAL's sine under it; a REF kick's or snare's front (JIANT FM V10.9.40: up to ~1.65x / 1.7x over its first
  * ~25 / 20 ms, falling as a square, and a click / crack of the noise over its first ~3 ms) */
-static __attribute__((noinline)) void dw_post(dx_voice_t *v, uint32_t ln, int hit, int32_t flv, uint32_t ta, int32_t *y, uint32_t n)
+static __attribute__((noinline)) uint32_t dw_post(dx_voice_t *v, uint32_t ln, int hit, int32_t flv, uint32_t ta, int32_t *y, uint32_t n)
 {
     uint32_t i, pt = dw_spt[MC_CPU() & 1u] % NPART;
     if (dw_kit[ln].ta >= DW_REF) {                       /* (the front: KICK06 01 02, SNR06 01 02) */
@@ -747,11 +747,18 @@ static __attribute__((noinline)) void dw_post(dx_voice_t *v, uint32_t ln, int hi
         for (i = 0; i < n; i++) { y[i] = (y[i] >> 1) * (int32_t)g >> 14; g -= (g * kb >> 16) + 1u; if ((int32_t)g < 0) g = 0; }
         dw_fs[pt][ln].bg = (uint16_t)g;
     }
-    if (dw_tn[ln][0]) {
+    if (dw_tn[ln][0])
         dw_tone(pt, ln, hit, flv, ta, v->sv ? v->sv : 127u, y, n);
-        if (dw_ts[pt][ln].ae > 1 << 10) v->live = 1;     /* (a REF pad's voice done, its TONAL still ringing) */
-    }
-    if (dw_fs[pt][ln].left) v->live = 1;
+    return (dw_tn[ln][0] && dw_ts[pt][ln].ae > 1 << 10) || dw_fs[pt][ln].left;   /* (the voice kept: its TONAL ringing, a
+                                                         * FLAM strike to come) */
+}
+static void dw_ref(const dx_lane_t *L, dx_voice_t *v, uint32_t ln, int32_t morph, int32_t tune16, int32_t dofs, int32_t *y, uint32_t n);
+static __attribute__((noinline)) void dw_ref_fx(const dx_lane_t *L, dx_voice_t *v, uint32_t ln, int32_t morph, int32_t tune16,
+                                                int32_t dofs, int32_t *y, uint32_t n, int32_t flv)
+{
+    int hit = v->trig;
+    dw_ref(L, v, ln, morph, tune16, dofs, y, n);
+    if (dw_post(v, ln, hit, flv, 120000u, y, n)) v->live = 1;   /* (its voice done, its TONAL or FLAM still on) */
 }
 /* (v1.9.7) FLAM's clock, a block's (in the flash: dx_run_fx's RAM room): a hit's strikes from now, the next on its
  * block (the voice struck again); this block's strike's level (Q15) */
@@ -793,14 +800,11 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
         FM1_OPAQUE(fc);
         flv = fc(L, v, ln, nf);
     }
-    if (dw_kit[ln].ta >= DW_REF && L == dx_kit + ln) {   /* (v1.8.1) a REF pad: a RADIO voice (the flash's, a register) */
-        void (*f)(const dx_lane_t *, dx_voice_t *, uint32_t, int32_t, int32_t, int32_t, int32_t *, uint32_t) = dw_ref;
-        void (*g)(dx_voice_t *, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_post;
-        int hit = v->trig;
+    if (dw_kit[ln].ta >= DW_REF && L == dx_kit + ln) {   /* (v1.8.1) a REF pad: a RADIO voice (the flash's, a register;
+                                                         * v1.9.7: its FLAM's bursts, its TONAL after it) */
+        void (*f)(const dx_lane_t *, dx_voice_t *, uint32_t, int32_t, int32_t, int32_t, int32_t *, uint32_t, int32_t) = dw_ref_fx;
         FM1_OPAQUE(f);
-        f(L, v, ln, morph, tune16, dofs, y, n);
-        FM1_OPAQUE(g);                                   /* (v1.9.7) its FLAM's bursts, its TONAL: as a table pad's */
-        g(v, ln, hit, flv, 120000u, y, nf);
+        f(L, v, ln, morph, tune16, dofs, y, n, flv);
         return;
     }
     if (!v->live && !v->trig) {
@@ -1022,10 +1026,11 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
                                                          * kick's rattle, CLICK, DRIVE; none: as before) */
         dw_snare(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
     }
+    uint32_t keep = 0;
     if (L == dx_kit + ln) {                              /* (v1.9.7) FLAM's bursts, TONAL */
-        void (*g)(dx_voice_t *, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_post;
+        uint32_t (*g)(dx_voice_t *, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_post;
         FM1_OPAQUE(g);
-        g(v, ln, hit, flv, ta, y, nf);
+        keep = g(v, ln, hit, flv, ta, y, nf);
     }
     v->ea = ea1;
     v->en = en1;
@@ -1034,8 +1039,7 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     if (v->ea < (1 << 19) && v->en < (1 << 19) && !(ln == 1u && (dw_snr[0] | dw_snr[2]) &&
         (dw_sn[dw_spt[MC_CPU() & 1u] % NPART].we > 1 << 14 || dw_sn[dw_spt[MC_CPU() & 1u] % NPART].be > 1 << 14)) &&
         !((dw_crv[0] | dw_crv[1] | dw_crv[2]) && dw_law_live(dw_spt[MC_CPU() & 1u] % NPART, ln)) &&
-        !(dw_tn[ln][0] && dw_ts[dw_spt[MC_CPU() & 1u] % NPART][ln].ae > 1 << 10) &&   /* (v1.9.7: the TONE rung out, */
-        !dw_fs[dw_spt[MC_CPU() & 1u] % NPART][ln].left) {   /* .. no FLAM strike to come) */   /* -66 dB
+        !keep) {                                         /* (v1.9.7: the TONAL rung out, no FLAM strike to come) -66 dB
                                                          * (0.6.14: was -84: a tail computed below hearing); the snare's
                                                          * layer rung out too */
         v->live = 0;
