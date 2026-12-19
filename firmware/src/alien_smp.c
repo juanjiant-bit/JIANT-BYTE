@@ -49,18 +49,20 @@ static uint32_t xa_dbg;                                 /* (tests: 1 2 4 8 16 32
 #define XA_NS (3u + XA_NSG)                             /* (the songs: XA_SONGS, the three references first) */
 #define XA_GNAME_OF(g) (XA_SONGS[(g) % XA_NS].name)
 /* the BANDs: OFF (the radio silent, the chops still play), ALL (every song in turn), and six bands of the songs */
-static const char *const XA_BNAME[8] = {"OFF", "ALL", "CHILL", "DUSTY", "BREAKS", "CLUB", "RETRO", "GLITCH"};
-static const uint8_t XA_BAND[6][6] = {{4, 17, 14, 0, 3, 255}, {3, 4, 5, 0, 255}, {6, 7, 16, 15, 1, 255},   /* (CHILL DUSTY
+static const char *const XA_BNAME[9] = {"OFF", "ALL", "CHILL", "DUSTY", "BREAKS", "CLUB", "RETRO", "GLITCH", "EXTREM"};
+static const uint8_t XA_BAND[7][9] = {{4, 17, 14, 0, 3, 255}, {3, 4, 5, 0, 255}, {6, 7, 16, 15, 1, 255},   /* (CHILL DUSTY
                                                          * BREAKS CLUB RETRO GLITCH: XA_SONGS' rows) */
-                                      {10, 9, 11, 12, 2, 255}, {13, 14, 12, 1, 255}, {15, 16, 8, 2, 255}};
+                                      {10, 9, 11, 12, 2, 255}, {13, 14, 12, 1, 255}, {15, 16, 8, 2, 255},
+                                      {18, 19, 20, 21, 22, 23, 8, 16, 255}};   /* (v1.9.8) EXTREM: NEURO HALFTM GABBER DRONE
+                                                         * POLYRH GLTCHX, DUBSTP, BRKCOR */
 static uint32_t xa_h(uint32_t x) { x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; return x ^ (x >> 16); }
 /* a station (band 1 .. 7, dial 0 .. 255): its song and its 32-bit seed */
 static uint32_t xa_genre(uint32_t band, uint32_t dial)
 {
     uint32_t n;
-    if (band <= 1u) return dial % XA_NS;
-    for (n = 0; XA_BAND[(band - 2u) % 6u][n] != 255u; n++) {}
-    return XA_BAND[(band - 2u) % 6u][dial % n] % XA_NS;
+    if (band <= 1u) return dial % 18u;                  /* (ALL: the 18 songs before v1.9.8, its captures as they were) */
+    for (n = 0; XA_BAND[(band - 2u) % 7u][n] != 255u; n++) {}
+    return XA_BAND[(band - 2u) % 7u][dial % n] % XA_NS;
 }
 static uint32_t xa_seed(uint32_t band, uint32_t dial) { return xa_h(dial * 0x9E3779B1u + xa_genre(band, dial) * 7919u + 1u); }
 
@@ -184,6 +186,9 @@ static uint8_t xa_th[XA_NCAP][XA_TB] __attribute__((aligned(4)));
 static uint32_t xa_thk[XA_NCAP] __attribute__((aligned(4)));   /* (the capture each picture is of: xa_ckey; bit 0 clear:
                                                          * the strip's, its own sound draws it again as it plays) */
 static uint32_t xa_hsid;                                /* (the song the strip is of) */
+static struct { uint8_t on, k, pad, rsv; uint32_t t0, sid; uint16_t len, s16; } xa_rec;   /* (v1.9.8) SAMPLE: a white held,
+                                                         * recording into its pad: its key, the radio's place it began (t),
+                                                         * its song; len: the last's 16ths (the screen) */
 static uint8_t xa_fl;                                   /* (the SAMPLE page: the pad last stored (+ 1), shown xa_flt blocks) */
 static uint16_t xa_flt;
 static uint32_t xa_ckey(const xa_cap_t *c) { return xa_h(c->sid ^ (uint32_t)c->bar << 8 ^ (uint32_t)c->sv << 16 ^ (uint32_t)c->rsv << 24 ^ c->bl) | 1u; }
@@ -194,10 +199,15 @@ static uint32_t xa_lforce;                              /* (tests: the radio hea
 #else
 #define XA_LF 0u
 #endif
-static int xa_lis(uint32_t tr) { return ((xa.capg && xa.capg < 3u) || XA_LF) && song.sel % NTRK == tr; }
+static int xa_lis(uint32_t tr) { return ((xa.capg == 1u && song.playing) || XA_LF) && song.sel % NTRK == tr; }   /* (v1.9.8, the owner: heard
+                                                         * only when turned on: SAMPLE, PLAY on) */
 #define XA_ANOTE 126u                                   /* (the CAPTURE page's chop: xa_kb's note) */
 static xa_cap_t *xa_cap(uint32_t tr, uint32_t k) { (void)tr; return &xa_caps[k % XA_NCAP]; }
 static uint32_t xa_csum(const xa_cap_t *c) { return (xa_h(c->sid) + c->dial * 7u + c->bl * 13u + c->bar * 5u + c->sv * 11u + 1u) & 255u; }
+/* (v1.9.8) EXTREM, band 8, past the capture's 3 bits: ALL's 1 there, its level's bit 7 set (a level 0 .. 127) */
+#define XA_BL(b) ((uint32_t)(b) == 8u ? 1u : (uint32_t)(b))
+#define XA_LH(b) ((uint32_t)(b) == 8u ? 0x80u : 0u)
+#define XA_CBAND(c) ((c)->level & 0x80u ? 8u : (c)->bl & 7u)
 static int xa_valid(const xa_cap_t *c) { return (c->bl & 0x80u) && (c->bl & 7u) && (c->sv >> 4) == XA_VER && c->chk == xa_csum(c); }
 static void xa_caps_clear(void) { memset(xa_caps, 0, sizeof xa_caps); }
 static uint32_t xa_caps_mask(uint32_t tr)
@@ -1810,6 +1820,12 @@ static uint32_t xa_map(const track_t *t, uint32_t note, uint32_t *slice, uint32_
 }
 static const uint32_t XA_LENT[4] = {16384u, 65536u, 131072u, 262144u};   /* LEN: a beat, 1 2 4 bars (t) */
 static void xa_thput(uint32_t slot, const xa_cap_t *c, uint32_t from_strip);
+/* a capture's length (t: a 16th 4096): rsv 16 .. 255 (v1.9.8, held on SAMPLE) its 16ths + 15, 1 .. 8 (v1.9.0) 1/16 << (rsv
+ * - 1), 0 LEN's */
+static uint32_t xa_clen(const xa_cap_t *c)
+{
+    return c->rsv >= 16u ? (uint32_t)(c->rsv - 15u) << 12 : c->rsv ? 4096u << ((c->rsv - 1u) & 7u) : XA_LENT[(c->bl >> 3) & 3u];
+}
 static void xa_note_on(track_t *t, voice_t *v)
 {
     static const uint16_t SR[12] = {0, 3896, 8026, 12400, 17034, 21944, 27146, 32657, 38496, 44682, 51236, 58179};
@@ -1823,7 +1839,10 @@ static void xa_note_on(track_t *t, voice_t *v)
     memset(s, 0, sizeof *s);
     if (xa.rkey == 1u && v->note == XA_KNOTE) { s->slot = 0xFEu; return; }   /* (the keeper: the radio's) */
     s->slot = 0xFFu;
-    if (xa.rkey == 2u && v->note == XA_ANOTE) {        /* (v1.9.0) the CAPTURE page's loop, whole, at its pitch, in SLOT's place */
+    if (xa.rkey == 3u && v->note == XA_ANOTE) {        /* (v1.9.8) SAMPLE's black: the pad last recorded, whole */
+        slot = xa_rec.pad % XA_NCAP; sl = 0; nsl = 1; semi = 0;
+        if (!xa_valid(c = xa_cap(tr, slot))) return;
+    } else if (xa.rkey == 2u && v->note == XA_ANOTE) {   /* (v1.9.0) the CAPTURE page's loop, whole, at its pitch, in SLOT's place */
         slot = (uint32_t)clamp(t->p[P_E4] - 1, 0, 15); sl = 0; nsl = 1; semi = 0;
         c = &xa_aud;
         if (!xa_valid(c)) return;
@@ -1840,15 +1859,15 @@ static void xa_note_on(track_t *t, voice_t *v)
     for (r = 65536; semi >= 12; semi -= 12) r *= 2;
     for (; semi < 0; semi += 12) r /= 2;
     r += (int32_t)(umul64((uint32_t)r, SR[semi]) >> 16);
-    len = c->rsv ? 4096u << ((c->rsv - 1u) & 7u) : XA_LENT[(c->bl >> 3) & 3u];   /* (v1.9.0: the CAPTURE page's own) */
-    xa_at(s, c->bl & 7u, c->dial, c->sid, ((uint32_t)c->bar << 16 | (uint32_t)(c->sv & 15u) << 12) + len / nsl * sl, r);
+    len = xa_clen(c);                                   /* (v1.9.0: the CAPTURE page's own; v1.9.8: held) */
+    xa_at(s, XA_CBAND(c), c->dial, c->sid, ((uint32_t)c->bar << 16 | (uint32_t)(c->sv & 15u) << 12) + len / nsl * sl, r);
     s->rem = len / nsl;
     s->slot = (uint8_t)slot;
     s->rsv2[0] = (uint8_t)(nsl == 1u && len >> 12 <= 255u ? len >> 12 : 0u);   /* (v1.9.7: whole, its picture drawn as it plays) */
     if (s->rsv2[0]) xa_thput(slot, c, 0);
     s->wait = (uint8_t)wait;                            /* (a block late: the one before out first, never two songs
                                                          * rendered for chops in one block) */
-    s->lvl = (uint16_t)(c->level * 258u * v->vel / 127u);
+    s->lvl = (uint16_t)((c->level & 127u) * 258u * v->vel / 127u);
 }
 /* (v1.9.7) the strip: the radio's peak in its beat (a new song, the strip new) */
 static __attribute__((noinline)) void xa_hput(const xa_in_t *r, int32_t pk)
@@ -1867,7 +1886,7 @@ static void xa_thput(uint32_t slot, const xa_cap_t *c, uint32_t from_strip)
         xa_thk[slot] = from_strip ? key & ~1u : key; memset(xa_th[slot], 0, XA_TB);
     }
     if (!from_strip || c->sid != xa_hsid) return;
-    l16 = c->rsv ? 1u << ((c->rsv - 1u) & 7u) : XA_LENT[(c->bl >> 3) & 3u] >> 12;
+    l16 = xa_clen(c) >> 12;
     nb = l16 / 4u ? l16 / 4u : 1u;
     for (k = 0; k < XA_TB; k++) { uint32_t b = b0 + k * nb / XA_TB; xa_th[slot][k] = b < XA_HB ? xa_hist[b] : 0u; }
 }
@@ -1949,9 +1968,9 @@ static void xa_capture(uint32_t tr, uint32_t k)
     c->dial = s->dial; c->sid = s->sid;
     c->bar = (uint8_t)(s->t >> 16); c->sv = (uint8_t)((s->t >> 12) & 15u);
     if (!(t->p[P_E2] & 1u) && t->p[P_E2] < 1) c->sv &= 12u;   /* (a beat's capture from its beat) */
-    c->bl = (uint8_t)(0x80u | s->band | (uint32_t)clamp(t->p[P_E2], 0, 3) << 3 | (uint32_t)clamp(t->p[P_E5], 0, 3) << 5);
+    c->bl = (uint8_t)(0x80u | XA_BL(s->band) | (uint32_t)clamp(t->p[P_E2], 0, 3) << 3 | (uint32_t)clamp(t->p[P_E5], 0, 3) << 5);
     if (t->p[P_E2]) c->sv &= 0u;                        /* (a bar's from its downbeat) */
-    c->pitch = 0; c->level = 110; c->rsv = 0;           /* (rsv: LEN's length) */
+    c->pitch = 0; c->level = (uint8_t)(110u | XA_LH(s->band)); c->rsv = 0;   /* (rsv: LEN's length) */
     xa_cap_seal(c);
 }
 /* (v1.8.0: was eng_alien.c's, the old composer's gone) OCT- (1) / OCT+ (2) held on a RADIO part; a white taken under it;
@@ -1965,27 +1984,65 @@ static int al_oct(uint32_t up, int no)                  /* (ui_input.c) OCT pres
     al_octh = h;
     return al_octh != 0;
 }
+/* (v1.9.8) SAMPLE's white let go: the radio's piece from its press to now, START and END on SNAP's grid (the nearest;
+ * a grid at least), its pad filled: the song's place, the 16ths' length (at most 15 bars; past the song's end, to it) */
+static const uint8_t XA_SNAPG[4] = {1u, 2u, 4u, 16u};  /* (SNAP: 1/16 1/8 BEAT BAR, in 16ths) */
+static void xa_rec_end(uint32_t tr)
+{
+    const xa_in_t *r = &xa_in[0];
+    xa_cap_t c;
+    uint32_t g = XA_SNAPG[clamp(xc_v[2], 0, 3)], bars = r->f.bars ? r->f.bars : 1u, s16, e16, t1;
+    if (!xa_rec.on) return;
+    xa_rec.on = 0;
+    t1 = r->sid == xa_rec.sid ? r->t : bars << 16;      /* (the song over meanwhile: to its end) */
+    s16 = ((xa_rec.t0 >> 12) + g / 2u) / g * g;
+    e16 = ((t1 >> 12) + g / 2u) / g * g;
+    if (s16 >= bars * 16u) s16 = bars * 16u - g;
+    if (e16 < s16 + g) e16 = s16 + g;
+    if (e16 - s16 > 240u) e16 = s16 + 240u;
+    memset(&c, 0, sizeof c);
+    c.sid = xa_rec.sid; c.dial = r->dial;
+    c.bar = (uint8_t)(s16 / 16u); c.sv = (uint8_t)(s16 % 16u);
+    c.bl = (uint8_t)(0x80u | XA_BL(xa.band) | (e16 - s16 >= 64u ? 3u : e16 - s16 >= 32u ? 2u : e16 - s16 >= 16u ? 1u : 0u) << 3);
+    c.rsv = (uint8_t)(15u + e16 - s16); c.level = (uint8_t)(110u | XA_LH(xa.band));
+    xa_cap_seal(&c);
+    *xa_cap(tr, xa_rec.pad) = c; xa.psl = 0;
+    xa_thput(xa_rec.pad, &c, 1);
+    xa_rec.len = (uint16_t)(e16 - s16); xa_rec.s16 = (uint16_t)s16;
+    xa_fl = (uint8_t)(xa_rec.pad + 1u); xa_flt = 2000;
+    trk[tr].p[P_E4] = (int16_t)(xa_rec.pad + 1u);       /* (PADS: the pad just filled selected) */
+}
 static int xa_kb(uint32_t k, track_t *t, int op)
 {
     uint32_t tr = song.sel % NTRK;
     if (t != &trk[tr] || t->eng_req != ENGI_RADIO || song.grid || k >= 27u) return 0;
-    if (!op) { if (xa.took[k]) { if (xa.took[k] > 1u) trk_note_off(t, XA_ANOTE); xa.took[k] = 0; kb_on[k] = 0; return 1; } return 0; }
+    if (!op) {
+        if (!xa.took[k]) return 0;
+        if (xa.took[k] == 3u) xa_rec_end(tr);           /* (v1.9.8) the white let go: the piece stored */
+        else if (xa.took[k] > 1u) trk_note_off(t, XA_ANOTE);
+        xa.took[k] = 0; kb_on[k] = 0; return 1;
+    }
     if (!al_octh) {
         uint32_t o = (fm1_in.buttons >> al_ob[0] & 1u) | (fm1_in.buttons >> al_ob[1] & 1u) << 1;
         if (o == 1u || o == 2u) al_octh = (uint8_t)o;
     }
-    if (!al_octh && xa.capg == 1u && tr == xa.tr) {    /* (v1.9.0) the SAMPLE page (was CAPTURE), no OCT: a white stores
-                                                         * the loop in PAD, then plays it; a black plays it, nothing stored */
-        uint32_t pd = (uint32_t)clamp(t->p[P_E4] - 1, 0, 15), q, st = 0;
+    if (!al_octh && xa.capg == 1u && tr == xa.tr) {    /* (v1.9.8, the owner: "it should sample exactly the piece that
+                                                         * sounds while you press the key") SAMPLE: a white held records into
+                                                         * its own pad (F2 pad 1 .. G4 16) what the radio plays from the press
+                                                         * to the release (xa_rec_end); a black plays the pad last recorded */
         xa.took[k] = 2; kb_on[k] = 1;
-        if (!key_black(k) && xa_valid(&xa_aud)) {
-            *xa_cap(tr, pd) = xa_aud; xa.psl = 0;
-            xa_thput(pd, &xa_aud, 1);
-            xa_fl = (uint8_t)(pd + 1u); xa_flt = 1200; st = 1;
+        if (key_black(k)) {
+            if (xa_rec.pad < XA_NCAP && xa_valid(xa_cap(tr, xa_rec.pad))) {
+                xa.rkey = 3; trk_note_on(t, XA_ANOTE, KB_VEL(k)); xa.rkey = 0;
+            }
+            return 1;
         }
-        xa.rkey = 2; trk_note_on(t, XA_ANOTE, KB_VEL(k)); xa.rkey = 0;
-        if (st)          /* (v1.9.7) PAD on to the next empty one (none: it stays) */
-            for (q = 1; q < XA_NCAP; q++) if (!xa_valid(xa_cap(tr, (pd + q) % XA_NCAP))) { t->p[P_E4] = (int16_t)((pd + q) % XA_NCAP + 1u); break; }
+        if (xa_rec.on) return 1;                        /* (one at a time) */
+        if (!xa_lis(tr) || !xa.band || !xa_in[0].on) { xa_fl = 0xFFu; xa_flt = 1200; return 1; }   /* (stopped: "PRESS PLAY") */
+        xa.took[k] = 3;
+        xa_rec.on = 1; xa_rec.k = (uint8_t)k; xa_rec.pad = (uint8_t)(key_place(k) % XA_NCAP);
+        xa_rec.t0 = xa_in[0].t; xa_rec.sid = xa_in[0].sid;
+        xa_fl = 0; xa_flt = 0;
         return 1;
     }
     if (!al_octh && xa.capg == 3u && tr == xa.tr && !key_black(k) && !t->p[P_E5]) {   /* (v1.9.7) PADS, SLICES 1: the pad a
@@ -2016,7 +2073,6 @@ static __attribute__((noinline)) void xa_cpoll(const track_t *t)
     const xa_in_t *r = &xa_in[0];
     xa_cap_t a;
     uint32_t bars = r->f.bars ? r->f.bars : 1u, li, b;
-    if (!xc_v[2]) xc_v[2] = 4;
     li = (uint32_t)clamp(xc_v[2], 0, 7);
     if ((xa.capg == 1u) != (xa.capw == 1u)) {          /* (v1.9.7) the SAMPLE page opened: START where the radio plays,
                                                          * on its LENGTH's grid (a bar's from its bar) */
@@ -2030,15 +2086,16 @@ static __attribute__((noinline)) void xa_cpoll(const track_t *t)
     if (xa.band && r->on) {
         a.sid = r->sid; a.dial = r->dial;
         a.bar = (uint8_t)(b / 4u); a.sv = (uint8_t)(b % 4u * 4u);
-        a.bl = (uint8_t)(0x80u | (uint32_t)xa.band | (uint32_t)LO[li] << 3 | (uint32_t)clamp(t->p[P_E5], 0, 3) << 5);
-        a.rsv = (uint8_t)(1u + li); a.level = 110;
+        a.bl = (uint8_t)(0x80u | XA_BL(xa.band) | (uint32_t)LO[li] << 3 | (uint32_t)clamp(t->p[P_E5], 0, 3) << 5);
+        a.rsv = (uint8_t)(1u + li); a.level = (uint8_t)(110u | XA_LH(xa.band));
         xa_cap_seal(&a);
     }
     if (memcmp(&a, &xa_aud, sizeof a)) { MATH_PUBLISH_LOCK(); xa_aud = a; MATH_PUBLISH_UNLOCK(); }
 }
 /* .. its knobs (params.c page_desc: ids ID_XC0 + 0 .. 2): START (the song's bar), STEP, LENGTH; + 3 the HARM page's */
 static param_desc_t xc_d __attribute__((section(".pool"), aligned(4)));
-static const char *const XC_LB[4] = {"START", "STEP", "LENGTH", "HARM"};
+static const char *const XC_LB[4] = {"START", "STEP", "SNAP", "HARM"};   /* (v1.9.8: LENGTH SNAP, the recording's grid) */
+static const char *const XA_N_SNAP[] = {"1/16", "1/8", "BEAT", "BAR", 0};
 #define LB XC_LB
 /* (v1.9.7) START's value: the bar and its beat (params.c param_format) */
 static int xc_start(const param_desc_t *d, int32_t v, char *val)
@@ -2058,9 +2115,9 @@ static const param_desc_t *xc_desc(uint32_t k, int16_t **valp)
         *valp = &xc_v[3];
         return &xc_d;
     }
-    xc_d.label = LB[k]; xc_d.fmt = k == 2u ? F_ENUM : F_INT; xc_d.min = k == 2u ? 0 : 1; xc_d.def = k == 2u ? 4 : 1;
-    xc_d.max = (int16_t)(k == 0u ? (xa_in[0].f.bars ? xa_in[0].f.bars : 1) * 4 : k == 1u ? 16 : 7);
-    xc_d.names = k == 2u ? XA_N_CL : 0;
+    xc_d.label = LB[k]; xc_d.fmt = k == 2u ? F_ENUM : F_INT; xc_d.min = k == 2u ? 0 : 1; xc_d.def = k == 2u ? 0 : 1;
+    xc_d.max = (int16_t)(k == 0u ? (xa_in[0].f.bars ? xa_in[0].f.bars : 1) * 4 : k == 1u ? 16 : 3);
+    xc_d.names = k == 2u ? XA_N_SNAP : 0;
     *valp = &xc_v[k];
     return &xc_d;
 }
@@ -2075,7 +2132,7 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
     xa.ready = 1;
     {
         track_t *t = &trk[f];
-        int32_t dial = t->p[P_E0] + 128, band = clamp(t->p[P_E1], 0, 7);
+        int32_t dial = t->p[P_E0] + 128, band = clamp(t->p[P_E1], 0, 8);
         xa_cap_t *c = xa_cap(f, (uint32_t)clamp(t->p[P_E4] - 1, 0, 15));
         if (f != xa.tr || dial != xa.dial || band != xa.band || !xa_in[0].on) {   /* (tuned: a song in its middle, as a
                                                          * radio found: a station's song and bar drawn by its seed) */
@@ -2104,10 +2161,10 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
         }
         if (t->p[P_E4] != xa.psl) {                     /* (another slot: its SLICES PITCH LEVEL on the knobs) */
             xa.psl = (uint8_t)t->p[P_E4];
-            if (xa_valid(c)) { t->p[P_E5] = (int16_t)(c->bl >> 5 & 3u); t->p[P_E6] = c->pitch; t->p[P_E7] = c->level; }
+            if (xa_valid(c)) { t->p[P_E5] = (int16_t)(c->bl >> 5 & 3u); t->p[P_E6] = c->pitch; t->p[P_E7] = (int16_t)(c->level & 127u); }
         } else if (xa_valid(c) && (t->p[P_E5] != xa.pk[0] || t->p[P_E6] != xa.pk[1] || t->p[P_E7] != xa.pk[2])) {
             c->bl = (uint8_t)((c->bl & 0x9Fu) | (uint32_t)clamp(t->p[P_E5], 0, 3) << 5);
-            c->pitch = (int8_t)clamp(t->p[P_E6], -24, 24); c->level = (uint8_t)clamp(t->p[P_E7], 0, 127);
+            c->pitch = (int8_t)clamp(t->p[P_E6], -24, 24); c->level = (uint8_t)((c->level & 0x80u) | (uint32_t)clamp(t->p[P_E7], 0, 127));
             xa_cap_seal(c);
         }
         xa.pk[0] = t->p[P_E5]; xa.pk[1] = t->p[P_E6]; xa.pk[2] = t->p[P_E7];
@@ -2139,7 +2196,7 @@ static const engine_t ENG_RADIO = {
     .page_title = {"RADIO", "CHOP"},
     .edit = {
         {"DIAL", F_INT, -128, 127, 0, 0},
-        {"BAND", F_ENUM, 0, 7, 1, (const char *const *)XA_BNAME},
+        {"BAND", F_ENUM, 0, 8, 1, (const char *const *)XA_BNAME},
         {"LEN", F_ENUM, 0, 3, 1, XA_N_LEN},
         {"MODE", F_ENUM, 0, 1, 1, XA_N_MODE},
         {"PAD", F_INT, 1, 16, 1, 0},   /* (v1.9.7, was SLOT) */

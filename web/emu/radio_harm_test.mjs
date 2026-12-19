@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-// (v1.9.0; v1.9.7 on STATION's KNOB 4) RADIO's HARM, driven as a user drives it: RADIO picked with PRESETS; HARM FOLLOW by default, the station in
+// (v1.9.0; v1.9.8 on SAMPLE's KNOB 4) RADIO's HARM, driven as a user drives it: RADIO picked with PRESETS; HARM FOLLOW by default, the station in
 // the project's key (SCL: ROOT D, SCALE MIN): the fewest of its notes out of the scale, its tonic on the ROOT where
 // that costs none; ROOT moved: the station moves with it; EDIT, SELECT to HARM, KNOB 1: FREE (each play its song's
 // own keys); saved: 'A' 'H' 1 1 the project's last, loaded on a fresh device FREE; FOLLOW: no chunk, a project of
@@ -47,8 +47,8 @@ d.turn(EN.K1, 3); d.render(300);
 const f2 = fit();
 check(`ROOT F: the station moves with it (tr ${f.tr} -> ${f2.tr}), its tonic on the ROOT where that costs none`, f2.root === 5 && f2.o === f2.best && f2.tonOk && f2.tr !== f.tr);
 d.tap(B.EDIT);
-for (let i = 0; i < 8 && !d.page().startsWith("STATION"); i++) d.turn(EN.SELECT, 1);
-check(`EDIT, SELECT: the STATION page, its KNOB 4 HARM (${d.page()})`, d.page().startsWith("STATION|0|0|18"));
+for (let i = 0; i < 8 && !d.page().startsWith("SAMPLE"); i++) d.turn(EN.SELECT, 1);
+check(`EDIT, SELECT: the SAMPLE page, its KNOB 4 HARM (${d.page()})`, d.page().startsWith("SAMPLE|0|0|18"));
 d.turn(EN.K4, 1); d.render(300);
 const fr = ex.web_al_tr(), trf = (fr << 24) >> 24, sf = ex.web_al_song(fr >> 8);
 check(`KNOB 4: FREE (key ${ex.web_al_harm() >> 8}), the play one of its song's keys (tr ${trf})`, (ex.web_al_harm() & 1) === 1 && (ex.web_al_harm() >> 8) === 0 && TRS.some((v, k) => v === trf && ((sf >> 16) >> k & 1)));

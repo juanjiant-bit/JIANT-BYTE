@@ -12,6 +12,9 @@
  * (v1.4.5) CL_COSTF=FILE: the same a block (a line each), smoothed as the device does, the split of each block its own */
 #include <stdint.h>
 #define UI_TEST_NO_MAIN 1
+#ifndef XA_DBG
+#define XA_DBG 1                                        /* (v1.9.8: xa_lforce, the radio heard) */
+#endif
 #define MC_HOST_ASYNC
 static int cl_mc_run(void (*f)(uint32_t), uint32_t a);
 #define mc_run(f, a) cl_mc_run(f, a)
@@ -192,7 +195,9 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
         project(); bad = b0;                             /* (T1's old RADIO knobs: ALIEN's in its place; T2's kit struck as
                                                          * in the owner's project's scene, 0f, below) */
         part(0, ENGI_RADIO, 1, "");
-        trk[0].p[P_E1] = 1; trk[0].p[P_E0] = (int16_t)((int32_t)(d % 256u) - 128); trk[0].p[P_E2] = 3; trk[0].p[P_E3] = 1;
+        trk[0].p[P_E1] = (int16_t)(getenv("CL_XA_BAND") ? atoi(getenv("CL_XA_BAND")) : 1);   /* (v1.9.8: 8 EXTREM's) */
+        trk[0].p[P_E0] = (int16_t)((int32_t)(d % 256u) - 128); trk[0].p[P_E2] = 3; trk[0].p[P_E3] = 1;
+        xa_lforce = 1;                                  /* (v1.9.8) the radio heard, as on its SAMPLE page with PLAY */
         song.sel = 0; unmute(0x0Fu);
         for (q = 0; q < 400u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); if (q == 100u || q == 200u || q == 300u) xa_capture(0, q / 100u - 1u); }
         if (getenv("CL_XA_OFF") || mask == 0x612u) trk[0].p[P_MUTE] = 1;   /* (the project alone: ALIEN's part muted, its radio and

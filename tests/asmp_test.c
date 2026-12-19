@@ -228,7 +228,9 @@ int main(int argc, char **argv)
         for (k = 0; k < XA_NS; k++) ng += seen >> k & 1u;
         for (d = 0; d < 40u; d++) { uint32_t gg = xa_genre(7, d); b2 &= gg == 15u || gg == 16u || gg == 8u || gg == 2u; }
         printf("asmp: twenty stations in a row: %u songs\n", ng);
-        xcheck(ng == XA_NS, "twenty stations in a row (BAND ALL): every song");
+        xcheck(ng == 18u, "twenty stations in a row (BAND ALL): every song before v1.9.8 (its captures as they were)");
+        for (d = 0, seen = 0; d < 40u; d++) seen |= 1u << xa_genre(8, d);
+        xcheck(seen == (63u << 18 | 1u << 8 | 1u << 16), "(v1.9.8) BAND EXTREM: NEURO HALFTM GABBER DRONE POLYRH GLTCHX (DUBSTP, BRKCOR)");
         xcheck(b2, "BAND GLITCH: its stations its songs alone");
         {
             uint32_t sd = xa_seed(1, 12), sid = xa_h(sd ^ 5u);

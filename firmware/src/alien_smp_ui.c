@@ -4,77 +4,62 @@
  * look: the header (the station: its genre and number, the band; the dial's frequency), the song (its section, its bar),
  * the waveform of what the radio plays (a sample a block, xa.wav), and the 16 slots as pads: filled with a capture, lit
  * while it sounds, the selected one framed. No RAM: all from the radio's state */
-/* (v1.9.7) SAMPLE: the song as a strip of its sections (the loop and the playhead on it), under it the loop's place
- * zoomed (8 bars, 16 for a loop past 4): its waveform as the radio played it (a peak a beat, xa_hist; not heard yet a
- * dot), the bars, the sections' names, the loop framed; the loop's bounds large, and what the keys do here: a white
- * saves the loop in PAD (PAD on to the next empty one), a black plays it */
-C2_IN static void xa_sdraw(const xa_in_t *r, uint32_t on, uint32_t sel, int32_t xx, int32_t y, int32_t w, int32_t h)
+/* (v1.9.8, the owner: "it should sample exactly the piece that sounds while you press the key") SAMPLE, a recorder:
+ * the radio's last 4 bars as it played them (a column a beat, xa_hist), NOW at the right; a white held: the piece from
+ * its press lit red as it grows, let go: lit in THEME, saved in that white's pad; the state large (PRESS PLAY, HOLD A
+ * WHITE KEY, REC PAD n, SAVED IN PAD n) */
+C2_IN static void xa_sdraw(const xa_in_t *r, uint32_t on, int32_t xx, int32_t y, int32_t w, int32_t h)
 {
     char s[48];
-    uint32_t bars = r->f.bars ? r->f.bars : 1u, nb = bars * 4u, li = (uint32_t)clamp(xc_v[2], 0, 7), k, b = 0, b0, l16, lb, now, wb, ws, j;
-    int32_t sx = xx + 2, sw = w - 4, oy = y + 12, zy = y + 30, zh = 28, mid = zy + zh / 2, cw, x0, x1, px;
-    if (!on) {
-        cv_text(xx + (w - text_w(&AF_L, "RADIO OFF")) / 2, y + 30 - AF_L_CAP_Y, &AF_L, "RADIO OFF", T_MID);
-        cv_text(xx + (w - text_w(&AF_M, "BAND ON: STATION PAGE")) / 2, y + 62 - AF_M_CAP_Y, &AF_M, "BAND ON: STATION PAGE", T_TEXT);
-        return;
-    }
-    b0 = (uint32_t)clamp(xc_v[0] - 1, 0, (int32_t)nb - 1); l16 = 1u << li; lb = (l16 + 3u) / 4u; now = (r->t >> 14) % nb;
-    str_cpy(s, XA_GNAME_OF(r->gen), sizeof s); str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->dial + 1);
+    const char *big, *sub;
+    uint32_t bars = r->f.bars ? r->f.bars : 1u, nb = bars * 4u, now = (r->t >> 14) % nb, j, sec, sb, ws;
+    int32_t sx = xx + 2, sw = w - 4, zy = y + 24, zh = 30, mid = zy + zh / 2, cw = sw / 16, hm = 0, hl = 255;
+    uint16_t bc = T_TEXT;
+    str_cpy(s, on ? XA_GNAME_OF(r->gen) : "RADIO", sizeof s); str_cat(s, " ", sizeof s - str_len(s));
+    if (on) fmt_cat(s, (int32_t)r->dial + 1);
     cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_THEME);
-    str_cpy(s, "NOW ", sizeof s); fmt_cat(s, (int32_t)(now / 4u) + 1); str_cat(s, ".", sizeof s - str_len(s)); fmt_cat(s, (int32_t)(now % 4u) + 1);
-    cv_text_r(xx + w - 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_TEXT, T_BG);
-    wb = lb > 16u ? 64u : 32u; if (wb > nb) wb = nb;    /* the zoom: its beats, its first (on a bar, the loop in its middle) */
-    ws = b0 + lb / 2u > wb / 2u ? (b0 + lb / 2u - wb / 2u) & ~3u : 0u;
-    if (ws + wb > nb) ws = nb - wb;
-    for (k = 0; k < r->f.n; k++) {                      /* the strip: the sections, every other one lighter */
-        int32_t ex = sx + (int32_t)(b * (uint32_t)sw / bars), ew = (int32_t)(r->f.len[k] * (uint32_t)sw / bars);
-        cv_rect(ex, oy, ew > 1 ? ew - 1 : 1, 5, b <= now / 4u && now / 4u < b + r->f.len[k] ? T_TEXT : (k & 1u) ? T_LINE : T_MID);
-        b += r->f.len[k];
+    if (on && song.playing) {
+        sec = xa_sec_at(&r->f, r->t >> 16, &sb);
+        str_cpy(s, XA_SNAME[r->f.ty[sec] % 10u], sizeof s); str_cat(s, " ", sizeof s - str_len(s));
+        fmt_cat(s, (int32_t)(now / 4u) + 1); str_cat(s, ".", sizeof s - str_len(s)); fmt_cat(s, (int32_t)(now % 4u) + 1);
+    } else str_cpy(s, on ? "STOPPED" : "BAND OFF", sizeof s);
+    cv_text_r(xx + w - 2, y + 2 - AF_X_CAP_Y, &AF_X, s, on && song.playing ? T_TEXT : T_MID, T_BG);
+    ws = now >= 15u ? now - 15u : 0u;                   /* the last 16 beats, NOW the last column */
+    for (j = 0; j < 16u; j++) { uint32_t bt = ws + j, v = bt < XA_HB && xa_hsid == r->sid ? xa_hist[bt] : 0u; if (v) { hm = (int32_t)v > hm ? (int32_t)v : hm; hl = (int32_t)v < hl ? (int32_t)v : hl; } }
+    if (hm < hl + 32) hl = hm > 32 ? hm - 32 : 0;
+    for (j = 0; j < 16u; j++) {
+        uint32_t bt = ws + j, v = bt < XA_HB && xa_hsid == r->sid && bt <= now ? xa_hist[bt] : 0u, b16 = bt * 4u;
+        int32_t h2 = zh / 2 - 1, a = v ? h2 / 5 + ((int32_t)v > hl ? (int32_t)v - hl : 0) * (h2 - h2 / 5) / (hm - hl) : 0, cx = sx + (int32_t)j * cw;
+        uint16_t col = T_MID;
+        if (xa_rec.on && xa_rec.sid == r->sid && b16 + 3u >= (xa_rec.t0 >> 12)) col = T_REC;   /* (recording) */
+        else if (xa_flt && xa_fl && xa_fl != 0xFFu && b16 + 3u >= xa_rec.s16 && b16 < (uint32_t)xa_rec.s16 + xa_rec.len) col = T_THEME;   /* (saved) */
+        if (!(bt & 3u)) {                               /* (a bar: its line, its number) */
+            cv_rect(cx, zy - 2, 1, zh + 4, T_LINE);
+            s[0] = 0; fmt_cat(s, (int32_t)(bt / 4u) + 1);
+            cv_text(cx + 2, zy - 10 - AF_X_CAP_Y, &AF_X, s, T_DIM);
+        }
+        if (a) cv_rect(cx + 1, mid - a, cw - 2, 2 * a + 1, col);
+        else cv_rect(cx + cw / 2, mid, 1, 1, T_LINE);
     }
-    x0 = sx + (int32_t)(ws * (uint32_t)sw / nb); x1 = sx + (int32_t)((ws + wb) * (uint32_t)sw / nb);
-    cv_rect(x0, oy + 7, x1 - x0 > 1 ? x1 - x0 : 1, 1, T_MID);   /* .. the zoom's place on it, the loop's, the playhead */
-    cv_line(x0, oy + 7, xx + 2, zy - 1, T_LINE); cv_line(x1, oy + 7, xx + w - 3, zy - 1, T_LINE);
-    x0 = sx + (int32_t)(b0 * (uint32_t)sw / nb);
-    cv_rect(x0, oy - 2, (int32_t)(lb * (uint32_t)sw / nb) > 2 ? (int32_t)(lb * (uint32_t)sw / nb) : 2, 9, T_THEME);
-    cv_rect(sx + (int32_t)(now * (uint32_t)sw / nb), oy - 3, 1, 11, T_ACCENT);
-    cw = sw / (int32_t)wb;
-    {   uint32_t hm = 0, hl = 255;                      /* (the zoom's levels: their range from 1/5 to whole) */
-        for (j = 0; j < wb; j++) { uint32_t bt = ws + j, v = bt < XA_HB && xa_hsid == r->sid ? xa_hist[bt] : 0u; if (v) { hm = v > hm ? v : hm; hl = v < hl ? v : hl; } }
-        if (hm < hl + 32u) hl = hm > 32u ? hm - 32u : 0u;
-        b = hm; k = hl;
-    }
-    for (j = 0; j < wb; j++) {                          /* the zoom: a column a beat */
-        uint32_t bt = ws + j, v = bt < XA_HB && xa_hsid == r->sid ? xa_hist[bt] : 0u, in = bt * 4u + 3u >= b0 * 4u && bt * 4u < b0 * 4u + l16;
-        int32_t h2 = zh / 2 - 1, a = v ? h2 / 5 + (int32_t)((v > k ? v - k : 0u) * (uint32_t)(h2 - h2 / 5) / (b - k)) : 0, cx = sx + (int32_t)j * cw;
-        if (!(bt & 3u)) cv_rect(cx, zy - 2, 1, zh + 4, T_LINE);   /* (a bar) */
-        if (a) cv_rect(cx + 1, mid - a, cw > 2 ? cw - 1 : 1, 2 * a + 1, in ? T_THEME : T_MID);
-        else cv_rect(cx + cw / 2, mid, 1, 1, T_MID);
-    }
-    for (k = 0, b = 0; k < r->f.n; k++, b += r->f.len[k - 1u]) {   /* .. the sections' names where they start in it */
-        uint32_t sb = b * 4u < ws ? ws : b * 4u;
-        if (sb >= ws + wb || (b + r->f.len[k]) * 4u <= ws) continue;
-        px = sx + (int32_t)(sb - ws) * cw;
-        cv_rect(px, zy - 9, 1, zh + 11, T_TEXT);
-        if (px + text_w(&AF_X, XA_SNAME[r->f.ty[k] % 10u]) < sx + sw) cv_text(px + 2, zy - 9 - AF_X_CAP_Y, &AF_X, XA_SNAME[r->f.ty[k] % 10u], T_TEXT);
-    }
-    x0 = sx + (int32_t)((b0 * 4u - ws * 4u) * (uint32_t)cw / 4u); x1 = x0 + (int32_t)(l16 * (uint32_t)cw / 4u);
-    if (x1 - x0 < 3) x1 = x0 + 3;
-    if (x1 > sx + sw) x1 = sx + sw;
-    cv_frame(x0, zy - 2, x1 - x0 + 1, zh + 4, T_TEXT);  /* the loop */
-    if (now >= ws && now < ws + wb) cv_rect(sx + (int32_t)(now - ws) * cw + (int32_t)((r->t >> 12) & 3u) * cw / 4, zy - 4, 2, zh + 8, T_ACCENT);
-    str_cpy(s, "", sizeof s);
-    fmt_cat(s, (int32_t)(b0 / 4u) + 1); str_cat(s, ".", sizeof s - str_len(s)); fmt_cat(s, (int32_t)(b0 % 4u) + 1);
-    str_cat(s, " - ", sizeof s - str_len(s));
-    k = b0 * 4u + l16;                                  /* (its end, in 16ths: a 1/16's, a 1/8's its 16th too) */
-    fmt_cat(s, (int32_t)(k / 16u) + 1); str_cat(s, ".", sizeof s - str_len(s)); fmt_cat(s, (int32_t)(k % 16u / 4u) + 1);
-    if (k & 3u) { str_cat(s, ".", sizeof s - str_len(s)); fmt_cat(s, (int32_t)(k & 3u) + 1); }
-    px = text_w(&AF_L, s) + 6 + text_w(&AF_M, XA_N_CL[li]);
-    cv_text(xx + (w - px) / 2, y + 68 - AF_L_CAP_Y, &AF_L, s, T_TEXT);
-    cv_text(xx + (w + px) / 2 - text_w(&AF_M, XA_N_CL[li]), y + 72 - AF_M_CAP_Y, &AF_M, XA_N_CL[li], T_MID);
-    if (xa_flt && xa_fl) { str_cpy(s, "SAVED IN PAD ", sizeof s); fmt_cat(s, (int32_t)xa_fl); }
-    else { str_cpy(s, "WHITE KEY: SAVE IN PAD ", sizeof s); fmt_cat(s, (int32_t)sel + 1); }
-    cv_text(xx + (w - text_w(&AF_M, s)) / 2, y + 92 - AF_M_CAP_Y, &AF_M, s, T_THEME);
-    cv_text(xx + (w - text_w(&AF_S, "BLACK KEY: LISTEN")) / 2, y + 108 - AF_S_CAP_Y, &AF_S, "BLACK KEY: LISTEN", T_MID);
+    if (on && song.playing) cv_rect(sx + 16 * cw - 1, zy - 4, 2, zh + 8, T_ACCENT);   /* NOW */
+    if (!on) { big = "BAND OFF"; sub = "TURN KNOB 2 (BAND)"; }
+    else if (!song.playing || xa_fl == 0xFFu) { big = "PRESS PLAY"; sub = "THE RADIO PLAYS WHILE PLAY RUNS"; bc = xa_flt ? T_ACCENT : T_TEXT; }
+    else if (xa_rec.on) {
+        uint32_t e = ((r->sid == xa_rec.sid ? r->t : xa_rec.t0) - xa_rec.t0) >> 12;
+        static char s2[40];
+        str_cpy(s, "REC PAD ", sizeof s); fmt_cat(s, (int32_t)xa_rec.pad + 1); big = s; bc = T_REC;
+        str_cpy(s2, "LET GO TO SAVE: ", sizeof s2);  /* (its length so far: bars, beats, 16ths) */
+        if (e >= 16u) { fmt_cat(s2, (int32_t)(e / 16u)); str_cat(s2, " BAR ", sizeof s2 - str_len(s2)); }
+        if (e % 16u >= 4u || e < 16u) { fmt_cat(s2, (int32_t)(e % 16u / 4u)); str_cat(s2, " BEAT ", sizeof s2 - str_len(s2)); }
+        if (e & 3u) { fmt_cat(s2, (int32_t)(e & 3u)); str_cat(s2, "/16", sizeof s2 - str_len(s2)); }
+        sub = s2;
+    } else if (xa_flt && xa_fl) {
+        str_cpy(s, "SAVED IN PAD ", sizeof s); fmt_cat(s, (int32_t)xa_fl); big = s; bc = T_THEME;
+        sub = "BLACK KEY: HEAR IT  /  PADS: PLAY IT";
+    } else { big = "HOLD A WHITE KEY"; sub = "IT RECORDS INTO ITS PAD"; }
+    cv_text(xx + (w - text_w(&AF_L, big)) / 2, y + 64 - AF_L_CAP_Y, &AF_L, big, bc);
+    if (xa_rec.on && (anim_fr & 8u)) cv_rect(xx + (w - text_w(&AF_L, big)) / 2 - 12, y + 68, 8, 8, T_REC);   /* (the REC dot) */
+    cv_text(xx + (w - text_w(&AF_S, sub)) / 2, y + 88 - AF_S_CAP_Y, &AF_S, sub, T_MID);
     (void)h;
 }
 /* (v1.9.7) a pad's picture (its levels, xa_th: their range drawn from 1/5 to whole) in x .. x + w about cy, a at most;
@@ -135,7 +120,7 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     fmt_fix(s + str_len(s), 875 + (int32_t)((t->p[P_E0] + 128) & 255), 1);
     if (sh_glitch(t, A, s)) return;
     k = XA_PG(cur_page());
-    if (k == 1u) { xa_sdraw(r, on, sel, xx, y, w, h - 16); goto pads; }   /* (v1.9.7) SAMPLE */
+    if (k == 1u) { xa_sdraw(r, on, xx, y, w, h - 16); goto pads; }   /* (v1.9.7) SAMPLE */
     if (k == 3u) { xa_pdraw(tr, sel, xx, y, w, h); return; }   /* .. PADS */
     if (on) {
         str_cpy(s, XA_GNAME_OF(r->gen), sizeof s);   /* the station: its genre and its number on the dial */
@@ -155,7 +140,8 @@ pads:
     for (k = 0; k < XA_NCAP; k++) {                     /* the 16 slots: pads */
         int32_t bx = xx + 2 + (int32_t)k * ((w - 4) / 16), bw = (w - 4) / 16 - 2, by = y + h - 14;
         uint32_t full = xa_valid(xa_cap(tr, k)), lit = (xa.play >> k & 1u) && (anim_fr & 4u);
-        if (lit) cv_rect(bx, by, bw, 12, T_THEME);
+        if (xa_rec.on && k == xa_rec.pad && XA_PG(cur_page()) == 1u) cv_rect(bx, by, bw, 12, T_REC);   /* (v1.9.8: recording) */
+        else if (lit) cv_rect(bx, by, bw, 12, T_THEME);
         else if (full) cv_rect(bx, by + 2, bw, 8, T_MID);
         else cv_rect(bx, by + 10, bw, 1, T_LINE);
         if (k == sel) cv_frame(bx - 1, by - 1, bw + 2, 14, T_TEXT);
