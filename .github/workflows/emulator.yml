@@ -85,7 +85,9 @@ jobs:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
         run: |
           ver() { sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' "$1/firmware/src/felucca.c" | head -1; }
-          python3 tools/build.py
+          # (feature/beta: RADIO + MUTANT) built as its checks build it (beta-check.yml): the layout re-pinned, the cold
+          # code mover if the slot overflows
+          FELUCCA_REPIN=1 python3 tools/build.py || FELUCCA_REPIN=1 FELUCCA_C2_MOVE=tools/c2_movers.txt python3 tools/build.py
           V=$(ver .)
           python3 web/fetch_prev.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}" build/prev || true
           # (v1.4) v1.3, the last with FUNC and DRUM-F, offered always (make_site.py PINNED): built once from origin/v13's
