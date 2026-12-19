@@ -190,6 +190,11 @@ static __attribute__((noinline)) void prefs_cin(void)
         prefs_rev = 11u;
         settings_save();
     }
+    if (prefs_rev < 12u) {                             /* (MUTANT) WEST's old stars: MUTANT's row now (favorites.c FAV_ROW) */
+        memset(favorites.factory[ENGI_WEST], 0, sizeof favorites.factory[ENGI_WEST]);
+        prefs_rev = 12u;
+        settings_save();
+    }
 }
 static void prefs_update(void)
 {
@@ -752,6 +757,9 @@ static int page_visible(uint32_t i)
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if (PAGES[i].id[3] == ID_MO0 + 2u)                  /* (v1.9.6) EDIT > LEVEL (GAIN LEVEL PAN OCTAVE): every engine's */
         return 1;
+    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == ID_OT0 || (PAGES[i].id[0] == P_DXIMG && PAGES[i].id[2] == P_WRDEP)))
+        return te == ENGI_MUTANT;                       /* (MUTANT V6) OUTPUT (OTT DIST BRIGHT SUB) and SEQ (JUMP TONE
+                                                         * CHAOS RETRIG), MUTANT's */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].id[0] - ID_XC0 < 4u) return 0;         /* (v1.9.0 RADIO's CAPTURE, HARM: v1.9.7 its SAMPLE, STATION) */
     if (XA_PG(&PAGES[i])) return te == ENGI_RADIO;      /* (v1.9.7) RADIO's PADS SAMPLE STATION */
@@ -1726,6 +1734,10 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise); (v1.1b12) SPEED 1X */
         fp_kp[trk_index(t)][FK_SPEED] = 0;
     }
+    if (e == &ENG_MUTANT) {                             /* (MUTANT V5) a sound's OTT DEPTH (its xp: no BREATHE here), the
+                                                         * part's FX > OTT; BANK and BRIGHT from its MODS (0: V4's) */
+        ott_v[trk_index(t)][OT_DEPTH] = (int16_t)clamp(e->presets[pi].xp, 0, 100);
+    }
     if (e == &ENG_INPUT)                                /* (v1.3b7) SWARM's NEAR MOVE / TONE (eng_input.c SW_SLOT): the
                                                          * slots' old default (WHEEL's ROTOR 127, MATH's KEY / CAOS 0 now),
                                                          * so a preset reads the factory pair as every old project does */
@@ -1734,7 +1746,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_VLANG] = (int16_t)(e->presets[pi].xp & 3u);
         t->p[P_VLYR] = (int16_t)(e->presets[pi].xp >> 2);
         t->p[P_VCONS] = 127;                            /* (V10.6y) CONS 100 % (a DRUM part's lane level before) */
-    } else if (e->presets[pi].xp) {                   /* (V10.36) BREATHE: the LFO DRIFT, slow, on the filter */
+    } else if (e->presets[pi].xp && e != &ENG_MUTANT) {   /* (V10.36) BREATHE: the LFO DRIFT, slow, on the filter */
         uint32_t x = e->presets[pi].xp;
         t->p[P_LWAVE] = 5;
         t->p[P_LRATE] = (int16_t)(x & 0x80u ? -14 : -1);
@@ -1780,6 +1792,9 @@ static void set_engine_of(track_t *t, uint32_t ei)
     if (e == &ENG_DRUM)                               /* (V10.6r) DRUM-X: the EXTENDED key map (a kit's load keeps it) */
         t->p[P_DKEYMODE] = 1;
     t->eng_req = (uint8_t)(ei % NENGINES);
+    if (eng_idx(was) == ENGI_MUTANT && ei != ENGI_MUTANT)   /* (MUTANT V6) its sounds set the part's OTT (their xp): off
+                                                         * again when the part leaves it, as before it came */
+        ott_v[trk_index(t)][OT_DEPTH] = 0;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
     apply_preset_to(t, 0u);

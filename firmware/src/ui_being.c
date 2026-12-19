@@ -36,7 +36,7 @@ static const genome_t GENOME[9] = {
 /* (JIANT 0.5) a species per engine: ANALOG the radiolarian, PHASE the swirling amoeba, LOFI the blunt diatom, VOICE the
  * hydra (a mouth of tentacles), WHEEL the ciliate (a fringe of pipes), NOISE the spore, FM6 the pollen grain (its
  * operators' geometry), the retired slots the worm; (0.8.3) ANIMAL the larva */
-static const uint8_t EGEN[NENGINES] = {0, 5, 1, 2, 5, 7, 5, 3, 5, 5, 0, 4, 6, 0, 8, 7, 0, 3, 2};   /* (HIVE 17: the ciliate; FUNC 18 MATH's diatom) */   /* (snd5: STRING 8 the worm, ADD 13 the radiolarian) */
+static const uint8_t EGEN[NENGINES] = {0, 5, 1, 2, 5, 7, 5, 3, 5, 5, 0, 4, 6, 0, 8, 7, 0, 3, 2, 0, 0, 3};   /* (MUTANT 21: the hydra) */   /* (HIVE 17: the ciliate; FUNC 18 MATH's diatom) */   /* (snd5: STRING 8 the worm, ADD 13 the radiolarian) */
 static const genome_t LANE_G_HOME = {12, 0, 10, 3, 18, 0, 6};   /* HOME: a DRUM-X track's being (spiky, a beat) */
 typedef struct {
     int32_t spikes, len, wob, lob, nuc, sep, fray, ripple;   /* len wob sep fray ripple 0..256 */
@@ -166,9 +166,33 @@ static void bg_excite(bfeat_t *f, int32_t en, int32_t k)
 /* the page's being: its engine's genome, its four knobs by what they are */
 static void graph_being_at(const track_t *t, int32_t cx, int32_t cy, int32_t r);
 static void graph_being(const track_t *t) { graph_being_at(t, 120 * 16, 61 * 16, 36 * 16); }
+/* (MUTANT V6) its pages' picture: the wave sounding now (eng_mutant.c mt_wave_now: its sequence's step, its frame),
+ * one cycle as a line warmed and swollen by the level, its name over it */
+static void mt_draw(const track_t *t, int32_t cx, int32_t cy, int32_t r)
+{
+    int16_t y[96];                                      /* (on the stack: the RAM's layout as before) */
+    const char *nm = mt_wave_now(t, y, 96u);
+    int32_t en = bg_energy(), w = 224 * 16, hb = r * 300 / 256, h = hb + r * en / 512, k, px = cx - w / 2, x0 = px,
+            y0 = cy - ((y[0] * h) >> 15);
+    uint16_t c = heat_col(120 + en / 2);
+    (void)cx;
+    og_line(px, cy, px + w, cy, T_DIM);                  /* (the panel's width, the wave twice as tall as the being was:
+                                                         * the owner's "mucho mas grandes"; a line two pixels thick) */
+    for (k = 1; k <= 96; k++) {
+        int32_t x1 = px + (w * k) / 96, y1 = cy - ((y[k % 96] * h) >> 15);
+        og_line(x0, y0, x1, y1, c);
+        og_line(x0, y0 + 16, x1, y1 + 16, c);
+        x0 = x1; y0 = y1;
+    }
+    cv_text_in((cx >> 4) - 80, ((cy - hb) >> 4) - 22, 160, &AF_M, nm, T_THEME, T_SURF);
+}
 /* .. at (cx, cy), radius r (Q4: the EDIT lens's SOUND draws it on the left) */
 static void graph_being_at(const track_t *t, int32_t cx, int32_t cy, int32_t r)
 {
+    if (trk_eng(t) == ENGI_MUTANT) {                    /* (MUTANT V6) the wave, not a being */
+        mt_draw(t, cx, cy, r);
+        return;
+    }
     static uint32_t tm, f0;                              /* its time runs with the sound: in silence it rests */
     const genome_t *g = &GENOME[EGEN[trk_eng(t)]];
     const page_t *pg = cur_page();

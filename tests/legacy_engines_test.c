@@ -16,6 +16,7 @@
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 #include "legacy_engines_fixtures.h"
+#define LEG_NENG 21u                                     /* (MUTANT) the engines v1.4.3 had: 21 is new (MUTANT), not a legacy one */
 
 static int bad;
 static uint32_t lh;
@@ -99,7 +100,7 @@ int main(void)
     static uint32_t got[LEG_NCASES];
     uint32_t e, n = 0, i, prn = getenv("LEGACY_PRINT") != 0;
     static const char *const KIND[] = {"PROJECT", "USER", "ENGINE"};
-    for (e = 0; e < NENGINES; e++) {
+    for (e = 0; e < LEG_NENG; e++) {
         got[n++] = case_project(e, 0);
         got[n++] = case_user(e);
         got[n++] = case_engine(e);
@@ -116,17 +117,17 @@ int main(void)
     }
     for (i = 0; i < n; i++) {
         int ok = got[i] == LEG_GOLD[i];
-        if (i < 3u * NENGINES) {
+        if (i < 3u * LEG_NENG) {
             if (!ok) printf("legacy: engine %2u %-8s as v1.4.3 FAIL\n", (unsigned)(i / 3u), KIND[i % 3u]);
         } else {
             static const char *const LAST[] = {"a MATH WAVE FUNC part (ALIEN)", "PROGRAM CHANGE 0..127",
                                                "v1.4.3's project of retired numbers, an FM6 patch, FUNC's blocks"};
-            printf("legacy: %-72s %s\n", LAST[i - 3u * NENGINES], ok ? "ok" : "FAIL");
+            printf("legacy: %-72s %s\n", LAST[i - 3u * LEG_NENG], ok ? "ok" : "FAIL");
         }
         bad += !ok;
     }
     printf("legacy: engines 0..%u as a project, a user preset and an engine change: as v1.4.3 %s\n",
-           (unsigned)(NENGINES - 1u), bad ? "FAIL" : "ok");
+           (unsigned)(LEG_NENG - 1u), bad ? "FAIL" : "ok");
     printf("legacy retired engines: %s\n", bad ? "FAILED" : "all ok");
     return bad != 0;
 }

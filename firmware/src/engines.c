@@ -14,6 +14,7 @@
 #include "eng_lofi.c"
 #include "eng_form.c"
 #include "eng_wave.c"            /* (JIANT BYTE) WAVE: a parametric wavetable of formulas (engine 13, ADD's) */
+#include "eng_mutant.c"          /* (MUTANT) MUTANT V4 HARMONIC: eight families, twelve patterns (engine 21, appended) */
 #include "math_text.c"           /* (BYTE) a part's program text (VOICE removed: its lyric's place) */
 #include "eng_drum.c"           /* DRUM: the 8-lane DRUM-X kit (drumx_voice.c) */
 #include "eng_input.c"          /* (V10.54) INPUT: the audio input on a track (engine 15) */
@@ -74,11 +75,12 @@ static const engine_t *const ENGINES[NENGINES] RAM_RO(engines) = {
                                   * v1.3) FUNC, (v1.4a1 .. v1.7.0) the old composer radio: their parts load as it */
     &ENG_RADIO,                  /* 19: (v1.2b2 .. v1.3) DRUM-F, retired in v1.4a1: plays as RADIO (ENG_LIVE 18) */
     &ENG_RADIO,                  /* 20: (v1.7.0) ALIEN, the same radio: plays as RADIO (ENG_LIVE 18), its captures kept */
+    &ENG_MUTANT,                 /* 21: (MUTANT) MUTANT V4 HARMONIC (eng_mutant.c) */
 };
 
 /* (JIANT BYTE) the engines that still sound: a retired one's number (a pattern's sound, GEN's pick, an old store) is
  * MATH's, so a part never goes silent and no page of the retired engine opens (ui.c trk_eng, the audio's eng_idx) */
-static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 18, 18};   /* (13: WAVE) */
+static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 18, 18, 21};   /* (13: WAVE) */
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return ENG_LIVE[e < NENGINES ? e : 0u]; }
 
@@ -91,6 +93,7 @@ static inline uint32_t eng_idx(uint32_t e) { return ENG_LIVE[e < NENGINES ? e : 
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_DRUM,                   /* DRUM (DRUM-X, its formula lanes) */
     ENGI_WAVE,                   /* (JIANT BYTE) WAVE */
+    ENGI_MUTANT,                 /* (MUTANT) the bass engine, beside WAVE */
     ENGI_LOFI,                   /* MATH (BYTE FLOAT USER) */
     ENGI_RADIO,                  /* (v1.8.0) RADIO, the formula radio as a sampler, in FUNC's place */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE */
@@ -106,6 +109,7 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE: appended */
     ENGI_RADIO,                  /* (v1.4a1) ALIEN: in FUNC's place (DRUM-F's gone) */
     ENGI_INPUT,                  /* (v1.3b7) EXT: appended */
+    ENGI_MUTANT,                 /* (MUTANT) appended: the older program numbers name what they named */
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them

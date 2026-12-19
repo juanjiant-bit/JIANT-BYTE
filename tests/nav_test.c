@@ -89,12 +89,19 @@ int main(void)
     {   /* (v1.9.3, JIANT FM V10.9.16, the owner: "count in siempre activado por defecto en 1 bar") COUNT-IN 1 BAR once
          * (prefs_update 11); a choice made after it stays */
         rp_put(RP_COUNTIN, 0); prefs_rev = 10u; prefs_update();
-        OK(rp_get(RP_COUNTIN) == 1u && prefs_rev == 11u, "v1.9.3 COUNT-IN: older settings to 1 BAR once");
+        OK(rp_get(RP_COUNTIN) == 1u && prefs_rev == 12u, "v1.9.3 COUNT-IN: older settings to 1 BAR once (then MUTANT's 12)");
         rp_put(RP_COUNTIN, 0); prefs_update();
         OK(rp_get(RP_COUNTIN) == 0u, "v1.9.3 COUNT-IN OFF chosen after: kept");
         memset(favorites.factory[15], 0, sizeof favorites.factory[15]); prefs_update();
         OK(rp_get(RP_COUNTIN) == 1u, "v1.9.3 COUNT-IN: fresh settings 1 BAR");
         rp_put(RP_COUNTIN, 0);
+        /* (MUTANT) WEST's old stars cleared once, the row MUTANT's (favorites.c FAV_ROW); a star set after it stays */
+        favorites.factory[ENGI_WEST][0] = 0x5Au; prefs_rev = 11u; prefs_update();
+        OK(favorites.factory[ENGI_WEST][0] == 0u && prefs_rev == 12u && !favorite_has(ENGI_MUTANT, 1),
+           "MUTANT: WEST's old stars cleared once (prefs 12)");
+        favorite_set(ENGI_MUTANT, 1, 1); prefs_update();
+        OK(favorite_has(ENGI_MUTANT, 1) && favorites.factory[ENGI_WEST][0] == 2u, "MUTANT: a star on GROWL kept (its row)");
+        favorite_set(ENGI_MUTANT, 1, 0);
     }
     {   /* (v1.9.3, JIANT FM V10.9.18, the owner: "rutear las salidas MIDI: el canal 1 al 10 para mi JD-Xi") GLO > MIDI OUT:
          * KNOB 1 the track, KNOB 2 its channel, saved with the settings (TRIO's retired row, 0 in older settings: its own);

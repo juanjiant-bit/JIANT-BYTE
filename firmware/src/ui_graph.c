@@ -1562,6 +1562,10 @@ static __attribute__((noinline)) void page_big(const char *a, const char *b)
 static __attribute__((noinline)) void graph_named(const page_t *pg, uint16_t c)
 {
     page_big(pg->title, 0);
+    if (pg->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_MUTANT) {   /* (MUTANT V6) SEQ and OUTPUT: the wave sounding now */
+        mt_draw(TSEL, 120 * 16, ((int32_t)cv_h / 2 + 26) * 16, 30 * 16);
+        return;
+    }
     if (pg->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_WAVE)   /* (v1.7.0: WAVE's table pages as they were) */
         scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28, c);
     else                                                 /* (v1.7.0) PHOSPHOR */

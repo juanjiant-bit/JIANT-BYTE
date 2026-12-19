@@ -1,18 +1,18 @@
-name: RADIO sampler experimental build
+name: JIANT BYTE beta (RADIO sampler + MUTANT)
 on:
   push:
-    branches: [feature/radio-sampler]
+    branches: [feature/beta]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: radio-check-${{ github.ref }}
+  group: beta-check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   emulator:
     runs-on: ubuntu-24.04
     permissions:
-      contents: write          # only to publish the built emulator to the build-output branch radio-emu-build
+      contents: write          # only to publish the built emulator to the build-output branch beta-emu-build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,6 +28,13 @@ jobs:
           for t in emu pm formula func_panel roll editor_emu stems midi alien_keys minigen arp; do
             node web/emu/${t}_test.mjs build/emu/felucca.wasm || exit 1
           done
+      - name: "MUTANT engine checks (V6)"
+        run: |
+          set -e
+          python3 tools/mutant/gen_mutant.py /tmp/mutant_tab.h && cmp /tmp/mutant_tab.h firmware/src/mutant_tab.h
+          cc -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/mutant_test tests/mutant_test.c -lm
+          build/mutant_test
+          node web/emu/mutant_emu_test.mjs build/emu/felucca.wasm
       - name: RADIO's pages in the browser build (PADS SAMPLE STATION, HARM)
         run: |
           node web/emu/radio_capture_test.mjs build/emu/felucca.wasm
@@ -36,13 +43,13 @@ jobs:
         run: |
           set -e
           cd build/emu
-          git init -q -b radio-emu-build
+          git init -q -b beta-emu-build
           git config user.name "radio-ci"
           git config user.email "radio-ci@users.noreply.github.com"
           echo "$GITHUB_SHA" > SOURCE_COMMIT
           git add -A
           git commit -q -m "RADIO emulator built from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" radio-emu-build
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" beta-emu-build
       - uses: actions/upload-artifact@v4
         with:
           name: radio-emulator
@@ -50,7 +57,7 @@ jobs:
   device:
     runs-on: ubuntu-24.04
     permissions:
-      contents: write          # only to publish the experimental package to the build-output branch radio-device-build
+      contents: write          # only to publish the experimental package to the build-output branch beta-device-build
     env:
       AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
       JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
@@ -114,16 +121,16 @@ jobs:
         run: |
           set -e
           test -s build/felucca.fwsc
-          mkdir -p /tmp/pkg && cp build/felucca.fwsc /tmp/pkg/JIANT-BYTE-RADIO-SAMPLER.fwsc
+          mkdir -p /tmp/pkg && cp build/felucca.fwsc /tmp/pkg/JIANT-BYTE-BETA-RADIO-MUTANT.fwsc
           cd /tmp/pkg
-          sha256sum JIANT-BYTE-RADIO-SAMPLER.fwsc > SHA256
+          sha256sum JIANT-BYTE-BETA-RADIO-MUTANT.fwsc > SHA256
           echo "$GITHUB_SHA" > SOURCE_COMMIT
-          git init -q -b radio-device-build
+          git init -q -b beta-device-build
           git config user.name "radio-ci"
           git config user.email "radio-ci@users.noreply.github.com"
           git add -A
           git commit -q -m "RADIO experimental package built from ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" radio-device-build
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" beta-device-build
       - uses: actions/upload-artifact@v4
         if: always()
         with:

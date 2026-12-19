@@ -472,6 +472,36 @@ int main(void)
         }
         ck("    a kick after a quiet bed: DEPTH 85 its onset not over its input (the block's own peaks first), under 4.5 dB over its body; never past -0.3 dBFS", ok);
     }
+    {   /* (MUTANT V5.2) a MUTANT part's OTT levelled: a 55 Hz saw wobbling (2 Hz, full to a quarter) at -12 .. -30 dBFS,
+         * DEPTH 30 .. 100: a second's rms after 1 s within -1.5 .. +5.5 dB of its input's, no peak past -0.3 dBFS */
+        static int32_t b[CTL];
+        static const int D[4] = {30, 60, 85, 100};
+        static const double L[3] = {-12, -20, -30};
+        int ok = 1, q, l, e0 = trk[2].engine;
+        trk[2].engine = ENGI_MUTANT;                    /* (the level matched for a MUTANT part: fx.c ott_block) */
+        for (q = 0; q < 4; q++)
+            for (l = 0; l < 3; l++) {
+                double ein = 0, eout = 0, amp = 131072.0 * pow(10, L[l] / 20);
+                int32_t mx = 0;
+                uint32_t k, i;
+                memset(ott_s, 0, sizeof ott_s);
+                ott_set(2, D[q], 48, 0, 26);
+                for (k = 0; k < 1378u; k++) {
+                    for (i = 0; i < CTL; i++) {
+                        double t = (k * CTL + i) / 44100.0, ph = fmod(55 * t, 1.0);
+                        b[i] = (int32_t)lrint(amp * (0.625 + 0.375 * sin(2 * M_PI * 2 * t)) * (2 * ph - 1));
+                    }
+                    if (k >= 689u) for (i = 0; i < CTL; i++) ein += (double)b[i] * b[i];
+                    ott_block(2, b, CTL);
+                    if (k >= 689u) for (i = 0; i < CTL; i++) { eout += (double)b[i] * b[i]; if (abs(b[i]) > mx) mx = abs(b[i]); }
+                }
+                double g = 10 * log10((eout + 1) / (ein + 1)), pk = 20 * log10(mx / 131072.0);
+                printf("ott: levelled DEPTH %3d at %+.0f dBFS: gain %+.2f dB, peak %.2f dBFS\n", D[q], L[l], g, pk);
+                ok &= g > -1.5 && g < 5.5 && pk <= -0.3;
+            }
+        trk[2].engine = e0;
+        ck("14. (MUTANT) the levelled OTT: within -1.5 .. +5.5 dB of the input's level, no peak past -0.3 dBFS", ok);
+    }
     printf("ott: %s\n", bad ? "FAILED" : "all ok");
     return bad != 0;
 }

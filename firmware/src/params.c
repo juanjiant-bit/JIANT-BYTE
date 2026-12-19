@@ -450,6 +450,12 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     if (en == &ENG_WAVE && (id == P_MORPH || id == P_DXIMG || id == P_LRTRG || id == P_KEY))   /* (waveframes) VOICES WIDTH
                                                          * BLEND FRAMES, in slots WAVE never read (0: as before) */
         return &WAVE_XDESC[id == P_MORPH ? 0 : id == P_DXIMG ? 1 : id == P_LRTRG ? 2 : 3];
+    {   /* (MUTANT V6) SUB RETRIG JUMP TONE CHAOS in slots it never read otherwise; the part's CUT named BRIGHT (one call:
+         * mod_track_desc inlines this in the RAM code) */
+        const param_desc_t *md = en == &ENG_MUTANT ? mt_desc(id) : 0;
+        if (md)
+            return md;
+    }
     if (id == P_FDST && en != &ENG_DRUM && 1 /* (BYTE: always) */)   /* (filter2-mod) a synth's DEST (VOICE's CONS above) */
         return &FN_DESC[8];
     if (id >= P_FKEY && id <= P_FDRV && en != &ENG_DRUM && 1 /* (BYTE: always) */)   /* (filters2) a synth's FILTER 2, DRIVE */
@@ -1288,6 +1294,11 @@ static const page_t PAGES[] = {
     {"SAMPLE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E0, P_E1, ID_XC0 + 2u, ID_XC0 + 3u}},
     {"MODS", FAM_EDIT, SC_TRACK, GR_NONE, {P_E5, ID_XC0, P_E7, ID_XC0 + 1u}},   /* (v1.9.9) the pad's FILTER SAT OTT REPEAT */
     {"PAD MIX", FAM_EDIT, SC_TRACK, GR_NONE, {ID_XM0, ID_XM0 + 1u, ID_XM0 + 2u, 0xFF}},   /* (v1.9.9) its LEVEL, its snares' sends */
+    {"OUTPUT", FAM_EDIT, SC_TRACK, GR_NONE, {ID_OT0, P_DIST, P_FCUT, P_MORPH}},   /* (MUTANT V6) its fourth page: the
+                                                         * part's OTT DEPTH, DIST, BRIGHT (its filter's CUT) and SUB
+                                                         * (P_MORPH) (ui.c page_visible: MUTANT's alone) */
+    {"SEQ", FAM_EDIT, SC_TRACK, GR_NONE, {P_DXIMG, P_LRTRG, P_WRDEP, P_KEY}},   /* (MUTANT V6) its third: JUMP TONE CHAOS
+                                                         * RETRIG, the sequence's (eng_mutant.c mt_seq) */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1327,8 +1338,9 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         return &GATE_DESC[id - ID_GTR < 2u ? id - ID_GTR : 2u];
     }
     if (id - ID_OT0 < OT_N) {                         /* (BYTE ott) the track's OTT */
+        static const param_desc_t MT_OTT = PD("OTT", F_PCT, 0, 100, 0);   /* (MUTANT V5) its PUNCH page's KNOB 1, DEPTH's */
         *valp = &ott_v[tr][id - ID_OT0];
-        return &OTT_DESC[id - ID_OT0];
+        return id == ID_OT0 && tr < NTRK && eng_idx(trk[tr].eng_req) == ENGI_MUTANT ? &MT_OTT : &OTT_DESC[id - ID_OT0];
     }
     if (id - ID_GE0 < 4u) {                           /* (FM V10.8.89) GLO > GLOBAL ENVELOPE */
         *valp = &genv_v[id - ID_GE0];
