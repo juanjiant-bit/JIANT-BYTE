@@ -918,7 +918,7 @@ static int seq_counting(void) { return cin_left != 0u; }
  * steps as REC would have put them there (REC Q, holds, ties, chords, a kit's lanes), and the sequencer starts at step 1
  * still recording (overdub). STOP (or the track disarmed) drops the take */
 #define CIN_FREE 0xFFu
-#define FR_MAX 160u
+#define FR_MAX 96u                              /* (BYTE: 96, the RAM's; JIANT FM's 160: 48 notes on and off) */
 static uint32_t fr_pos;                         /* samples since the take began */
 static uint16_t fr_n;
 static uint32_t fr_ev[FR_MAX];                  /* sample >> 3 (21 bits) << 11 | track (3) << 8 | on (1) << 7 | note */

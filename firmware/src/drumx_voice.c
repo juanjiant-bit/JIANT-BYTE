@@ -526,7 +526,7 @@ static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit
  *          tables, its noise, its layers) from where it rings
  * The state a part's and a pad's (one voice a pad) */
 static uint8_t dw_tn[8][3];
-static struct { uint32_t ph, ib, it; int32_t pe, ae; } dw_ts[NPART][8];
+static struct { uint32_t ph; int32_t pe, ae; } dw_ts[NPART][8];   /* (its pitches the pad's TONAL, each block: no RAM) */
 static struct { uint16_t tmr, bg; uint8_t left, k; } dw_fs[NPART][8];   /* (bg: the strike's burst, Q15, while more to come) */
 /* (v1.9.7) the factory kit's: the SNARE a body (150 Hz, from 2 octaves over), the TOM a thump; the CLAP three strikes
  * ~9 ms apart into the hit, the RIM a flam */
@@ -548,10 +548,9 @@ static __attribute__((noinline)) void dw_tone(uint32_t pt, uint32_t ln, int hit,
 {
     uint32_t i, ka, tu;
     int32_t lv = dw_tn[ln][0], ae, pe;
+    int32_t pp = 16 * (23 + (int32_t)dw_tn[ln][1] * 51 / 127);   /* (30 .. 600 Hz, 1/16 semitones) */
+    uint32_t ib = pitch_inc((uint32_t)clamp(pp, 0, 2047)), it = pitch_inc((uint32_t)clamp(pp + (int32_t)dw_tn[ln][2] * 576 / 127, 0, 2047));   /* (BEND: up to 36 st) */
     if (hit) {
-        int32_t pp = 16 * (23 + (int32_t)dw_tn[ln][1] * 51 / 127);   /* (30 .. 600 Hz, 1/16 semitones) */
-        dw_ts[pt][ln].ib = pitch_inc((uint32_t)clamp(pp, 0, 2047));
-        dw_ts[pt][ln].it = pitch_inc((uint32_t)clamp(pp + (int32_t)dw_tn[ln][2] * 576 / 127, 0, 2047));   /* (BEND: up to 36 st) */
         dw_ts[pt][ln].pe = 1 << 20;
         dw_ts[pt][ln].ae = (int32_t)(((uint32_t)lvl * vel * vel) >> 9);   /* (Q20: the strike's level x the hit's velocity squared) */
     }
@@ -561,7 +560,7 @@ static __attribute__((noinline)) void dw_tone(uint32_t pt, uint32_t ln, int hit,
     tu = tu < 15000u ? 15000u : tu > 800000u ? 800000u : tu;
     ka = (uint32_t)(65536u * 16u / (tu * 441u / 10000u + 1u));   /* (a sample's fall, Q16 x 16) */
     for (i = 0; i < n; i++) {
-        uint32_t inc = dw_ts[pt][ln].ib + (((dw_ts[pt][ln].it - dw_ts[pt][ln].ib) >> 10) * (uint32_t)(pe >> 10));
+        uint32_t inc = ib + (((it - ib) >> 10) * (uint32_t)(pe >> 10));
         int32_t o = sine_i(dw_ts[pt][ln].ph) * (ae >> 5) >> 15;
         dw_ts[pt][ln].ph += inc;
         ae -= ((ae >> 4) * (int32_t)ka >> 16) + 1;
