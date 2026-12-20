@@ -186,7 +186,7 @@ int main(void)
         snprintf(lab, sizeof lab, "%s: EDIT > MORE KNOB 4 is GAIN, 0 .. +12 dB, shown %s %s", ENAME[k], val, unit);
         OK(page_visible(ui.page) && str_eq(cur_page()->title, "MORE") && d && v == &TSEL->p[P_GAIN] &&
            str_eq(d->label, "GAIN") && d->min == 0 && d->max == 12 && d->def == 0 && str_eq(val, "+6") && str_eq(unit, "dB") &&
-           str_eq(knob_meaning("GAIN"), "LEVEL BOOST, NO DISTORTION"), lab);
+           str_eq(knob_meaning("GAIN"), "CLEAN BOOST"), lab);
         OK(mod_dst_ok(TSEL, MD_GAIN) && mod_param(MD_GAIN) == P_GAIN && str_eq(mod_dst_name_bt(TSEL, MD_GAIN), "GAIN"),
            "the matrix's DEST GAIN, a synth's");
     }
