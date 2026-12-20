@@ -8,7 +8,7 @@
  * lightly again, its highs opened with the gesture, a clean sine sub at the note under it:
  *   SOUND  WAVE (WUB a sine bent by itself, SAW and its twin, GROWL a sine FM'd an octave up, SQUARE; neighbours
  *          mixed, the four in a ring), MORPH (inside the wave: the bend, the detune, the FM index, the width; the
- *          gesture takes it up), DRIVE (the hold's rate: 9 kHz at 16 .. ~3.3 kHz at 127; past 64 a bitcrush on the
+ *          gesture takes it up), DRIVE (V11: the CHAIN's depth, three OTTs and the clipper; the hold at ~5 kHz from 8; past 64 a bitcrush on the
  *          gesture), COMB (a comb tuned to the note: the wave less itself a fraction of its cycle on, 1/2 hollow .. 1/8
  *          metal with the gesture)
  *   YOY    PATTERN (STEADY every step says it; E3 E5 OFFBEAT those steps, the rest a third as loud, each step cut its
@@ -19,7 +19,7 @@
  * The gesture from the note's start on the song's beats (fx.c deq_beat, Q16): the same "yoy" each step, no doubled
  * speed, no wave mutating on a hit (the owner: "parecen bytebeats random"). The matrix's SHAPE moves MORPH. State in the
  * voice's own: ph[0] the wave, ph[1] its twin, ph[2] the sub; s[0] s[1] the low pass, s[2] the note's beats, s[3] the
- * last beat, s[4] the DC blocker, s[5] the half phase's top bit (V10), s[6] the highs' low pass, s[7] the held sample (high 16) and its step (low 16). No RAM of its own, no
+ * last beat, s[4] the DC blocker, s[5] the CHAIN's upper split over the half phase's top bit (V10, its bit 0), s[6] the CHAIN's lower split (V11), s[7] the held sample (high 16) and its step (low 16). No RAM of its own, no
  * table but the shared ones (SINE_Q SVF_G TANH_Q15). Per sample 32-bit products only (core.h mul64) */
 #ifndef ENGI_MUTANT
 #define ENGI_MUTANT 21u
@@ -64,12 +64,26 @@ static const uint16_t MT_CC[3] = {26693, 21480, 24789}, MT_CK[3] = {2731, 1638, 
  * 70 ms), the noise */
 static struct { int32_t f[6], c[2]; uint16_t be, age; uint32_t ns; } mt_mx[NTRK][NVOICE];
 enum { MT_NONE, MT_T, MT_K, MT_CH, MT_W, MT_Y };
+/* (V11, JIANT FM V10.9.44, the owner: "these sounds have three OTTs, a compressor, a clipper, an EQ: inside the engine,
+ * one compact formula") the CHAIN: the voice in three bands (two one-poles, ~150 Hz and ~2.5 kHz: a voice's, s[6] and
+ * s[5] over its bit 0), each band's level followed (a block's mean: up at once, down ~25 ms; the part's, its voices
+ * feeding it: a compressor's) and brought to its own target (the EQ: the body's mids the loudest) by 2^(p (log2 T -
+ * log2 e)), p up to 0.9 with DRIVE (three OTTs stacked), x1/8 .. x8; then the clipper */
+static uint32_t dx_pow2(uint32_t q);                    /* (drumx_voice.c: 2^((q - 16384) / 4096), Q16) */
+static int32_t mt_ce[NTRK][3] __attribute__((section(".eu_keep.mt")));
+static const int32_t MT_CT[3] = {4200, 7000, 9000};     /* (the bands' targets, their mean |x|: low, mid (the body), high) */
+static __attribute__((noinline)) int32_t mt_log2(uint32_t u)   /* log2 u, Q12 (~0.01 octave) */
+{
+    int32_t n = 31 - __builtin_clz(u | 1u), f = (int32_t)(((u << (31 - n)) >> 19) & 0xFFFu);
+    return n * 4096 + f + ((f * (4096 - f)) >> 13) * 11 / 8;   /* (log2 (1 + f) ~ f + .34 f (1 - f)) */
+}
 static void mutant_note_on(track_t *t, voice_t *v)
 {
     if (!v->env) {                                       /* (silent: from zero; BYTE: the filters' too, a voice another
                                                          * engine left) */
         v->ph[0] = v->ph[1] = v->ph[2] = 0;
         v->s[0] = v->s[1] = v->s[4] = v->s[5] = v->s[6] = v->s[7] = 0;
+        memset(mt_ce[(uint32_t)(t - trk) % NTRK], 0, sizeof mt_ce[0]);   /* (V11: the CHAIN from rest) */
     }
     v->s[2] = 0;                                         /* (the gesture from the note's start: its beats) */
     v->s[3] = (int32_t)deq_beat;
@@ -178,12 +192,12 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 {
     const int16_t *p = t->p;
     int32_t wv, mo = clamp(p[P_E1] + ((m->shape - (64 << 8)) >> 8), 0, 127), am = clamp(p[P_E6], 0, 127), md, dg;
-    int32_t md0, wb, mb, dm, gt, dgt, gh, fr, c1;
-    uint32_t pat, pi, sp, cq, w0, w1, i, b = deq_beat, d, inc = m->inc, inc2, ds, hp;
+    int32_t md0, wb, mb, dm, gt, dgt, fr, c1, cgn[3];
+    uint32_t pat, pi, sp, cq, w0, w1, i, b = deq_beat, d, inc = m->inc, inc2, ds, hp, ea[3];
     int32_t dv = clamp(p[P_E2], 0, 127), drv = 4096 + dv * 240, cg = clamp(p[P_E3], 0, 127) * 2;
     int32_t sub = clamp(p[P_MORPH], 0, 127) * 122;       /* (BYTE: SUB on OUTPUT, the part's MORPH TIME slot; 127: FM's) */
     uint32_t vi = (uint32_t)clamp(p[P_E7], 0, 13);
-    int32_t ic1 = v->s[0], ic2 = v->s[1], hold = v->s[6], dc = v->s[4];
+    int32_t ic1 = v->s[0], ic2 = v->s[1], l1 = v->s[6], l2 = v->s[5] & ~1, hb = v->s[5] & 1, dc = v->s[4];
     uint32_t dclk = (uint32_t)v->s[7] & 0xFFFFu;
     int32_t sh = (v->s[7] >> 16) * 2;                     /* (the held sample, 16 bits over its step's: s[7]) */
     tsvf_t f1, fx[3], fc;
@@ -207,21 +221,26 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     wv = wb << 8;
     mb = mo; mo = md0 * 128; dm = ((md - md0) * 128) / (int32_t)(n ? n : 1u);   /* (the gesture, Q22: a ramp) */
     inc2 = inc + (inc >> 12) * (uint32_t)(2 + (mb + ((127 - mb) * md >> 15)) / 8);   /* (the twin: up to ~0.4 %) */
-    /* the hold's rate R from 9 kHz (DRIVE 16) to ~3.3 kHz (127), on the note's cycle (ds steps a cycle, R / f0: its
-     * images stay harmonics); under DRIVE 16 off */
-    ds = dv >= 16 ? (uint32_t)(9000 - dv * 45) * 97391u / (inc | 1u) : 0u;
+    /* the hold at the references' ~5 kHz on the note's cycle (ds steps a cycle, R / f0: its images stay harmonics; V11,
+     * JIANT FM V10.9.44: was 9 .. 3.3 kHz with DRIVE, DRIVE now the CHAIN's); under DRIVE 8 off */
+    ds = dv >= 8 ? 5080u * 97391u / (inc | 1u) : 0u;
     ds = ds > 1024u ? 1024u : ds < 4u && ds ? 4u : ds;
     cq = dv > 64 ? (uint32_t)((dv - 64) * md >> 15) * 6u / 63u : 0u;   /* (the bitcrush: up to 6 bits off) */
-    dg = 4096 + dv * 48;                                 /* (the drive after it light: the references clean) */
-    gh = (127 - am) * 6 * 16;                            /* (the highs: 0 closed .. 1.5x open; AMOUNT 0 ~0.75x) */
-    gh += (int32_t)((uint32_t)md * (uint32_t)(1536 * 16 - gh) >> 15);
+    dg = 4096 + dv * 96;                                 /* (V11: the CHAIN's clipper) */
+    {   /* the CHAIN's gains for this block, from its bands' levels (p: DRIVE's, three OTTs at the top) */
+        uint32_t j;
+        for (j = 0; j < 3u; j++) {
+            int32_t o = (dv * 115 >> 7) * (mt_log2((uint32_t)MT_CT[j]) - mt_log2((uint32_t)mt_ce[tr][j] + 16u)) >> 7;
+            cgn[j] = (int32_t)(dx_pow2((uint32_t)(16384 + clamp(o, -3 * 4096, 3 * 4096))) >> 8);   /* (Q12) */
+            ea[j] = 0;
+        }
+    }
     gt = mt_gate((uint32_t)v->s[2] - d, sp, pat, am, pi) << 8;
-    if (gt > 32767 << 8) gh += ((gt >> 8) - 32767) * 16 / 9;   /* (the front brighter: up to +2x its highs) */
     dgt = ((mt_gate((uint32_t)v->s[2], sp, pat, am, pi) << 8) - gt) / (int32_t)(n ? n : 1u);   /* (the chop's ramp, Q23) */
     for (i = 0; i < n; i++) {
         int32_t wq = wv >> 8, mi = mb + ((127 - mb) * (mo >> 7) >> 15), x, y;
         fr = wq & 255; w0 = (uint32_t)wq >> 8; w1 = w0 + 1u < MT_NW ? w0 + 1u : w0;
-        hp = (v->ph[0] >> 1) | (uint32_t)v->s[5] << 31;   /* (V10: the half phase, s[5] its top bit) */
+        hp = (v->ph[0] >> 1) | (uint32_t)hb << 31;      /* (V10: the half phase, s[5]'s bit 0 its top bit) */
         x = mt_mix(w0, w1, fr, v->ph[0], v->ph[1], hp, mi);
         if (cg) {                                        /* COMB: the wave less itself a fraction of its cycle on */
             uint32_t of = 0x80000000u - (uint32_t)(mo >> 7) * 49152u;
@@ -256,17 +275,31 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         }
         y += (sh - y) * 5 >> 3;                          /* (the hold 5/8 in: its images ~-8 dB) */
         y = cq ? (y >> cq) * (1 << cq) : y;
-        y = softclip(clamp(y, -200000, 200000) * dg >> 12) >> 1;
-        hold += (y - hold) >> 2;                         /* (a low pass ~1.7 kHz of it: the highs over it, with the gesture) */
-        y = y + ((y - hold) * (gh >> 4) >> 10);
+        y = clamp(y, -200000, 200000) >> 1;
+        {   /* (V11) the CHAIN: three bands, each to its target, then the clipper */
+            int32_t lo, mi2, hi;
+            l1 += (y - l1) * 700 >> 15; l2 += (y - l2) * 11000 >> 15;
+            lo = l1; mi2 = l2 - l1; hi = y - l2;
+            ea[0] += (uint32_t)(lo < 0 ? -lo : lo); ea[1] += (uint32_t)(mi2 < 0 ? -mi2 : mi2); ea[2] += (uint32_t)(hi < 0 ? -hi : hi);
+            y = (lo * cgn[0] + mi2 * cgn[1] + hi * cgn[2]) >> 12;
+            y = softclip(clamp(y, -120000, 120000) * dg >> 12) >> 1;   /* (the clipper) */
+            y = y * 19 >> 4;                             /* (BYTE: +1.5 dB, its peaks the V10's: the crest 3 .. 5 dB down) */
+        }
         dc += (y - dc) >> 9; y -= dc;                    /* (BYTE: the DC out, ~14 Hz: an uneven wave's, the comb's) */
         y += sine_i(v->ph[2]) * sub >> 15;
         y = clamp(y, -40000, 40000) * (gt >> 8) >> 15; gt += dgt;   /* (the chop, the sub with it) */
-        if (v->ph[0] + inc < v->ph[0]) v->s[5] ^= 1;     /* (V10: the cycle's wrap: the half phase on) */
+        if (v->ph[0] + inc < v->ph[0]) hb ^= 1;          /* (V10: the cycle's wrap: the half phase on) */
         v->ph[0] += inc; v->ph[1] += inc2; v->ph[2] += inc;
         out[i] += voice_amp(y >> 1, m, i) * 2;
     }
-    v->s[0] = ic1; v->s[1] = ic2; v->s[4] = dc; v->s[6] = hold;
+    {   /* the bands' levels: their block's mean, up at once, down ~25 ms */
+        uint32_t j;
+        for (j = 0; j < 3u; j++) {
+            int32_t mn = (int32_t)(ea[j] / (n ? n : 1u)), *e = &mt_ce[tr][j];
+            *e += mn > *e ? (mn - *e) >> 1 : (mn - *e) >> 4;
+        }
+    }
+    v->s[0] = ic1; v->s[1] = ic2; v->s[4] = dc; v->s[6] = l1; v->s[5] = (l2 & ~1) | hb;
     v->s[7] = (int32_t)(((uint32_t)(clamp(sh, -65536, 65534) >> 1) << 16) | dclk);
 }
 static const char *const N_MTWV[MT_NW] = {"WUB", "SAW", "GROWL", "SQUARE", "FM 3:1", "DROP"};
