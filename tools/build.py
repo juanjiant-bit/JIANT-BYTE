@@ -1541,11 +1541,12 @@ def main():
         mm = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
         return int(mm.group(1), 16) if mm else 0
     c2_len = (OUT / "c2.bin").stat().st_size if (OUT / "c2.bin").exists() else 0
-    b_err, b_notes = flash_budget.report(syms, len(img), APP_SLOT, c2_len, (OUT / "bt.bin").stat().st_size,
-                                         POOL_END - max(symv("_pool_end"), symv("_c1_stack_hi")),
-                                         98304 - (symv("_bss_end") - 0x01C08000), toolchain())
-    errors += b_err
-    notes += b_notes
+    if BOARD == "fm1":              # (the FM-1's budgets and its bt.bin; the SMK-37's slot, RAM and pool: the checks above)
+        b_err, b_notes = flash_budget.report(syms, len(img), APP_SLOT, c2_len, (OUT / "bt.bin").stat().st_size,
+                                             POOL_END - max(symv("_pool_end"), symv("_c1_stack_hi")),
+                                             98304 - (symv("_bss_end") - 0x01C08000), toolchain())
+        errors += b_err
+        notes += b_notes
     if not hal_err:
         notes.append("register access: hal/ only (src/, loader/ clean)")
     for n in notes:
