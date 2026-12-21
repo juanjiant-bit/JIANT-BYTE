@@ -309,6 +309,40 @@ drum maps: 42 maps, 5 pools, 127 distinct lanes, 1394 B; DICE's bars: 0, 0 disti
 check_glyphs: 134 files, every literal's character in S and M (extras [133, 183])
 divisions: 34 by a constant turned into multiplies (DIV_FNS)
 strings: 415 shared with a longer one (2015 B)
-build/smk37-pro/felucca.o: In function `xa_chop':
-build/smk37-pro/felucca_hot.ll:(.text.xa_chop+0x1e): relocation truncated to fit: R_PI32V2_LONG_JUMP_23M2 against `umul64'
-build: pi32v2/bin/ld failed
+layout: recorded 1615 code sections, 26 runs of the sound pinned
+divisions: 34 by a constant turned into multiplies (DIV_FNS)
+strings: 415 shared with a longer one (2015 B)
+divisions: 34 by a constant turned into multiplies (DIV_FNS)
+strings: 415 shared with a longer one (2015 B)
+layout packing: 17686 B gaps, 1 B padding, 30 UI tables/strings packed
+UI string candidates: 44
+layout: 26 runs of the sound pinned, 611 functions and 217 tables recorded; holes 17686 B, 30 UI tables moved into them, 1 B left as padding
+boot: RAM code and data 68996 B packed to 54284 B (boot_bz, unpacked by fm1_cstart)
+c2: segment 26640 B at 0x93000 (7 of 10 sectors, 14320 B free), crc a7c5bbee -> build/smk37-pro/c2.bin (inside flash.bin)
+Traceback (most recent call last):
+  File "/home/runner/work/JIANT-BYTE/JIANT-BYTE/tools/build.py", line 1585, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/runner/work/JIANT-BYTE/JIANT-BYTE/tools/build.py", line 1544, in main
+    b_err, b_notes = flash_budget.report(syms, len(img), APP_SLOT, c2_len, (OUT / "bt.bin").stat().st_size,
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                         POOL_END - max(symv("_pool_end"), symv("_c1_stack_hi")),
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                         98304 - (symv("_bss_end") - 0x01C08000), toolchain())
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/JIANT-BYTE/JIANT-BYTE/tools/flash_budget.py", line 102, in report
+    cfg, use = table(syms, tc)
+               ~~~~~^^^^^^^^^^
+  File "/home/runner/work/JIANT-BYTE/JIANT-BYTE/tools/flash_budget.py", line 77, in table
+    btapp = int(re.search(r"\.btapp\.text\s+0x([0-9a-f]+)", (OUT / "felucca.map").read_text())[1], 16)
+                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/runner/work/JIANT-BYTE/JIANT-BYTE/build/felucca.map'
