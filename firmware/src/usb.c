@@ -315,6 +315,10 @@ static void midi_out_event(uint32_t pkt) { midi_out_event_at(pkt, 0); }
 __attribute__((noinline, used)) uint32_t mo_route(uint32_t pkt)
 {
     uint32_t c = pkt >> 8 & 15u;
+#if BOARD_SMK37 && !defined FELUCCA_LOADER
+    if (smk_ctl_on)                                     /* (SMK-37: the MIDI controller's channels are its own) */
+        return pkt;
+#endif
     if ((pkt & 15u) - 8u < 7u && c < NTRK && mo_ch[c])
         pkt = (pkt & ~0xF00u) | ((mo_ch[c] - 1u) & 15u) << 8;
     return pkt;

@@ -2953,6 +2953,10 @@ static void clay_card_poll(void)
 }
 static void ui_input(void)
 {
+#if BOARD_SMK37
+    if (smk_ctl_on)                                     /* (the MIDI controller just picked: the controls are its own) */
+        return;
+#endif
     static uint8_t cpu_seen;                            /* (BYTE 0.16) the CPU full, a part paused: said once */
     if (cpu_pause != cpu_seen) {
         uint32_t p;

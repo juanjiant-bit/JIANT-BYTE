@@ -82,6 +82,7 @@ static void smk_outer(uint32_t k, uint32_t vel)
     smk_kb.out |= (uint16_t)b;
 }
 /* the keys' block's first step: returns the 27 keys' state for keyboard_block */
+static uint32_t smk_ctl_block(uint32_t cur, uint32_t rt);
 static __attribute__((noinline)) uint32_t smk_kb_block(void)   /* (out of the RAM mix: in flash) */
 {
     uint32_t ch = song.sel % NTRK, k, cur, rt, fresh;
@@ -93,6 +94,9 @@ static __attribute__((noinline)) uint32_t smk_kb_block(void)   /* (out of the RA
         cur = fm1_in.notes & ~rt;
         fm1__unlock(l);
     }
+    cur = smk_ctl_block(cur, rt);                /* the MIDI controller (smk_ctl.c): the synth gets no key */
+    if (smk_ctl_on)
+        return cur;
     fresh = cur & ~kb_prev;
     for (k = 0; k < 27u; k++)                    /* the key's or the pad's velocity (seq.c KB_VEL) */
         if ((fresh >> k) & 1u) {

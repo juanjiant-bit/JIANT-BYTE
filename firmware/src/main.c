@@ -413,6 +413,9 @@ static void fm1_main(void)
     ui.segbox = (uint8_t)!ly_en_ok;            /* (V10.7.22) the segment missing: said over the screen (ui_draw.c) */
 #endif
 
+#if BOARD_SMK37
+    smk_ctl_boot();                            /* (SMK-37) KNOB BANK held at power-on: the MIDI controller */
+#endif
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
@@ -439,8 +442,13 @@ static void fm1_main(void)
             if (b > 0)
                 song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
         }
+#if BOARD_SMK37
+        if (smk_ctl_on)
+            song.master_q12 = 0;                        /* (SMK-37) the MIDI controller: K1 is its first knob, no sound */
+        else
+#endif
         master_poll();
-#ifdef VD_NK
+#if defined VD_NK || BOARD_SMK37
         vd_poll();                                      /* (V10.6z5) the velocity diagnostic's last press, when on */
         vel_poll();                                     /* (V10.6z6) key velocity and pressure: the settings, the sampling */
 #endif
@@ -502,6 +510,10 @@ static void fm1_main(void)
         }
 #if FELUCCA_CDC
         cdc_task();
+#endif
+#if BOARD_SMK37
+        if (smk_ctl_loop())                             /* (SMK-37) the MIDI controller: its own controls and screen */
+            continue;
 #endif
         felucca_dbg.ui_frames++;
         felucca_dbg.page = ui.page;

@@ -160,7 +160,12 @@ static void mo_koff(uint32_t i, uint32_t x)          /* .. its note-off, if it w
         midi_out_event(0x08u | (0x80u | trk_midi_ch(i)) << 8 | (x & 127u) << 16);
     }
 }
+#if BOARD_SMK37
+static int mo_clock_on(void) { return (mo_lvl == MO_CLOCK || mo_lvl == MO_ALL) && !song.g[G_CLOCK] && !smk_ctl_on; }
+static void smk_ctl_in(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (smk_ctl.c) */
+#else
 static int mo_clock_on(void) { return (mo_lvl == MO_CLOCK || mo_lvl == MO_ALL) && !song.g[G_CLOCK]; }
+#endif
 /* (V10.6z3, protocol 1.0) MIDI OUT ALL: a knob turned on the panel goes out as an NRPN (docs/NRPN.md): the UI queues
  * which (mo_knob: track k << 7 | P_* id; k 7: global id), the ISR sends the value it holds then, scaled to 14 bits over
  * the range DESC gives: CC99 0 (track, its channel) or 1 (global, channel 16), CC98 the id, CC6 / CC38 the value */
@@ -3560,6 +3565,12 @@ static __attribute__((noinline)) void ev_midi_in(uint32_t clock_mode)
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
         uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at];
         mi_r++;
+#if BOARD_SMK37
+        if (smk_ctl_on) {                         /* (SMK-37) the MIDI controller: the synth hears nothing */
+            smk_ctl_in(st, ch, d1, d2);
+            continue;
+        }
+#endif
         if (status >= 0xF8u) {
             if (clock_mode == source) {
                 if (status == 0xF8u)

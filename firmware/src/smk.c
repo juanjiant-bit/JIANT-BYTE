@@ -167,6 +167,8 @@ static uint64_t smk_steps_held(void)
 static int smk_steps_off(void) { return ui.menu || dlg_on() || ui.layer || name_on(); }   /* STEPS: the pads idle */
 
 /* each UI frame, first (ui_input.c ui_input_frame) */
+static int smk_ctl_gesture(void);            /* (smk_ctl.c, below) */
+static void smk_ctl_enter(void);
 static void smk_input_frame(uint32_t *pressed)
 {
     uint32_t labels = 0, b, f, down = 0;
@@ -185,6 +187,13 @@ static void smk_input_frame(uint32_t *pressed)
     if ((*pressed >> SMK_BTN_FADER_BANK) & 1u && !((labels >> SMK_BTN_FADER_BANK) & 1u)) {
         smk.fbank = (uint8_t)smk_fb_next(smk.fbank);
         smk_bank_say();
+    }
+    if (!((labels >> SMK_BTN_KNOB_BANK) & 1u) && !((labels >> SMK_BTN_FADER_BANK) & 1u) && smk_ctl_gesture()) {
+        smk_pads_toggle(&smk.pads);              /* KNOB BANK + FADER BANK held 1 s: the MIDI controller (smk_ctl.c); */
+        smk.fbank = (uint8_t)((smk.fbank + SMK_FB_N - 1u) % SMK_FB_N);   /* (what their presses changed put back) */
+        *pressed = 0;
+        smk_ctl_enter();
+        return;
     }
     *pressed &= labels;
     smk_faders();
@@ -310,3 +319,5 @@ static void ui_leds(void)
 #undef SMK_LED
     smk_pads_out(blink);
 }
+
+#include "smk_ctl.c"                       /* the MIDI controller mode */

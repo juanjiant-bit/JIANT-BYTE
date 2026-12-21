@@ -1471,6 +1471,8 @@ def set_board(board, model):
         v = os.environ.get("FELUCCA_SMK_FLASH")   # (docs/SMK37.md) 1: the store on the SMK's own part (0xEB6014)
         if v in ("0", "1"):
             BOARD_DEFS[BOARD].append(f"-DFELUCCA_SMK_FLASH={v}")
+        if os.environ.get("FELUCCA_SMK_CTL") == "1":   # the package that starts as a MIDI controller (smk_ctl.c)
+            BOARD_DEFS[BOARD].append("-DFELUCCA_SMK_CTL=1")
         OUT = SRC / "build" / f"smk37-{MODEL}"
         LDR = OUT / "loader"
         LAYOUT_LD = OUT / "layout.ld"
