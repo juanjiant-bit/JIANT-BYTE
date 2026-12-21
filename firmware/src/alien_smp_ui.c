@@ -54,8 +54,8 @@ C2_IN static void xa_sdraw(const xa_in_t *r, uint32_t on, int32_t xx, int32_t y,
         sub = s2;
     } else if (xa_flt && xa_fl) {
         str_cpy(s, "SAVED IN PAD ", sizeof s); fmt_cat(s, (int32_t)xa_fl); big = s; bc = T_THEME;
-        sub = "BLACK KEY: HEAR IT  /  PADS: PLAY IT";
-    } else { big = "HOLD A WHITE KEY"; sub = "IT RECORDS INTO ITS PAD"; }
+        sub = "WHITE KEYS PLAY THE PADS";
+    } else { big = "OCT+ WHITE: REC"; sub = "HOLD BOTH: RECORD. WHITES: PADS"; }
     cv_text(xx + (w - text_w(&AF_L, big)) / 2, y + 64 - AF_L_CAP_Y, &AF_L, big, bc);
     if (xa_rec.on && (anim_fr & 8u)) cv_rect(xx + (w - text_w(&AF_L, big)) / 2 - 12, y + 68, 8, 8, T_REC);   /* (the REC dot) */
     cv_text(xx + (w - text_w(&AF_S, sub)) / 2, y + 88 - AF_S_CAP_Y, &AF_S, sub, T_MID);
@@ -127,27 +127,6 @@ C2_IN static void xa_mdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int
     }
     (void)h;
 }
-/* (v1.9.9) PAD MIX: the pad selected, its LEVEL and its snares' sends as three bars */
-C2_IN static void xa_xdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int32_t w, int32_t h)
-{
-    static const char *const NM[3] C2_RO = {"LEVEL", "SNARES > REVERB", "SNARES > DELAY"};
-    const xa_cap_t *c = xa_cap(tr, sel);
-    const xa_pm_t *pm = &xa_pm[sel];
-    char s[24];
-    int32_t k, v[3];
-    str_cpy(s, "PAD ", sizeof s); fmt_cat(s, (int32_t)sel + 1);
-    cv_text(xx + 2, y + 2 - AF_X_CAP_Y, &AF_X, s, T_TEXT);
-    if (!xa_valid(c)) { cv_text(xx + (w - text_w(&AF_M, "EMPTY PAD")) / 2, y + 40 - AF_M_CAP_Y, &AF_M, "EMPTY PAD", T_MID); return; }
-    xa_pwave(sel, c, xx + 4, y + 26, w - 8, 12, (xa.play >> sel & 1u) ? T_ACCENT : T_THEME);
-    v[0] = c->level & 127; v[1] = pm->snr; v[2] = pm->snd;
-    for (k = 0; k < 3; k++) {
-        int32_t by = y + 48 + k * 18, bw = (w - 8) * v[k] / 127;
-        cv_text(xx + 4, by - AF_X_CAP_Y, &AF_X, NM[k], v[k] ? T_TEXT : T_MID);
-        cv_rect(xx + 4, by + 9, w - 8, 2, T_LINE);
-        if (bw) cv_rect(xx + 4, by + 8, bw, 4, k ? T_ACCENT : T_THEME);
-    }
-    (void)h;
-}
 /* (v1.9.7) PADS: the 16 captures as a 4 x 4 of pads, each its number, the key that plays it (the whites from F2) and its
  * waveform; lit while it sounds, the PAD selected framed; an empty one a cross */
 C2_IN static void xa_pdraw(uint32_t tr, uint32_t sel, int32_t xx, int32_t y, int32_t w, int32_t h)
@@ -194,7 +173,6 @@ C2_FN static void xa_draw(const track_t *t, const int32_t *A)
     if (k == 1u) { xa_sdraw(r, on, xx, y, w, h - 16); goto pads; }   /* (v1.9.7) SAMPLE */
     if (k == 3u) { xa_pdraw(tr, sel, xx, y, w, h); return; }   /* .. PADS */
     if (k == 4u) { xa_mdraw(tr, sel, xx, y, w, h - 16); goto pads; }   /* (v1.9.9) MODS */
-    if (k == 5u) { xa_xdraw(tr, sel, xx, y, w, h - 16); goto pads; }   /* .. PAD MIX */
     if (on) {
         str_cpy(s, XA_GNAME_OF(r->gen), sizeof s);   /* the station: its genre and its number on the dial */
         str_cat(s, " ", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->dial + 1);

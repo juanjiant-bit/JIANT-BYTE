@@ -1351,33 +1351,9 @@ static void xv_syn(xa_vc_t *c)
 }
 static xa_in_t xa_gh __attribute__((section(".pool"), aligned(4)));   /* a chop cut by its own voice's next hit: its
                                                          * last 0.7 ms (the choke's fade) */
-/* (v1.9.9, the owner: "only the snares to the reverb's send") a chop's snare (the role's voice, whatever it is) fed to its
- * pad's SN REV and SN DLY: into the part's buses as DRUM-W's sounds are (eng_drum.c dx_sb, this core's; fx.c drum_mix at
- * the part's LEVEL), the role's gain, its section's and the pad's level on it; the radio heard on SAMPLE sends none */
-static __attribute__((noinline)) void xa_snsend(const xa_vc_t *c)
-{
-    const xa_in_t *s = c->s;
-    const xa_pm_t *pm;
-    uint32_t i, b;
-    int32_t a, q, *d;
-    if (c->k != 1u || !((s > &xa_in[0] && s <= &xa_in[XA_NV]) || s == &xa_gh) || s->slot >= XA_NCAP || c->n > CTL) return;
-    pm = &xa_pm[s->slot];
-    if (!pm->snr && !pm->snd) return;
-    for (b = 1; b < 3u; b++) {                          /* (1 DELAY, 2 REVERB: dx_sb's rows) */
-        a = b == 1u ? pm->snd : pm->snr;
-        if (!a) continue;
-        d = dx_sb[b];
-        if (!(dx_xon & (2u << b))) { for (i = 0; i < CTL; i++) d[i] = 0; dx_xon |= (uint8_t)(2u << b); }
-        q = (int32_t)(((s->vg[1] * c->r->gain) >> 6) * (int32_t)(s->lvl >> 1) >> 14) * a / 127;   /* (Q15) */
-        for (i = 0; i < c->n; i++) d[i] += (c->o[i] >> 1) * (q >> 3) >> 9;   /* (Q13 x Q15 -> the part's scale) */
-    }
-}
-static void xv_snare06s(xa_vc_t *c) { xv_snare06(c); xa_snsend(c); }
-static void xv_snare01s(xa_vc_t *c) { xv_snare01(c); xa_snsend(c); }
-static void xv_snare02s(xa_vc_t *c) { xv_snare02(c); xa_snsend(c); }
 static const xa_voice_t XA_VOICES[XV_N] = {
-    {0, 0}, {xv_kick06, 3}, {xv_snare06s, 5}, {xv_hat, 12}, {xv_lead06, 6}, {xv_bass06, 10}, {xv_arp01, 16},
-    {xv_bass01, 4}, {xv_hat01, 2}, {xv_kick01, 3}, {xv_snare01s, 2}, {xv_kick02, 3}, {xv_snare02s, 5}, {xv_mel02, 13},
+    {0, 0}, {xv_kick06, 3}, {xv_snare06, 5}, {xv_hat, 12}, {xv_lead06, 6}, {xv_bass06, 10}, {xv_arp01, 16},
+    {xv_bass01, 4}, {xv_hat01, 2}, {xv_kick01, 3}, {xv_snare01, 2}, {xv_kick02, 3}, {xv_snare02, 5}, {xv_mel02, 13},
     {xv_bass02, 11}, {xv_808, 4}, {xv_reese, 7}, {xv_pluck, 6}, {xv_crackle, 2}, {xv_chords02, 4}, {xv_ep, 8},
     {xv_super, 16}, {xv_organ, 8}, {xv_syn, 9}, {xv_syn, 12}};
 static const int8_t XA_TRS[8] = {0, 2, -2, 3, -3, 5, -5, 1};
@@ -1561,6 +1537,60 @@ static uint32_t xa_vbase(const xa_role_t *r)          /* a voice's note 0, its p
     default: return 0;
     }
 }
+/* (v1.9.10, the owner: "the references are great, the rest sound like worse versions of them; not varied in timbre")
+ * a role's voice from the library's own: a voice's family (1 bass, 2 lead, 3 pad held; 7 bass, 8 lead struck, 9 the EP:
+ * the same notes a step, the same envelope's kind; 4 kick, 5 snare, 6 hat), and a donor, another song's role of that family (a song of the same output stage: its voices made
+ * for it) with its knobs as that song's sound has them, at this role's level (the references' and the curated songs' sounds, designed, not drawn at random) */
+static uint32_t xa_fam(uint32_t v)
+{
+    switch (v) {
+    case XV_BASS06: case XV_BASS02: case XV_REESE: return 1;   /* (held basses: a held one's place, its level alike) */
+    case XV_808: case XV_BASS01: return 7;              /* (struck basses) */
+    case XV_LEAD06: case XV_MEL02: return 2;            /* (held leads) */
+    case XV_ARP01: case XV_PLUCK: return 8;             /* (plucked) */
+    case XV_CH02: case XV_SUPER: case XV_ORGAN: return 3;   /* (held pads) */
+    case XV_EP: return 9;
+    case XV_KICK06: case XV_KICK01: case XV_KICK02: return 4;
+    case XV_SNARE06: case XV_SNARE01: case XV_SNARE02: return 5;
+    case XV_HAT: case XV_HAT01: return 6;
+    default: return 0;
+    }
+}
+static __attribute__((noinline)) uint32_t xa_vgain(uint32_t v)   /* a voice's mean gain in the songs (its loudness's
+                                                         * inverse, as their mixes have it) */
+{
+    uint32_t i, k, s = 0, n = 0;
+    for (i = 0; i < XA_NS2; i++)
+        for (k = 0; k < XA_NR; k++) if (XA_SONGS[i].r[k].v == v) s += XA_SONGS[i].r[k].gain, n++;
+    return n ? (s + n / 2u) / n : 64u;
+}
+static uint8_t xa_dgain(const xa_role_t *own, const xa_role_t *d)   /* the donor's voice at this song's level: the role's
+                                                         * own gain x their loudnesses' ratio (XA_SVG, the solos measured;
+                                                         * without it, the drums: the songs' mean gains') */
+{
+    uint32_t a = XA_SVG[own->v], b = XA_SVG[d->v];
+    if (!a || !b) a = xa_vgain(d->v), b = xa_vgain(own->v);
+    return (uint8_t)clamp((int32_t)(own->gain * a / b), 8, 160);
+}
+static struct { uint32_t key; uint16_t d; uint8_t g, rsv; } xa_dc[16] __attribute__((section(".eu_keep.xa")));   /* (the
+                                                         * donors found, a song's role each: xa_sub runs each block) */
+static __attribute__((noinline)) const xa_role_t *xa_donor(const xa_role_t *own, uint32_t out, uint32_t h, uint8_t *gn)
+{
+    uint32_t f = xa_fam(own->v), i, k, n = 0, pick, key = (h ^ (uint32_t)((const char *)own - (const char *)XA_SONGS) * 0x9E3779B1u) | 1u, c = key % 16u;
+    const xa_role_t *d = 0;
+    if (!f) return 0;
+    if (xa_dc[c].key == key) { *gn = xa_dc[c].g; return xa_dc[c].d ? &XA_SONGS[(xa_dc[c].d - 1u) >> 3].r[(xa_dc[c].d - 1u) & 7u] : 0; }
+    for (i = 0; i < XA_NS2; i++)                         /* (the donors: every song's roles of the family but this voice's
+                                                         * own knobs) */
+        for (k = 0; k < XA_NR; k++) n += XA_SONGS[i].out == out && xa_fam(XA_SONGS[i].r[k].v) == f && memcmp(XA_SONGS[i].r[k].p, own->p, sizeof own->p);
+    if (!n) { xa_dc[c].key = key; xa_dc[c].d = 0; return 0; }
+    pick = h % n;
+    for (i = 0; i < XA_NS2 && !d; i++)
+        for (k = 0; k < XA_NR && !d; k++)
+            if (XA_SONGS[i].out == out && xa_fam(XA_SONGS[i].r[k].v) == f && memcmp(XA_SONGS[i].r[k].p, own->p, sizeof own->p) && !pick--) d = &XA_SONGS[i].r[k], pick = i << 3 | k;
+    xa_dc[c].key = key; xa_dc[c].d = (uint16_t)(d ? pick + 1u : 0); xa_dc[c].g = *gn = d ? xa_dgain(own, d) : 0;
+    return d;
+}
 static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint32_t tv, xa_role_t *rr, uint32_t *tail, uint32_t **w, uint32_t *u)
 {
     const xa_role_t *r = &g->r[k];
@@ -1573,8 +1603,10 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
     if (k < 3u) {                                       /* (v1.9.9, the owner: "it all sounds like the same synth and the same
                                                          * drum machine") each song its own kit: 3 in 5 another kick, snare,
                                                          * hat of the references', all their knobs drawn anew */
-        static const uint8_t KV[3][3] = {{XV_KICK06, XV_KICK02, XV_KICK01}, {XV_SNARE06, XV_SNARE02, XV_SNARE01}, {XV_HAT, XV_HAT01, XV_HAT01}};
-        uint32_t pick = (h >> 28) % 5u, v = pick < 3u ? KV[k][pick] : r->v;
+        uint8_t dg = 64;
+        const xa_role_t *d = (h >> 28) % 5u < 3u ? xa_donor(r, g->out, h >> 3, &dg) : 0;   /* (v1.9.10: 3 in 5 another song's drum, as it
+                                                         * is designed there; was any of the references' with its knobs drawn) */
+        uint32_t v = d ? d->v : r->v;
         if (!r->v) return 0;
         need = XA_VOICES[v].sz;
         if (need > XA_VOICES[r->v].sz) {                /* (more words than its own: past the song's, if there are) */
@@ -1582,14 +1614,7 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
             else { *w = u + *tail; *tail += need; }
         }
         rr->v = (uint8_t)v;
-        switch (v) {
-        case XV_KICK06: rr->p[0] = (int16_t)(1800 + h % 2800u); rr->p[1] = (int16_t)(6 + (h >> 8) % 26u); rr->p[2] = (int16_t)(34 + (h >> 13) % 32u); rr->p[3] = (int16_t)(40 + (h >> 18) % 200u); break;
-        case XV_KICK02: rr->p[0] = (int16_t)(500 + h % 1300u); rr->p[1] = (int16_t)(40 + (h >> 8) % 90u); rr->p[2] = (int16_t)(38 + (h >> 15) % 30u); rr->p[3] = (int16_t)(40 + (h >> 20) % 140u); break;
-        case XV_SNARE06: rr->p[0] = (int16_t)(1200 + h % 1800u); rr->p[1] = (int16_t)(90 + (h >> 8) % 140u); rr->p[2] = (int16_t)(50 + (h >> 14) % 65u); rr->p[3] = (int16_t)(100 + (h >> 20) % 140u); break;
-        case XV_SNARE02: rr->p[0] = (int16_t)(1400 + h % 2200u); rr->p[1] = (int16_t)(90 + (h >> 8) % 150u); rr->p[2] = rr->p[3] = 0; break;
-        case XV_HAT: rr->p[0] = (int16_t)(300 + h % 800u); rr->p[1] = (int16_t)(r->v == XV_HAT ? r->p[1] : 0); rr->p[2] = (int16_t)(2500 + (h >> 12) % 7500u); rr->p[3] = (int16_t)(4000 + (h >> 18) % 10000u); break;
-        default: break;                                 /* (REF01's kick, snare, hat: as they are) */
-        }
+        if (d && rr->v == d->v) { memcpy(rr->p, d->p, sizeof rr->p); rr->gain = dg; }
         return 1;
     }
     if (k < 3u || k > 5u || (h & 7u) < 2u || !(base = xa_vbase(r))) {   /* (2 in 8: its own voice; v1.9.8: its knobs moved,
@@ -1607,6 +1632,20 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
         }
         for (q = 0; q < 4u; q++) if (r->p[q]) { rr->p[q] = (int16_t)xa_scl(r->p[q], h >> (5u + q * 6u), 80, 125, r->p[q] > 0 ? 1 : -32768, 32767); any = 1; }
         return (int)any;                                /* (the kick, the others: each knob 80 .. 125 %) */
+    }
+    if ((h & 7u) < 6u) {                                /* (v1.9.10) 4 in 8: another song's voice of the family, as designed
+                                                         * there (its knobs, its gain); 2 in 8 a SYN (was 6) */
+        uint8_t dg = 64;
+        const xa_role_t *d = xa_donor(r, g->out, h >> 9, &dg);
+        if (d) {
+            need = XA_VOICES[d->v].sz;
+            if (need > XA_VOICES[r->v].sz) {
+                if (*tail + need > XA_SW) return 0;
+                *w = u + *tail; *tail += need;
+            }
+            rr->v = d->v; memcpy(rr->p, d->p, sizeof rr->p); rr->gain = dg;
+            return 1;
+        }
     }
     kd = (h >> 3) % 7u;                                 /* (saw square PWM tri FM sync table) */
     if (kd == 6u) kd += (h >> 6) & 1u;
@@ -1659,7 +1698,7 @@ static __attribute__((noinline)) void xa_play(xa_in_t *s, int32_t *o, uint32_t n
                                                          * rendered) */
         vc.fresh = s->skp >> k & 1u; s->skp &= (uint8_t)~(1u << k);
         XA_VOICES[vc.r->v].fn(&vc);                     /* (v1.8.0: the SYN in its place, if the station has one) */
-        G = s->vg[k] * r->gain >> 6;
+        G = s->vg[k] * vc.r->gain >> 6;                 /* (v1.9.10: the voice's in its place: a donor's at its level) */
         if (G) for (i = 0; i < n; i++) b[GR[k]][i] += (b[0][i] >> 15) * G + ((b[0][i] & 0x7FFF) * G >> 15);   /* (x G, Q15:
                                                          * two 32-bit products) */
     }
@@ -2172,10 +2211,19 @@ static int xa_kb(uint32_t k, track_t *t, int op)
         uint32_t o = (fm1_in.buttons >> al_ob[0] & 1u) | (fm1_in.buttons >> al_ob[1] & 1u) << 1;
         if (o == 1u || o == 2u) al_octh = (uint8_t)o;
     }
-    if (!al_octh && xa.capg == 1u && tr == xa.tr) {    /* (v1.9.8, the owner: "it should sample exactly the piece that
+    if (xa.capg == 1u && tr == xa.tr && al_octh != 1u) {   /* (v1.9.10, the owner: "record and play together; the take into
+                                                         * the first empty pad") SAMPLE: OCT+ held + a white records into the
+                                                         * first empty pad (all full: the white's own) from the press to the
+                                                         * release; a white alone plays its pad; a black the pad last
+                                                         * recorded. (v1.9.8, the owner: "it should sample exactly the piece that
                                                          * sounds while you press the key") SAMPLE: a white held records into
                                                          * its own pad (F2 pad 1 .. G4 16) what the radio plays from the press
                                                          * to the release (xa_rec_end); a black plays the pad last recorded */
+        if (!al_octh && !key_black(k)) {                 /* (a white alone: its pad, as on PADS) */
+            uint32_t sl, ns; int32_t se, w = (int32_t)xa_map(t, 41u + k, &sl, &ns, &se);
+            if (w < 16) t->p[P_E4] = (int16_t)(w + 1);
+            return 0;
+        }
         xa.took[k] = 2; kb_on[k] = 1;
         if (key_black(k)) {
             if (xa_rec.pad < XA_NCAP && xa_valid(xa_cap(tr, xa_rec.pad))) {
@@ -2185,8 +2233,12 @@ static int xa_kb(uint32_t k, track_t *t, int op)
         }
         if (xa_rec.on) return 1;                        /* (one at a time) */
         if (!xa_lis(tr) || !xa.band || !xa_in[0].on) { xa_fl = 0xFFu; xa_flt = 1200; return 1; }   /* (stopped: "PRESS PLAY") */
-        xa.took[k] = 3;
-        xa_rec.on = 1; xa_rec.k = (uint8_t)k; xa_rec.pad = (uint8_t)(key_place(k) % XA_NCAP);
+        xa.took[k] = 3; al_octu = 1;
+        {   uint32_t p;                                 /* (the first empty pad; all full: the white's own) */
+            for (p = 0; p < XA_NCAP && xa_valid(xa_cap(tr, p)); p++) ;
+            xa_rec.pad = (uint8_t)(p < XA_NCAP ? p : key_place(k) % XA_NCAP);
+        }
+        xa_rec.on = 1; xa_rec.k = (uint8_t)k;
         xa_rec.t0 = xa_in[0].t; xa_rec.sid = xa_in[0].sid;
         xa_fl = 0; xa_flt = 0;
         return 1;
@@ -2243,18 +2295,8 @@ static const param_desc_t *xc_desc(uint32_t k, int16_t **valp)
     return &xc_d;
 }
 #undef LB
-/* (v1.9.9) the pad's MIX (params.c page_desc: ids ID_XM0 + 0 .. 2): LEVEL (its capture's), SN REV, SN DLY (its snares'
- * sends); xm_v their views, xa_poll the pad's both ways */
-#define xm_v (xc_v + 4)                                 /* (xc_v's last four: the pool full) */
-#define xm_d xc_d                                       /* (one view at a time, as xc_desc's) */
-static const param_desc_t *xm_desc(uint32_t k, int16_t **valp)
-{
-    static const char *const LB2[3] = {"LEVEL", "SN REV", "SN DLY"};
-    k = k < 3u ? k : 2u;
-    xm_d.label = LB2[k]; xm_d.fmt = F_PCT; xm_d.min = 0; xm_d.max = 127; xm_d.def = k ? 0 : 110; xm_d.names = 0;
-    *valp = &xm_v[k];
-    return &xm_d;
-}
+/* (v1.9.10, the owner: "no LEVEL a pad: each at its take's"; "the sends bother") PAD MIX gone: a pad at the level it was
+ * recorded at, its snares to no send (xa_pm's snr snd kept in the project, unread) */
 /* ---- the main loop's (engines.c math_poll_ws): the station tuned, the CHOP page */
 static __attribute__((noinline)) void xa_poll(gq_work_t *w)
 {
@@ -2298,22 +2340,20 @@ static __attribute__((noinline)) void xa_poll(gq_work_t *w)
             xa_pm_t *pm = &xa_pm[clamp(t->p[P_E4] - 1, 0, 15)];
             if (t->p[P_E4] != xa.psl) {                 /* (another pad: its PITCH LEVEL, its MODS on the knobs) */
                 xa.psl = (uint8_t)t->p[P_E4];
-                if (xa_valid(c)) { t->p[P_E6] = c->pitch; xm_v[0] = (int16_t)(c->level & 127u); }
-                xm_v[1] = pm->snr; xm_v[2] = pm->snd;
+                if (xa_valid(c)) t->p[P_E6] = c->pitch;
                 t->p[P_E2] = pm->st; t->p[P_E5] = pm->flt; xc_v[0] = pm->drv; xc_v[1] = pm->rep; t->p[P_E7] = pm->ott;
             } else {
-                if (xa_valid(c) && (t->p[P_E6] != xa.pk[1] || xm_v[0] != pq[5])) {
-                    c->pitch = (int8_t)clamp(t->p[P_E6], -24, 24); c->level = (uint8_t)((c->level & 0x80u) | (uint32_t)clamp(xm_v[0], 0, 127));
+                if (xa_valid(c) && t->p[P_E6] != xa.pk[1]) {
+                    c->pitch = (int8_t)clamp(t->p[P_E6], -24, 24);
                     xa_cap_seal(c);
                 }
-                pm->snr = (uint8_t)clamp(xm_v[1], 0, 127); pm->snd = (uint8_t)clamp(xm_v[2], 0, 127);
                 if (t->p[P_E2] != pq[0] || t->p[P_E5] != pq[1] || xc_v[0] != pq[2] || xc_v[1] != pq[3] || t->p[P_E7] != pq[4]) {
                     pm->st = (int16_t)clamp(t->p[P_E2], -2048, 2047); pm->flt = (int8_t)clamp(t->p[P_E5], -64, 63);
                     pm->drv = (uint8_t)clamp(xc_v[0], 0, 127); pm->rep = (uint8_t)clamp(xc_v[1], 0, 4);
                     pm->ott = (uint8_t)clamp(t->p[P_E7], 0, 127);
                 }
             }
-            pq[0] = t->p[P_E2]; pq[1] = t->p[P_E5]; pq[2] = xc_v[0]; pq[3] = xc_v[1]; pq[4] = t->p[P_E7]; pq[5] = xm_v[0];
+            pq[0] = t->p[P_E2]; pq[1] = t->p[P_E5]; pq[2] = xc_v[0]; pq[3] = xc_v[1]; pq[4] = t->p[P_E7];
         }
         xa.pk[0] = t->p[P_E5]; xa.pk[1] = t->p[P_E6]; xa.pk[2] = t->p[P_E7];
         for (k = 0, xa.play = 0; k < NVOICE; k++) {

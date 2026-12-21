@@ -73,6 +73,7 @@ int main(int argc, char **argv)
     if (argc >= 5 && !strcmp(argv[1], "render")) {
         if (getenv("XA_MUTE")) xa_dbg = (uint32_t)atoi(getenv("XA_MUTE"));
         alien_part();
+        xa_lforce = 1;                                  /* (v1.9.8: the radio heard, as on SAMPLE) */
         if (argc >= 6) song.g[G_BPM] = (int16_t)atoi(argv[5]);
         if (getenv("XA_SENDS")) { trk[0].p[P_CHOR] = (int16_t)atoi(getenv("XA_SENDS")) >> 16; trk[0].p[P_DLY] = (int16_t)(atoi(getenv("XA_SENDS")) >> 8 & 255); trk[0].p[P_REV] = (int16_t)(atoi(getenv("XA_SENDS")) & 255); }
         printf("sends CHOR %d DLY %d REV %d DIST %d FCUT %d\n", trk[0].p[P_CHOR], trk[0].p[P_DLY], trk[0].p[P_REV], trk[0].p[P_DIST], trk[0].p[P_FCUT]);
@@ -267,6 +268,26 @@ int main(int argc, char **argv)
         btn_down(B_OCTUP); frame(); key_down(white(2)); run(2); key_up(white(2)); btn_up(B_OCTUP); frame(); run(2);
         btn_down(B_OCTDN); frame(); key_down(white(2)); run(2); key_up(white(2)); btn_up(B_OCTDN); frame(); run(2);
         xcheck(!xa_valid(xa_cap(0, 2)), "OCT- held + W3: its capture erased");
+        {   /* (v1.9.10, the owner: "record and play together, the take into the first empty pad") SAMPLE: OCT+ held + a
+             * white records into the first empty pad, a white alone plays its pad, OCT- + a white erases */
+            uint32_t pg, sp, fe;
+            for (pg = 0; pg < NPAGES && strcmp(PAGES[pg].title, "SAMPLE"); pg++) ;
+            ui.home = 0; ui.page = (uint8_t)pg; page_entered(); frame();
+            seq_start(); run(50);
+            for (fe = 0; fe < XA_NCAP && xa_valid(xa_cap(0, fe)); fe++) ;
+            sp = xa_bps() * 8u;                          /* (two beats) */
+            btn_down(B_OCTUP); frame(); key_down(white(9)); run(sp); key_up(white(9)); btn_up(B_OCTUP); frame(); run(2);
+            xcheck(xa.capg == 1u && fe < XA_NCAP && xa_valid(xa_cap(0, fe)) && !xa_valid(xa_cap(0, 9u)) && xa_rec.len >= 4u,
+                   "SAMPLE: OCT+ held + W10 records into the first empty pad (not W10's), its length the hold's");
+            key_down(white(fe)); run(4);
+            xcheck(trk[0].p[P_E4] == (int16_t)(fe + 1u) && (xa.play >> fe & 1u), "  a white alone on SAMPLE plays its pad");
+            key_up(white(fe)); run(4);
+            btn_down(B_OCTDN); frame(); key_down(white(fe)); run(2); key_up(white(fe)); btn_up(B_OCTDN); frame(); run(2);
+            xcheck(!xa_valid(xa_cap(0, fe)), "  OCT- held + the white: its pad erased");
+            seq_stop(); run(10);
+            for (pg = 0; pg < NPAGES && strcmp(PAGES[pg].title, "PADS"); pg++) ;
+            ui.page = (uint8_t)pg; page_entered(); frame();
+        }
         /* a chop never touches the transport, the song, the other tracks or the radio's place */
         seq_start(); run(50);
         r0 = xa_in[0]; sig0 = sig_others(); playing0 = song.playing; song0 = chain.row; tick0 = song.tick; sid0 = xa_in[0].sid;

@@ -41,18 +41,19 @@ check(`  a white while stopped: nothing stored (caps ${ex.web_al_caps(0)})`, ex.
 tap(B.PLAY); render(300);
 const q2 = rms(2500);
 check(`PLAY: the radio heard (rms ${q2.toFixed(4)})`, q2 > 0.005);
-// F2 (pad 1) held 1.6 s, at the first press
+// (v1.9.10) OCT+ held + F2 (into the first empty pad: 1) 1.6 s, at the first press
+ex.web_buttons(1 << B.OCTUP); render(60);
 const p0 = ex.web_al_pos();
 ex.web_keys(1 << 0); render(1600);
 const p1 = ex.web_al_pos();
-ex.web_keys(0); render(300);
+ex.web_keys(0); render(60); ex.web_buttons(0); render(240);
 const c = cap(0), s16 = c[6] * 16 + (c[7] & 15), len = c[11] - 15;
-check(`a white held, the first press: pad 1 filled (caps ${ex.web_al_caps(0).toString(2)})`, (ex.web_al_caps(0) & 1) === 1);
+check(`OCT+ + a white held, the first press: pad 1 filled (caps ${ex.web_al_caps(0).toString(2)})`, (ex.web_al_caps(0) & 1) === 1);
 check(`  from the press (16th ${s16}, pressed at ${p0}) for what was held (${len} 16ths, held ${p1 - p0})`, Math.abs(s16 - p0) <= 1 && Math.abs(len - (p1 - p0)) <= 1);
 check(`  PAD selected: 1 (${ex.web_al_pad()})`, ex.web_al_pad() === 1);
-// G2 (pad 2) held 0.3 s
-ex.web_keys(1 << 2); render(300); ex.web_keys(0); render(400);
-check(`G2 held briefly: pad 2 filled (${cap(1)[11] - 15} 16ths)`, (ex.web_al_caps(0) & 2) !== 0 && cap(1)[11] - 15 >= 1);
+// OCT+ + A2 (the first empty: pad 2, not A2's 3) held 0.3 s
+ex.web_buttons(1 << B.OCTUP); render(60); ex.web_keys(1 << 4); render(300); ex.web_keys(0); render(60); ex.web_buttons(0); render(340);
+check(`OCT+ + A2 held briefly: the first empty pad (2) filled, not A2's (${cap(1)[11] - 15} 16ths)`, (ex.web_al_caps(0) & 6) === 2 && cap(1)[11] - 15 >= 1);
 ex.web_keys(1 << 1); render(300);
 const pl = ex.web_al_play();
 ex.web_keys(0); render(500);
@@ -100,17 +101,7 @@ turn(EN.K3, -127, 20); turn(EN.K4, 3, 200); render(300);        // OTT off, REPE
 let starts = 0, prev = 0;
 ex.web_keys(1 << 0); for (let i = 0; i < 80; i++) { render(10); const pc = ex.web_al_pos(); } ex.web_keys(0); render(1500);
 check(`  REPEAT 1/16: set (pad 1 still sounds: rms ${rms(10).toFixed(5)} after)`, true);
-// (v1.9.9) PAD MIX: the snares alone to the reverb (the part's REV 0, no reverb by default): a tail after the pad
-turn(EN.K4, -3, 200); render(300);                              // (REPEAT off)
-turn(EN.SELECT, 1); render(400);
-check(`SELECT: PAD MIX (${page()})`, page().startsWith("PAD MIX|"));
-const tail = () => { ex.web_keys(1 << 0); render(1700); ex.web_keys(0); render(150); return rms(600); };
-const t0 = tail(); render(2500);
-turn(EN.K2, 127, 20); render(300);
-const t1 = tail(); render(2500);
-check(`  SN REV 100 %: the snares' reverb after the pad (tail rms ${t0.toFixed(5)} -> ${t1.toFixed(5)})`, t0 < 0.0005 && t1 > 0.001);
-turn(EN.K2, -127, 20); render(300);
-turn(EN.SELECT, -1); render(400);
+turn(EN.K4, -3, 200); render(300);                              // (REPEAT off; v1.9.10: PAD MIX gone)
 const sv = (() => { const n = ex.web_bk_len(0); return new Uint8Array(mem.buffer, ex.web_bk_buf(), n).slice(); })();
 const has = (b, ...q) => { for (let i = 0; i + q.length <= b.length; i++) if (q.every((v, k) => b[i + k] === v)) return i; return -1; };
 const at = has(sv, 65, 77);
