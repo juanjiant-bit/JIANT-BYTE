@@ -2207,7 +2207,10 @@ static void ual_table(void)
 }
 
 #ifndef UI_RENDER_NO_MAIN                          /* (codex/anim: tests/anim_test.c has its own) */
-int main(int argc, char **argv)
+#ifndef UI_RENDER_MAIN           /* (tests/smk_ctl_test.c includes this for its screens) */
+#define UI_RENDER_MAIN main
+#endif
+int UI_RENDER_MAIN(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];

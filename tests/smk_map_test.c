@@ -88,7 +88,9 @@ static void midi_event(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 }
 static uint32_t mo_key(const track_t *t) { (void)t; return mo_on; }
 static void mo_send(uint32_t st, uint32_t d1, uint32_t d2) { (void)st; (void)d1; (void)d2; nout++; }
+static uint8_t smk_ctl_on;                /* (the MIDI controller, smk_ctl.c: off here; tests/smk_ctl_test.c has it) */
 #include "../firmware/src/smk_kb.c"
+static uint32_t smk_ctl_block(uint32_t cur, uint32_t rt) { (void)rt; return cur; }
 #undef __attribute__
 
 static int bad;

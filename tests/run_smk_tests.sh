@@ -56,6 +56,10 @@ $CC -w -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_keys_test" tests/smk_keys_tes
 run "SMK-37 keybed (hal/smk_input.h, Melodee's test): two contacts, bounces, re-strikes, outer keys, pads, curves" \
     "$OUT/smk_keys_test"
 
+$CC -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/smk_ctl_test" tests/smk_ctl_test.c -lm
+run "SMK-37 MIDI controller (smk_ctl.c): every control, MMC, the host's CCs, PANIC, in and out; every note-on its note-off" \
+    "$OUT/smk_ctl_test"
+
 # the packages, once built; their identity is BYTE's version's (tools/build.py smk_version_digits: "BYTE vX.Y" -> _9XY)
 XY=$(sed -n 's/^#define FELUCCA_VERSION "BYTE v\([0-9]\)\.\([0-9]\).*/\1\2/p' firmware/src/felucca.c)
 if [ -f build/smk37-pro/felucca-smk37-pro.fwsc ] && [ -f build/felucca.fwsc ] && [ -f build/bt.bin ]; then

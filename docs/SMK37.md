@@ -1,7 +1,7 @@
 # JIANT BYTE on the M-VAVE SMK-37 Pro / Elite
 
 **Status: experimental, untested on hardware.** This is the SMK-37 support of the JIANT SMK port (JIANT BIO V10.8.92,
-with Rhythmer's control layout) carried to JIANT BYTE v1.6.1. Everything here was built and checked on the host only.
+with Rhythmer's control layout) carried to JIANT BYTE v1.9.6. Everything here was built and checked on the host only.
 
 The SMK-37 has the FM-1's chip (JieLi AC791N), the same SPL and the same chip key (0x980F) in its stock v016 packages.
 Its board differs: the 37-key keybed, the buttons, eight knobs, four faders, two wheels, a pedal, 16 RGB pads, the LCD
@@ -217,3 +217,29 @@ the flash part's id, the marker's release and BTIF / USRTRIM byte-identical befo
   `smk_map.h`, `smk_midi_out.h`, `hal/smk_uart_tx.h`, `hal/fm1_flash_map.h`, the build and package options, the tests),
   with its fixes: the second code segment enciphered as the app area (8fe0cc29) and the `dc_hash` alignment (d22cb236).
 - M-VAVE's open SMK firmware was used for hardware facts only; no M-VAVE SDK binary is linked or copied.
+
+## MIDI controller
+
+The SMK-37 as a MIDI controller and nothing else (`firmware/src/smk_ctl.c`, its rules `smk_ctl.h`): the synth stopped and
+silent, deaf to MIDI, every control sending MIDI over **USB and out of the TRS jack** at once.
+
+- **In and out**: hold **KNOB BANK + FADER BANK for 1 s**. Or hold **KNOB BANK at power-on**. The *MIDI* package
+  (`FELUCCA_SMK_CTL=1`) starts in it at every power-on; there, KNOB BANK held at power-on starts the synth.
+- The build is RAM-only: the setup is kept while going in and out, and is the default again after a power-off.
+
+| Control | Sends |
+|---|---|
+| 37 keys | notes C3..C6 (48..84) at their velocity, channel 1; OCTAVE -/+ -4..+4, both together 0 |
+| PITCH, MOD, SUSTAIN | pitch bend, CC 1, CC 64 |
+| 16 pads | notes 36..51 at their velocity, channel 10 (GM drums); pressure if asked |
+| K1..K8 | KNOB BANK A: CC 20..27, B: 102..109, C: 110..117 (its LED dark, lit, blinking) |
+| F1..F4 | FADER BANK A: CC 28..31, B: CC 3, 9, 14, 15 (its LED dark, lit); sent only when moved |
+| < / > | PROGRAM CHANGE, the one before / after |
+| SEQ PLAY / SEQ REC | CC 118 / 119, and MMC play / stop / record over USB (or START / STOP) |
+| ARP, NOTE REPEAT, SCALE, CHORD | CC 80, 81, 82, 83 (127 pressed, 0 let go) |
+| PATCH, PARA, FX, SEQ | CC 85, 86, 87, 88 |
+| BT | PANIC: every note let go, ALL NOTES OFF |
+| GLOBE | the setup page: K1 KEYS CH, K2 PADS CH, K3 KNOBS ABS / REL (two's complement), K4 PLAY REC +MMC / CC / +START, K5 VELOCITY, K6 PAD 1's note, K7 PRESS (the pads' pressure: OFF, POLY, CHAN), K8 PADS 1-8 the TOP or the LOW row |
+
+A CC the host sends back for a knob or a fader moves the value shown, so an absolute knob goes on from where the DAW has
+it; a note on the pads' channel lights its pad. *Untested on hardware*; the host test is `tests/smk_ctl_test.c`.
