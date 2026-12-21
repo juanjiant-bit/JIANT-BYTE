@@ -48,7 +48,7 @@ POOL_END = 0x01C653C0            # (devcpu3: 34.5 KiB lower, gfx.c's canvas halv
 RAMTEXT_END = 0x01C76000         # .. RAMTEXT's end (the user stack's guard band)
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
 DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
-CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]
+CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function", *os.environ.get("FELUCCA_XCFLAGS", "").split()]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
@@ -293,7 +293,12 @@ HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reac
     "fvm_run",
     "mul64", "umul64", "mul64_sh15",
     "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
-    "dw_snare")                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    "dw_snare",                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    # (v1.7.0) ALIEN's every block (alien_smp.c): its run (clock, the templates' uniforms, the half rate's
+    # interpolation) (a step's events, xa_step, the clock's rate, the envelopes, the noises, the per-voice render, a
+    # chop's and the per-block pass, xa_block, in the flash: the room, 2 KiB kept)
+    "xa_run", "xa_play", "xa_seg", "xa_trig", "xa_note", "xv_hat")   # (the song's block, its steps, the hat: every
+                                                         # sample of every song)
     # (v1.4.9 .. v1.5.0: the ALIEN radio's voices here; v1.6.0: gone, the radio writes the tracks)
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
 # two sines a block): their room for the GRAIN delay's constants held in fx_buses (fx.c grk_set, gr_one)
@@ -503,7 +508,10 @@ def late_fns():
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
              "proj_steps", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks",
              "scr_rows",
-             "dx_knob", "project_save", "al_cap", "ed_menu_save", "al_kb", "al_card",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's keys: past the sound
+             "dx_knob", "project_save", "ed_menu_save",   # (v14h) CURVE's page, its 'D' 'C': past the sound (v1.8.0: the old radio's al_cap al_kb al_card gone)
+             "draw_column", "page_big", "tk",   # (v1.9.3, JIANT FM V10.9.07's cards: grew; past the sound)
+             "graph_arr", "ar_cell", "ar_merge", "ar_ins", "ar_paint", "ar_oct", "ar_rec_tap", "arr_row_knob",   # (v1.9.6, FM
+             # V10.9.23) ARRANGE's grid and REC: past the sound
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables
     for f in LATE_SRC:
         names |= set(re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / f).read_text(), flags=re.M))
@@ -521,7 +529,8 @@ def vis_fns():
 # (EXT's, v1.3b7: eng_input.c, params.c, ui_dx.c): out of .rodata whatever their size (.rodata.n.*, as the UI's 'n'), so
 # the sound's tables ('r') and merged constants ('c') stay at v1.3b3's addresses, which the owner's FM-1 was tested with
 NEW_TABLES = {"ENG_INPUT", "N_AIN_SRC", "N_AIN_PLAY", "INPUT_PRESETS", "SW_FULL", "SW_DESC", "NONE_DESC", "AIN_SWARM",
-              "AIN_THRU", "SW_SINE", "SW_RT", "SW_SLOT", "SW_XM", "sw_prep.SELF_ID", "sw_step.SINW", "sw_ui_cards_bt.LB"}
+              "AIN_THRU", "SW_SINE", "SW_RT", "SW_SLOT", "SW_XM", "sw_prep.SELF_ID", "sw_step.SINW", "sw_ui_cards_bt.LB",
+              "MOC_DESC"}   # (v1.9.3) GLO > MIDI OUT's knobs (params.c)
 
 
 def late_tables():
@@ -1014,7 +1023,6 @@ C2_GATES = {
     "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
     "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
-    "al_main": "alien_comp.c: (v1.6.0) the radio's station written (rb_make) after bt_hw_seg(), else seg_missing()",
     "se_do": "ui_tools.c: SEQ EDIT's action (seq_sel, se_words): its callers tools_key and se_knob ask bt_hw_seg() first",
     "se_undo": "ui_tools.c: (v1.4.2) SEQ EDIT's F#5 UNDO (se_words): its caller layer_key asks bt_hw_seg() first",
     "se_knob": "ui_layer.c: SEQ EDIT's knobs (seq_sel, se_live) after bt_hw_seg(), else seg_missing()",
@@ -1023,6 +1031,7 @@ C2_GATES = {
     "proj_hive_in": "project.c: (v1.4.4) an old project's HIVE parts (eng_hive.c hv_convert) after bt_hw_seg(), else as they are",
     "up_load": "upreset.c: (v1.4.4) an old HIVE sound (eng_hive.c hv_convert) after bt_hw_seg(), else as it is",
     "mg_go": "gen_mini.c: (v1.4.8) HOME's idea (mg_make) after bt_hw_seg(), else seg_missing()",
+    "eu_gen": "ui_euclid.c: EUCLID on a user's sequence (eu_mod, JIANT FM V10.9.08) after bt_hw_seg(), else generated",
 }
 # (SMK-37) no Bluetooth segment: the FM-1's .btapp code (core.h BTAPP_FN) is in the SMK's image, and what of it calls into
 # the second segment is checked here as the FM-1's segment code is not (its callers ask bt_hw_seg() first, as on the FM-1)
@@ -1228,7 +1237,7 @@ def audio_map(syms, dis):
 
 
 # (v1.4.2) the RAM arrays of narrow elements cast to structures with 32-bit fields: gfx.c dc_hash (ui.c anim_st),
-# voice.c comb_buf (eng_alien.c al_cap_t, eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
+# voice.c comb_buf (eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
 # proj_scratch (gq_work_t), params.c fx_gt (fx.c reads both as one word). Each must be 4-aligned in the device's link (check)
 PUNNED = ("dc_hash", "comb_buf", "drum_kit", "proj_scratch", "fx_gt")
 # (v1.4.2) RAM arrays of 8- or 16-bit elements (or structs of them) in .bss/.data/.lowbuf/.eu_keep that sit 2 mod 4:
@@ -1254,6 +1263,9 @@ def check(img, syms, dis, rt):
                                for f, n, d, h in mul64[:8]) + (" ..." if len(mul64) > 8 else ""))
     else:
         notes.append("no 64-bit multiply inlined beside a load (src/core.h mul64 helpers; felucca-bsp docs/CPU.md)")
+    radio = [f for f, n, d, h in mul64 if re.match(r"(xa|xv)_", f)]
+    if radio:                           # (v1.8.2) RADIO's voices run per sample for minutes: none of the fault's sites there
+        errors.append(f"RADIO (alien_smp.c) with a 64-bit multiply inlined beside a load (core.h mul64): {radio}")
     dbl = [n for n in SOFT_DOUBLE if re.search(r"\s" + n + r"$", syms, re.M)]
     if dbl:                             # (0.9.9-stab) the pi32v2 has no double: a soft one is a slow mistake (fm1-base's check)
         errors.append(f"soft-double routines linked (a double crept in): {dbl}")

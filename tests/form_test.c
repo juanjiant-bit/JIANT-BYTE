@@ -436,6 +436,23 @@ int main(int argc, char **argv)
         ok &= !g_alive(3, 1);
         OK(ok, "QUANT WHITE: CLAY's KEYS let a black key through (the MOD struck); KEYS OFF it is silent");
     }
+    {   /* (v1.9.2, JIANT FM V10.9.15) CLAY's KEYS on: D4 OCT- a punch-in on the CLAY track alone while held, no note;
+         * let go, gone; KEYS OFF the key plays its note */
+        setup(); mods_off();
+        unsigned k, o = 1, okd;
+        for (k = 0; k < 27u && (key_black(k) || perf_key(k) != PF_OCTD); k++) {}
+        trk[o].p[P_MUTE] = 0;
+        key_down(k); blocks(4);
+        okd = k < 27u && (kb_layer >> k & 1u) && kb_note[k] == KB_SILENT && trk[0].pfx_pit == -192 && trk[o].pfx_pit == 0 &&
+              !(perf_held & PF_BIT(PF_OCTD)) && !key_notes();
+        key_up(k); blocks(4);
+        okd &= trk[0].pfx_pit == 0 && !(kb_layer >> k & 1u) && !pfx_ck && !pfx_any;
+        clay[0][CL_RUN] |= 2;
+        key_down(k); blocks(4);
+        okd &= kb_note[k] != KB_SILENT && !(kb_layer >> k & 1u) && trk[0].pfx_pit == 0 && key_notes();
+        key_up(k); blocks(4);
+        OK(okd, "CLAY's KEYS: D4 OCT- a punch-in on the CLAY track alone while held, gone let go; KEYS OFF a note");
+    }
     printf("form: %s\n", ft_bad ? "FAIL" : "all ok");
     return ft_bad != 0;
 }

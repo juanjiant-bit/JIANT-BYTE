@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 OUT=build/byte-check
 mkdir -p "$OUT"
 python3 -c 'import tools.build as b; b.generate()' > "$OUT/generate.log"
-for test in fvm fvm_bank genv eyes mathtime math_morph harmony alien byte wave waveframes wave_click life_byte life_fm life_sound life_extreme drumw drumw_snare hive voice_limit euclid_mel minigen byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack gen_mix part_state arp_grid arp_core gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play seqedit legacy_engines; do
+for test in fvm fvm_bank genv eyes mathtime math_morph harmony asmp byte wave waveframes wave_click life_byte life_fm life_sound life_extreme drumw drumw_snare refkit hive voice_limit euclid_mel minigen byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack part_state arp_grid arp_core gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play seqedit legacy_engines arrange; do
     echo "BYTE: $test"
     # ui_test.c still contains unused helpers for retired FM engines. GCC 14+
     # diagnoses their declarations; they are eliminated from these host checks.
@@ -33,6 +33,18 @@ FV=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca
     tests/ui_test.c -lm
 rm -f "$OUT/ui_test_alone"
 echo "BYTE: ui_test.c builds alone"
+"$OUT/asmp" density > "$OUT/asmp_density.log" 2>&1 || { cat "$OUT/asmp_density.log"; exit 1; }   # (v1.8.0) not frantic: chords 2 bars or longer
+tail -n 1 "$OUT/asmp_density.log"
+# (v1.8.2) RADIO's soak: the default part 15 minutes, every band's stations and transitions, captures and chops, the
+# governor's levels, its page drawn; under ASan and UBSan where the compiler has them (the wrapping arithmetic of the
+# formulas, signed overflow and negative shifts, is the device's and left out)
+SAN="-fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=undefined"
+echo 'int main(void){return 0;}' > "$OUT/san.c"
+"${CC:-cc}" $SAN -o "$OUT/san" "$OUT/san.c" > /dev/null 2>&1 && "$OUT/san" || SAN=""
+"${CC:-cc}" -std=gnu99 -O1 -g -w $SAN -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/radio_soak" tests/radio_soak_test.c -lm
+"$OUT/radio_soak" 15 > "$OUT/radio_soak.log" 2>&1 || { tail -n 40 "$OUT/radio_soak.log"; exit 1; }
+tail -n 1 "$OUT/radio_soak.log"
+rm -f "$OUT/radio_soak" "$OUT/san" "$OUT/san.c"
 "${CC:-cc}" -std=gnu99 -O1 -w "-DFELUCCA_VERSION=\"$FV\"" -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/ui_render" \
     tests/ui_render.c -lm
 mkdir -p "$OUT/ui_render_out/ppm"
@@ -42,6 +54,11 @@ UI_RENDER_NO_PPM=1 "$OUT/ui_render" "$OUT/ui_render_out" > "$OUT/ui_render.log" 
                                                                                                  # baseline judges them)
 python3 tests/ui_render_check.py "$OUT/ui_render_out/report.txt"
 python3 tests/ui_golden.py --out "$OUT/ui-golden"
+# (v1.9.0 round 5) no flicker: the knobs and SELECT stepped frame by frame, no frame drawn twice, none for one frame
+"${CC:-cc}" -std=gnu99 -O1 -w '-DFELUCCA_VERSION="BYTE v0.0.0"' -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/flicker" \
+    tests/flicker_test.c -lm
+"$OUT/flicker" > "$OUT/flicker.log" 2>&1 || { cat "$OUT/flicker.log"; exit 1; }
+tail -n 1 "$OUT/flicker.log"
 mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM and CLOUD at half the rate, as their reference
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }

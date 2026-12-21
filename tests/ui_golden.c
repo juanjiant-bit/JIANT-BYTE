@@ -84,14 +84,17 @@ static uint64_t screen_hash(void)               /* FNV-1a 64 over the panel's pi
     }
     return h;
 }
+static int g_raw;                               /* (round 2) the screen captured as it is (s_boot) */
 static void capture(const char *name)           /* (in the child) the frame drawn whole, its hash, its PPM */
 {
     char line[96];
     uint32_t i;
-    for (i = 0; i < 240u * 240u; i++) host_screen[i] = 0xA55Au;   /* (what a strip leaves undrawn shows) */
-    dc_stale = 1;                               /* (every cell sent: gfx.c dc_frame) */
-    ui.force = 1;
-    ui_draw();
+    if (!g_raw) {                               /* (round 2: the splash, as drawn, no UI frame over it) */
+        for (i = 0; i < 240u * 240u; i++) host_screen[i] = 0xA55Au;   /* (what a strip leaves undrawn shows) */
+        dc_stale = 1;                           /* (every cell sent: gfx.c dc_frame) */
+        ui.force = 1;
+        ui_draw();
+    }
     snprintf(line, sizeof line, "%s %016llx\n", name, (unsigned long long)screen_hash());
     if (write(1, line, strlen(line)) < 0) _exit(3);
     if (g_dir) {
@@ -151,7 +154,16 @@ static void shot(const char *raw, shot_fn fn, intptr_t arg)
     fflush(stdout);
     p = fork();
     if (p < 0) { perror("fork"); exit(2); }
-    if (!p) { fn(arg); capture(name); fflush(stdout); _exit(0); }
+    if (!p) {
+        fn(arg);
+        if (getenv("UI_GOLDEN_TURN")) {         /* (screenshots only: --png) KNOB 1 (UI_GOLDEN_TURN=2: KNOB 2) turned and
+                                                 * back, the screen a few frames after: its card lit, its meaning in the
+                                                 * header (v1.9.5: v1.8.1's knob feedback) */
+            uint32_t k = atoi(getenv("UI_GOLDEN_TURN")) == 2 ? EN_K2 : EN_K1;
+            turn(k, 1); frames(64); turn(k, -1); frames(64);
+        }
+        capture(name); fflush(stdout); _exit(0);
+    }
     waitpid(p, &st, 0);
     if (!WIFEXITED(st) || WEXITSTATUS(st)) { fprintf(stderr, "ui_golden: %s crashed (%d)\n", name, st); g_fail = 1; }
 }
@@ -200,7 +212,7 @@ static void c_home(intptr_t a) { (void)a; base(); g_pre = "home"; }
 static void c_play(intptr_t a) { (void)a; base(); acid(); song.playing = 1; song.rec = 1; frames(400); g_pre = "play"; }
 static const struct { uint32_t e; int32_t e1; const char *nm; } ENGS[] = {
     {ENGI_DRUM, -1, "drum"}, {ENGI_WAVE, -1, "wave"}, {ENGI_LOFI, RW_BYTE, "math_byte"}, {ENGI_LOFI, RW_FLOAT, "math_float"},
-    {ENGI_LOFI, RW_USER, "math_user"}, {ENGI_ALIEN, -1, "alien"}, {ENGI_HIVE, -1, "hive"}, {ENGI_INPUT, -1, "ext"},
+    {ENGI_LOFI, RW_USER, "math_user"}, {ENGI_RADIO, -1, "radio"}, {ENGI_HIVE, -1, "hive"}, {ENGI_INPUT, -1, "ext"},
     {ENGI_INPUT, -2 - AIN_SW, "ext_swarm"}};
 static void c_engine(intptr_t i)
 {
@@ -216,6 +228,16 @@ static void c_seq(intptr_t drum)
     ui.cursor = 6;
 }
 static void c_wave(intptr_t a) { (void)a; base(); engine(ENGI_WAVE, -1); acid(); g_pre = "wave"; }
+/* (v1.8.1) DRUM-W's REF KIT: its pad pages, the pad a lane's (0 KICK06, 3 HATC06 its TUNE moved) */
+static void c_refkit(intptr_t a)
+{
+    base(); engine(ENGI_DRUM, -1); apply_preset(DXK_REF); frames(100); ui.msg_t = 0;
+    dx_ui_lane = (uint8_t)a;
+    if (a) dx_kit[a].a[DXP_PITCH] = dx_kit[a].b[DXP_PITCH] = 72;
+    g_pre = a ? "drumref3" : "drumref";
+}
+/* (v1.8.1) a project's long name: the header holds what fits, the footer says it whole */
+static void c_longname(intptr_t a) { (void)a; base(); engine(ENGI_WAVE, -1); acid(); str_cpy(proj_name, "MIDNIGHT DUB", 13); g_pre = "longname"; }
 /* (v1.5.0) the ARP on: UP, E(5,8), 2 octaves, a Cm7 latched (HOLD), its MOD on T+D+P at 75 % (STEP); the layer OCT+ held */
 static void c_arp(intptr_t a)
 {
@@ -309,9 +331,66 @@ static void cards(intptr_t a)
 }
 
 /* (v1.4.2) ALIEN WRITE's card, over HOME, on the ALIEN track */
-/* (v1.6.0) the ALIEN radio B on: a station written and playing (its panel, the dial, the section) */
-static void s_aw(intptr_t a) { (void)a; trk[song.sel].p[P_E0] = -128 + 5 * 32 + 3; frames(600); nav_go(SEC_EDIT, 0, 1); frames(40); }
-static void aw_shots(intptr_t a) { (void)a; shot("alien_radio_on", s_aw, 0); }
+/* (v1.7.0 "more show", ui_show.c) the sound running under the frames: 11 blocks a 16 ms frame */
+static void play_ms(uint32_t ms)
+{
+    uint32_t k, j;
+    int32_t o[CTL * 2];
+    song.master_q12 = 4096;                       /* (the MASTER knob: main.c's; 0 in the tests) */
+    for (k = 0; k < ms / 16u; k++) {
+        for (j = 0; j < 11u; j++) {
+            uint32_t i;
+            mix_block(o, CTL);
+            for (i = 1; i < CTL; i += 2u) scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)o[2u * i];   /* (audio.c's scope) */
+        }
+        frame();
+    }
+}
+/* (v1.7.0) RADIO on a station, three captures, one playing: its RADIO page and its CHOP page */
+static void s_xa(intptr_t pg)
+{
+    uint32_t k;
+    track_t *t = &trk[song.sel];
+    int32_t o[CTL * 2];
+    t->p[P_E1] = 5; t->p[P_E0] = -128 + 1;
+    (void)o;
+    play_ms(1300);
+    for (k = 0; k < 3u; k++) { xa_capture(song.sel, k * 2u); play_ms(288); }
+    t->p[P_E4] = 3; t->p[P_E3] = 1; frames(4);
+    trk_note_on(t, 41u, 100); play_ms(64);
+    nav_go(SEC_EDIT, 0, 1); frames(20);
+    go_title(pg == 3 ? "HARM" : pg == 2 ? "CAPTURE" : pg ? "EDIT 2" : "EDIT 1");
+    frames(20);
+    if (pg == 2) { xc_v[1] = 5; xc_v[2] = 5; frames(20); }   /* (v1.9.0) CAPTURE: a loop of 2 bars from the bar playing's 5th 16th */
+}
+/* .. ALIEN's dial turned to another station: GLITCH, 0.1 s into its 0.5 */
+static void s_xa_tune(intptr_t a) { (void)a; s_xa(0); play_ms(64); trk[song.sel].p[P_E0] += 40; play_ms(100); }
+static void xa_shots(intptr_t a) { (void)a; shot("radio_on_radio", s_xa, 0); shot("radio_on_chop", s_xa, 1); shot("radio_on_capture", s_xa, 2); shot("radio_on_harm", s_xa, 3); shot("radio_on_tuning", s_xa_tune, 0); }
+/* (v1.9.3) the roll's pages with a melody (ACID, A minor) and a chord (step 3: A C E; step 9: G B D F, its TIE), the
+ * playhead running, the cursor on the chord: STEP (under the words), NOTE, STEP COND, COND 2, PLAYHEADS */
+static void s_roll(intptr_t a)
+{
+    static const char *const PG[5] = {"STEP", "NOTE", "STEP COND", "COND 2", "PLAYHEADS"};
+    step_t *s = TSEL->step;
+    s[2].time = ST_NOTE; s[2].n = 3; s[2].note[0] = 57; s[2].note[1] = 60; s[2].note[2] = 64;
+    s[8].time = ST_NOTE; s[8].n = 4; s[8].note[0] = 55; s[8].note[1] = 59; s[8].note[2] = 62; s[8].note[3] = 65;
+    s[9].time = ST_TIE;
+    TSEL->p[P_VOICE] = V_POLY;
+    nav_go(SEC_SEQ, 0, 1); go_title(PG[a % 5]); ui.cursor = 2;
+    song.playing = 1; play_ms(1100);
+}
+static void roll_shots(intptr_t a)
+{
+    (void)a;
+    shot("roll_step", s_roll, 0); shot("roll_note", s_roll, 1); shot("roll_step_cond", s_roll, 2);
+    shot("roll_cond_2", s_roll, 3); shot("roll_playheads", s_roll, 4);
+}
+/* .. HOME > SCOPE playing: a DRUM part's COLLIDER (a), a WAVE part's PHOSPHOR */
+static void s_show_home(intptr_t a) { (void)a; acid(); song.playing = 1; ui.home = 1; ui.hlv = 1; play_ms(1200); }
+static void show_shots(intptr_t a) { shot(a ? "show_home_phosphor" : "show_home_collider", s_show_home, 0); }
+/* (v1.9.0 round 2) the power-on splash, its last frame (the version, the name) */
+static void s_boot(intptr_t a) { (void)a; g_raw = 1; spl_frame(SPL_END, 0); }
+static void boot_shots(intptr_t a) { (void)a; shot("boot", s_boot, 0); }
 
 /* MENU > LARGE */
 static void c_large(intptr_t a) { (void)a; base(); acid(); ui_prefs |= PREF_LARGE; g_pre = "large"; }
@@ -347,6 +426,42 @@ static void pal_shots(intptr_t p)
     snprintf(nm, sizeof nm, "pal_%s_menu", pn); shot(nm, s_menu_tab, 0);
 }
 
+/* (v1.9.6) ARRANGE's grid on a song of parts: A 2, B 4 (T2 on D, T3 silent, T5 a FILL), C 1 (a scene), A 4 (T1 B, T6
+ * HALF), D 3; the cursor on SONG, T2, SCENE (a = lane | bar << 4), REC on (a = 15), the song playing (a = 14) */
+static void c_arr(intptr_t a)
+{
+    (void)a; base(); engine(ENGI_WAVE, -1); acid(); project_save(0); project_save(1); project_save(2); project_save(3);
+    chain_config.count = 5;
+    chain_config.row[0] = (chain_row_t){0, 2}; chain_config.row[1] = (chain_row_t){1, 4};
+    chain_config.row[2] = (chain_row_t){2, 1}; chain_config.row[3] = (chain_row_t){0, 4}; chain_config.row[4] = (chain_row_t){3, 3};
+    song_idx.tsrc[song_cur][1] = 4u << 3;
+    song_idx.tvar[song_cur][1] = (uint32_t)RV_MUTE << 8 | (uint32_t)RV_FILL << 16;
+    song_idx.scene[song_cur][2].on = 1;
+    song_idx.tsrc[song_cur][3] = 2u;
+    song_idx.tvar[song_cur][3] = (uint32_t)RV_HALF << 20;
+    g_pre = "arr";
+}
+static void s_arr(intptr_t a)
+{
+    go_title("ARRANGE"); frames(32);
+    if (a == 14) { chain_play_ui(); frames(32); song.playing = 1; play_ms(1500); return; }
+    if (a == 15) { ar_bar = 3; ar_k = 0; ar_sync(); press(B_REC); play_ms(600); return; }
+    ar_k = (uint8_t)(a & 15); ar_bar = (uint16_t)(a >> 4); ar_sync(); ui.force = 1; frames(100);
+}
+static void s_octave(intptr_t a) { go_title("LEVEL"); frames(32); turn(EN_K4, (int32_t)a); frames(300); }   /* (v1.9.6) OCTAVE */
+static void arr_shots(intptr_t a)
+{
+    (void)a;
+    shot("level_octave_up", s_octave, 1);
+    shot("arr_song", s_arr, 3 << 4);
+    shot("arr_t1", s_arr, 1 | 5 << 4);
+    shot("arr_scene", s_arr, 7 | 7 << 4);
+    shot("arr_add", s_arr, 1 | 14 << 4);
+    shot("arr_rec", s_arr, 15);
+    shot("arr_play", s_arr, 14);
+}
+
+#ifndef UI_GOLDEN_NO_MAIN                        /* (v1.9.0 round 5: tests/flicker_test.c takes its harness) */
 int main(int argc, char **argv)
 {
     uint32_t i;
@@ -359,6 +474,7 @@ int main(int argc, char **argv)
     context(c_play, 0, sec_list, 1 << SEC_HOME);
     /* every engine's EDIT pages */
     for (i = 0; i < NELEM(ENGS); i++) context(c_engine, (intptr_t)i, sec_list, 1 << SEC_EDIT);
+    context(c_engine, 6, sec_list, 1 << SEC_SCL);      /* (v1.9.3) SCL on HIVE (ENGS[6]): the sphere in rows 24 .. 173 */
     /* SEQ: the melodic part's pages, the DRUM part's */
     context(c_seq, 0, sec_list, 1 << SEC_SEQ);
     context(c_seq, 1, sec_list, 1 << SEC_SEQ);
@@ -366,12 +482,21 @@ int main(int argc, char **argv)
     context(c_wave, 0, sec_list, 1 << SEC_FX | 1 << SEC_GLO | 1 << SEC_ENV | 1 << SEC_LFO | 1 << SEC_SCL | 1 << SEC_ARP |
                                  1 << SEC_SAVE);
     context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
+    context(c_refkit, 0, sec_list, 1 << SEC_EDIT);   /* (v1.8.1) DRUM-W's REF KIT */
+    context(c_refkit, 3, sec_list, 1 << SEC_EDIT);
+    context(c_arr, 0, arr_shots, 0);                /* (v1.9.6) ARRANGE's grid */
+    context(c_longname, 0, sec_list, 1 << SEC_GLO);   /* (v1.8.1) the header's name cut, whole on the footer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
-    context(c_engine, 5, aw_shots, 0);         /* (v1.6.0) the ALIEN radio on (ENGS[5]: ALIEN) */
+    context(c_engine, 5, xa_shots, 0);
+    context(c_wave, 0, roll_shots, 0);             /* (v1.9.3) the roll's pages: a melody, chords, the playhead */         /* (v1.8.0) RADIO on: a station, its captures (ENGS[5]: RADIO) */
+    context(c_engine, 0, show_shots, 0);       /* (v1.7.0 "more show") HOME > SCOPE: COLLIDER (DRUM), PHOSPHOR (WAVE) */
+    context(c_engine, 1, show_shots, 1);
     /* MENU > LARGE */
     context(c_large, 0, large_shots, 0);
+    context(c_home, 0, boot_shots, 0);           /* (v1.9.0 round 2) the splash */
     /* the eight palettes */
     for (i = 0; i < NPALETTES; i++) context(c_palette, (intptr_t)i, pal_shots, (intptr_t)i);
     return g_fail;
 }
+#endif

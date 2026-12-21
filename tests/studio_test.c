@@ -340,9 +340,9 @@ static void drumf_up_put(void)
     for (i = 0; i < P_COUNT; i++, k += 2u) v14(a + k, param_desc_of(19, i)->def);
     for (i = 0; i < 16u; i++) { a[k++] = 0; a[k++] = 0; }
     request(ED_UP_PUT, a, k);
-    ok("UP_PUT of a DRUM-F sound (19): stored as ALIEN (18)", up_used(9) && up_rec(9)->engine == ENGI_ALIEN);
+    ok("UP_PUT of a DRUM-F sound (19): stored as ALIEN (18)", up_used(9) && up_rec(9)->engine == ENGI_RADIO);
     song.sel = 0;
-    ok("  and loads as ALIEN", up_load(9) == 0 && trk[0].eng_req == ENGI_ALIEN);
+    ok("  and loads as ALIEN", up_load(9) == 0 && trk[0].eng_req == ENGI_RADIO);
     a[1] = 3;                                            /* (a live engine's number: as it was) */
     request(ED_UP_PUT, a, k);
     ok("UP_PUT of a MATH sound (3): stored as 3", up_used(9) && up_rec(9)->engine == ENGI_LOFI);

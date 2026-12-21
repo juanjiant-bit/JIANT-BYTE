@@ -46,15 +46,17 @@ int main(int argc, char **argv)
     static const uint8_t pd[] = {0x08, 0xf0};
     const aafont_t probe = {1, 1, 'A', 'A', 0, 0, pg, 0, pd, 0, 0, 0};
     double worst = 100;
-    {   /* MENU > DISPLAY > COLOR: exactly these eleven, in this order; JIANT the first, (v1.4.3) BLUE the default */
+    {   /* MENU > DISPLAY > COLOR: exactly these twelve, in this order; JIANT the first, (v1.4.3) BLUE the default; (v1.7.0)
+         * WHITE the light one, last */
         static const char *const FAMILY[] = {"JIANT", "C64", "CONTRAST", "AMIGA", "CGA", "GAMEBOY", "ATARI", "BYTE", "BLUE",
-                                             "GREEN", "NAVY"};
+                                             "GREEN", "NAVY", "WHITE"};
         /* JIANT's tokens as they have been since 0.8.9 (five colours and their blends): unchanged */
         static const uint16_t JIANT[12] = {0x0000, 0x0841, 0xf79d, 0xbb9f, 0xfbc0, 0xad54, 0x6b2c, 0x2965, 0x92d9, 0x1864, 0xfa49, 0x1082};
-        assert(NPALETTES == 11u && UI_JIANT_INDEX == 0u && UI_BYTE_INDEX == 7u && UI_DEFAULT_INDEX == 8u &&
-               sizeof UI_PALETTES / sizeof UI_PALETTES[0] == 11u && sizeof UI_PAL_LOOK == 11u);
+        assert(NPALETTES == 12u && UI_JIANT_INDEX == 0u && UI_BYTE_INDEX == 7u && UI_DEFAULT_INDEX == 8u &&
+               sizeof UI_PALETTES / sizeof UI_PALETTES[0] == 12u && sizeof UI_PAL_LOOK == 12u);
+        assert(UI_PALETTES[UI_DEFAULT_INDEX].c[0] == 0u);   /* (v1.7.0, the owner) the default's background pure black */
         for (unsigned p = 0; p < NPALETTES; p++)       /* (v1.4.3) each its look tokens: the census ramp F's two only */
-            assert(UI_PAL_LOOK[p] == (p == 8u ? 1u : p == 9u ? 2u : p == 10u ? 3u : 0u));
+            assert(UI_PAL_LOOK[p] == (p == 8u ? 1u : p == 9u ? 2u : p == 10u ? 3u : p == 11u ? 4u : 0u));
         for (unsigned p = 0; p < NPALETTES; p++) assert(!strcmp(UI_PALETTES[p].name, FAMILY[p]));
         assert(!memcmp(UI_PALETTES[UI_JIANT_INDEX].c, JIANT, sizeof JIANT));
         assert(&ux.raise - &ux.bg == 11 && &ux.grid - &ux.bg == 14);   /* (palette_set copies the stored twelve) */
@@ -65,7 +67,7 @@ int main(int argc, char **argv)
             palette_set(p);
             assert(T_BG == c[0] && T_SURF == c[1] && T_TEXT == c[2] && T_THEME == c[3] && T_ACCENT == c[4] &&
                    T_MID == c[5] && T_DIM == c[6] && T_LINE == c[7] && T_SEL == c[8] && T_TINT == c[9] && T_REC == c[10] &&
-                   T_RAISE == c[11] && T_INK == 0u && T_K(0) == UI_KNOBS[p][0] && T_K(3) == UI_KNOBS[p][3]);
+                   T_RAISE == c[11] && T_INK == (p == 11u ? 0xFFFFu : 0u) && T_K(0) == UI_KNOBS[p][0] && T_K(3) == UI_KNOBS[p][3]);
         }
     }
     for (unsigned p = 0; p < NPALETTES; p++) {
@@ -92,8 +94,8 @@ int main(int argc, char **argv)
         if (min < worst) worst = min;
         printf("%-7s text %.1f:1, labels %.1f:1, values %.1f:1, selection %.1f:1\n", UI_PALETTES[p].name,
                contrast(T_TEXT, T_BG), contrast(T_MID, T_BG), contrast(T_THEME, T_BG), contrast(T_INK, T_SEL));
-        assert(contrast(T_BG, 0) < 1.4);                       /* every palette is dark (one coverage curve; C64's blue the
-                                                                * lightest, 1.35) */
+        assert(p == 11u ? contrast(T_BG, 0) > 15.0 : contrast(T_BG, 0) < 1.4);   /* every palette dark (one coverage curve;
+                                                                * C64's blue the lightest, 1.35) but (v1.7.0) WHITE */
         for (unsigned i = 0; i < 4; i++) {                     /* the four knobs apart from each other, and (JIANT's and
                                                                 * CONTRAST's) from the ACCENT, the active thing (the retro
                                                                 * palettes, 30c00c06: the ACCENT one of their four) */
@@ -171,6 +173,6 @@ int main(int argc, char **argv)
         }
         fclose(f);
     }
-    printf("Palettes: the family of eleven, stored tokens, contrast (worst margin x%.2f), blending, ramp cache, font metrics and ellipsis passed.\n", worst);
+    printf("Palettes: the family of twelve, stored tokens, contrast (worst margin x%.2f), blending, ramp cache, font metrics and ellipsis passed.\n", worst);
     return 0;
 }

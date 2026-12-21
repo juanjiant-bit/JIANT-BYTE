@@ -136,7 +136,7 @@ int main(void)
      * tracks: MATH parts among them, their formulas compiled by the main loop before it plays), held */
     quiet();
     a0 = fvm_audio_compiles; c0 = fvm_ncompile; rms_acc = 0;
-    part(0, ENGI_ALIEN, 0); song.sel = 0;
+    part(0, ENGI_RADIO, 0); song.sel = 0;
     for (k = 0; k < 256u; k += 37u) {
         uint32_t q;
         trk[0].p[P_E0] = (int16_t)((int32_t)k - 128);

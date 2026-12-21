@@ -113,7 +113,7 @@ static uint8_t cv_halo __attribute__((section(".pool"), aligned(4)));   /* a rou
 /* Twelve stored colours per palette (ui_pal_t c[], in this order), four derived (tools/gen_ui_palettes.py) */
 static struct {
     uint16_t bg, surf, text, theme, accent, mid, dim, line, sel, tint, rec, raise;
-    uint16_t key, lane, grid;
+    uint16_t key, lane, grid, ink;   /* (v1.7.0 ink: black, white on a light palette, WHITE) */
     const uint16_t *k;           /* KNOB 1..4's colours, the palette's (tools/gen_ui_palettes.py KNOBS) */
     const ui_look_t *look;       /* (v1.4.3) its look tokens: heat ramp, track colours */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
@@ -131,7 +131,8 @@ static struct {
 #define T_LINE ux.line           /* 1 px dividers, gauge track */
 #define T_SEL ux.sel             /* selection and gauge fill */
 #define T_TINT ux.tint           /* a faint theme area */
-#define T_INK ((uint16_t)0u)     /* text on T_SEL / T_THEME / T_ACCENT / T_REC, a keycap's label: black, every palette */
+#define T_INK ux.ink             /* text on T_SEL / T_THEME / T_ACCENT / T_REC, a keycap's label: black (v1.7.0: white on a light palette) */
+#define UX_LIGHT() ((ux.bg >> 11) > 20u)   /* (v1.7.0) a light background (WHITE) */
 #define T_REC ux.rec             /* REC: red */
 #define T_RAISE ux.raise         /* a raised area on a surface: stubs, guides, slots, chips, button wells */
 #define T_KEY ux.key             /* a keycap's fill (its label: T_INK; unavailable: a T_DIM fill) */
@@ -158,16 +159,41 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
     return (uint16_t)out;
 }
 
+/* (v1.8.1, the owner: RADIO on track 1, "I'm happy with this palette ... I'd bring it to DRUM-W": his screen's violet,
+ * JIANT's THEME #B870FF) DRUM-W's pages in that violet whichever track it is on and whatever the palette: THEME (the
+ * header's ball, the tab's pill, the knobs' balls, values' curves) and SEL; on a light palette a darker one (#7A3CC8),
+ * its words read on white and INK (white) on it. ux_dw: 1 while it is on; palette_set ends it */
+static uint8_t ux_dw __attribute__((section(".pool"), aligned(4)));
+static uint8_t ux_pi __attribute__((section(".pool"), aligned(4)));
 static void palette_set(uint32_t i)
 {
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
+    ux_pi = (uint8_t)(i % NPALETTES);
+    ux_dw = 0;
     memcpy(&ux.bg, p->c, sizeof p->c);           /* the stored twelve */
     ux.k = UI_KNOBS[i % NPALETTES];
     ux.look = &UI_LOOKS[UI_PAL_LOOK[i % NPALETTES]];
-    ux.key = ux_mix(ux.bg, ux.text, UI_KEY_PCT);
+    ux.ink = UX_LIGHT() ? 0xFFFFu : 0u;
+    ux.key = ux_mix(ux.bg, ux.text, UX_LIGHT() ? UI_KEY_PCT_LIGHT : UI_KEY_PCT);
     ux.lane = ux_mix(ux.surf, ux.theme, 10);
     ux.grid = ux_mix(ux.surf, ux.text, 6);
     ux.gen++;                                    /* the text ramps change with the palette */
+}
+/* DRUM-W's look on (on) or the palette's own; 1: it changed (the screen to be drawn again) */
+static int ux_dw_look(int on)
+{
+    uint16_t c;
+    if (!on == !ux_dw)
+        return 0;
+    palette_set(ux_pi);
+    if (on) {
+        c = UX_LIGHT() ? RGB(0x7A, 0x3C, 0xC8) : RGB(0xB8, 0x70, 0xFF);
+        ux.theme = ux.sel = c;
+        ux.tint = ux_mix(ux.bg, c, UX_LIGHT() ? 12 : 16);
+        ux.lane = ux_mix(ux.surf, ux.theme, 10);
+        ux_dw = 1;
+    }
+    return 1;
 }
 
 /* settings store a tagged id, UI_PAL_TAG + what the palette is saved as (UI_PAL_STORED: the place its nearest one had
@@ -811,7 +837,7 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
                 run = (s >> 4) + 1u;
             }
             n = run < w - gx ? run : w - gx;
-            if (v && cv_turn) {                      /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
+            if (v && cv_turn) {               /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
                 uint32_t k;
                 for (k = 0; k < n; k++) {
                     int32_t px = x + (int32_t)gy, py = y - (int32_t)(gx + k);

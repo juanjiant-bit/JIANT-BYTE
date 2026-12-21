@@ -58,7 +58,7 @@ static uint32_t vph(uint32_t k) { return vg.t * k >> 4; }   /* the time's phase 
 
 /* ------------------------------------------------------------------------------------------- the song --- */
 /* an engine's VE_* bit (engines.c's numbers: LOFI MATH, DRUM DRUM-W, WAVE, HIVE, FUNC) */
-static const uint8_t VIS_EB[NENGINES] = {[ENGI_LOFI] = 2, [ENGI_DRUM] = 16, [ENGI_WAVE] = 1, [ENGI_HIVE] = 32, [ENGI_ALIEN] = 4};
+static const uint8_t VIS_EB[NENGINES] = {[ENGI_LOFI] = 2, [ENGI_DRUM] = 16, [ENGI_WAVE] = 1, [ENGI_HIVE] = 32, [ENGI_RADIO] = 4};
 static VNI uint32_t vis_bits(uint32_t i)                    /* VE_* of part i */
 {
     const track_t *t = &trk[i];

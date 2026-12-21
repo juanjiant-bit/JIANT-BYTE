@@ -308,6 +308,18 @@ static void midi_out_event_at(uint32_t pkt, uint32_t due)   /* from the audio IS
 #endif
 }
 static void midi_out_event(uint32_t pkt) { midi_out_event_at(pkt, 0); }
+#ifdef NTRK
+/* (v1.9.3, JIANT FM V10.9.18) GLO > MIDI OUT: a channel message on track i's channel (T1..T6: 1..6) goes out on the one it
+ * picked (params.c mo_ch; 0 its own) as it leaves by USB (ep1_tx; the emulator's tap) or Bluetooth (bt_seg.c
+ * ble_app_midi_peek): never in the sound's code */
+__attribute__((noinline, used)) uint32_t mo_route(uint32_t pkt)
+{
+    uint32_t c = pkt >> 8 & 15u;
+    if ((pkt & 15u) - 8u < 7u && c < NTRK && mo_ch[c])
+        pkt = (pkt & ~0xF00u) | ((mo_ch[c] - 1u) & 15u) << 8;
+    return pkt;
+}
+#endif
 
 /* ------------------------------------------------------- descriptors --- */
 /* Two functions: audio + MIDI (0 audio control, 1 MIDI streaming; with FELUCCA_UAC 1 audio streaming, 2 MIDI: V10.7.12)
@@ -1190,6 +1202,9 @@ static void ep1_tx(void)
         if (due && (int32_t)(fm1_ticks() - due) < 0)
             break;
         pkt = midi_out_q[mo_r % MQ];                    /* slot read strictly between the index checks */
+#ifdef NTRK                                             /* (the app's; the update loader sends no notes) */
+        pkt = mo_route(pkt);                            /* (v1.9.3) GLO > MIDI OUT */
+#endif
         ep1tx[n] = (uint8_t)pkt;
         ep1tx[n + 1] = (uint8_t)(pkt >> 8);
         ep1tx[n + 2] = (uint8_t)(pkt >> 16);

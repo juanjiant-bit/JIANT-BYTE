@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (v1.3b7, the owner: "AUDIO IN and SWARM must come back") EXT, engine 15 (eng_input.c), back on BYTE after BYTE 0.16 ..
  * v1.3b3 played its number as MATH. Through the whole mix (mix_block), as the FM-1 renders it:
- *   - the engine: number 15 as it always was, offered (last in the picker and in PROGRAM CHANGE's order), its presets;
+ *   - the engine: number 15 as it always was, offered (last in the picker and, until v1.7.0's ALIEN appended after
+ *     it, in PROGRAM CHANGE's order: its program numbers as they were), its presets;
  *   - AUDIO IN: the input block (uin_l / uin_r, what usb.c uac_in_fill gives) through a part: THRU sounds it, silent
  *     without an input, GAIN louder, IN 2 the right side alone; MODE KEYS only under a note; FOLLOW its envelope;
  *   - SWARM: with a simulated swarm (advertisements as the radio's interrupt hands them, bt_air_tap) it plays, each

@@ -99,6 +99,13 @@ static __attribute__((noinline)) void pfx_fire(track_t *t, int arp)
 /* the attacks ATK+ took out (pfx_end puts them back) */
 static int16_t pfx_keep[NTRK];
 static uint32_t pfx_qon;            /* (JIANT) the effects in (quantized to the 1/16) */
+/* (v1.9.2, JIANT FM V10.9.15) DRONE CLAY ON and KEYS ON: D4 OCT- and E4 OCT+, the FX layer's punch-ins on the notes,
+ * on the CLAY track alone while held (clay.c clay_pk, seq.c keyboard_change). BYTE's other whites are the formulas'
+ * operators, their track effects compiled out of pfx_block, and the RAM code has no room for them (nor for LOOP's
+ * per-track state, varied by track): OCT's pitch alone below. Its bits, its track (clay_pk sets pfx_any: the pass runs) */
+#define PF_CLAY (PF_BIT(PF_OCTD) | PF_BIT(PF_OCTU))
+static uint32_t pfx_ck __attribute__((section(".bss.swarm")));
+static uint8_t pfx_ct __attribute__((section(".bss.swarm")));
 
 /* (BYTE) GLO > PUNCH SEQ (ui.c psq_*): four rows, each one punch-in (PSQ_FX, the keys' own) on up to 16 steps of RES,
  * free to overlap. While the transport plays, a row's step lit at the playhead holds its punch-in on every track as if
@@ -266,7 +273,10 @@ static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
         uint32_t old = t->pfx, f, rep, per = 0;
         rep = on & (PF_BIT(PF_S16) | PF_BIT(PF_S8) | PF_BIT(PF_ARP));
         per = (rep & (PF_BIT(PF_S16) | PF_BIT(PF_ARP))) ? b / 4u : b / 2u;   /* (JIANT 0.4: 1/8, 1/16; ARP 1/16) */
-        t->pfx_pit = (int16_t)(((on >> PF_OCTU) & 1u) * 192 - ((on >> PF_OCTD) & 1u) * 192);
+        {
+            uint32_t op = k == pfx_ct ? on | (pfx_ck & PF_CLAY) : on;   /* (v1.9.2: CLAY's keys, its OCT) */
+            t->pfx_pit = (int16_t)(((op >> PF_OCTU) & 1u) * 192 - ((op >> PF_OCTD) & 1u) * 192);
+        }
         uint32_t lpn = (on >> PF_LP3) & 1u ? 3u : (on >> PF_LP5) & 1u ? 5u : (on >> PF_LP7) & 1u ? 7u : 0u;   /* (snd2) LOOP
                                                          * 3 / 5 / 7 (the shortest held wins) */
         f = ((on >> PF_RND) & 1u ? PFX_RND : 0u) | ((on >> PF_HALF) & 1u ? PFX_HALF : 0u) | (rep ? PFX_REP : 0u) |

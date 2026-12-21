@@ -20,7 +20,7 @@ static __attribute__((noinline)) void graph_sound_lz(const track_t *t)
     int32_t x = 122, w = 106, ty = 2;
     /* (V10.7.15, the owner) no parameter list beside the being: the knobs' cards above say the same. SCOPE OFF (the
      * default): the creature (or the generic being) on the whole panel; SCOPE ON: the being left, the scope tall right */
-    if (!ui_scope || ENG_IS_MATH(trk_engp(t)) || trk_engp(t) == &ENG_WAVE || trk_engp(t) == &ENG_ALIEN) {   /* (JIANT BYTE: a
+    if (!ui_scope || ENG_IS_MATH(trk_engp(t)) || trk_engp(t) == &ENG_WAVE || trk_engp(t) == &ENG_RADIO) {   /* (JIANT BYTE: a
                                                          * formula's panel whole; v1.4a1 ALIEN's radio) */
         if (!vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1))
             graph_being_at(t, 120 * 16, ((int32_t)cv_h / 2) * 16, 34 * 16);
@@ -268,7 +268,8 @@ static __attribute__((noinline)) void graph_clay_lz(const track_t*t){
 static int graph_edit_lz(const track_t *t, const page_t *pg)
 {
     uint32_t e = trk_eng(t);
-    if ((pg->scope == SC_ENGINE && e != ENGI_DRUM) || pg->graph == GR_SWARM)
+    if ((pg->scope == SC_ENGINE && e != ENGI_DRUM) || pg->graph == GR_SWARM || pg->id[0] - ID_XC0 < 4u)   /* (v1.9.0: RADIO's
+                                                         * CAPTURE, alien_smp_ui.c) */
         graph_sound_lz(t);
     else if (pg->id[0] == P_FTYPE)
         graph_filter_lz(t, pg);

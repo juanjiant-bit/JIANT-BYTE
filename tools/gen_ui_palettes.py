@@ -64,7 +64,13 @@ FAMILY = {
     # (v1.4.3, the cyber-mecha HUD refs 3 and 4) NAVY: BLUE on a deep navy
     "NAVY":     dict(bg="030A26", surf="061032", raise_="0C1A44", line="22346E", dim="5E74B0", mid="A8B8E0", text="F0F4FF",
                      theme="3D8BFF", sel="3A7CF0", tint="0A1A4A", accent="2BE0FF", rec="FF3D2E"),
+    # (v1.7.0, the owner: "fondo negro o blanco") WHITE: the light one, black words on white, BLUE's blue (darker) the
+    # theme; its INK white (text on a THEME / SEL / ACCENT / REC fill, a keycap's label: src/gfx.c T_INK), its keycaps
+    # mid grey (KEY_LIGHT)
+    "WHITE":    dict(bg="FFFFFF", surf="F2F2F2", raise_="E6E6E6", line="C8C8C8", dim="8C8C8C", mid="4A4A4A", text="000000",
+                     theme="1F5FD0", sel="1F5FD0", tint="E4ECFA", accent="B04A00", rec="C02828"),
 }
+LIGHT = {"WHITE"}                  # INK white (else black), KEY = mix(BG, TEXT, KEY_LIGHT %)
 DEFAULT = "BLUE"                   # (v1.4.3) the palette of new settings, and of every device once (ui.c prefs_update)
 NAMES = ["JIANT"] + list(FAMILY)   # MENU > DISPLAY > COLOR's order; the index is not what is saved (STORED)
 # the stored tokens, in the order of src/gfx.c ux's first fields (palette_set copies them)
@@ -85,6 +91,7 @@ KNOBS = {
     "BLUE":     ["5CC8FF", "FF8FD8", "FFD21A", "B9A2FF"],      # (v1.4.3 F, JIANT EAR's flat colours) sky, pink, yellow, lilac
     "GREEN":    ["3DFF6A", "5CC8FF", "FFD21A", "FF8FD8"],      # green, sky, yellow, pink
     "NAVY":     ["5CC8FF", "FF8FD8", "FFD21A", "B9A2FF"],      # (BLUE's)
+    "WHITE":    ["1F5FD0", "B0207A", "7A5C00", "6A3FD0"],      # (v1.7.0) blue, magenta, umber, violet: dark on white
 }
 # (v1.4.3) a palette's look tokens past its twelve: the heat ramp (ui_graph.c heat_col: cold .. hot, 7 stops), the six
 # tracks' colours and which of them take white words (bit t; else black); the HUD's tag (a label's chip, its words
@@ -101,7 +108,10 @@ LOOKS = {
     "CENSUS N": dict(heat=["1430FF", "00B4FF", "00FF7A", "B4FF00", "FFE600", "FF7A00", "FF1E1E"],
                      trk=["5C7CFF", "5CC8FF", "17B26A", "FFD21A", "FF8FD8", "FF3D2E"], ink=0x00, tag="1F3CFF", hi="FFD21A"),
 }
-PAL_LOOK = {"BLUE": "CENSUS B", "GREEN": "CENSUS G", "NAVY": "CENSUS N"}   # the others: THERMAL
+# (v1.7.0) WHITE's look: the census ramp darker, its tracks and highlight mid-light (black words on them, lines on white)
+LOOKS["CENSUS W"] = dict(heat=["1430FF", "0090D0", "00A060", "70A000", "C09000", "E06000", "E01E1E"],
+                        trk=["3D6BFF", "0096D6", "1AA864", "D98A00", "E05AA8", "F04A3A"], ink=0x00, tag="1F3CFF", hi="D98A00")
+PAL_LOOK = {"BLUE": "CENSUS B", "GREEN": "CENSUS G", "NAVY": "CENSUS N", "WHITE": "CENSUS W"}   # the others: THERMAL
 # the 20 palettes of the earliest firmware (index order), then the 11 of the firmware up to V10.7.18 (stored
 # PAL_TAG + index: GREY .. JIANT) -> the family
 OLD = ["GREEN", "AMBER", "CYAN", "RED", "MONO", "VIOLET", "PINK", "ICE", "WARM", "OCEAN", "DUSK", "HI-CON",
@@ -116,10 +126,10 @@ V10_TO_NEW = {"GREY": "GAMEBOY", "GREEN": "C64", "AMBER": "AMIGA", "ICE": "CGA",
 # what a palette is saved as: the id of the V10 palette nearest to it, so the firmware up to V10.7.18 reading these
 # settings shows that one (JIANT: JIANT); NEON a new id (that firmware: GREY, its fallback for an id it does not know)
 STORED_AS = {"JIANT": "JIANT", "C64": "GREEN", "CONTRAST": "HI-CON", "AMIGA": "AMBER", "CGA": "ICE", "GAMEBOY": "GREY",
-             "ATARI": None, "BYTE": None, "BLUE": None, "GREEN": None, "NAVY": None}
+             "ATARI": None, "BYTE": None, "BLUE": None, "GREEN": None, "NAVY": None, "WHITE": None}
 PAL_TAG = 64                       # stored id = PAL_TAG + n; below 20: an id of the earliest firmware
 QR_LIGHT, QR_DARK, CRASH_BG, CRASH_INK = (255, 255, 255), (0, 0, 0), (160, 0, 0), (255, 255, 255)
-PCT = {"MID": 70, "DIM": 42, "LINE": 18, "SEL": 80, "TINT": 12, "KEY": 78}
+PCT = {"MID": 70, "DIM": 42, "LINE": 18, "SEL": 80, "TINT": 12, "KEY": 78, "KEY_LIGHT": 62}
 
 
 def near565(h):
@@ -179,8 +189,8 @@ def derive(name):
     else:
         d = {k: near565(v) for k, v in FAMILY[name].items()}
     assert list(d) and set(d) == set(TOKENS)
-    d["key"] = mix(d["bg"], d["text"], PCT["KEY"])
-    d["ink"] = 0
+    d["key"] = mix(d["bg"], d["text"], PCT["KEY_LIGHT" if name in LIGHT else "KEY"])
+    d["ink"] = 0xFFFF if name in LIGHT else 0
     for i, k in enumerate(KNOBS[name]):
         d[f"k{i}"] = to565(k) if name == "JIANT" else near565(k)
     return name, d
@@ -262,7 +272,7 @@ def main():
                 "static const uint8_t UI_PAL_STORED[] = {" + ", ".join(str(v) for v in stored) + "};",
                 "/* and back: the palette of a saved id (V10.7.18's eleven -> the nearest of the family) */",
                 "static const uint8_t UI_PAL_READ[] = {" + ", ".join(str(v) for v in back) + "};",
-                f"#define UI_KEY_PCT {PCT['KEY']}",
+                f"#define UI_KEY_PCT {PCT['KEY']}", f"#define UI_KEY_PCT_LIGHT {PCT['KEY_LIGHT']}",
                 f"#define UI_QR_LIGHT 0x{to565(QR_LIGHT):04x}u", f"#define UI_QR_DARK 0x{to565(QR_DARK):04x}u",
                 f"#define UI_CRASH_BG 0x{to565(CRASH_BG):04x}u", f"#define UI_CRASH_INK 0x{to565(CRASH_INK):04x}u", "",
                 "/* the 20 palettes of the earliest firmware: " + " ".join(OLD) + " */",

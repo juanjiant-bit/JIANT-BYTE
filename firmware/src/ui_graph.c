@@ -58,6 +58,7 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
     return y1 > y0 ? heat_col(24 + (y1 - y) * 232 / (y1 - y0)) : c;
 }
 #include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
+#include "ui_show.c"                                 /* (v1.7.0) the panel's show: COLLIDER ORBIT TERRAIN PHOSPHOR GLITCH VOXEL (v1.9.2: TUNNEL gone, the owner: "busy") */
 #include "ui_byte.c"                                 /* (JIANT BYTE) the formula on the screen, the beings born from it */
 #include "ui_engvis.c"                               /* (0.9.4) VOICE's head, ANIMAL's creature, DRUM-X's kit */
 
@@ -116,7 +117,7 @@ static void graph_adsr(const track_t *t, uint16_t c)
             const char *u = "";
             char vb[12];
             cv_rect(x - 3, y, 9, 11, T_TEXT);
-            cv_text_on(x - 1, y + 1 - AF_X_CAP_Y, &AF_X, L4[q], 0x0000u, T_TEXT);
+            cv_text_on(x - 1, y + 1 - AF_X_CAP_Y, &AF_X, L4[q], T_INK, T_TEXT);   /* (v1.7.0 T_INK: white on WHITE's black) */
             param_format(track_desc(t, pg->id[q]), t->p[pg->id[q]], vb, &u);   /* its value beside it */
             str_cat(vb, u, sizeof vb - str_len(vb));
             if (q < 3 || x + 8 + text_w(&AF_X, vb) < 236)
@@ -159,20 +160,20 @@ static void graph_lfo(const track_t *t, uint16_t c)
     for (i = 0; i < 64; i += 2)                         /* its orbit, dotted; the axis */
         cv_pset(ox + (a * og_cos((uint32_t)i * 1024u) >> 15), cy + (a * og_sin((uint32_t)i * 1024u) >> 15), T_DIM);
     for (x = PANEL_X0; x < PANEL_X0 + PANEL_W; x += 3) cv_pset(x, cy, T_LINE);
-    for (x = 0; x < PANEL_X0 + PANEL_W - x0; x++) {     /* the wave it wrote, the newest nearest */
+    og_node(ox << 4, cy << 4, 5, sh_c(SH_RGB(255, 180, 60)));   /* (v1.7.0 ORBIT) the sun at the orbit's heart */
+    for (x = 0; x < PANEL_X0 + PANEL_W - x0; x++) {     /* the wave it wrote, the newest nearest (ORBIT: its trail, fading) */
         uint32_t ph = t->lfo_ph - (uint32_t)x * span;
         int32_t y = cy - lfo_wave((track_t *)t, ph) * a / 32768;
         if (t->p[P_LWAVE] == 4)
             y = cy - ((int32_t)((((ph >> 29) + 1u) * 2654435761u) >> 16) - 32768) * a / 32768;
         if (!x) y = sy;                                 /* (it starts where the satellite is) */
-        if (x) cv_line_t(x0 + x - 1, py, x0 + x, y, tc, 2);
+        if (x) cv_line_t(x0 + x - 1, py, x0 + x, y, sh_fade(tc, 100 - x * 80 / (PANEL_X0 + PANEL_W - x0)), 2);
         py = y;
     }
-    cv_line(ox, cy, sx, sy, HUD_YE);                    /* the satellite, its height carried over */
+    cv_line(ox, cy, sx, sy, SH_OR);                     /* the satellite, its height carried over */
     for (x = sx; x < x0; x += 2) cv_pset(x, sy, T_MID);
-    cv_rect(sx - 2, sy - 2, 5, 5, HUD_YE);
-    str_cpy(b, "PHASE ", sizeof b); fmt_int(b + 6, (int32_t)((t->lfo_ph >> 16) * 360u >> 16));
-    cv_text_on(PANEL_X0 + 2, graph_ht - 8 - AF_X_CAP_Y, &AF_X, b, HUD_YE, cv_bg);
+    og_node(sx << 4, sy << 4, 3, T_TEXT);
+    /* (v1.8.0: the phase the satellite's; its value said) */
     str_cpy(b, "VALUE ", sizeof b); fmt_int(b + 6, val * 100 / 32768);
     cv_text_on(x0, graph_ht - 8 - AF_X_CAP_Y, &AF_X, b, T_TEXT, cv_bg);
 }
@@ -208,10 +209,10 @@ static uint32_t vx_on_mask(const track_t *t)            /* (V10.49) the part's v
  * cursor's note, and follows in steps (a third of the way per frame); graph_signature() holds it. (Until 0.8.4 a
  * keyboard strip and the C rows' names at the left, 21 rows of 5 px, 12 px columns.) */
 #define PR_ROWS ((int32_t)proll.rows)               /* semitones shown: 30 (2.5 octaves) */
-#define PR_RH 4                                     /* px per row */
+#define PR_RH ((int32_t)proll.rh)                   /* (v1.9.3) px per row: as many as the notes' range leaves (pr_geom) */
 #define PR_Y0 ((int32_t)proll.y0)                   /* the top row (canvas y): 20, under the bars' strip */
-#define PR_RX 22                                    /* (0.9.9-seq2b) the roll: x 22 .. 230, 13 px a step; the keys at its left */
-#define PR_RW 208
+#define PR_RX 4                                     /* (v1.9.3) the roll: the panel's width, 4 .. 236 (the keys gone) */
+#define PR_RW 232
 #define PR_KX 7                                     /* .. the keys: x 7 .. 19, a row a key (white MID, black BG), the */
 #define PR_KW 13                                    /* track's root a THEME tooth at x 4 .. 5 */
 #define PR_SX 4                                     /* the bars' strip over it: the panel's width, 4 .. 236 */
@@ -221,15 +222,17 @@ static uint32_t vx_on_mask(const track_t *t)            /* (V10.49) the part's v
 #define PR_CWI(i) (PR_CX((i) + 1) - PR_CX(i))          /* .. its width */
 static struct {
     uint8_t lo, trk, init, moving;                    /* lo: the note of the bottom row; moving: on its way */
-    uint8_t rows, y0;                                 /* PR_ROWS, PR_Y0: pr_geom */
+    uint8_t rows, y0, rh, span;                       /* PR_ROWS, PR_Y0, PR_RH: pr_geom; span: the rows the notes want */
     uint32_t frame;
-} proll = {0, 0, 0, 0, 30, 20, 0};
+} proll = {0, 0, 0, 0, 30, 2, 4, 12, 0};
 static int lens_strip(void);
-static void pr_geom(void)                             /* the roll's rows: under the bars' strip (a layer's map: the panel) */
+static void pr_geom(void)                             /* (v1.9.3) the roll's rows: the panel's height, each as tall as the
+                                                         * notes' range (pr_follow's span, padded) leaves, 4 .. 12 px */
 {
-    int s = lens_strip();
-    proll.y0 = s ? 20u : 2u;
-    proll.rows = (uint8_t)(((int32_t)graph_h() - (int32_t)proll.y0 - (s ? 0 : 2)) / PR_RH);
+    int32_t av = (int32_t)graph_h() - 4, rh = av / (proll.span ? proll.span : 12);
+    proll.y0 = 2u;
+    proll.rh = (uint8_t)(rh < 4 ? 4 : rh > 12 ? 12 : rh);
+    proll.rows = (uint8_t)(av / PR_RH);
 }
 static int32_t pr_note(const step_t *st, uint32_t j)   /* the step's note j (0..3), then its lane hits (-1: none) */
 {
@@ -253,7 +256,7 @@ static uint32_t pr_held(void)
             uint32_t i;
             for (i = 0; i < kb_on[k]; i++) {            /* (0.6.81: a chord's every note) */
                 int32_t r = (int32_t)proll.lo + PR_ROWS - 1 - kb_snd[k][i];
-                if (r >= 0 && r < PR_ROWS)
+                if (r >= 0 && r < PR_ROWS && r < 32)
                     m |= 1u << r;
             }
         }
@@ -282,6 +285,9 @@ static __attribute__((noinline)) void pr_follow(const track_t *t)
     }
     if (hi < 0)
         lo = hi = last_note;
+    proll.span = (uint8_t)(hi - lo + 3 < 12 ? 12 : hi - lo + 3 > 60 ? 60 : hi - lo + 3);   /* (v1.9.3: the notes fill it, a
+                                                         * row over and under, an octave at least) */
+    pr_geom();
     if (hi - lo <= PR_ROWS - 1)                     /* all fit: centred, then kept while they fit */
         tgt = !snap && !proll.moving && lo >= cur && hi <= cur + PR_ROWS - 1 ? cur : (lo + hi + 1) / 2 - PR_ROWS / 2;
     else {                                            /* too wide: the cursor's (lowest) note in the middle */
@@ -299,14 +305,10 @@ static __attribute__((noinline)) void pr_follow(const track_t *t)
 static int32_t pr_row_y(int32_t n) { return PR_Y0 + ((int32_t)proll.lo + PR_ROWS - 1 - n) * PR_RH; }
 /* a bar w px wide in `hits` equal parts, 1 px apart (a RATCH step; 1: the bar) */
 static void pr_split(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t hits)
-{
-    int32_t k, pw = (w - (int32_t)hits + 1) / (int32_t)hits;
-    if (hits < 2u) {
-        cv_rect(x, y, w, h, c);
-        return;
-    }
-    for (k = 0; k < (int32_t)hits; k++)
-        cv_rect(x + k * (pw + 1), y, pw, h, c);
+{                                                       /* (v1.9.3: capped ends, rounded) */
+    int32_t k, pw = (w - (int32_t)hits + 1) / (int32_t)(hits ? hits : 1u), r = h / 2 > 3 ? 3 : h / 2;
+    for (k = 0; k < (int32_t)(hits > 1u ? hits : 1u); k++)
+        cv_rrect(x + k * (pw + 1), y, hits > 1u ? pw : w, h, r, c, T_BG);
 }
 /* a note's colour in the lens's pictures, as the mock-up's: JIANT on the heat ramp, a note warm (115; a chord's a
  * little warmer), an accent near white (243); another palette the notes ACCENT, an accent TEXT (the highlight).
@@ -435,6 +437,7 @@ static void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_
     int32_t ybot = PR_Y0 + PR_ROWS * PR_RH;
     for (j = 0; j < 4u + NLANE; j++) {
         int32_t n = pr_note(st, j), y;
+        uint16_t nc;
         int acc;
         if (n < 0)
             continue;
@@ -442,12 +445,16 @@ static void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_
         y = pr_row_y(n);
         if (*first < -1000)
             *first = y;
+        nc = c ? c : j >= 4u ? lz_note(st, acc, -1) : acc ? ux_mix(TRK_COL[song.sel % 6u], T_TEXT, 45) :
+             ux_mix(TRK_COL[song.sel % 6u], T_BG, (127 - (st->vel ? st->vel : 96)) * 55 / 127);   /* (v1.9.3) the track's
+                                                     * colour as bright as the velocity (0: 96, as it plays), an accent
+                                                     * toward white; a kit's lanes their own */
         if (y < PR_Y0)
-            pr_split(x, PR_Y0, w, 1, c ? c : lz_note(st, acc, j < 4u ? n : -1), hits);
+            pr_split(x, PR_Y0, w, 2, nc, hits);
         else if (y >= ybot)
-            pr_split(x, ybot - 1, w, 1, c ? c : lz_note(st, acc, j < 4u ? n : -1), hits);
+            pr_split(x, ybot - 2, w, 2, nc, hits);
         else
-            pr_split(x, y, w, PR_RH - 1, c ? c : lz_note(st, acc, j < 4u ? n : -1), hits);
+            pr_split(x, y, w, PR_RH - 1, nc, hits);
     }
 }
 /* (0.9.9-seq2b, the approved mock-up's R1 .. R3) the playheads' colours: the sequencer's ACCENT, FUGUE's heads 2 .. 4 the
@@ -464,42 +471,6 @@ static uint32_t pr_head_step(const track_t *t, uint32_t k)
     i = fg_head[ti][k - 1u].idx;
     return fg_set[ti][k - 1u].rate && i < len ? seq_src(t, i) : NSTEP;
 }
-/* the keys lit: the rows of the notes step si sounds (a TIE's: the note before's), moved ivl degrees (FUGUE's INTERVAL) */
-static void pr_lit(const track_t *t, uint32_t si, int32_t ivl, uint16_t c, uint16_t *lit)
-{
-    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), s, j;
-    if (si >= len || (s = pr_src(t, si, len)) == NSTEP)
-        return;
-    for (j = 0; j < seq_steps(t)[s].n && j < 4u; j++) {
-        int32_t n = seq_steps(t)[s].note[j], r;
-        if (ivl)
-            n = scale_steps(t, n, ivl);
-        r = (int32_t)proll.lo + PR_ROWS - 1 - n;
-        if (r >= 0 && r < PR_ROWS && r < PR_MAXR)
-            lit[r] = c;
-    }
-}
-static const uint8_t PR_KB[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};   /* (a black key) */
-/* the keys at the roll's left, a row a key: white MID, black BG, the track's root a THEME tooth; lit: the cursor's step's
- * notes TEXT, the notes each playhead sounds its colour, the keys held (the step being entered) ACCENT */
-static void pr_keys(const track_t *t, uint32_t held)
-{
-    uint16_t lit[PR_MAXR];
-    uint32_t k, ti = song.sel % NTRK;
-    int32_t r;
-    for (r = 0; r < PR_MAXR; r++)
-        lit[r] = 0;
-    pr_lit(t, ui.cursor, 0, T_TEXT, lit);
-    for (k = FG_HEADS + 1u; k-- > 0u;)
-        pr_lit(t, pr_head_step(t, k), k ? fg_set[ti][k - 1u].ivl : 0, pr_head_col(k), lit);
-    for (r = 0; r < PR_ROWS && r < PR_MAXR; r++) {
-        int32_t n = (int32_t)proll.lo + PR_ROWS - 1 - r, y = PR_Y0 + r * PR_RH;
-        uint16_t kc = (held >> r) & 1u ? T_ACCENT : lit[r] ? lit[r] : PR_KB[n % 12] ? T_BG : T_MID;
-        cv_rect(PR_KX, y, PR_KW, PR_RH - 1, kc);
-        if ((n - t->p[P_ROOT] + 120) % 12 == 0)
-            cv_rect(PR_KX - 3, y, 2, PR_RH - 1, T_THEME);
-    }
-}
 /* the playheads as lines down the bar shown, a step at a time: the sequencer's 1 px ACCENT at its column's left (as
  * before), FUGUE's heads 2 .. 4 in their colours a quarter, a half, three quarters into theirs (PLAYHEADS: the head edited
  * 2 px); dr: the DRUM grid's columns */
@@ -515,7 +486,11 @@ static void pr_heads(const track_t *t, int32_t top, int32_t bot, uint32_t dr)
         seq_col(dr, s % 16u, &x, &w);
         if (k)
             x += (w + 1) * (int32_t)k / 4;
-        cv_rect(x, top, k && cur_page()->graph == GR_FUGUE && k - 1u == fg_ui % FG_HEADS ? 2 : 1, bot - top, pr_head_col(k));
+        if (!k) {                                   /* (v1.9.3) the playhead: a bright line, a soft glow round it */
+            cv_rect(x - 2, top, 6, bot - top, ux_mix(pr_head_col(0), T_BG, 75));
+            cv_rect(x - 1, top, 4, bot - top, ux_mix(pr_head_col(0), T_BG, 50));
+        }
+        cv_rect(x, top, k && cur_page()->graph == GR_FUGUE && k - 1u == fg_ui % FG_HEADS ? 2 : k ? 1 : 2, bot - top, pr_head_col(k));
     }
 }
 /* (V10.47) the roll and the grid follow the playhead (a user's ask: 64 steps, the view stayed on the first 16): while
@@ -528,101 +503,85 @@ static void pr_follow_bar(const track_t *t)
         ui.bank = (uint8_t)(s / 16u);
 }
 static void graph_roll(const track_t *t, uint16_t c)
-{
-    uint32_t i, len = (uint32_t)t->p[P_SLEN], base = (pr_follow_bar(t), ui.bank * 16u), ncol, mask = scale_mask(t), held = pr_held();
+{                                                       /* (v1.9.3, the owner: "big, fewer, refined") */
+    uint32_t i, e, len = (uint32_t)t->p[P_SLEN], base = (pr_follow_bar(t), ui.bank * 16u), ncol;
     uint64_t locks = motion_lock_steps(trk_index(t));
-    int32_t r, ybot, trw = 0, note_pg = cur_page()->id[0] == 4u;
+    int32_t r, ybot, note_pg = cur_page()->id[0] == 4u;
+    uint16_t faint = ux_mix(T_LINE, T_BG, 55);
     char tb[16];
     (void)c;
     pr_geom();
     ybot = PR_Y0 + PR_ROWS * PR_RH;
-    if (song.g[G_STRN]) {                             /* (0.6.45) ALL TR (SCL KNOB 4, 0.7.6): the notes sound moved, shown */
-        str_cpy(tb, "ALL TR ", sizeof tb);
-        tb[7] = song.g[G_STRN] < 0 ? '-' : '+'; tb[8] = 0;
-        fmt_int(tb + 8, song.g[G_STRN] < 0 ? -song.g[G_STRN] : song.g[G_STRN]);
-        trw = text_w(&AF_S, tb) + 6;
-    }
-    if (lens_strip()) {                               /* LENTE's BAR: the bars over the roll (ALL TR after them) */
-        bar_cells(t, PR_SX, PR_SW - trw, LS_Y, LS_H, ACC);
-        if (trw) {
-            GFX_HOOK_ALIGN(0, LS_Y, 0, LS_Y + LS_H, AL_V, "ALL TR on the bars' line");
-            cv_text_r(PR_SX + PR_SW, LS_Y + CAP_IN(S, LS_H), &AF_S, tb, T_ACCENT, T_SURF);
-        }
-    }
     ncol = base < len ? (len - base < 16u ? len - base : 16u) : 0u;
     cv_rect(PR_RX, PR_Y0, PR_RW, ybot - PR_Y0, T_BG);
-    for (r = 0; r < PR_ROWS; r++) {                 /* rows: the scale's tinted */
-        int32_t n = (int32_t)proll.lo + PR_ROWS - 1 - r, y = PR_Y0 + r * PR_RH;
-        uint32_t pc = (uint32_t)n % 12u;
-        int in = mask == 0xFFFu ? !PR_KB[pc] : (int)((mask >> ((uint32_t)(n - t->p[P_ROOT] + 120) % 12u)) & 1u);
-        if (in)
-            cv_rect(PR_RX, y, PR_CX(ncol) - PR_RX, PR_RH, T_LANE);
+    if (ui.cursor >= base && ui.cursor < base + ncol)   /* the cursor's column, tinted */
+        cv_rect(PR_CX(ui.cursor - base), PR_Y0, PR_CWI(ui.cursor - base), ybot - PR_Y0, ux_mix(T_THEME, T_BG, 78));
+    for (r = 0; r < PR_ROWS; r++) {                 /* a faint line a row; a C's and the root's stronger */
+        int32_t n = (int32_t)proll.lo + PR_ROWS - 1 - r;
+        cv_rect(PR_RX, PR_Y0 + r * PR_RH + PR_RH - 1, PR_CX(ncol) - PR_RX, 1,
+                n % 12 == 0 || (n - t->p[P_ROOT] + 120) % 12 == 0 ? T_LINE : faint);
     }
-    for (i = 4; i < 16u; i += 4)                      /* (v1.4.3, synthesis: the beats' hairlines alone) */
-        cv_rect(PR_CX(i), PR_Y0, 1, ybot - PR_Y0, T_LINE);
-    if (ncol < 16u)                                   /* past LEN: dark */
-        cv_rect(PR_CX(ncol), PR_Y0, PR_RX + PR_RW - PR_CX(ncol), ybot - PR_Y0, T_BG);
-    pr_keys(t, held);                                 /* (0.9.9-seq2b) the keys at the left (was: a key held, its row
-                                                       * marked at the roll's left) */
-    for (i = 0; i < ncol; i++) {                      /* the notes */
-        uint32_t si = base + i, s = pr_src(t, si, len), nx = (si + 1u) % len;
-        const step_t *st, *ns = &seq_steps(t)[nx];
-        int32_t x = PR_CX(i), w = PR_CWI(i), y = -10000;
+    for (i = 4; i < 16u; i += 4)                      /* the beats faint, the bar's start stronger */
+        cv_rect(PR_CX(i), PR_Y0, 1, ybot - PR_Y0, faint);
+    cv_rect(PR_RX, PR_Y0, 1, ybot - PR_Y0, T_MID);
+    for (i = 0; i < ncol; i = e) {                    /* the notes: a bar from its step through its TIEs (a TIE from
+                                                         * before the page: from its left) */
+        uint32_t si = base + i, s = pr_src(t, si, len), nx;
+        const step_t *st, *ns;
+        int32_t x = PR_CX(i), w, y = -10000, mo;
         int slide;
+        for (e = i + 1u; e < ncol && seq_steps(t)[base + e].time == ST_TIE; e++)
+            ;
         if (s == NSTEP)
-            continue;                                 /* a REST, empty, or a TIE after one */
+            continue;
         st = &seq_steps(t)[s];
+        nx = (base + e) % len;
+        ns = &seq_steps(t)[nx];
         slide = (st->flags & SF_SLIDE) && step_ratchet(st) == 1u && ns->time == ST_NOTE && ns->n;
-        if (s == ui.cursor && note_pg && ui.pr_focus && ui.pr_focus <= st->n) {   /* (0.6.81) SEQ > NOTE: the note in
-                                                         * focus the accent */
+        w = PR_CX(e) - x - 2 + (slide ? 2 : 0);
+        mo = s == si ? ST_MICRO(st) * PR_CWI(i) / 64 : 0;   /* (0.9.1: its TIMING off the grid, shown off it) */
+        pr_bars(st, x + 1 + mo < PR_RX ? PR_RX : x + 1 + mo, w, 0, (st->flags & SF_ACCENT) != 0u, &y,
+                s == si ? step_ratchet(st) : 1u);
+        if (s == ui.cursor && note_pg && ui.pr_focus && ui.pr_focus <= st->n) {   /* SEQ > NOTE: the note in focus */
             step_t one = *st;
-            int32_t yy = -10000;
-            pr_bars(st, s == si ? x + 1 : x - 1, s == si ? w - 2 : w + 1, 0, (st->flags & SF_ACCENT) != 0u, &y,
-                    s == si ? step_ratchet(st) : 1u);
             one.n = 1; one.note[0] = st->note[ui.pr_focus - 1u]; one.hit = 0;
-            pr_bars(&one, s == si ? x + 1 : x - 1, s == si ? w - 2 : w + 1, T_ACCENT, 0, &yy, s == si ? step_ratchet(st) : 1u);
-        } else if (s == si) {                         /* (0.6.88: its TIMING off the grid, shown off it) */
-            int32_t mo = ST_MICRO(st) * w / 64;     /* (0.9.1: 64ths) */
-            pr_bars(st, x + 1 + mo < PR_RX ? PR_RX : x + 1 + mo, w - 2 + (slide ? 2 : 0),
-                    s == ui.cursor && note_pg ? T_ACCENT : 0, (st->flags & SF_ACCENT) != 0u, &y, step_ratchet(st));
-        } else                                        /* a TIE: the bars on through the gap before */
-            pr_bars(st, x - 1, w + (slide && (si + 1u) % len != nx ? 0 : 0), s == ui.cursor && note_pg ? T_ACCENT : 0,
-                    (st->flags & SF_ACCENT) != 0u, &y, 1u);
+            pr_bars(&one, x + 1, w, T_ACCENT, 0, &y, s == si ? step_ratchet(st) : 1u);
+        }
         if (s == si)
-            lz_comp_mark(st, x + w / 2, PR_Y0 + 1);
+            lz_comp_mark(st, x + PR_CWI(i) / 2, PR_Y0 + 1);
     }
-    for (i = 0; i < ncol; i++) {                      /* (seq2d) a component's marks on any step, its LENGTH a line on */
+    for (i = 0; i < ncol; i++) {                      /* (seq2d) a component's marks on any step, its LENGTH a line on;
+                                                         * a parameter lock: a mark at the column's foot */
         uint32_t si = base + i, sp;
         int32_t x = PR_CX(i), w = PR_CWI(i);
-        if (si >= len)
-            break;
         if (seq_steps(t)[si].time != ST_NOTE || (!seq_steps(t)[si].n && !seq_steps(t)[si].hit))
             lz_comp_mark(&seq_steps(t)[si], x + w / 2, PR_Y0 + 1);
         if ((sp = comp_span_at(t, si, len)) != 0u)
             cv_rect(x, PR_Y0 + 2, w, 1, comp_col(sp >> 2));
+        if ((locks >> si) & 1u)
+            cv_rect(x + 3, ybot - 3, w - 6, 2, T_ACCENT);
     }
-    for (i = 0; i < ncol; i++) {
-        uint32_t si = base + i;
-        int32_t x = PR_CX(i);
-        if ((locks >> si) & 1u)                       /* a parameter lock: a mark at the column's foot */
-            cv_rect(x + 3, ybot - 3, PR_CWI(i) - 6, 2, T_ACCENT);
-        if (si == ui.cursor)                          /* the cursor: a frame round its column (0.8.9, the skins' mock-up:
-                                                       * TEXT) */
-            cv_frame(x, PR_Y0, PR_CWI(i) + 1, ybot - PR_Y0, T_TEXT);
-    }
+    if (ncol < 16u)                                   /* past LEN: dark */
+        cv_rect(PR_CX(ncol), PR_Y0, PR_RX + PR_RW - PR_CX(ncol), ybot - PR_Y0, T_BG);
     pr_heads(t, PR_Y0, ybot, 0);
+    if (song.g[G_STRN]) {                             /* (0.6.45) ALL TR: the notes sound moved, said once, bottom right */
+        str_cpy(tb, "ALL TR ", sizeof tb);
+        tb[7] = song.g[G_STRN] < 0 ? '-' : '+'; tb[8] = 0;
+        fmt_int(tb + 8, song.g[G_STRN] < 0 ? -song.g[G_STRN] : song.g[G_STRN]);
+        cv_text_r(PR_RX + PR_RW - 2, ybot - 3 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, tb, T_ACCENT, T_BG);
+    }
     if (ui.entry_open && !ui.ent_arp && ui.ent_nn && ui.ent_len > 1u) {   /* (0.6.81) a chord held, KNOB 1 its length:
                                                          * the length to be written, outlined from the cursor on */
         uint32_t k, j;
         for (k = 0; k < ui.ent_len && k < len; k++) {
-            uint32_t si = (ui.cursor + k) % len;
+            uint32_t sj = (ui.cursor + k) % len;
             int32_t x;
-            if (si < base || si >= base + ncol) continue;
-            x = PR_CX(si - base);
+            if (sj < base || sj >= base + ncol) continue;
+            x = PR_CX(sj - base);
             for (j = 0; j < ui.ent_nn; j++) {
                 int32_t y = pr_row_y(ui.ent_notes[j]);
                 if (y < PR_Y0 || y >= ybot) continue;
-                cv_frame(k ? x - 1 : x + 1, y, k ? PR_CWI(si - base) + 1 : PR_CWI(si - base) - 1, PR_RH, T_ACCENT);
+                cv_frame(k ? x - 1 : x + 1, y, k ? PR_CWI(sj - base) + 1 : PR_CWI(sj - base) - 1, PR_RH, T_ACCENT);
             }
         }
     }
@@ -1064,9 +1023,11 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     if (pg->graph == GR_MSEQ)                        /* (JIANT) the step picked, the one playing, the level now */
         h ^= (ms_ui_step + 1u) * 40503u + (song.playing ? anim_fr * 2654435761u : 0u);
     if (pg->graph == GR_SONG) {
+        ar_to_row();                                 /* (v1.9.6: ARRANGE's cursor on the row picked elsewhere, drawn once) */
         for (uint32_t r = 0; r < CHAIN_ROWS; r++)
             h = (h ^ (song_idx.scene[song_cur][r].on * (r + 1u))) * 16777619u;
-        h ^= ui.song_row * 40503u + chain_config.count * 7919u;
+        h ^= ui.song_row * 40503u + chain_config.count * 7919u + ar_bar * 2654435761u + ar_k * 97u + ar_rec * 7u;   /* (v1.9.6)
+                                                      * ARRANGE's grid: its cursor, REC */
         for (i = 0; i < CHAIN_ROWS; i++)
             h = (h ^ (chain_config.row[i].slot + 4u * chain_config.row[i].bars)) * 16777619u;
         h ^= chain.running ? (chain.row + 1u) * 104729u + chain.remaining * 1299709u + chain.pass * 15485863u : 0u;
@@ -1472,7 +1433,17 @@ static __attribute__((noinline)) void draw_tracks(void)
                                                          * MENU > LARGE: four, bigger) */
     uint32_t b4 = six ? 0u : trk_base4(), n = six ? NTRK : 4u;
     if (ui.force) {
-        lcd_fill(0, graph_y(), 240, graph_h(), T_BG);
+        uint32_t gy = graph_y(), ge = gy + graph_h(), y0 = lz_on() ? gy + 9u : Y_GRAPH, y1 = y0 + H_GRAPH, x = 0;
+        if (!six || y0 < gy || y1 > ge)
+            lcd_fill(0, gy, 240, ge - gy, T_BG);
+        else {                                       /* (v1.9.6: only round the six columns, which are drawn whole
+                                                      * after: the panel filled first was the columns' blink) */
+            lcd_fill(0, gy, 240, y0 - gy, T_BG);
+            lcd_fill(0, y1, 240, ge - y1, T_BG);
+            for (c = 0; c <= NTRK; x = c < NTRK ? (uint32_t)T6_X(c) + T6_W : 240u, c++)
+                if ((c < NTRK ? (uint32_t)T6_X(c) : 240u) > x)
+                    lcd_fill(x, y0, (c < NTRK ? (uint32_t)T6_X(c) : 240u) - x, H_GRAPH, T_BG);
+        }
         if (ui.frame - ts.frame > 1u)                /* (0.9.0) a redraw while they fall (a toast, a knob's page)
                                                       * keeps them falling: only meters left long ago start at 0
                                                       * (they jumped to 0 and the panel kept the old segments lit) */
@@ -1573,7 +1544,11 @@ static __attribute__((noinline)) void draw_tracks(void)
 static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c);
 static void graph_scope(uint16_t c)
 {
-    scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2, cv_h == H_GRAPH ? 46 : (int32_t)cv_h / 2 - 6, c);   /* (LARGE: the strip) */
+    (void)c;                                             /* (v1.7.0) a DRUM part on HOME: COLLIDER; else PHOSPHOR */
+    if (ui.home && trk_eng(TSEL) == ENGI_DRUM && cv_h >= 100u)
+        sh_collider(PANEL_X0 - 6, 0, PANEL_W + 12, (int32_t)cv_h);
+    else
+        sh_phosphor(PANEL_X0, PANEL_W, (int32_t)cv_h / 2, cv_h == H_GRAPH ? 46 : (int32_t)cv_h / 2 - 6);   /* (LARGE: the strip) */
 }
 /* (bigtext, as JIANT FM V10.8.64 / 65 ui_gx.c page_big) a page with no picture of its own: its name large at the panel's
  * top left (L; M when L lacks a glyph or it is wider than 228 px), its state dim and small under it (b: 0 none) */
@@ -1587,7 +1562,10 @@ static __attribute__((noinline)) void page_big(const char *a, const char *b)
 static __attribute__((noinline)) void graph_named(const page_t *pg, uint16_t c)
 {
     page_big(pg->title, 0);
-    scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28, c);
+    if (pg->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_WAVE)   /* (v1.7.0: WAVE's table pages as they were) */
+        scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28, c);
+    else                                                 /* (v1.7.0) PHOSPHOR */
+        sh_phosphor(PANEL_X0, PANEL_W, (int32_t)cv_h / 2 + 18, 28);
 }
 /* (codex/anim) a stroke of the scope, as hot as it is loud (its end's height) */
 static __attribute__((noinline)) void scope_seg(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t cy, int32_t a)

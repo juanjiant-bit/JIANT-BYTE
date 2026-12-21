@@ -219,6 +219,7 @@ static void lcd_panel(uint32_t m) { (void)m; }   /* (MENU > DISPLAY > PANEL: the
 #include "../../firmware/src/ui_draw.c"
 #include "../../firmware/src/ui_menu.c"
 #include "../../firmware/src/ui_input.c"
+#include "../../tests/song_fixture.c"           /* (v1.8.0) the tests' songs (web_alien_write): the old composer, a fixture (before ui_layer.c: its RL_N) */
 #include "../../firmware/src/ui_layer.c"
 
 /* ------------------------------------------------------------ the flash --- */
@@ -455,7 +456,7 @@ EXPORT uint32_t web_midi_take(void)
     uint32_t p;
     if (mo_r == mo_w)
         return 0;
-    p = midi_out_q[mo_r % MQ];
+    p = mo_route(midi_out_q[mo_r % MQ]);                  /* (v1.9.3) GLO > MIDI OUT's channels, as USB sends them */
     mo_r++;
     return p;
 }
@@ -570,6 +571,8 @@ EXPORT uint32_t web_dim_level(void) { return web_dim_lo; }
 EXPORT uint32_t web_breath_buttons(void) { return led_buttons(fm1_led_breath); }   /* #119: dark .. ~60 % of lit */
 EXPORT uint32_t web_breath_keys(void) { return led_keys(fm1_led_breath); }
 EXPORT uint32_t web_mid_keys(void) { return led_keys(fm1_led_mid); }   /* the DRUM grid's beats: a steady mid level */
+EXPORT uint32_t web_hi_keys(void) { return led_keys(fm1_led_hi); }   /* (v1.9.3) DIM HI's brighter level over it: the grid's
+                                                         * beat starts, SCALE LEDS' root (the device drew it, the page did not) */
 /* the power-on sweep running: each LED's level now (hal/fm1_led_anim.h: 0..64 /64 of lit, | 0x80 the glow under
  * it), 0..13 the buttons by label, 14..40 the keys F3..G5; 0 when it is not */
 EXPORT uint8_t *web_anim_levels(void)
@@ -620,7 +623,8 @@ EXPORT uint32_t web_alien_write(uint32_t tr, uint32_t scope, uint32_t roles)
 {
     uint32_t d;
     (void)scope; (void)roles;
-    if (tr >= NTRK || trk[tr].eng_req != ENGI_ALIEN || !bt_hw_seg()) return 1;
+    if (tr >= NTRK || trk[tr].eng_req != ENGI_RADIO || !bt_hw_seg()) return 1;
+    trk[tr].p[P_E1] = 0;                                /* (v1.8.0: the RADIO part's band OFF: the song the tracks') */
     math_poll();
     d = (uint32_t)(trk[tr].p[P_E0] + 128) & 255u;
     return al_write_now(tr, d / AL_NST, d % AL_NST);
@@ -696,17 +700,21 @@ EXPORT void web_test_ext(uint32_t p)
 EXPORT void web_test_alien(void)
 {
     uint32_t k;
-    host_preset(&trk[0], ENGI_ALIEN, 0);
+    host_preset(&trk[0], ENGI_RADIO, 0);
     trk[0].p[P_MUTE] = 0;
     for (k = 1; k < NTRK; k++)
         trk[k].p[P_MUTE] = 1;
     song.sel = 0;
     ui.force = 1;
 }
-EXPORT uint32_t web_al_caps(uint32_t tr) { return al_caps_mask(tr % NTRK); }
-EXPORT int32_t web_al_radio(uint32_t tr) { return al.on && al.tr == tr % NTRK; }   /* (v1.4.2) RADIO ON 1 / OFF 0 (v1.6.0: a station
-                                                         * written and playing, its project kept for RADIO OFF) */
-EXPORT int32_t web_al_station(void) { return al.on ? (int32_t)(al.sty * AL_NST + al.seed) : -1; }   /* (v1.6.0) the station */
+EXPORT uint32_t web_al_caps(uint32_t tr) { return xa_caps_mask(tr % NTRK); }   /* (v1.8.0) the RADIO part's captures */
+EXPORT int32_t web_al_radio(uint32_t tr) { return xa_in[0].on && xa.tr == tr % NTRK; }   /* (v1.8.0) its station playing */
+EXPORT uint32_t web_al_play(void) { return xa.play; }
+EXPORT const uint8_t *web_al_cap(uint32_t k) { return (const uint8_t *)xa_cap(0, k); }   /* (v1.9.0) a capture, its 12 B */
+EXPORT uint32_t web_al_pos(void) { return xa_in[0].t >> 12; }   /* (v1.9.0) the radio's place, 16ths */
+EXPORT uint32_t web_al_harm(void) { return xa.hfree | (uint32_t)xa.key << 8; }   /* (v1.9.0) HARM, the key it follows */
+EXPORT uint32_t web_al_tr(void) { return (uint32_t)(uint8_t)xa_in[0].tr | (uint32_t)xa_in[0].gen << 8; }   /* .. the play's key, its song */
+EXPORT uint32_t web_al_song(uint32_t g) { const xa_song_t *s = &XA_SONGS[g % XA_NS]; return s->rsv[0] | (uint32_t)s->rsv[1] << 8 | (uint32_t)s->trs << 16; }
 EXPORT int32_t web_octave(void) { return song.octave; }
 EXPORT uint32_t web_as_sig(void) { return autosave_sig(); }   /* (v141) what the autosave watches */
 EXPORT void web_ui_busy(uint32_t ms) { web_ui_stall = ms; }   /* (v141) the main loop held ms (as a long frame on the FM-1) */

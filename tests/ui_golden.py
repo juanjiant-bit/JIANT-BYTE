@@ -38,7 +38,7 @@ def build(root, out):
     out.mkdir(parents=True, exist_ok=True)
     exe = out / "ui_golden"
     # (the version fixed: a version bump changes no golden screen)
-    cmd = [os.environ.get("CC", "cc"), *CFLAGS, '-DFELUCCA_VERSION="BYTE v0.0.0"', f"-I{root}/build/gen",
+    cmd = [os.environ.get("CC", "cc"), *CFLAGS, *os.environ.get("UI_GOLDEN_CFLAGS", "").split(), '-DFELUCCA_VERSION="BYTE v0.0.0"', f"-I{root}/build/gen",
            f"-I{root}/firmware/src", f"-I{root}/tests", "-o", str(exe), str(root / "tests/ui_golden.c"), "-lm"]
     env = dict(os.environ, SOURCE_DATE_EPOCH="1767225600")   # (ABOUT draws __DATE__: the golden's fixed, Jan 1 2026)
     r = subprocess.run(cmd, capture_output=True, text=True, env=env)

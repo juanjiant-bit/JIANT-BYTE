@@ -1320,6 +1320,14 @@ static void rec_hold(track_t *t, uint32_t idx, uint32_t len)
     }
     if (idx == t->rh_start)
         return;                                     /* (recorded ahead into the step now starting) */
+    if (t->eng_req == ENGI_RADIO) {                 /* (v1.7.0) RADIO's chops: a note held past its step plays its step
+                                                     * whole (its LEN), never a TIE (the v1.5.1 bug: a chop recorded as a
+                                                     * note tied over the bar) */
+        s = &t->step[seq_src(t, t->rh_start)];
+        if (s->time == ST_NOTE) rec_len(t, s, 1, 0);
+        t->rh_n = 0;
+        return;
+    }
     s = &t->step[seq_src(t, idx)];
     t->rh_bak = *s;
     t->rh_last = (uint8_t)seq_src(t, idx);
@@ -1768,6 +1776,7 @@ static void key_next(uint32_t k, track_t *t)
     }
     kb_on[k]++;
 }
+static int clay_pk(uint32_t k);                     /* (clay.c, v1.9.2: DRONE CLAY's keys the punch-ins on its track) */
 static int clay_kb(uint32_t k, track_t *t, int op);   /* (clay.c: FUNC KEYS first; DRONE CLAY ON, KEYS ON: a key strikes its MOD too) */
 static void key_on(uint32_t k, track_t *t)
 {
@@ -1908,6 +1917,12 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
                     perf_press(perf_key(k), 1);
                 continue;
             }
+            if (!song.grid && clay_pk(k)) {       /* (v1.9.2, JIANT FM V10.9.15) DRONE CLAY ON, KEYS ON: a punch-in on
+                                                   * its track, let go as a layer's key */
+                kb_note[k] = KB_SILENT;
+                kb_layer |= 1u << k;
+                continue;
+            }
             if (song.grid >= 2u) {                /* NAME (ui_name.c): every key types, none sounds; (p2) 3: GLO > LIVE
                                                    * KEYS, the keys its board (seq_live.c, ui_live.c) */
                 kb_note[k] = KB_SILENT;
@@ -1932,6 +1947,7 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
         } else {
             if ((kb_layer >> k) & 1u) {
                 kb_layer &= ~(1u << k);
+                pfx_ck &= ~PF_BIT(perf_key(k));   /* (v1.9.2: CLAY's punch-in, if it was) */
                 perf_press(perf_key(k), 0);
                 continue;
             }
@@ -3650,4 +3666,4 @@ static void events_block(uint32_t n)
 
 #include "song_play.c"                           /* the song: the ISR's part (song_chain.c) */
 #include "clay.c"                                 /* (BYTE) DRONE CLAY: FORM's composer, a track's sequencer */
-#include "eng_alien.c"                            /* (v1.4a1) ALIEN, the generative radio (FUNC and DRUM-F, funcplay.c, retired into it) */
+#include "alien_smp.c"                            /* (v1.7.0) ALIEN, the formula radio played as a sampler */

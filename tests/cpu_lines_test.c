@@ -7,6 +7,7 @@
  *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 a heavy GEN song, RANDOM s125, CLOUD, delay and chorus; 102 .. 105 other
  *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep;
  *                                   50s (v1.6.0) the ALIEN radio B's style s, its drop looped)
+ *                                   60s (v1.7.0) ALIEN's formula radio, three chops, the owner's project
  * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split;
  * (v1.4.5) CL_COSTF=FILE: the same a block (a line each), smoothed as the device does, the split of each block its own */
 #include <stdint.h>
@@ -131,8 +132,9 @@ static void project(void)
                                                          * that part alone, its own cost (CL_VERB) */
         part(0, ENGI_HIVE, (uint32_t)atoi(getenv("CL_HIVE")), "");
     else                                                /* (v1.2: FORM 18 the new palette's recipe 18, its knobs) */
-        part(0, ENGI_ALIEN, 1, "DIAL=-125 BIAS=2 WILD=80 STATIC=30 WORLD=60 CORRUPT=20 AIR=1 CHORUS=50 DLY=30 REV=70 ATK=0 DEC=0 SUS=127");   /* (v1.4a1:
-                                                         * FUNC retired: ALIEN in its place) */
+    {   part(0, ENGI_RADIO, 1, "DIAL=-125 CHORUS=50 DLY=30 REV=70 ATK=0 DEC=0 SUS=127");   /* (v1.4a1: FUNC retired: the old
+                                                         * radio in its place, silent untuned; v1.8.0: RADIO, its band OFF) */
+        trk[0].p[P_E1] = 0; }
     /* (T2: DRUM-W's third knob, WAVE when the project was recorded, is FEEDBK since BYTE 0.16, WT POS since v1.2: the same slot, E3, its
      * route and its value; WAVE alone is now the LFO's) */
     part(1, ENGI_DRUM, 6, "SRC1=M2 DEST1=T:WT_POS AMT1=36 SRC2=M4 DEST2=T:DLY AMT2=55 MORPH=56 WT_POS=56 DECAY=62 DEC=100 SUS=127 REL=100");
@@ -180,15 +182,41 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
                                                          * one each 11 blocks), outside the blocks the model reads */
     blk = 0;
     mask &= 0xFFFu;
-    if (mask >= 0x500u && mask < 0x508u) {               /* (v1.6.0) the ALIEN radio B: style mask & 7's station (seed
-                                                         * CL_RB_SEED, else 3) written by its composer, its drop (D: every
-                                                         * part in, no row's mutes) looped, T1 the ALIEN part */
-        ui_power_on();
-        ui_rec_prefs |= PREF_SIX >> 8; rp_apply(); trk_live = NTRK;
-        song.sel = 0; select_engine(ENGI_ALIEN);
-        (void)rb_make(mask & 7u, getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) % 32u : 3u);
-        section_load(3); live.mode = 0; song.master_q12 = 4096;
-        for (q = 0; q < 64u; q++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
+    if (mask >= 0x600u && mask < 0x613u) {        /* (v1.7.0) ALIEN: T1 the formula radio on genre (mask & 7) x 2 +
+                                                         * (seed CL_RB_SEED: another station of it, x 18), three chops
+                                                         * sounding over it (ONE-SHOT, 4 bars, retriggered), beside the
+                                                         * owner's project's T2 DRUM-W, T3 WAVE, T4 MATH with their steps */
+        uint32_t sd = getenv("CL_RB_SEED") ? (uint32_t)atoi(getenv("CL_RB_SEED")) : 0u, d = ((mask - 0x600u) + sd) % 256u;   /* (a station: its song, dial % XA_NS: 600 .. 611 the 18 songs) */
+        if (getenv("CL_XA_DIAL")) d = (uint32_t)atoi(getenv("CL_XA_DIAL"));   /* (v3: 255, REF06) */
+        uint32_t b0 = bad;
+        project(); bad = b0;                             /* (T1's old RADIO knobs: ALIEN's in its place; T2's kit struck as
+                                                         * in the owner's project's scene, 0f, below) */
+        part(0, ENGI_RADIO, 1, "");
+        trk[0].p[P_E1] = 1; trk[0].p[P_E0] = (int16_t)((int32_t)(d % 256u) - 128); trk[0].p[P_E2] = 3; trk[0].p[P_E3] = 1;
+        song.sel = 0; unmute(0x0Fu);
+        for (q = 0; q < 400u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); if (q == 100u || q == 200u || q == 300u) xa_capture(0, q / 100u - 1u); }
+        if (getenv("CL_XA_OFF") || mask == 0x612u) trk[0].p[P_MUTE] = 1;   /* (the project alone: ALIEN's part muted, its radio and
+                                                         * chops off; 612: the 6xx scenes' baseline, ALIEN's share) */
+    } else if (mask == 0x700u) {                          /* (v1.8.1) DRUM-W's REF KIT (the RADIO's drum voices) in the
+                                                         * owner's project's T2: every pad on every 16th, rolls (x4) on
+                                                         * every other, accents; beside T3 WAVE, T4 MATH with their steps */
+        uint32_t s0;
+        project();
+        uint32_t pr = getenv("CL_DRUMPR") ? (uint32_t)atoi(getenv("CL_DRUMPR")) : DXK_REF + 1u;   /* (CL_DRUMPR: another kit, a comparison) */
+        part(1, ENGI_DRUM, pr, "");
+        dx_kit_load(pr - 1u);                            /* (the preset's kit, as browsing loads it: ui.c apply_preset) */
+        for (s0 = 0; s0 < NSTEP; s0++) {                 /* (a groove: each lane's bar, bit s; the last beat every pad
+                                                         * at once, rolled x4 (its 16th and the one before), accents) */
+            static const uint16_t H[8] = {0xC891u, 0xD010u, 0xC004u, 0xEEEEu, 0x1111u, 0xC420u, 0xE208u, 0xC040u};
+            step_t *st = &trk[1].step[s0];
+            uint32_t l, u = s0 & 15u;
+            memset(st, 0, sizeof *st); st->time = ST_REST;
+            for (l = 0; l < 8u; l++) if (H[l] >> u & 1u) st->hit |= (uint8_t)(1u << l);
+            if (st->hit) { st->time = ST_NOTE; st->vel = 100; }
+            st->acc = (uint8_t)(u & 3u ? 0u : 0x01u);
+            if (u >= 14u) st->flags |= 3u << SF_RATCH_SH;
+        }
+        unmute(0x0Eu);
     } else if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
     else if (mask == 0x300u) { project(); unmute(0x0Fu); cpu_pause = 0x3F; }   /* .. asleep: the block without them */
     else if (mask >= 0x100u) {                           /* GEN songs: RANDOM s125 (relief_test.c's; EXPLORE s123 retired),
@@ -216,16 +244,18 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     if (getenv("CL_GATE")) {                             /* (v1.1b7) FX > GATE: the reverb's and the delay's at this value */
         fx_gt[0] = fx_gt[1] = (int16_t)atoi(getenv("CL_GATE"));
     }
-    if (mask < 0x200u || (mask >= 0x500u && mask < 0x508u)) { transport_req = 1; ui_input(); }
+    if (mask < 0x200u || (mask >= 0x600u && mask < 0x613u) || mask == 0x700u) { transport_req = 1; ui_input(); }
 #if FELUCCA_VIS
     if (vis) { nav_go(SEC_HOME, HE_VIS, 0); ui.force = 1; }
 #else
     (void)vis;
 #endif
     for (b = 0; b < 64u + nblk; b++) {
-        if (mask >= 0x500u && b % 32u == 31u) ui_input();   /* (the radio: the main loop's frames) */
+        if (mask >= 0x600u && b % 32u == 31u) ui_input();   /* (the radio: the main loop's frames) */
         if (mask < 0x100u && b == 0u && (mask & 1u)) trk_note_on(&trk[0], 60, 100);   /* (FUNC's chord held, the kit's */
-        if (mask < 0x100u && b % 43u == 0u && (mask & 2u)) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
+        if (mask >= 0x600u && mask < 0x613u && b % 120u == 0u && !getenv("CL_XA_NOCHOP"))   /* (v1.7.0) ALIEN's three chops, each retriggered */
+            for (q = 0; q < 3u; q++) { trk_note_off(&trk[0], 41u + q * 2u); trk_note_on(&trk[0], 41u + q * 2u, 100); }
+        if (((mask < 0x100u && (mask & 2u)) || (mask >= 0x600u && mask < 0x613u)) && b % 43u == 0u) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
                                                          * their steps) */
         move();
         cost_in(b);

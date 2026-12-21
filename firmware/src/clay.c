@@ -82,8 +82,7 @@ static void clay_strike(uint32_t tr, track_t *t, form_st_t *st, uint32_t m, uint
     form_lit[tr] |= (uint8_t)(1u << m);
     if (sh / 12u == FPG_HIT) clay_hit_strike(tr, t, sh, vel);
 }
-static int al_kb(uint32_t k, track_t *t, int op);     /* (v1.4a1: eng_alien.c, the selected ALIEN part's keys: first, before DRONE CLAY's strike) */
-static int al_card(char *a, char *b);                  /* (v1.4a1: eng_alien.c, its key card) */
+static int xa_kb(uint32_t k, track_t *t, int op);     /* (v1.8.0: alien_smp.c, the selected RADIO part's keys: first, before DRONE CLAY's strike) */
 static __attribute__((noinline)) void clay_tick(uint32_t n)
 {
     uint32_t s16, bps = beat_samples(), b, tr, k, playing = song.playing && clk_pos != CLK_START;
@@ -368,7 +367,20 @@ static void clay_unpack(const uint8_t *b, clay_t *c)
 static int clay_keys(const track_t *t)
 {
     uint32_t tr = trk_index(t);
-    return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t) && t->eng_req != ENGI_ALIEN;
+    return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t) && t->eng_req != ENGI_RADIO;
+}
+/* (v1.9.2, JIANT FM V10.9.15, the owner: "punch in, light and strong: oct up down, fills, stutters") DRONE CLAY ON
+ * and KEYS ON: D4 OCT- and E4 OCT+ (pfx.c PF_CLAY) are those punch-ins on the CLAY track alone while held, no note; the
+ * other keys play and strike its MOD as before. KEY SPLIT: none. 1: taken (seq.c keyboard_change) */
+static __attribute__((noinline)) int clay_pk(uint32_t k)
+{
+    uint32_t e = perf_key(k);
+    if (SPLIT_ON || !(PF_CLAY >> e & 1u) || !clay_keys(&trk[song.sel % NTRK]))
+        return 0;
+    pfx_ct = song.sel;
+    pfx_ck |= PF_BIT(e);
+    pfx_any = 1;                                        /* (pfx.c pfx_block: not idle) */
+    return 1;
 }
 static void clay_kev(uint32_t tr, uint32_t kind, uint32_t a, uint32_t b, uint32_t held)
 {
@@ -394,7 +406,7 @@ static void clay_kstrike(uint32_t k, track_t *t)
  * played on (0) */
 static __attribute__((noinline)) int clay_kb(uint32_t k, track_t *t, int op)
 {
-    if (al_kb(k, t, op))                                /* (v1.4a1: an ALIEN part's keys first; FUNC KEYS retired) */
+    if (xa_kb(k, t, op))                                /* (v1.4a1: a RADIO part's keys first; FUNC KEYS retired) */
         return 1;
     if (op)
         clay_kstrike(k, t);
@@ -439,8 +451,6 @@ static int clay_card_text(char *a, char *b)
             if (*p == '|' && n < 38u) { b[n++] = ' '; p++; while (*p && n < 39u) b[n++] = *p++; }
             b[n] = 0;
         }
-    } else if (clay_ke.kind == 6u) {                    /* (v1.4a1) ALIEN's keys: what the key did (eng_alien.c) */
-        return al_card(a, b);
     } else
         return 0;
     return 1;

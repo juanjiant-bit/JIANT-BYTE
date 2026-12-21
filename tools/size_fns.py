@@ -46,7 +46,7 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               # text (ui_byte.c math_text.c), the editor's screen, the formula inventor (fvm_gen.c; the audio's
               # compiles stay -Os, isr_reach), DRONE CLAY's pages, WAVE's, HIVE's, FORM's
               "ui_byte.c", "math_text.c", "editor_screen.c", "fvm_gen.c", "clay.c", "eng_wave.c",
-              "eng_hive.c", "eng_form.c", "eng_alien.c", "alien_comp.c", "eng_alien_ui.c",   # (v1.4a2) ALIEN's main-loop side
+              "eng_hive.c", "eng_form.c",   # (v1.8.0: the old radio's files gone)
               # (BYTE ott, flash: -736 B) the formulas' compiler and the bank's readers, the main loop's (fvm_serve; what
               # the audio runs, fvm_run and its ops, an interrupt reaches: -Os, isr_reach)
               "fvm.c", "fvm_bank.c",

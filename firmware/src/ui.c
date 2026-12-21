@@ -181,6 +181,16 @@ static const int16_t USB_GAIN[5] = {4096, 2048, 1024, 512, 256};   /* Q12: 0 -6 
 /* (JIANT 0.6.44) the settings brought up to date at power-on (main.c; 0.6.58 the browser emulator too, web/emu, where
  * the punch-in FX had no LATCH): FX LATCH ON by default, once; (0.6.64) OFF again, once, so who turns it ON after
  * keeps it so */
+/* (v1.9.3, FM V10.9.16, the owner: "count in siempre activado por defecto en 1 bar") COUNT-IN 1 BAR, once; later choices
+ * persist (its own function: prefs_update is inlined into fm1_main, whose run ends at the sound's pinned code) */
+static __attribute__((noinline)) void prefs_cin(void)
+{
+    if (prefs_rev < 11u) {
+        favorites.factory[15][28] = (uint8_t)((favorites.factory[15][28] & ~0x30u) | 0x10u);
+        prefs_rev = 11u;
+        settings_save();
+    }
+}
 static void prefs_update(void)
 {
     if (prefs_rev < 2u) {                              /* (0.6.64) FX LATCH OFF again (the punch-in effects momentary:
@@ -233,6 +243,7 @@ static void prefs_update(void)
         prefs_rev = 10u;
         settings_save();
     }
+    prefs_cin();
 }
 /* MENU > AUDIO CLICK, CLICK LEVEL, COUNT-IN (1.1, Discussion #131; click.c, seq.c): two bits each in another byte no
  * engine uses, saved with the settings: bits 0-1 CLICK (OFF REC ON), 2-3 CLICK LEVEL (stored 0 MID, 1 LOW, 2 HIGH),
@@ -250,6 +261,9 @@ static void prefs_update(void)
 #define PREF_SIX (0x80u << 8)                  /* (JIANT 0.6.18) MENU > TRACKS 6: all six tracks play; clear (the
                                                 * default): 4, T5 and T6 asleep (voice.c trk_live) */
 enum { RP_CLICK, RP_LEVEL, RP_COUNTIN };
+#define MO_ROW (&favorites.factory[ENGI_TRIO][8])   /* (v1.9.3) GLO > MIDI OUT (params.c mo_ch): six bytes of TRIO's retired
+                                                * favourites row (bt.c: its presets were < 64, bytes 8..18 always 0), 0 in
+                                                * every older setting: each track on its own channel */
 static uint32_t rp_get(uint32_t f)                     /* a field as the MENU steps it: 0..2 */
 {
     uint32_t v = (ui_rec_prefs >> (2u * f)) & 3u;
@@ -265,6 +279,9 @@ static void rp_apply(void)                             /* the settings into clic
     sys_load = (uint8_t)(ui_load <= LOAD_ECO ? ui_load : LOAD_FULL);   /* (0.6.30) LOAD (voice.c) */
     trks_ui = trk_live == NTRK;                         /* (GLO > SYSTEM's TRACKS and LOAD show them) */
     load_ui = (int16_t)(LOAD_ECO - sys_load);
+    memcpy(mo_ch, MO_ROW, NTRK);                        /* (v1.9.3) GLO > MIDI OUT's channels (usb.c mo_route), the */
+    moc_ui[0] = (int16_t)((uint32_t)(moc_ui[0] - 1) % NTRK + 1u);   /* page's views */
+    moc_ui[1] = (int16_t)(mo_ch[moc_ui[0] - 1] ? mo_ch[moc_ui[0] - 1] : moc_ui[0]);
 }
 static void trks_put(uint32_t v)                       /* TRACKS: 0 four, 1 six */
 {
@@ -321,6 +338,13 @@ static int32_t ratio_d(const param_desc_t *d, int32_t v)   /* (0.9.7, flash) */
 /* layout: header 0..24, four cards 28..72 (57 px at x 3 + 59 c),
  * the panel 76..198 (a SURF area; the graphs live in it), footer 202..240; BG between them. (0.8.5) The SEQ pages
  * (LENTE): its level tabs 28..41, the cards 44..88, the panel 92..214, the footer's second row 218..240 */
+#ifndef UI_LEGIBLE                    /* (v1.8.1, the owner: "the text at the top is too small to read") 1: the top's words
+                                       * as big as they fit: the header's name, OCT and load in M, the tab row the group's
+                                       * name in M and a dot a group, the cards' labels in B (else S), the footer in B and
+                                       * the header's name there, whole, where the header has no room for it; 0: v1.8.0's
+                                       * look (the mock-ups' comparison only) */
+#define UI_LEGIBLE 1
+#endif
 #define Y_HEAD 0
 #define H_HEAD 24
 #define Y_LABEL 28                    /* the cards */
@@ -726,11 +750,12 @@ static int page_visible(uint32_t i)
     if (sys_load == LOAD_ECO && ((PAGES[i].graph == GR_SLCR || PAGES[i].graph == GR_SLPIT) ||
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
+    if (PAGES[i].id[3] == ID_MO0 + 2u)                  /* (v1.9.6) EDIT > LEVEL (GAIN LEVEL PAN OCTAVE): every engine's */
+        return 1;
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
+    if (PAGES[i].id[0] - ID_XC0 < 4u) return te == ENGI_RADIO;   /* (v1.9.0) RADIO's CAPTURE, HARM */
     if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */
-        return te != ENGI_ALIEN;
-    if (PAGES[i].scope == SC_ENGINE && te == ENGI_ALIEN && PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] != P_E0)
-        return 0;                                       /* (v1.6.0) ALIEN's one page: RADIO (the DIAL) */
+        return te != ENGI_RADIO;                        /* (v1.7.0: its keys its chops) */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
     if (PAGES[i].graph == GR_DXSND)                     /* (DRUM-W) its own pages and KIT LFO; DRUM-X's SOUND 2..4, FORMULA gone */
@@ -953,6 +978,40 @@ static void song_rec_toggle(void);
 static int section_jump(uint32_t s);
 /* (0.6.22) ARRANGE: the rows 0..count-1, + ADD (while there is room), then the song's END row */
 static uint32_t song_end_row(void) { return chain_config.count < CHAIN_ROWS ? chain_config.count + 1u : CHAIN_ROWS; }
+/* (v1.9.6, JIANT FM V10.9.23, the owner: "a piano roll of parts, easy to build") ARRANGE's grid: the cursor a bar of the
+ * song (past the last: ADD while there is room, then END) and a lane: 0 SONG (the rows' strip), 1..6 T1..T6 (the part
+ * each plays in that bar, or silent; its variation), 7 SCENE (the rows' scenes). ar_rec: REC on ARRANGE (song_main.c
+ * song_poll: SONG REC's rows appended, not the song replaced). (ar_bar ar_w0 ar_k ar_rec: params.c arv, in the pool) */
+#define SONG_ARR(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'A')
+static void ar_rec_tap(void);
+static uint32_t ar_start(uint32_t r)                    /* row r's first bar (r >= count: the bar past the song) */
+{
+    uint32_t i, t = 0;
+    for (i = 0; i < r && i < chain_config.count; i++)
+        t += chain_config.row[i].bars;
+    return t;
+}
+#define ar_total() ar_start(CHAIN_ROWS)
+static uint32_t ar_row(uint32_t b)                      /* the row bar b is in (count: ADD, count + 1: END) */
+{
+    uint32_t i, t = 0, n = chain_config.count;
+    for (i = 0; i < n; t += chain_config.row[i].bars, i++)
+        if (b < t + chain_config.row[i].bars)
+            return i;
+    return n + (b > t);
+}
+static uint32_t ar_max(void) { return ar_total() + (chain_config.count < CHAIN_ROWS); }
+static void ar_sync(void)                               /* the row picked: the cursor's bar's */
+{
+    if (ar_bar > ar_max()) ar_bar = (uint16_t)ar_max();
+    ui.song_row = (uint8_t)ar_row(ar_bar);
+}
+static void ar_to_row(void)                             /* the cursor to the row picked (a row added, deleted, elsewhere) */
+{
+    if (ar_row(ar_bar) != ui.song_row)
+        ar_bar = (uint16_t)(ui.song_row <= chain_config.count ? ar_start(ui.song_row) : ar_max());
+    ar_sync();
+}
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;
  * take one coherent snapshot before a flash operation or song preparation. */
 static int transport_busy(void)
@@ -1196,7 +1255,8 @@ static void comp_vname(const track_t *t, const step_t *s, uint32_t a, uint32_t v
 static int keys_pg(uint32_t g) { return !ui.home && !ui.menu && !ui.confirm && !ui.layer && cur_page()->graph == g; }   /* (V10.6o) */
 static int ckeys_on(void) { return keys_pg(GR_COMP); }   /* (seq2g) */
 /* (V10.6o) PARTS, TIMELINE: the keys are the page's (silent): F3..B3 the parts; T1..T6's mutes, F4..B4 a track's FROM */
-static int skeys_on(void) { return keys_pg(GR_SONG) && cur_page()->title[0] != 'A'; }
+static int skeys_on(void) { return keys_pg(GR_SONG) && (cur_page()->title[0] != 'A' || ar_k - 1u < NTRK || ar_rec); }   /* (v1.9.6:
+                                                         * ARRANGE's track lanes, F3..B3 paint; its REC, F3..B3 the parts) */
 /* (BYTE) GLO > PUNCH SEQ (pfx.c psq): KNOB 1 ROW, 2 its EFFECT, 3 LEN (4..16 steps), 4 RES (1/32 1/16 1/8 1/4); the 16
  * white keys toggle the row's steps, black keys 1..4 pick the row (the keys silent: keys_mode) */
 static int psq_on(void) { return keys_pg(GR_PUNCH); }
@@ -1383,7 +1443,7 @@ static void big_say(const char *s, const char *s2)
     str_cpy(big_s2, s2, sizeof big_s2);
     big_t = 50;
 }
-/* a section's button (rule 2, ui_lens.c nav_button): its page last shown; on it, the next group's first */
+/* a section's button (rule 2, ui_lens.c nav_button): its first page (HOME SAVE: the page left); on it, the next group's first */
 static void open_family(uint32_t fam) { nav_button(sec_of_fam(fam)); }
 
 static void go_home(void)
@@ -1465,8 +1525,6 @@ static void load_end(track_t *t)
 {
     if (--load_depth)
         return;
-    al.dial[trk_index(t)] = t->p[P_E0];               /* (v1.6.0) a sound loaded (an ALIEN part's preset): its DIAL not
-                                                         * a turn, no station written over the project */
     if (load_snd)
         snd_mark(t);
     if (load_mo & 1u) {                           /* a sound load: the motion on the common parameters stays */
@@ -1645,8 +1703,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     }
     pi = preset_orig(e, pi % e->npresets);
     t->preset = (uint8_t)pi;
-    int16_t km = t->p[P_DKEYMODE], ra = t->p[P_ARATE];   /* (a kit keeps DRUM-X's KEY MAP: set_engine_of sets it; v1.4.2: ALIEN
-                                                         * its RADIO) */
+    int16_t km = t->p[P_DKEYMODE];                    /* (a kit keeps DRUM-X's KEY MAP: set_engine_of sets it) */
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */
             t->p[i] = TP[i].def;
@@ -1662,7 +1719,6 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (ENG_IS_MATH(e) || e == &ENG_DRUM)             /* (V10.6d) MATH: RTRG on, each note the formula from its start */
         t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
-    if (e == &ENG_ALIEN) t->p[P_ARATE] = (int16_t)(ra != 0);
     if (e == &ENG_LOFI) {                               /* (v1.1b11, as JIANT FM V10.8.77) TIME LOCK: the note its pitch, not */
         t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise); (v1.1b12) SPEED 1X */
         fp_kp[trk_index(t)][FK_SPEED] = 0;
@@ -1698,7 +1754,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 static void arp_from_alien(track_t *t, uint32_t was)
 {
     uint32_t i;
-    if (ENGINES[eng_idx(was)] != &ENG_ALIEN || ENGINES[eng_idx(t->eng_req)] == &ENG_ALIEN)
+    if (ENGINES[eng_idx(was)] != &ENG_RADIO || ENGINES[eng_idx(t->eng_req)] == &ENG_RADIO)
         return;
     for (i = P_ARATE; i < P_ARATE + 7u; i++)
         t->p[i] = TP[i].def;
@@ -1724,7 +1780,6 @@ static void set_engine_of(track_t *t, uint32_t ei)
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
     apply_preset_to(t, 0u);
-    if (e == &ENG_ALIEN) t->p[P_ARATE] = 1;             /* (v1.4.2) a new ALIEN part: RADIO ON */
     arp_from_alien(t, was);
     fm1_irq_on();
     load_end(t);
@@ -1869,7 +1924,8 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
  * list), WEST its first 8 (V10.7.36: NOISE's eight, remade; the west coast's appended, by the list); the user presets
  * after them as before */
 static const uint8_t LOFI_PC[18] = {0, 1, 2, 8, 9, 10, 11, 3, 4, 5, 6, 7, 5, 3, 4, 4, 3, 6};
-static uint32_t pc_shown(uint32_t e, int pc) { return !pc ? preset_shown(e) : e == ENGI_LOFI ? 18u : preset_shown(e); }   /* (JIANT BYTE: ANIMAL STRING WEST retired) */
+static uint32_t pc_shown(uint32_t e, int pc) { return !pc ? preset_shown(e) : e == ENGI_LOFI ? 18u : e == ENGI_DRUM ? DX_NPRE_GEN : preset_shown(e); }   /* (JIANT BYTE: ANIMAL STRING WEST retired; v1.8.1: REF KIT
+                                                         * not on PROGRAM CHANGE, its numbers as before) */
 static uint32_t preset_all_at_in(uint32_t n, uint32_t *k, const uint8_t *order)
 {
     uint32_t e, r;
@@ -2027,7 +2083,7 @@ static void midi_pc_poll(void)
             midi_pc_req[i] = 0;
             song.sel = (uint8_t)i;
             preset_all_pos(&all);
-            all = all - preset_shown(ENGI_LOFI) + pc_shown(ENGI_LOFI, 1);   /* (v1.4.4 cleanup: ANIMAL's and WEST's terms,
+            all = all - preset_shown(ENGI_LOFI) + pc_shown(ENGI_LOFI, 1) - preset_shown(ENGI_DRUM) + pc_shown(ENGI_DRUM, 1);   /* (v1.4.4 cleanup: ANIMAL's and WEST's terms,
                                                          * retired, each its own count less itself, gone) */
             if (n < all) {                              /* (V10.6h: as PROGRAM CHANGE counts them) */
                 e = preset_all_at_in(n, &k, ENGINE_PC_ORDER);   /* (0.9.9: 0.9.8's numbers) */
@@ -2279,7 +2335,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
         return str_nth(actions, c < 6u ? c : 5u);
     }
     if (cur_page()->graph == GR_SONG)                   /* (0.8.5) SAVE's lens: OCT+ adds a row (PLAY plays); PARTS: */
-        return !SONG_PARTS(cur_page()) ? "ADD" : ui.part & PART_CELL ? "GO" : "LOOP";   /* PARTS: the part loops (its head),
+        return SONG_ARR(cur_page()) && ar_k - 1u < NTRK ? "COPY BAR" : !SONG_PARTS(cur_page()) ? "ADD" : ui.part & PART_CELL ? "GO" : "LOOP";   /* (v1.9.6: ARRANGE's track lane, the bar before's cell) */   /* PARTS: the part loops (its head),
                                                          * the cell goes in (V10.7.32: CLIPS' grid) */
     if (cur_page()->graph == GR_PATS)
         return "LOAD";

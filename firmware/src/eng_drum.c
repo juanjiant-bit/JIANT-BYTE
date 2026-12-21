@@ -736,31 +736,47 @@ static const preset_t DRUM_PRESETS[] = {                /* (0.7.2) one a factory
     {"HIP HOP", {58, 0, 0, 64, 67, 0, 0, 18}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(6, 0, 0, 20), PAT(14)},   /* (V10.34) */
     {"LATIN PERC", {60, 0, 0, 64, 64, 0, 0, 0}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 22), PAT(12)},   /* (V10.7.8) */
     {"FLOAT KIT", DRUM_KIT_E, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 20), PAT(12)},
+    {"REF KIT", DRUM_KIT_E, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 0), PAT(12)},   /* (v1.8.1) the RADIO's drums,
+                                                         * dry (dx_kit_load: DXK_REF) */
 };
-_Static_assert(sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0] == 1u + sizeof DX_KITS / sizeof DX_KITS[0], "a DRUM preset a kit");
+#define DXK_REF (DX_NKIT + 1u)                           /* (v1.8.1) REF KIT: each pad a RADIO voice (drumx_voice.c dw_ref) */
+#define DX_NPRE_GEN 12u                                  /* (the kits GEN's songs draw from: those before REF KIT, its songs
+                                                         * as they were) */
+_Static_assert(sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0] == 2u + sizeof DX_KITS / sizeof DX_KITS[0] && DXK_REF == DX_NPRE_GEN,
+               "a DRUM preset a kit, FLOAT and REF last");
 /* (FEEDBK) each factory kit's TONE (drumx_voice.c dw_ktone): its preset's WAVE - 64 as it was voiced (DRUM-W 70, 909
  * CLUB 78, 808 BOOM 54 ..), DRUM_PRESETS' order; their FEEDBK 0: every kit as it sounded */
-static const int8_t DX_KIT_TONE[] = {DW_KTONE_DEF, 14, -10, -18, 35, -8, -14, 19, 10, -8, 0, 6};
+static const int8_t DX_KIT_TONE[] = {DW_KTONE_DEF, 14, -10, -18, 35, -8, -14, 19, 10, -8, 0, 6, DW_KTONE_DEF};
 _Static_assert(sizeof DX_KIT_TONE == sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0], "a TONE a kit");
 /* (v1.4b2) each factory kit's SNARE layer (drumx_voice.c dw_snr: BODY TUNE WIRES LENGTH), DRUM_PRESETS' order: the
  * kit's character (909 tight and bright, 808 soft, ACOUSTIC a full drum, INDUSTRIAL a can) */
 static const uint8_t DX_KIT_SNR[][4] = {{40, 64, 48, 40}, {44, 67, 58, 36}, {32, 60, 30, 30}, {30, 62, 38, 32}, {56, 57, 72, 60},
                                         {62, 64, 70, 72}, {42, 60, 40, 52}, {40, 66, 52, 34}, {58, 68, 66, 56}, {50, 62, 50, 44},
-                                        {38, 70, 30, 28}, {30, 64, 32, 40}};
+                                        {38, 70, 30, 28}, {30, 64, 32, 40}, {0, 0, 0, 0}};
 _Static_assert(sizeof DX_KIT_SNR / 4u == sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0], "a SNARE layer a kit");
 /* (0.7.2) a factory kit into the section's: the sounds, their LAYERs, their SENDs (the project saves them) */
 static void dx_kit_load(uint32_t k)
 {
-    dw_ktone = DX_KIT_TONE[k <= DX_NKIT ? k : 0u];
-    const dx_kit_t *K = &DX_KITS[k % DX_NKIT];
+    uint32_t l;
+    dw_ktone = DX_KIT_TONE[k <= DXK_REF ? k : 0u];
+    const dx_kit_t *K = &DX_KITS[k > DX_NKIT ? 0u : k % DX_NKIT];
     memcpy(dx_kit, K->lane, sizeof dx_kit);
     memcpy(dx_lay, K->lay, sizeof dx_lay);
     memcpy(dx_snd, K->snd, sizeof dx_snd);
     memcpy(dw_kit, DW_DEF, sizeof dw_kit);              /* (DRUM-W) the lanes' tables, scans, noises, ticks */
-    dw_snr_set(DX_KIT_SNR[k < DX_NKIT + 1u ? k : 0u]);  /* (v1.4b2) its SNARE's body and wires */
+    dw_snr_set(DX_KIT_SNR[k <= DXK_REF ? k : 0u]);      /* (v1.4b2) its SNARE's body and wires */
     if (k == DX_NKIT) {                                 /* explicit all-formula kit; existing presets unchanged */
-        uint32_t l;
         for (l = 0; l < 8u; l++) dx_kit[l].a[DXP_NOISE] = dx_kit[l].b[DXP_NOISE] = 0;
+    }
+    if (k == DXK_REF) {                                 /* (v1.8.1) REF KIT: KICK06 SNR06 SNR02 HATC06 HATO06 KICK02 SNR01
+                                                         * HAT02 (drumx_voice.c N_DWREF), TUNE DECAY COLOR as written (64) */
+        static const uint8_t RV[8] = {0, 1, 8, 2, 3, 7, 5, 9};
+        for (l = 0; l < 8u; l++) {
+            dw_kit[l].ta = (uint8_t)(DW_REF + RV[l]);
+            dx_kit[l].a[DXP_PITCH] = dx_kit[l].b[DXP_PITCH] = 64;
+            dx_kit[l].a[DXP_DECAY] = dx_kit[l].b[DXP_DECAY] = 64;
+            dx_kit[l].a[DXP_COLOR] = dx_kit[l].b[DXP_COLOR] = 64;
+        }
     }
 }
 

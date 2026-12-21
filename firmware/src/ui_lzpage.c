@@ -401,10 +401,10 @@ BTAPP_FN static void graph_arp(const track_t *t, const page_t *pg)   /* (the Blu
     int32_t h = (int32_t)graph_h(), x, y;
     const char *u = "";
     char b[24], v[12];
-    if (!md || md == AM_TRNS || (md >= AM_EQ0 && md < AM_EQ0 + ARP_NEQ)) {
+    if (md == AM_TRNS || (md >= AM_EQ0 && md < AM_EQ0 + ARP_NEQ)) {
         param_format(&TP[P_AMODE], t->p[P_AMODE], v, &u);
-        cv_text_in(4, 50 - AF_M_CAP_Y, 232, &AF_M, md ? v : "ARP OFF", T_TEXT, T_SURF);
-        cv_text_in(4, 70 - AF_X_CAP_Y, 232, &AF_X, !md ? "KNOB 1 PICKS AN ORDER" : md == AM_TRNS ? "THE KEY TRANSPOSES THE SEQUENCE" :
+        cv_text_in(4, 50 - AF_M_CAP_Y, 232, &AF_M, v, T_TEXT, T_SURF);
+        cv_text_in(4, 70 - AF_X_CAP_Y, 232, &AF_X, md == AM_TRNS ? "THE KEY TRANSPOSES THE SEQUENCE" :
                    "A FORMULA PICKS THE NOTES", T_TEXT, T_SURF);
         return;
     }
@@ -413,6 +413,9 @@ BTAPP_FN static void graph_arp(const track_t *t, const page_t *pg)   /* (the Blu
     if (!n)
         for (; n < 4u; n++) nn[n] = M7[n];
     arp_par(t, &par);
+    if (!md)                                            /* (v1.9.2, the owner: OFF no empty panel) the order KNOB 1 picks
+                                                         * first, its notes a ghost (below) */
+        par.mode = 1;
     ns = par.steps;
     cols = ns <= 16u ? 2u * ns : ns;
     arpc_start(&st, &par, t->ax.seed);
@@ -424,35 +427,28 @@ BTAPP_FN static void graph_arp(const track_t *t, const page_t *pg)   /* (the Blu
     }
     if (hi < lo) lo = hi = 60;
     x = (int32_t)(122u / cols);                         /* (a column's width) */
-    if (!mod) {                                         /* ARP: the ring */
-        int32_t cy = 62, rad = ns > 16u ? 44 : 40, hh = par.hits && par.hits < ns ? par.hits : (int32_t)ns;
-        for (i = 0; i < 64u; i++)                       /* the ring's line */
-            cv_rect(54 + ((rad * og_cos(i * 1024u)) >> 15), cy + ((rad * og_sin(i * 1024u)) >> 15), 1, 1, T_LINE);
-        for (i = 0; i < ns; i++) {
-            uint32_t a = i * 65536u / ns + 49152u, hit = arpc_hit(&par, i), r = ns > 20u ? 2u : 3u;
-            int32_t px = 54 + ((rad * og_cos(a)) >> 15), py = cy + ((rad * og_sin(a)) >> 15);
-            uint16_t c = now != ~0u && now % ns == i ? HUD_YE : T_K(ca[i % cols] ? 1u : 0u);
-            if (!hit) { cv_rect(px - 1, py - 1, 3, 3, now != ~0u && now % ns == i ? HUD_YE : T_DIM); continue; }
-            og_node(px << 4, py << 4, (int32_t)(r + ca[i % cols] * 2u), c);
+    if (!md) {                                          /* OFF: that order's two cycles over a Cm7 as a staircase, ghosted,
+                                                         * filling the panel; what KNOB 1 picks over it */
+        int32_t cw = 232 / (int32_t)cols, top = 30, bh = h - top - 6;
+        for (i = 0; i < cols; i++) {
+            int32_t vh = cn[i] ? 10 + (int32_t)(cv[i] - lo) * (bh - 10) / (int32_t)(hi - lo + 1u) : 0;
+            if (vh) {
+                cv_rect(4 + (int32_t)i * cw, top + bh - vh, cw - 2, vh, ux_mix(T_THEME, T_BG, 80));
+                cv_rect(4 + (int32_t)i * cw, top + bh - vh, cw - 2, 3, ux_mix(T_THEME, T_BG, ca[i] ? 20 : 50));
+            }
         }
+        param_format(&TP[P_AMODE], 1, v, &u);
+        str_cpy(b, mod ? "ARP OFF" : "KNOB 1: ", sizeof b);   /* (MOD: KNOB 1 its RATE) */
+        if (!mod) str_cat(b, v, sizeof b);
+        cv_text_in(4, 8 - AF_M_CAP_Y, 232, &AF_M, b, T_MID, T_SURF);
+        return;
+    }
+    if (!mod) {                                         /* ARP: (v1.7.0 ORBIT, ui_show.c) the notes as planets round the sun */
+        int32_t hh = par.hits && par.hits < ns ? par.hits : (int32_t)ns;
         b[0] = 'E'; b[1] = '('; fmt_int(b + 2, hh); str_cat(b, ",", sizeof b); fmt_int(v, (int32_t)ns); str_cat(b, v, sizeof b);
-        str_cat(b, ")", sizeof b);
-        cv_text_in(14, cy - 10 - AF_M_CAP_Y, 80, &AF_M, b, T_TEXT, cv_bg);
-        str_cpy(b, "ROT ", sizeof b); fmt_int(v, par.rot % ns); str_cat(b, v, sizeof b);
-        cv_text_in(14, cy + 8 - AF_X_CAP_Y, 80, &AF_X, b, T_TEXT, cv_bg);
-        for (i = 0; i < cols; i++) {                    /* the notes: the floor at 118, the range above */
-            int32_t px = 110 + (int32_t)i * x + x / 2;
-            uint16_t c = now != ~0u && now % cols == i ? HUD_YE : note_col(cv[i]);
-            if (!cn[i]) { cv_rect(px, 118, 1, 1, T_DIM); continue; }
-            y = 112 - (int32_t)((cv[i] - lo) * 84u / (hi > lo ? hi - lo : 1u));
-            cv_rect(px, y, 1, 118 - y, T_RAISE);
-            og_node(px << 4, y << 4, ca[i] ? 3 : 2, c);
-        }
-        if (hi >= lo + 12u) {                           /* an octave up from the lowest */
-            y = 112 - (int32_t)(12u * 84u / (hi - lo));
-            cv_rect(108, y, 126, 1, T_LINE);
-            cv_text_r(232, y - 9 - AF_X_CAP_Y, &AF_X, "+1 OCT", T_DIM, cv_bg);
-        }
+        str_cat(b, ") ROT ", sizeof b); fmt_int(v, par.rot % ns); str_cat(b, v, sizeof b);
+        sh_orbit(cn, cv, ca, cols, now != ~0u ? (int32_t)(now % cols) : -1, lo, hi, nn, t->nheld ? n : 0u, b);
+        (void)x; (void)y;
         if (t->nheld) {                                 /* what the keys hold: its chord's name */
             uint8_t s[16];
             for (i = 0; i < n; i++) s[i] = nn[i];
@@ -504,7 +500,7 @@ BTAPP_FN static void graph_arp(const track_t *t, const page_t *pg)   /* (the Blu
 }
 /* (BYTE, the owner) a chord of SCL > HARMONY's as EXTENS plays it (seq.c hm_pick), five letters at most: its root, "-"
  * minor (a suspension: none), "M" its major seventh, its top extension (7 9 11 13, #11 its 11; 2 an add9), "+" altered */
-static __attribute__((noinline)) void hm_name(const track_t *t, uint32_t i, char *b)
+BTAPP_FN static __attribute__((noinline)) void hm_name(const track_t *t, uint32_t i, char *b)   /* (v1.9.2: the segment's, as graph_harm) */
 {
     int32_t iv[5], a[2], r, th, top = 0;
     uint32_t n = hm_pick(t, i, a, &th, iv, &r), c = HM_COL(hm_x[i]), s7 = 0, k;

@@ -40,10 +40,8 @@ if not per:
     print("cpu3: no blocks measured")
     sys.exit(1)
 bad = 0
-NAMES = {"0b": "T1 DRUM-W + T2 ALIEN + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH",
-         "8f": "HIVE: T2 T3 6 voices, TRACK",   # (v1.4.4)
-         **{f"4{k}": "ALIEN radio B " + n for k, n in enumerate(("AMBIENT", "DUB TECHNO", "DEEP HOUSE", "TECHNO", "GABBER",
-                                                                  "BREAKCORE", "IDM", "HIP HOP"))}}   # (v1.6.0: 400 blocks)
+NAMES = {"0b": "T1 DRUM-W + T2 RADIO + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH",
+         "8f": "HIVE: T2 T3 6 voices, TRACK"}   # (v1.4.4; v1.8.0: the radio B's scenes gone with it)
 LIMITS = {}
 for mask in sorted({k[0] for k in per}):
     row = []

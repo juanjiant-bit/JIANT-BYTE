@@ -1084,7 +1084,7 @@ static int32_t gl_cad(const gline_t *L, int32_t d, uint32_t at, int full)
 /* the line polished and written: the octave nearest the last note past a 9th; a leap past a fourth followed by a step
  * back (a third where the strong step wants a chord tone); a borrowed or secondary chord's moved tones followed; each
  * note held to the next (a breath before it, more of one at low energy); the slides now and then */
-static int gl_clash(int32_t d, uint32_t at)              /* a minor ninth or a tritone over the chord's root (the bass's) */
+C2_IN static int gl_clash(int32_t d, uint32_t at)              /* a minor ninth or a tritone over the chord's root (the bass's) */
 {
     uint32_t iv = (gpc(d) + 12u - gchord_root_pc(at)) % 12u;
     return (iv == 1u || iv == 6u) && !gl_ct(d, at);
@@ -1496,7 +1496,7 @@ static int16_t grg(uint32_t b, uint32_t u) { return (int16_t)grr((int32_t)(b >> 
 
 #define GVIB_RLO 88                                     /* (0.9.9-gen2) a vibrato's RATE: 5.1 .. 6.3 Hz (params.c F_LFOHZ) */
 #define GVIB_RHI 92
-static int16_t gnear(int32_t c, int32_t w) { return (int16_t)(c ? clamp(grr(c - w, c + w), 0, 127) : 0); }
+C2_IN static int16_t gnear(int32_t c, int32_t w) { return (int16_t)(c ? clamp(grr(c - w, c + w), 0, 127) : 0); }
 /* (0.9.9-gen1) a role's sound as its archetype has it (gen_tables.c RECIPE): the archetype's engine and preset (a bass
  * its first two options only: the archetype's engine), the engine's knobs a little their own, then the archetype's
  * targets in the engine's parameters (the wave, the filter, its envelope, the amp envelope, glide, drive, chorus) */

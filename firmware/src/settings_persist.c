@@ -129,4 +129,5 @@ static void settings_export(persist_t *p)
 #ifdef FELUCCA_FAVORITES
     memcpy(&p->favorites, &favorites, sizeof favorites);
 #endif
+    memcpy(&p->favorites.form[28], &xa.ep, 4);         /* (v1.7.0) ALIEN's radio EPOCH (alien_smp.c) */
 }

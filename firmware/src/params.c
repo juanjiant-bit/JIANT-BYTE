@@ -80,7 +80,7 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 #define PN_MDST "OFF\0" "PITCH\0" "CUT\0" "SHP\0" "AMP\0" "PAN\0" "DIST\0" "CHO\0" "DLY\0" "REV\0" "L.RATE\0" "L.PIT\0" "E1\0" "E2\0" "E3\0" "E4\0" "E5\0" "E6\0" "E7\0" "E8\0" "CLIP\0" "PNCH\0" "D.TIM\0" "D.FB\0" "D.TON\0" "D.MIX\0" "R.SIZ\0" "R.DMP\0" "C.RAT\0" "C.DEP\0" "F.CUT\0" "LEVEL\0" "LIFE\0" "M1 AMT\0" "M1 DEC\0" "M2 AMT\0" "M2 DEC\0" "M3 AMT\0" "M3 DEC\0" "GAIN\0" "M4 DEC\0" "DENS\0" "SWING\0" "CMPLX\0" "RANGE\0"   /* (funcplay) FUNC's GROOVE */   /* (BYTE 0.17: FORM's modulators, mod.c FORM_XDST) */   /* (0.7.0) the FX buses'
                                                          * globals (DELAY TIME FDBK TONE MIX, REVERB SIZE DAMP, CHORUS RATE
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
-#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "ALIEN\0" "DRUM-F\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
+#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "RADIO\0" "DRUM-F\0" "ALIEN\0"   /* (v1.7.0: 18 RADIO, was ALIEN; 20 ALIEN) (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
                                                          * 0.9.9-snd5 STRING ADD; V10.7.36 WEST, NOISE's 11) */
 #define PN_DKEYMODE "CLASSIC\0" "EXTENDED\0"
 #define PN_TRKS "4\0" "6\0"
@@ -382,6 +382,9 @@ static const param_desc_t CLEN_DESC = {"C.LEN", F_STEPS, 0, 64, 0, 0};   /* (0.6
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 /* (V10.6) SEQ > EUCLID / MODES' knobs (ui_euclid.c: ids ID_EU0 + EK_*, the views of the selected track's settings) */
 #define ID_EU0 0xF0u
+#define ID_XC0 0xBCu                                    /* (v1.9.0) RADIO's CAPTURE: START STEP LENGTH; + 3 HARM (alien_smp.c
+                                                         * xc_desc) */
+static const param_desc_t *xc_desc(uint32_t k, int16_t **valp);
 #define ID_AR0 0x90u                                    /* (v1.5.0) the ARP's new knobs (arp_desc): ID_AR0 + AX_* */
 #define ID_CL0 0xC0u                                    /* (BYTE) DRONE CLAY's CLAY_NF and its MOD (eng_form.c CL_*, CL_SEL; clay.c clay_desc) */
 _Static_assert(ID_CL0 + CL_KEYS < 0xE0u && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and EQ's");
@@ -642,7 +645,7 @@ static int32_t semi_pick(uint32_t r, int32_t lo, int32_t hi)
     int32_t v = SEMI_OK[r % 9u];
     return v < lo || v > hi ? 0 : v;
 }
-static int32_t semi_snap(int32_t v)
+C2_IN static int32_t semi_snap(int32_t v)   /* (v1.9.3: the second segment's, as GEN's gen_sound) */
 {
     static const int8_t C[11] = {0, 5, -5, 7, -7, 12, -12, 19, -19, 24, -24};   /* (19: GLASS KEYS' octave and fifth) */
     uint32_t i;
@@ -690,7 +693,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
-    if (d == &ENG_ALIEN.edit[0]) {                      /* (v1.4a1) ALIEN's DIAL: 87.5 .. 113.0, its MHz */
+    if (d == &ENG_RADIO.edit[0]) {                      /* RADIO's DIAL: 87.5 .. 113.0, its MHz */
         fmt_fix(val, 875 + (v + 128), 1);
         return;
     }
@@ -891,6 +894,24 @@ static int16_t trks_ui;
 static const char *const N_LOAD[] = {"ECO", "LITE", "FULL"};
 static const param_desc_t LOAD_DESC = PE("LOAD", N_LOAD, 2);
 static int16_t load_ui;
+/* (v1.9.3, JIANT FM V10.9.18, the owner: "rutear las salidas MIDI: el canal 1 al 10 para mi JD-Xi") GLO > MIDI OUT: each
+ * track's MIDI OUT channel, 0 its own (T1 1 .. T6 6, as ever), else 1..16; the device's setting (ui.c MO_ROW, saved).
+ * What goes out by USB and Bluetooth moves to it as it is sent (usb.c mo_route: ep1_tx, bt_seg.c), never in the sound's
+ * code. moc_ui: the page's views, the track (1..6) and its channel (ui.c rp_apply); ids in RAILS' row (page_desc: before
+ * the SC_GLOBAL branch, which would read song.g[0xE8]) */
+#define ID_MO0 0xE8u
+uint8_t mo_ch[NTRK];
+static int16_t moc_ui[2] = {1, 1};
+/* (v1.9.6, JIANT FM V10.9.23 / V10.9.24) EDIT > LEVEL's OCTAVE view (ID_MO0 + 2); ARRANGE's grid: its cursor (the bar, the
+ * lane), the window's first bar, REC (ui.c); in the pool, the RAM's layout as it was (the sound's code where it was) */
+static struct { int16_t oct; uint16_t bar, w0; uint8_t k, rec; } arv __attribute__((section(".pool"), aligned(4), used));
+#define ar_bar arv.bar
+#define ar_w0 arv.w0
+#define ar_k arv.k
+#define ar_rec arv.rec
+static const param_desc_t MOC_DESC[3] = {PD("TRACK", F_INT, 1, NTRK, 1), PD("MIDI CH", F_INT, 1, 16, 1),
+                                         PD("OCTAVE", F_INT, -2, 2, 0)};   /* (tools/build.py
+                                                         * NEW_TABLES: out of .rodata, the sound's tables where they were) */
 /* (0.9.18) the LFO's MODE TRIG / FREE (LFO KNOB 3) and its PHASE (LFO 2 KNOB 1): views of P_LPHASE, whose -1 has been FREE
  * since 0.6.51 (stored as ever: every project and preset opens as it was). page_desc reads them into lmode_ui / lphase_ui,
  * a turn writes P_LPHASE back (ui_input.c lfo_view_put). FREE keeps no phase: the one TRIG had stays in lfo_ph_mem
@@ -1182,8 +1203,9 @@ static const page_t PAGES[] = {
     {"GLOBAL ENVELOPE", FAM_GLO, SC_GLOBAL, GR_NONE, {ID_GE0, ID_GE0 + 1u, ID_GE0 + 2u, ID_GE0 + 3u}},   /* (FM V10.8.89)
                                                          * GLO > ENVELOPE, in KEYS' row (gone with FELUCCA_LIVE; the index
                                                          * kept): (p2, main 0.9.11) GLO > LIVE's keys */
-    {"" /* RAILS */, FAM_GLO, SC_GLOBAL, GR_LIVE_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* .. the six sequences as rails, four knobs
-                                                         * (codex/coherence: KEYS RAILS, were MANO RIELES) */
+    {"MIDI OUT", FAM_GLO, SC_GLOBAL, GR_NONE, {ID_MO0, ID_MO0 + 1u, 0xFF, 0xFF}},   /* (v1.9.3, FM V10.9.18) each track's
+                                                         * MIDI OUT channel, in RAILS' row (gone: the six sequences as
+                                                         * rails, codex/coherence: KEYS RAILS, were MANO RIELES) */
     {"TIMELINE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (add15) the song as lanes (was ARRANGE 2): a row's tracks, the section each
                                                          * plays from (song_chain.c row_src; ui_input.c song_trk_knob) */
     {"ENV 2", FAM_ENV, SC_TRACK, GR_ADSR, {P_E2ATK, P_E2DEC, P_E2SUS, P_E2REL}},   /* (V10.22) a second ADSR, a MOD
@@ -1240,6 +1262,13 @@ static const page_t PAGES[] = {
     /* (v14h .. v1.5.0) ALIEN's capture pages CAPTURA, CAP EDIT: gone with its voices (v1.6.0; their rows kept) */
     {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, P_ARATE, 0xFF, P_APROB}},
     {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_AOCT, P_ASWING, P_AGATE}},
+    {"CAPTURE", FAM_EDIT, SC_TRACK, GR_NONE, {ID_XC0, ID_XC0 + 1u, ID_XC0 + 2u, P_E4}},   /* (v1.9.0) RADIO's: START STEP
+                                                         * LENGTH of the loop, SLOT where a white stores it (alien_smp.c
+                                                         * xa_cpoll, xc_desc; ui.c page_visible: RADIO's alone) */
+    {"HARM", FAM_EDIT, SC_TRACK, GR_NONE, {ID_XC0 + 3u, 0xFF, 0xFF, 0xFF}},   /* (v1.9.0) RADIO's HARM: FOLLOW (the project's
+                                                         * ROOT and SCALE) or FREE (each play its own key) */
+    {"LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_GAIN, P_LEVEL, P_PAN, ID_MO0 + 2u}},   /* (v1.9.6, JIANT FM V10.9.24) every
+                                                         * engine's: GAIN LEVEL PAN, KNOB 4 OCTAVE (the TRANS in octaves) */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1395,6 +1424,14 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id - ID_OT0 < OT_N + 4u || id - ID_GE0 < 4u)  /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE; GLOBAL ENV;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp, song.sel % NTRK);
+    if (id - ID_MO0 < 3u) {                           /* (v1.9.3) GLO > MIDI OUT: TRACK, MIDI CH (ui.c rp_apply); (v1.9.6,
+                                                         * JIANT FM V10.9.24, the owner: "an octave knob is easier and more
+                                                         * visual") EDIT > LEVEL's OCTAVE: the track's TRANS in octaves,
+                                                         * its semitones kept (ui_input.c) */
+        if (id == ID_MO0 + 2u) arv.oct = (int16_t)((TSEL->p[P_TRANS] + 30) / 12 - 2);
+        *valp = id == ID_MO0 + 2u ? &arv.oct : &moc_ui[id - ID_MO0];
+        return &MOC_DESC[id - ID_MO0];
+    }
     if (id == G_LOADP) {                              /* (0.6.30) the same */
         *valp = &load_ui;
         return &LOAD_DESC;
@@ -1430,6 +1467,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &fp_kp[song.sel % NTRK][FK_SPEED];
         return &MATH_SPEED;
     }
+    if (id - ID_XC0 < 4u)                               /* (v1.9.0) RADIO's CAPTURE, HARM (alien_smp.c) */
+        return xc_desc(id - ID_XC0, valp);
     if (id >= ID_CL0 && id <= ID_CL0 + CL_KEYS)          /* (BYTE) DRONE CLAY's (clay.c clay_page_desc) */
         return clay_page_desc(TSEL, id - ID_CL0, valp);
     *valp = &TSEL->p[id];

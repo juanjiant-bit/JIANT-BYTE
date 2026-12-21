@@ -2,8 +2,8 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.9.2) The navigation, as the approved mock-up (navegacion.html): six rules, the same in every section.
  *   1 SELECT walks the section's pages as one chain (no levels, no zoom), stopping at its first and last page.
- *   2 The section's button: from another section, the page last shown there; already inside, the first page of the
- *     next group (round).
+ *   2 The section's button: from another section, its first page (v1.9.3, FM V10.9.16; was the page last shown; HOME
+ *     and SAVE still the page left); already inside, the first page of the next group (round).
  *   3 PRESETS loads presets: the sounds everywhere, the patterns in SEQ (the PHRASES loader), the genre in GEN; never a
  *     page, a track or a module (ui_input.c presets_turn).
  *   4 A page that picks something picks it with KNOB 1 (the step, the bar, the slot, the kit's sound ..); the track is
@@ -84,6 +84,7 @@ static const ng_t CG_HOME[] = {
                                {"TIMELINE", "TIME"},
                                {"ARRANGE", "ARR"}, {"PARTS", 0}};
 static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
+                              NV("CAPTURE", 0, 0, 0), NV("HARM", 0, 0, 0),   /* (v1.9.0) RADIO's, after its CHOP */
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
                               NV("MORPH", 0, 0, 0),   /* (v1.2) MATH BYTE / FLOAT's ALGO B, MORPH */
@@ -94,7 +95,8 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                                                          * gone with their pages) */
                               NV("SWARM", 0, 0, 1), NV("SWARM 2", 0, 0, 1),   /* (v1.3b7) EXT SWARM's FAR / NEAR, back */
                               NV("FILTER", 0, 1, 1), NV("TONE", 0, 1, 1), NV("AUTO KNOBS", "FOCUS", 2, 2),
-                              NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1)};   /* (JIANT FM V10.7.60,
+                              NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1),
+                              NV("LEVEL", 0, 3, 1)};   /* (v1.9.6, JIANT FM V10.9.24) GAIN LEVEL PAN OCTAVE, every engine's */   /* (JIANT FM V10.7.60,
                                                          * normalized: SOUND TONE FOCUS PLAY, the engine's extras and the voices'
                                                          * last on MORE; EXT's MORE its CRUSH page) */   /* (VOICES 3: EXT's) */   /* (V10.7.35, the owner: the sound first, its
                                                          * engine's own page with it; FILTER 3 and VOICES 3 one page, TONE;
@@ -103,7 +105,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                                                          * PLAY, was VOICE (the engine's name too); STEREO's IMAGE on PLAY 2) */
 static const ng_t CG_SYN[] = {{"SOUND", 0}, {"TONE", 0}, {"FOCUS", 0}, {"PLAY", 0}};
 static const nv_t CE_DRM[] = {NV("PLAY", 0, 0, 2), NV("WAVE", 0, 1, 2), NV("SHAPE", 0, 1, 2), NV("MOVE", 0, 1, 2), NV("BODY", 0, 1, 2),
-                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2), NV("SNARE", 0, 2, 2), NV("KICK", 0, 2, 2), NV("CURVE", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
+                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2), NV("SNARE", 0, 2, 2), NV("KICK", 0, 2, 2), NV("CURVE", 0, 2, 2), NV("LEVEL", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
                                                          * old pages, LEVELS, VOICES, KIT LFO, out of the way) */
 static const ng_t CG_DRM[] = {{"PLAY", 0}, {"PAD", 0}, {"KIT", 0}};
 enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the bars, the roll, the step large */
@@ -138,7 +140,7 @@ static const ng_t CG_FX[] = {{"TRACK", "TRK"}, {"BUSES", "BUS"}, {"DELAY", "DLY"
 #if FELUCCA_LIVE
 static const nv_t CE_GLO[] = {NV("KEYS", 0, 0, 0), NV("RAILS", 0, 0, 0), NV("MIXER", 0, 1, 0), NV("BUS SENDS", 0, 1, 0),
                               NV("PUNCH SEQ", 0, 2, 3), NV("GLOBAL", 0, 3, 1),
-                              NV("SYSTEM", 0, 3, 2), NV("PORTS", 0, 3, 2)
+                              NV("SYSTEM", 0, 3, 2), NV("PORTS", 0, 3, 2), NV("MIDI OUT", 0, 3, 2)
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 3, 2), NV("KEY SPLIT 2", 0, 3, 2)
 #endif
@@ -148,7 +150,8 @@ static const nv_t CE_GLO[] = {NV("KEYS", 0, 0, 0), NV("RAILS", 0, 0, 0), NV("MIX
 static const nv_t CE_GLO[] = {NV("MIXER", 0, 0, 0), NV("BUS SENDS", 0, 0, 0),
                               NV("PUNCH SEQ", 0, 1, 3),   /* (BYTE) the punch-ins on the transport (pfx.c psq) */
                               NV("GLOBAL", 0, 2, 1),
-                              NV("SYSTEM", 0, 2, 2), NV("PORTS", 0, 2, 2)
+                              NV("SYSTEM", 0, 2, 2), NV("PORTS", 0, 2, 2), NV("MIDI OUT", 0, 2, 2)   /* (v1.9.3, FM
+                                                         * V10.9.18) each track's MIDI OUT channel */
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 2, 2), NV("KEY SPLIT 2", 0, 2, 2)   /* (V10.7.32: out, core.h) */
 #endif
@@ -382,13 +385,17 @@ static void nav_button(uint32_t sec)
 {
     const ch_t *c = nav_ch(sec);
     uint32_t e, g, j, k;
-    if (sec == SEC_ARP && trk_eng(TSEL) == ENGI_ALIEN) {   /* (v1.4.9) ALIEN has no ARP (its slots its captures'):
-                                                         * said, not a button that does nothing */
-        ui_message("ALIEN: NO ARP");
+    if (sec == SEC_ARP && trk_eng(TSEL) == ENGI_RADIO) {   /* (v1.4.9) RADIO has no ARP
+                                                         * (its slots its captures'), (v1.7.0) nor ALIEN: said, not a
+                                                         * button that does nothing */
+        ui_message("RADIO: NO ARP");
         return;
     }
     if (nav_sec() != sec || (sec != SEC_HOME && ui.home)) {
-        nav_go(sec, nav_mem(nav_key(sec)), 1);
+        nav_go(sec, sec == SEC_HOME || sec == SEC_SAVE ? nav_mem(nav_key(sec)) : NAV_DEF[nav_key(sec)], 1);   /* (v1.9.3, FM
+                                                         * V10.9.16, the owner: "cambias de seccion, las paginas vuelven a
+                                                         * la 1": its first page; HOME and SAVE the page left, SAVE . OCT+ .
+                                                         * OCT+ saves the sound) */
         return;
     }
     e = nav_cur();

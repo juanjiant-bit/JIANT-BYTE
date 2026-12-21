@@ -85,6 +85,9 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 #ifdef UI_FILL_HOOK
     UI_FILL_HOOK(x, y, w, h);                     /* (tests/ui_render.c: what a fill covers is gone) */
 #endif
+#ifdef UI_FILL_PX_HOOK
+    UI_FILL_PX_HOOK(x, y, w, h, c);               /* (v1.9.0 round 5, tests/flicker_test.c: what a fill writes) */
+#endif
     for (j = 0; j < h && y + j < 240u; j++)
         for (i = 0; i < w && x + i < 240u; i++)
             host_screen[(y + j) * 240u + x + i] = (uint16_t)((c >> 8) | (c << 8));
@@ -113,6 +116,9 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 {
     uint32_t i, j;
     host_blit_rows += h;
+#ifdef UI_BLIT_HOOK
+    UI_BLIT_HOOK(x, y, w, h, p);                  /* (v1.9.0 round 5, tests/flicker_test.c: what a blit writes) */
+#endif
     for (j = 0; j < h && y + j < 240u; j++)
         for (i = 0; i < w && x + i < 240u; i++) host_screen[(y + j) * 240u + x + i] = p[j * w + i];
 }
@@ -170,6 +176,7 @@ static int32_t ut_cv_w(void) { return (int32_t)cv_w; }
 #include "../firmware/src/ui_draw.c"
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
+#include "song_fixture.c"                         /* (v1.8.0) the tests' songs: the old composer, a fixture (before ui_layer.c: its RL_N) */
 #include "../firmware/src/ui_layer.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
@@ -288,16 +295,17 @@ static void ui_power_on(void)
     panel_moved = 0;
     memset(&lv, 0, sizeof lv);                          /* (p2) no LIVE modifier, no key on MANO (seq_live.c) */
 }
-/* (v1.4.2) a song for the tests, GEN's pieces gone: T1 an ALIEN part at the dial, its station written into the other
- * tracks (v1.6.0: the radio B's composer, alien_comp.c al_write_now: sections A..D and rows, not played; roles: kept for
- * the callers, the style's own); 0 written */
+/* (v1.4.2) a song for the tests, GEN's pieces gone: T1 a RADIO part (its band OFF), the old composer's station at the
+ * dial written into the other tracks (v1.8.0: tests/song_fixture.c al_write_now, the firmware's no more: sections A..D
+ * and rows, not played; roles: kept for the callers, the style's own); 0 written */
 static int test_alien_song(int32_t dial, uint32_t roles)
 {
     uint32_t d = (uint32_t)(dial + 128) & 255u;
     (void)roles;
     song.sel = 0;
-    select_engine(ENGI_ALIEN);
+    select_engine(ENGI_RADIO);
     TSEL->p[P_E0] = (int16_t)dial;
+    TSEL->p[P_E1] = 0;                                  /* (v1.8.0: T1 the RADIO, its band OFF: silent) */
     math_poll(); math_poll();
     return (int)al_write_now(0, d / AL_NST, d % AL_NST);
 }
@@ -871,43 +879,84 @@ static int test_euclid_src(void)
     for (i = n = c = 0; i < 16u; i++) { n += (step_lanes(&d->step[i]) & ~((1u << DV_KICK) | (1u << DV_SNARE))) != 0u; c += (step_lanes(&d->step[i]) >> DV_SNARE) & 1u; }
     ok &= n == 0u && c == 2u && d->p[P_SLEN] == 16;
     bad += check("V10.28 a recorded kit: its lanes only, VARY moves its hits (as many)", ok);
-    {   /* (V10.31) reversible: back to rest, or HITS / DENSITY 0, puts the sequence back whole */
+    {   /* (V10.31) reversible; (V10.9.08, the owner) EUCLID a modifier of the user's sequence: ROTATE turns its steps,
+         * STEPS cuts or repeats it, HITS takes out or copies hits; every value back: the sequence as it was */
         step_t was[NSTEP];
+        uint32_t r;
         song.sel = 1; frame(); go_title("EUCLID"); frame();
         for (i = 0; i < NSTEP; i++) step_clear(&m->step[i]);
         for (i = 0; i < 4u; i++) { step_t *q = &m->step[i * 4u]; q->time = ST_NOTE; q->n = i ? 1 : 3; q->vel = (uint8_t)(60 + i * 20); q->note[0] = NT[i]; q->note[1] = 67; q->note[2] = 71; }
         ST_MICRO_SET(&m->step[4], 9);
+        m->step[9].time = ST_TIE;
         m->p[P_SLEN] = 16;
         memcpy(was, m->step, sizeof was);
         eu_put(EK_M0 + 3u, 30); frame();
         ok = memcmp(was, m->step, sizeof was) != 0;
         eu_put(EK_M0 + 3u, 0); frame();
-        ok &= !memcmp(was, m->step, sizeof was) && m->p[P_SLEN] == 16 && msg_is("YOUR SEQUENCE BACK");
-        eu_put(EK_HITS, 7); frame(); eu_put(EK_M0 + 1u, 60); frame();
-        ok &= memcmp(was, m->step, sizeof was) != 0;
-        eu_put(EK_HITS, 0); frame();
+        ok &= !memcmp(was, m->step, sizeof was) && m->p[P_SLEN] == 16;
+        bad += check("V10.31 EUCLID reversible on a melody: VARY back to 0, the sequence back whole (chords, velocities, micro)", ok);
+        eu_put(EK_ROT, 3); frame();
+        for (i = 0, ok = m->p[P_SLEN] == 16; i < 16u; i++) ok &= !memcmp(&m->step[(i + 3u) % 16u], &was[i], sizeof was[i]);
+        eu_put(EK_ROT, 0); frame();
+        ok &= !memcmp(was, m->step, sizeof was);
+        bad += check("V10.9.08 EUCLID ROTATE on a recorded melody: its steps turned whole (notes, chords, holds, micro), 0 back", ok);
+        eu_put(EK_HITS, 2); frame();
+        for (i = n = 0; i < 16u; i++) n += m->step[i].time == ST_NOTE;
+        ok = n == 2u && !memcmp(&m->step[0], &was[0], sizeof was[0]) && !memcmp(&m->step[8], &was[8], sizeof was[0]) && m->step[9].time == ST_TIE;
+        eu_put(EK_HITS, 6); frame();
+        for (i = n = c = 0; i < 16u; i++) if (m->step[i].time == ST_NOTE) { n++; c += memchr(NT, m->step[i].note[0], 4) != 0; }
+        ok &= n == 6u && c == 6u;
+        for (i = 0; i < 16u; i++) ok &= m->step[i].time != ST_NOTE || !memcmp(&m->step[i], &was[i], sizeof was[i]) || i % 4u;   /* (its own kept) */
+        eu_put(EK_HITS, 0); frame();                     /* (BYTE: HITS 0 no hits, not the sequence back) */
+        for (i = n = 0; i < 16u; i++) n += m->step[i].time == ST_NOTE || m->step[i].time == ST_TIE;
+        ok &= n == 0u && m->p[P_SLEN] == 16;
+        eu_put(EK_HITS, 4); frame();
         ok &= !memcmp(was, m->step, sizeof was) && eu[1].l[0].h == 4u;
-        bad += check("V10.31 EUCLID reversible on a melody: VARY back to 0, or HITS 0, the sequence back whole (chords, velocities, micro)", ok);
+        bad += check("V10.9.08 EUCLID HITS on a recorded melody: fewer taken out evenly, more copies of the note before, 0 none, 4 back", ok);
+        eu_put(EK_STEPS, 8); frame();
+        ok = m->p[P_SLEN] == 8 && !memcmp(was, m->step, 8 * sizeof was[0]) && eu[1].l[0].h == 2u;
+        eu_put(EK_STEPS, 32); frame();
+        for (i = 0, ok &= m->p[P_SLEN] == 32; i < 32u; i++) ok &= !memcmp(&m->step[i], &was[i % 16u], sizeof was[0]);
+        eu_put(EK_STEPS, 16); frame();
+        ok &= !memcmp(was, m->step, sizeof was) && eu[1].l[0].h == 4u;
+        bad += check("V10.9.08 EUCLID STEPS on a recorded melody: shorter cut, longer repeated, 16 back", ok);
         song.sel = 0; frame(); go_title("EUCLID"); frame();
         for (i = 0; i < NSTEP; i++) step_clear(&d->step[i]);
         for (i = 0; i < 16u; i += 4u) grid_hit(d, i, (i % 8u) ? DV_SNARE : DV_KICK, 1);
         grid_hit(d, 2, DV_HATC, 1); grid_hit(d, 10, DV_HATC, 1);
         d->p[P_SLEN] = 16;
         memcpy(was, d->step, sizeof was);
-        eu_put(EK_HITS, 6); frame();                 /* DENSITY 6: a whole kit */
-        ok = memcmp(was, d->step, sizeof was) != 0;
-        eu_put(EK_HITS, 0); frame();
+        eu[0].lane = 0; eu_put(EK_M0 + 3u, 0); frame();   /* (VARY 0: EUCLID modifies alone) */
+        memcpy(was, d->step, sizeof was);
+        eu_put(EK_ROT, 4); frame();
+        for (i = 0, ok = 1; i < 16u; i++) ok &= step_lanes(&d->step[(i + 4u) % 16u]) == step_lanes(&was[i]);
+        eu_put(EK_ROT, 0); frame();
         ok &= !memcmp(was, d->step, sizeof was);
-        bad += check("V10.31 EUCLID reversible on a kit: DENSITY 0 puts the recorded kit back", ok);
+        eu_put(EK_HITS, 50); frame();                    /* ALL: HITS%, half of each lane's */
+        for (r = 0; r < 3u; r++) {
+            static const uint8_t LN[3] = {DV_KICK, DV_SNARE, DV_HATC};
+            for (i = n = 0; i < 16u; i++) n += (step_lanes(&d->step[i]) >> LN[r]) & 1u;
+            ok &= n == 1u;
+        }
+        eu_put(EK_HITS, 100); frame();
+        ok &= !memcmp(was, d->step, sizeof was);
+        eu[0].lane = 1u + DV_SNARE;
+        eu_put(EK_HITS, 4); frame();
+        for (i = n = c = 0; i < 16u; i++) { n += (step_lanes(&d->step[i]) >> DV_SNARE) & 1u; c += (step_lanes(&d->step[i]) & ~(1u << DV_SNARE)) != (step_lanes(&was[i]) & ~(1u << DV_SNARE)); }
+        ok &= n == 4u && c == 0u;
+        eu_put(EK_HITS, 2); frame();
+        ok &= !memcmp(was, d->step, sizeof was);
+        eu[0].lane = 0;
+        bad += check("V10.9.08 EUCLID on a recorded kit: ROTATE turns it, ALL's HITS% a share of each lane, a lane's HITS its own; back whole", ok);
         song.sel = 1; frame(); go_title("EUCLID"); frame();
         m->step[0].note[0] = 62; eu_put(EK_M0 + 3u, 10); frame();   /* (the melody taken again: the kit's whole copy gone) */
         ok = eu_bk_k == 1u;
         song.sel = 0; frame(); go_title("EUCLID"); frame();
-        eu_put(EK_HITS, 5); frame();
-        eu_put(EK_HITS, 0); frame();
-        for (i = n = 0; i < 16u; i++) n += step_lanes(&d->step[i]) != step_lanes(&was[i]);
-        ok &= n == 0u && d->p[P_SLEN] == 16;
-        bad += check("V10.31 .. the kit's copy taken by another track: DENSITY 0 still brings its hits back (from what EUCLID took)", ok);
+        ok &= eu_bk_k == 0u;
+        eu_put(EK_ROT, 5); frame();
+        eu_put(EK_ROT, 0); frame();
+        ok &= !memcmp(was, d->step, sizeof was) && d->p[P_SLEN] == 16;
+        bad += check("V10.9.08 .. the kit's copy taken by another track: back on the kit, EUCLID takes what it has", ok);
     }
     memset(eu, 0, sizeof eu);
     return bad;
@@ -5568,15 +5617,11 @@ static int test_shift_page(void)
  * pixel (the bar's middle: the column's, its row's second) is a bar colour, against the notes the step sounds (its own; a TIE: the note
  * before's; a REST: none) */
 static int pr_is_bar(uint32_t x, uint32_t y)
-{
+{                                                   /* (v1.9.3) a note's bar: none of the roll's ground (its rows' and
+                                                     * beats' lines, the cursor's column, the playhead's glow) */
     uint16_t c = swap16(host_screen[y * 240u + x]);
-    uint32_t n;
-    if (c == T_THEME || c == T_ACCENT || c == T_TEXT)
-        return 1;
-    for (n = 0; n < 12u; n++)                      /* (the thermal ramp: a note its pitch class's heat, an accent toward white) */
-        if (c == note_col(n) || c == ux_mix(note_col(n), T_TEXT, 55))
-            return 1;
-    return c == heat_col(243) || c == heat_col(146) || c == heat_col(115);
+    return c != T_BG && c != T_LINE && c != T_MID && c != ux_mix(T_LINE, T_BG, 55) && c != ux_mix(T_THEME, T_BG, 78) &&
+           c != ux_mix(T_ACCENT, T_BG, 75) && c != ux_mix(T_ACCENT, T_BG, 50) && c != T_ACCENT;
 }
 static int pr_columns_match(const track_t *t, uint32_t *nbars)
 {
@@ -5863,9 +5908,9 @@ static int test_step_rec(void)
     return bad;
 }
 
-static uint16_t key_px(int32_t r, int32_t dx)            /* (seq2b) the keys' pixel of row r from the top, dx into it */
+static uint16_t key_px(int32_t r, int32_t dx)            /* (v1.9.3) the roll's pixel of row r from the top, dx into it */
 {
-    return r >= 0 && r < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)r * PR_RH + 1u) * 240u + (uint32_t)(PR_KX + dx)]) : 0;
+    return r >= 0 && r < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)r * PR_RH + 1u) * 240u + (uint32_t)(PR_RX + dx)]) : 0;
 }
 static int test_piano_roll(void)
 {
@@ -5911,32 +5956,14 @@ static int test_piano_roll(void)
     nb = 0;
     bad += check("  after the follow the bars match again", pr_columns_match(t, &nb));
     song.rec = 1;                                                     /* (#133: armed, the key writes the step) */
-    key_down(7); frames(200);                                         /* a key held: its row lit on the strip */
-    {
-        int32_t r = (int32_t)proll.lo + PR_ROWS - 1 - (int32_t)kb_snd[7][0];
-        uint16_t c = r >= 0 && r < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)r * PR_RH + 1u) * 240u + PR_KX + 1]) : 0;
-        int32_t rs = (int32_t)proll.lo + PR_ROWS - 1 - (int32_t)t->step[ui.cursor].note[0];   /* (seq2b) the held step's note */
-        uint16_t cs = rs >= 0 && rs < PR_ROWS ? swap16(host_screen[(graph_y() + PR_Y0 + (uint32_t)rs * PR_RH + 1u) * 240u + PR_KX + 6]) : 0;
-        bad += check("  a key held: its row marked at the roll's left in the accent (seq2b: its key on the keyboard)", kb_on[7] && c == T_ACCENT);
-        bad += check("  seq2b: the keyboard lights the held step's note in the accent", ui.entry_open && lock_held() &&
-                     t->step[ui.cursor].n && cs == T_ACCENT);
-    }
+    key_down(7); frames(200);                                         /* a key held (v1.9.3: the keys' strip gone) */
     key_up(7); frames(100);
     song.rec = 0;
-    {   /* (0.9.9-seq2b) the keys at the roll's left: stopped, the cursor's step's note TEXT, another key plain, the root's
-         * tooth; playing, a line a playhead in its colour and each head's note lit on the keys in it; drawn again a step at
-         * a time, not a frame at a time */
-        uint32_t ti = song.sel % NTRK, k, sig, okk = 1, okl = 1;
-        int32_t yl = (int32_t)graph_y() + PR_Y0 + PR_ROWS * PR_RH / 2, r, root = -1;
-#define KEYPX(n, dx) key_px((int32_t)proll.lo + PR_ROWS - 1 - (int32_t)(n), dx)
+    {   /* (0.9.9-seq2b; v1.9.3: the keys' strip gone) playing, a line a playhead in its colour (the sequencer's 2 px in a
+         * glow); drawn again a step at a time, not a frame at a time */
+        uint32_t ti = song.sel % NTRK, k, sig, okl = 1;
+        int32_t yl = (int32_t)graph_y() + PR_Y0 + PR_ROWS * PR_RH / 2;
         cursor_set(20); frame();
-        memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
-        ok = t->step[20].n && KEYPX(t->step[20].note[0], 6) == T_TEXT &&
-             KEYPX(t->step[20].note[0] - 1, 6) == (PR_KB[(t->step[20].note[0] - 1) % 12] ? T_BG : T_MID);
-        for (r = 0; r < PR_ROWS && root < 0; r++)
-            if (((int32_t)proll.lo + PR_ROWS - 1 - r - t->p[P_ROOT] + 120) % 12 == 0) root = r;
-        ok &= root >= 0 && key_px(root, -3) == T_THEME && key_px(root < PR_ROWS - 1 ? root + 1 : root - 1, -3) != T_THEME;
-        bad += check("  seq2b keys: stopped, the cursor's step's note lit TEXT, the others plain (white MID, black BG), the root's tooth", ok);
         memset(fg_set, 0, sizeof fg_set);
         fg_set[ti][0].rate = 5; fg_set[ti][1].rate = 3; fg_set[ti][2].rate = 7;
         fg_head[ti][0].idx = 22; fg_head[ti][1].idx = 24; fg_head[ti][2].idx = 26;
@@ -5946,13 +5973,8 @@ static int test_piano_roll(void)
             uint32_t st = pr_head_step(t, k);
             int32_t x = PR_CX(st % 16u) + (k ? (PR_CWI(st % 16u) + 1) * (int32_t)k / 4 : 0);
             okl &= st / 16u == 1u && swap16(host_screen[(uint32_t)yl * 240u + (uint32_t)x]) == pr_head_col(k);
-            if (!k)
-                okk &= KEYPX(t->step[st].note[0], 6) == T_ACCENT;
-            else if (k == 1u && t->step[st].note[0] != t->step[pr_head_step(t, 0)].note[0])
-                okk &= KEYPX(t->step[st].note[0], 6) == pr_head_col(1);
         }
         bad += check("  seq2b playing: a line a playhead (the sequencer's ACCENT, FUGUE's 2..4 their colours) in its column", okl);
-        bad += check("  seq2b playing: the note each playhead sounds lit on the keys in its colour", okk);
         frame(); sig = ui.graph_sig; frame(); frame();
         ok = ui.graph_sig == sig;
         fg_head[ti][1].idx = 25; frame();
@@ -5961,7 +5983,6 @@ static int test_piano_roll(void)
         ok &= ui.graph_sig != sig;
         bad += check("  seq2b: the roll drawn again when a playhead steps, not frame by frame", ok);
         song.playing = 0; memset(fg_set, 0, sizeof fg_set);
-#undef KEYPX
     }
     return bad;
 }
@@ -7733,7 +7754,8 @@ static int test_lente(void)
     bad += check("seq2 SEQ: enters at STEP (1/13, eight tabs); LENGTH the roll (seq2b), RHYTHM, TRACK under its tab, COMP the roll, COMP 2 after it", ok);
     bad += check("seq2 SEQ: one chain of 13 by SELECT (no wrap); a SEQ tap the next tab's first, round",
                  chain_walk(B_SEQ, CH, 13, TP, 7));
-    {   /* (0.9.9-seq2b) every page of the chain the same picture: the bars' strip, the roll with its keys */
+    {   /* (0.9.9-seq2b) every page of the chain the same picture: the roll (v1.9.3: its bar's line at its left; the bars'
+         * strip and the keys gone) */
         static const char *const TI[11] = {"STEP", "PATTERN", "TRACK", "EUCLID", "MODES", "MUTATE", "PLAYHEADS", "STRETCH",
                                            "STEP COND", "COND 2", "AUTO LIST"};   /* (V10.7.32 LOCKS: its list, no roll) */
         ui_power_on(); TSEL->p[P_SLEN] = 64;
@@ -7742,12 +7764,11 @@ static int test_lente(void)
         for (q = 0; q < 11u; q++) {
             go_title(TI[q]); frame();
             memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
-            ok &= str_eq(cur_page()->title, TI[q]) && seq_roll_view(cur_page()) && lens_strip() &&
-                  key_px(PR_ROWS / 2, 6) != T_SURF && key_px(PR_ROWS / 2, 6) != 0u ||
+            ok &= str_eq(cur_page()->title, TI[q]) && seq_roll_view(cur_page()) && key_px(PR_ROWS / 2, 0) == T_MID ||
                   (cur_page()->graph == GR_EUCLID && !seq_roll_view(cur_page())) ||   /* (V10.6: EUCLID / MODES / MUTATE their ring) */
                   (cur_page()->graph == GR_EVENTS && !seq_roll_view(cur_page()) && !lens_strip());   /* (LOCKS: its list) */
         }
-        bad += check("seq2b SEQ: every page of the chain draws the roll, its keys and the bars' strip (its knobs its own)", ok);
+        bad += check("seq2b SEQ: every page of the chain draws the roll (its knobs its own)", ok);
     }
     /* the memory: the section's (not the track's) */
     ui_power_on(); TSEL->p[P_SLEN] = 64;

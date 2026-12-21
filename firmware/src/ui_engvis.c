@@ -114,7 +114,7 @@ static uint16_t vx_col(int32_t h)
     return ux_mix(VK_HC[k], VK_HC[k + 1u], (h - VK_HP[k]) * 100 / (VK_HP[k + 1u] - VK_HP[k]));
 }
 /* (0.9.7) HOME's beings (ui_lzhome.c, variant A): the same ramp on JIANT, every other palette as the beings (bg_col) */
-static uint16_t vk_heat(int32_t h)
+C2_IN static uint16_t vk_heat(int32_t h)   /* (v1.9.3: the second segment's, as vx_input) */
 {
     uint32_t k = 0;
     h = clamp(h, 0, 255);
@@ -511,7 +511,7 @@ C2_FN static void vx_input(const track_t *t, const int32_t *A, int32_t en_home)
 }
 
 
-#include "eng_alien_ui.c"                       /* (v1.4a1) ALIEN's panel */
+#include "alien_smp_ui.c"                       /* (v1.7.0) ALIEN's panel */
 /* (v1.4.4: the creatures' table gone with HIVE's, now in the second segment as INPUT's and ALIEN's) */
 static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t en_home)
 {
@@ -523,10 +523,10 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
         (void)cx; (void)cy; (void)s;
         ub_kit(t, A, -1);
     }
-    else if (e == &ENG_ALIEN) {                         /* (v1.4a1) ALIEN's radio (eng_alien.c al_draw, the second segment) */
+    else if (e == &ENG_RADIO) {                         /* (v1.7.0) ALIEN's radio and pads (alien_smp_ui.c, the second segment) */
         if (!bt_hw_seg())
             return 0;
-        al_draw(t, A);
+        xa_draw(t, A);
     }
     else if (e == &ENG_HIVE) {                          /* (v1.4.4) the body's modes (the second segment) */
         if (!bt_hw_seg())

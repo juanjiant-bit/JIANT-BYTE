@@ -90,6 +90,30 @@ int main(void)
     }
     bad += test_euclid_src();                           /* (BYTE) ui_test.c's EUCLID checks: at 0, VARY, a taken sequence */
     bad += test_eumutate();                             /* .. and back; VARY's turns; OCT+ let go / held + KNOB 4 EVERY */
+    {   /* (v1.9.3, JIANT FM V10.9.16, the owner: "volver a la secuencia sin golpes euclidianos y que este igual que
+         * antes") a factory pattern untouched: EUCLID takes it as the sequence; HITS or ROTATE moved, then back: the
+         * pattern as it was (was: the pattern replaced by the euclid's own) */
+        step_t was[NSTEP];
+        int16_t h0;
+        memset(eu, 0, sizeof eu); eu_bk_k = 0xFF;
+        ui_power_on(); frame();
+        set_engine_of(&trk[1], ENGI_ANALOG);
+        pat_load(&trk[1], 0); frame();
+        song.sel = 1; frame(); go_title("EUCLID"); frame();
+        memcpy(was, trk[1].step, sizeof was);
+        h0 = eu[1].l[0].h;
+        ok = h0 > 0 && eu_bk_k == 1u && pat_last[1] && steps_sig(&trk[1]) == pat_sig[1];
+        eu_put(EK_HITS, h0 + 3); frame();
+        ok &= memcmp(was, trk[1].step, sizeof was) != 0;
+        eu_put(EK_HITS, h0); frame();
+        ok &= !memcmp(was, trk[1].step, sizeof was);
+        eu_put(EK_ROT, 5); frame();
+        ok &= memcmp(was, trk[1].step, sizeof was) != 0;
+        eu_put(EK_ROT, 0); frame();
+        ok &= !memcmp(was, trk[1].step, sizeof was);
+        bad += check("v1.9.3 EUCLID on a factory pattern: HITS added or ROTATE, then back, the pattern as it was", ok);
+        memset(eu, 0, sizeof eu); eu_bk_k = 0xFF;
+    }
     song.sel = 1; frame(); go_title("MODES"); frame();  /* (JIANT FM V10.8.35) MODES a melody's MELODY, a kit's MODES */
     ok = str_eq(nav_page_name(), "MELODY") && str_eq(eu_desc(EK_M0, &vp)->label, "CONTOUR") && str_eq(eu_desc(EK_K4, &vp)->label, "ROLE");
     song.sel = 0; set_engine_of(&trk[0], ENGI_DRUM); frame(); go_title("MODES"); frame();
