@@ -69,7 +69,7 @@ static void smk_outer(uint32_t k, uint32_t vel)
     if (SPLIT_ON)
         kb_trk[k] = (uint8_t)split_track(high);
     t = &trk[kb_trk[k] % NTRK];
-    if (t->eng_req == ENGI_ALIEN)                /* (BYTE: an ALIEN part's keys are its radio's controls, the 27's) */
+    if (t->eng_req == ENGI_RADIO)                /* (BYTE: a RADIO part's keys are its radio's controls, the 27's) */
         return;
     n = kb_map(t, k);
     if (n == KB_SILENT)

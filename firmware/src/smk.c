@@ -287,7 +287,7 @@ static void ui_leds(void)
 #define SMK_LED(a, id, v) do { if ((uint32_t)(id) < SMK_NLED && (v)) (a)[(uint32_t)(id)] = 1u; } while (0)
     if (!ui.layer || FAM_BTN[fam] != layer_btn())
         SMK_LED(on, panel.btn[FAM_BTN[fam]], 1);
-    if (TSEL->p[P_AHOLD] && TSEL->p[P_AMODE] && trk_eng(TSEL) != ENGI_ALIEN && (!ui.layer || layer_btn() != B_ARP))
+    if (TSEL->p[P_AHOLD] && TSEL->p[P_AMODE] && trk_eng(TSEL) != ENGI_RADIO && (!ui.layer || layer_btn() != B_ARP))
         SMK_LED(on, panel.btn[B_ARP], 1);               /* (BYTE v1.5.0) HOLD on: lit, steady */
     else if ((k = arp_led()) != 2u && (!ui.layer || layer_btn() != B_ARP))
         SMK_LED(on, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : k);
