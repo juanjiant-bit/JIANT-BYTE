@@ -292,11 +292,7 @@ In file included from firmware/src/felucca.c:173:
 firmware/src/ui_layer.c:104:56: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
     return !ui.home && pg->fam == FAM_SEQ && pg->graph != GR_PATS && pg->graph != GR_SONG;   /* (0.8.3: every level
                                              ~~~~~~~~~ ^  ~~~~~~~
-In file included from firmware/src/felucca.c:209:
-firmware/src/main.c:452:9: warning: implicit declaration of function 'vd_poll' is invalid in C99 [-Wimplicit-function-declaration]
-        vd_poll();                                      /* (V10.6z5) the velocity diagnostic's last press, when on */
-        ^
-76 warnings generated.
+75 warnings generated.
 size: 1729 main-loop functions built for size (260 not in this build; 806 reached from an interrupt kept -Os)
 loader: image 8896 B at 0x1c0a800, bss end 0x1c0f7c4
 loader: ota.bin 7604 B
@@ -313,7 +309,6 @@ drum maps: 42 maps, 5 pools, 127 distinct lanes, 1394 B; DICE's bars: 0, 0 disti
 check_glyphs: 134 files, every literal's character in S and M (extras [133, 183])
 divisions: 34 by a constant turned into multiplies (DIV_FNS)
 strings: 415 shared with a longer one (2015 B)
-build/smk37-pro/felucca.o: In function `.GJTIE1605_1_1_':
-build/smk37-pro/felucca_hot.ll:(.text.fm1_main+0x2004): undefined reference to `vd_poll'
-build/smk37-pro/felucca_hot.ll:(.text.fm1_main+0x2004): relocation truncated to fit: R_PI32V2_LONG_JUMP_23M2 against undefined symbol `vd_poll'
+build/smk37-pro/felucca.o: In function `xa_sn06k':
+build/smk37-pro/felucca_hot.ll:(.text.xa_sn06k+0x11c): relocation truncated to fit: R_PI32V2_LONG_JUMP_23M2 against `umul64'
 build: pi32v2/bin/ld failed
