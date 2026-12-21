@@ -309,6 +309,6 @@ drum maps: 42 maps, 5 pools, 127 distinct lanes, 1394 B; DICE's bars: 0, 0 disti
 check_glyphs: 134 files, every literal's character in S and M (extras [133, 183])
 divisions: 34 by a constant turned into multiplies (DIV_FNS)
 strings: 415 shared with a longer one (2015 B)
-build/smk37-pro/felucca.o: In function `xa_sn06k':
-build/smk37-pro/felucca_hot.ll:(.text.xa_sn06k+0x11c): relocation truncated to fit: R_PI32V2_LONG_JUMP_23M2 against `umul64'
+build/smk37-pro/felucca.o: In function `xa_chop':
+build/smk37-pro/felucca_hot.ll:(.text.xa_chop+0x1e): relocation truncated to fit: R_PI32V2_LONG_JUMP_23M2 against `umul64'
 build: pi32v2/bin/ld failed
