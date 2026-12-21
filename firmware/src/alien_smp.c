@@ -1537,6 +1537,35 @@ static uint32_t xa_vbase(const xa_role_t *r)          /* a voice's note 0, its p
     default: return 0;
     }
 }
+/* (v1.9.10) the drums' characters: each a voice's knobs, designed (the kick: its sweep's depth and speed, its end in Hz,
+ * its decay's rate (16 / rate s); the snare: its tone's sweep, its tone in Hz, the noise's and the tone's decays; the
+ * hat: its metal's period, closed 0 / open, its band's q, its noise) */
+static const struct { uint8_t v; int16_t p[4]; } XA_DK[] = {
+    {XV_KICK06, {1500, 6, 42, 18}},                     /* 808 BOOM: a long low tail */
+    {XV_KICK06, {4000, 30, 55, 140}},                   /* PUNCH */
+    {XV_KICK06, {6000, 60, 62, 260}},                   /* TIGHT: a click and gone */
+    {XV_KICK06, {900, 4, 36, 28}},                      /* DEEP SUB */
+    {XV_KICK06, {2600, 16, 48, 60}},                    /* ROUND: a house kick's */
+    {XV_KICK02, {500, 40, 45, 40}},                     /* SOFT */
+    {XV_KICK02, {1600, 120, 56, 120}},                  /* HARD */
+    {XV_KICK02, {900, 70, 40, 24}},                     /* LONG */
+    {XV_SNARE06, {1500, 120, 60, 90}},                  /* FAT */
+    {XV_SNARE06, {3000, 330, 300, 400}},                /* RIM: short, ringing high */
+    {XV_SNARE06, {800, 180, 50, 600}},                  /* CRACK: the noise alone */
+    {XV_SNARE06, {600, 95, 160, 120}},                  /* LOFI THUD */
+    {XV_SNARE06, {2500, 260, 120, 200}},                /* PICCOLO */
+    {XV_SNARE06, {1200, 150, 40, 140}},                 /* BIG: the noise long */
+    {XV_SNARE02, {2500, 150, 0, 0}},
+    {XV_SNARE02, {1400, 230, 0, 0}},
+    {XV_SNARE02, {3600, 105, 0, 0}},
+    {XV_HAT, {882, 0, 8490, 6554}},                     /* 808 METAL */
+    {XV_HAT, {1100, 0, 3000, 14000}},                   /* SHAKER: noise */
+    {XV_HAT, {400, 0, 9500, 3000}},                     /* TICK: bright */
+    {XV_HAT, {700, 0, 2500, 8000}},                     /* DARK */
+    {XV_HAT, {441, 1, 3623, 10923}},                    /* OPEN */
+    {XV_HAT, {600, 1, 6000, 5000}},                     /* OPEN, METAL */
+};
+#define XA_NDK (sizeof XA_DK / sizeof XA_DK[0])
 /* (v1.9.10, the owner: "the references are great, the rest sound like worse versions of them; not varied in timbre")
  * a role's voice from the library's own: a voice's family (1 bass, 2 lead, 3 pad held; 7 bass, 8 lead struck, 9 the EP:
  * the same notes a step, the same envelope's kind; 4 kick, 5 snare, 6 hat), and a donor, another song's role of that family (a song of the same output stage: its voices made
@@ -1600,21 +1629,33 @@ static __attribute__((noinline)) int xa_sub(const xa_song_t *g, uint32_t k, uint
     if ((xa_dbg & 131072u) && k < 3u) return 0;        /* (131072: the drums as written) */
     if ((xa_dbg & 262144u) && k >= 3u) return 0;      /* (262144: the synths as written) */
 #endif
-    if (k < 3u) {                                       /* (v1.9.9, the owner: "it all sounds like the same synth and the same
-                                                         * drum machine") each song its own kit: 3 in 5 another kick, snare,
-                                                         * hat of the references', all their knobs drawn anew */
-        uint8_t dg = 64;
-        const xa_role_t *d = (h >> 28) % 5u < 3u ? xa_donor(r, g->out, h >> 3, &dg) : 0;   /* (v1.9.10: 3 in 5 another song's drum, as it
-                                                         * is designed there; was any of the references' with its knobs drawn) */
-        uint32_t v = d ? d->v : r->v;
-        if (!r->v) return 0;
+    if (k < 3u) {                                       /* (v1.9.10, the owner: "the drums all alike; can it be done with
+                                                         * what there is, by values?") each song's kick, snare, hat 4 in 5 a
+                                                         * designed character of its voice (XA_DK: the voices' knobs far past
+                                                         * the songs' own, which sat close together), 1 in 3 of those the
+                                                         * other reference's voice of the role */
+        static const uint8_t SW[XV_N] = {[XV_KICK06] = XV_KICK02, [XV_KICK02] = XV_KICK06, [XV_SNARE06] = XV_SNARE02, [XV_SNARE02] = XV_SNARE06,
+                                         [XV_HAT01] = XV_HAT};   /* (REF01's hat has no knobs: the designed ones') */
+        uint32_t v = r->v, n, b;
+        if (!r->v || (h >> 28) % 5u == 4u) return 0;     /* (1 in 5 the song's own) */
+        if (((h >> 24) % 3u == 0u || v == XV_HAT01) && SW[v] && XA_VOICES[SW[v]].sz <= XA_VOICES[r->v].sz + (XA_SW - *tail)) v = SW[v];
+        for (b = 0; b < XA_NDK && XA_DK[b].v != v; b++) ;
+        for (n = 0; b + n < XA_NDK && XA_DK[b + n].v == v; n++) ;
+        if (!n) return 0;
+        {   uint32_t q, i0 = (h >> 3) % n, b0 = b;      /* (a hat: one of its kind, closed 0 or open, as the song's) */
+            int op = v == XV_HAT && r->v == XV_HAT ? r->p[1] != 0 : 0;
+            for (q = 0; q < n; q++) {
+                b = b0 + (i0 + q) % n;
+                if (v != XV_HAT || (XA_DK[b].p[1] != 0) == op) break;
+            }
+        }
         need = XA_VOICES[v].sz;
-        if (need > XA_VOICES[r->v].sz) {                /* (more words than its own: past the song's, if there are) */
-            if (*tail + need > XA_SW) v = r->v;
-            else { *w = u + *tail; *tail += need; }
+        if (need > XA_VOICES[r->v].sz) {                /* (more words than its own: past the song's) */
+            if (*tail + need > XA_SW) return 0;
+            *w = u + *tail; *tail += need;
         }
         rr->v = (uint8_t)v;
-        if (d && rr->v == d->v) { memcpy(rr->p, d->p, sizeof rr->p); rr->gain = dg; }
+        memcpy(rr->p, XA_DK[b].p, sizeof rr->p);
         return 1;
     }
     if (k < 3u || k > 5u || (h & 7u) < 2u || !(base = xa_vbase(r))) {   /* (2 in 8: its own voice; v1.9.8: its knobs moved,
