@@ -46,7 +46,7 @@ static const char *pk_nth(const char *s, uint32_t n)
 #define KB_NK 37u
 #define KB_SILENT 255u
 typedef struct { int16_t p[4]; int drum; uint8_t eng_req; } track_t;
-#define ENGI_ALIEN 18u                    /* (BYTE core.h: ALIEN's number) */
+#define ENGI_RADIO 18u                    /* (BYTE core.h: ALIEN's number) */
 static track_t trk[NTRK];
 static struct { uint8_t sel, grid; int8_t octave; } song;
 static uint8_t kb_velx[KB_NK], kb_note[KB_NK], kb_trk[KB_NK], kb_boot_hold, kb_asleep, fx_lock_on, mo_on = 1;
@@ -305,7 +305,7 @@ int main(void)
         kb_boot_hold = 0;
         check("a layer, NAME / the DRUM grid, the splash: the outer keys silent (their release too); the splash the 27's",
               nkev == 0u);
-        trk[song.sel % NTRK].eng_req = ENGI_ALIEN;   /* (BYTE) an ALIEN part: its keys are the radio's (the 27's) */
+        trk[song.sel % NTRK].eng_req = ENGI_RADIO;   /* (BYTE) an ALIEN part: its keys are the radio's (the 27's) */
         smk__key_event(2, 90);
         smk__key_event(34, 90);
         block();

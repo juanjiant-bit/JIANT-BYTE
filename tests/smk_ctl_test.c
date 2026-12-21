@@ -111,6 +111,7 @@ int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
     uint32_t i, k, n, ok, seen[128] = {0};
+    rep = stdout; cur_name = "smk ctl";                /* (ui_render.c's layout lint: a text out of its card) */
     state(); pal(0);
     usb.config = 1;
     t_in.wheel[0] = 535; t_in.wheel[1] = 629; t_in.pedal = 985; t_in.frames = 200;
@@ -276,6 +277,7 @@ int main(int argc, char **argv)
     ck(!(smk_ctl_block(keys27, 0) & keys27), "out: a key still down stays silent in the synth ..");
     smk_ctl_block(0, 0);
     ck(smk_ctl_block(keys27, 0) == keys27 && smk_ctl_block(keys27 | 4u, 0) == (keys27 | 4u), ".. until let go; then the synth's again");
+    ck(!nspill && !nfind, "the screens: every text inside its card (ui_render.c's lint)");
     printf(fails ? "smk ctl test: %d FAILED\n" : "smk ctl test passed\n", fails);
     return fails != 0;
 }

@@ -239,7 +239,7 @@ silent, deaf to MIDI, every control sending MIDI over **USB and out of the TRS j
 | ARP, NOTE REPEAT, SCALE, CHORD | CC 80, 81, 82, 83 (127 pressed, 0 let go) |
 | PATCH, PARA, FX, SEQ | CC 85, 86, 87, 88 |
 | BT | PANIC: every note let go, ALL NOTES OFF |
-| GLOBE | the setup page: K1 KEYS CH, K2 PADS CH, K3 KNOBS ABS / REL (two's complement), K4 PLAY REC +MMC / CC / +START, K5 VELOCITY, K6 PAD 1's note, K7 PRESS (the pads' pressure: OFF, POLY, CHAN), K8 PADS 1-8 the TOP or the LOW row |
+| GLOBE | the setup page: K1 KEYS CH, K2 PADS CH, K3 KNOBS ABS / REL (two's complement), K4 PLAY REC +MMC / CC / START, K5 VELOCITY, K6 PAD 1's note, K7 PRESS (the pads' pressure: OFF, POLY, CHAN), K8 PADS 1-8 the TOP or the LOW row |
 
 A CC the host sends back for a knob or a fader moves the value shown, so an absolute knob goes on from where the DAW has
 it; a note on the pads' channel lights its pad. *Untested on hardware*; the host test is `tests/smk_ctl_test.c`.

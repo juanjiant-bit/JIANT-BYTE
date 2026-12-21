@@ -381,7 +381,7 @@ static void smk_ctl_name(char *b, uint32_t n)           /* a note's name, C3 = 4
 }
 static void smk_ctl_setval(char *b, uint32_t k)
 {
-    static const char T[] = "ABS\0REL\0" "+MMC\0CC\0+START\0" "OFF\0SOFT\0NORM\0HARD\0" "OFF\0POLY\0CHAN\0" "TOP\0LOW";
+    static const char T[] = "ABS\0REL\0" "+MMC\0CC\0START\0" "OFF\0SOFT\0NORM\0HARD\0" "OFF\0POLY\0CHAN\0" "TOP\0LOW";
     static const uint8_t AT[SCT_NSET] = {0, 0, 0, 2, 5, 0, 9, 12};
     uint32_t v = smk_ctl.c.set[k];
     if (k <= SCT_PCH)

@@ -448,7 +448,9 @@ static void fm1_main(void)
         else
 #endif
         master_poll();
-#if defined VD_NK || BOARD_SMK37
+#if BOARD_SMK37
+        vel_poll();                                     /* (smk.c: MENU > VELOCITY, the keys' and pads' curve) */
+#elif defined VD_NK
         vd_poll();                                      /* (V10.6z5) the velocity diagnostic's last press, when on */
         vel_poll();                                     /* (V10.6z6) key velocity and pressure: the settings, the sampling */
 #endif
