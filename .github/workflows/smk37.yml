@@ -47,7 +47,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p out/midi
-          FELUCCA_REPIN=1 python3 tools/build.py --board smk37 2>&1 | tee out/build-pro.log || {
+          FELUCCA_REPIN=keep python3 tools/build.py --board smk37 2>&1 | tee out/build-pro.log || {
             "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/smk37-pro/felucca.elf | python3 -c "import sys; r=[(int(p[-2],16),p[-1],p[-3]) for p in (l.split() for l in sys.stdin) if len(p)>=6 and ('text' in p[-3] or 'rodata' in p[-3])]; [print(*x) for x in sorted(r,reverse=True)[:150]]" > out/biggest.txt || true; exit 1; }
           cp tools/audio_layout_smk37.txt out/
           cp build/smk37-pro/felucca-smk37-pro.fwsc out/
