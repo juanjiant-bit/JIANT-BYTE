@@ -1,5 +1,5 @@
-22182 draw_graph .text
-17630 ui_input_frame .text
+22192 draw_graph .text
+17622 ui_input_frame .text
 13838 gen_role .text
 10704 draw_columns .text
 8948 fm1_main .text
@@ -7,7 +7,6 @@
 5130 edit_param .text
 5122 seq_step .text
 4990 proj_unpack_c .text
-4492 graph_signature .text
 4424 dx_run_fx .hot_text
 4240 mix_part_m0 .hot_text
 4238 clay_tick .text
@@ -15,7 +14,6 @@
 3834 fx_run0 .hot_text
 3692 fl_post .text
 3680 math_poll .text
-3548 smk_ctl_loop .text
 3544 se_do .text
 3336 wave_fpart .text
 3208 proj_pack .text
@@ -148,3 +146,5 @@
 752 dist_eq .text
 752 clay_desc .text
 736 system_init .text
+734 cv_alpha_hc .text
+726 graph_lz_tools .text
