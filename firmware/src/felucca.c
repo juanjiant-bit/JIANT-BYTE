@@ -53,6 +53,10 @@
 #define FELUCCA_BT 1             /* (V10.12) MENU > SYSTEM > BLUETOOTH: bt.c, bt_hw.c, the segment firmware/bt/bt_seg.c */
 #endif
 #endif
+#if BOARD_SMK37 && !defined FELUCCA_SWARM
+#define FELUCCA_SWARM 0          /* (SMK-37, v1.9.6) off: SWARM's synth hears the Bluetooth devices around (bt_air_tap),
+                                  * and the SMK has no Bluetooth (FELUCCA_BT 0): it was silence, ~4.5 KB of the slot */
+#endif
 #ifndef FELUCCA_SMK_TRS
 #define FELUCCA_SMK_TRS BOARD_SMK37  /* (SMK-37) TRS MIDI OUT on the 3.5 mm jack (UART1 TX, PC7: src/smk_midi_out.h) */
 #endif
