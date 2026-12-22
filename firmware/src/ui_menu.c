@@ -231,6 +231,9 @@ static int32_t about_load(int32_t y, int draw)
     }
     return y;
 }
+#if BOARD_SMK37
+C2_FN                                               /* (SMK-37, v1.9.6, flash) the second segment: its callers ask */
+#endif
 static int32_t menu_document(int32_t y, int draw)
 {
     if (draw) {
@@ -251,9 +254,14 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_lines(ABOUT_CREDITS_PACK, y + 8, draw);
     return y + 4;
 }
-static int32_t menu_scroll_max(void)
+static __attribute__((noinline)) int32_t menu_scroll_max(void)
 {
-    int32_t h = menu_document(0, 0);
+    int32_t h;
+#if BOARD_SMK37
+    if (!bt_hw_seg())                                /* (menu_document in the second segment: not this build's) */
+        return 0;
+#endif
+    h = menu_document(0, 0);
     return h > MENU_DOC_H ? h - MENU_DOC_H : 0;
 }
 
@@ -542,7 +550,10 @@ static __attribute__((noinline)) void draw_menu(void)
         for (pass = 0; pass < 2u; pass++) CV_BANDS(240, pass ? MENU_DOC_H - 124u : 124u, T_BG) {   /* (devcpu3: each in bands) */
             cv_oy = pass ? -124 : 0;
             cv_scroll = 1;
-            menu_document(-scroll, 1);
+#if BOARD_SMK37
+            if (bt_hw_seg())
+#endif
+                menu_document(-scroll, 1);
             cv_scroll = 0;
             cv_rrect(235, 2, 3, MENU_DOC_H - 4, 1, T_LINE, T_BG);           /* the scroll bar */
             cv_rrect(235, 2 + (max ? scroll * (MENU_DOC_H - 4 - thumb) / max : 0), 3, thumb, 1, T_MID, T_LINE);
