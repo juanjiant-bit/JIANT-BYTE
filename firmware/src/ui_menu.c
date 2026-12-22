@@ -124,6 +124,9 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
     return y;
 }
 
+#if BOARD_SMK37
+C2_FN                                               /* (SMK-37, v1.9.6) menu_document's alone */
+#endif
 static int32_t menu_lines(const uint8_t *packed, int32_t y, int draw)
 {
     char text[ABOUT_MAX],*d=text;
@@ -152,6 +155,9 @@ static __attribute__((noinline)) const char *about_cores(void)
 }
 /* (0.6.17) the audio's load since power-on (voice.c load_diag): to tell what happened when it clicked. (V10.13 .. devcpu2:
  * in the segment, bt.c BTAPP_FN; devcpu3: in the image, the segment full: the pool's new addresses grew its code) */
+#if BOARD_SMK37
+C2_FN                                               /* (SMK-37, v1.9.6) menu_document's alone */
+#endif
 static int32_t about_load(int32_t y, int draw)
 {
     char b[40];
