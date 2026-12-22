@@ -42,7 +42,6 @@
 1646 fvm_primary .text
 1578 dly_lo .text
 1572 wave_part .hot_text
-1560 menu_document .text
 1552 dw_ref .text
 1548 graph_roll .text
 1546 comp_columns .text
@@ -54,8 +53,8 @@
 1452 draw_tracks .text
 1428 graph_arr .text
 1412 life_formula_block .text
-1410 draw_menu .text
 1390 dw_law .text
+1380 draw_menu .text
 1360 drum_render .hot_text
 1356 smk_ctl_block .text
 1352 dx_knob .text
@@ -66,6 +65,7 @@
 1300 seq_tick_body .hot_text
 1294 hv_prep .text
 1278 layer_key .text
+1278 about_load .text
 1268 fm1_cstart .text
 1238 dw_body .hot_text
 1226 tape_block .text
