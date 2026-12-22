@@ -713,6 +713,8 @@ def build_app():
             tc("cc", *cf, "-S", "-emit-llvm", "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca_opt.ll")
             ir, n = hot_sections((OUT / "felucca_opt.ll").read_text())
             mv = os.environ.get("FELUCCA_C2_MOVE")   # (v1.4b2, the flash audit) cold functions given to the second
+            if mv is None and BOARD != "fm1":     # (SMK-37, v1.9.6) its slot holds the keyboard's own code: the
+                mv = str(SRC / "tools" / "c2_movers.txt")   # movers go to its second segment by default
             if mv:                                   # segment (tools/c2_movers.txt: all their callers there), up to
                 cap, tot, names = int(os.environ.get("FELUCCA_C2_MAX", "1000000")), 0, []   # FELUCCA_C2_MAX bytes
                 for ln in Path(mv).read_text().split("\n"):
