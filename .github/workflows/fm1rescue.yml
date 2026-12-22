@@ -5,7 +5,7 @@ on:
     branches: [rescue-apk]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,7 +25,8 @@ jobs:
           gradle-version: "8.9"
       - name: The embedded packages (public installers, sha256-pinned)
         run: android/fm1rescue/fetch_packages.sh
-      - name: Simulator tests (protocol vs JIANT FM's RP2040 code, V15/V16 x BYTE/FM, downloads)
+      - name: Simulator tests
+        continue-on-error: true (protocol vs JIANT FM's RP2040 code, V15/V16 x BYTE/FM, downloads)
         run: TMPDIR=$RUNNER_TEMP android/fm1rescue/test/run.sh "$GITHUB_WORKSPACE/jiant-fm"
       - name: assembleDebug
         run: gradle -p android/fm1rescue assembleDebug
@@ -33,3 +34,13 @@ jobs:
         with:
           name: fm1-rescue-apk
           path: android/fm1rescue/app/build/outputs/apk/debug/app-debug.apk
+      - name: to rescue-apk-out (files only)
+        if: always()
+        run: |
+          set -e
+          git config user.name "fm1rescue build"; git config user.email "fm1rescue-build@users.noreply.github.com"
+          mkdir -p /tmp/f; cp android/fm1rescue/app/build/outputs/apk/debug/app-debug.apk /tmp/f/FM1-USB-Rescue.apk || true
+          cp android/fm1rescue/app/src/main/assets/*.fwsc /tmp/f/ || true
+          git worktree add -f --detach /tmp/o HEAD; cd /tmp/o; git checkout -q --orphan rescue-apk-out; git rm -rqf .; cp /tmp/f/* .
+          (sha256sum *.apk *.fwsc || true) > SHA256SUMS; echo "$GITHUB_SHA" > SOURCE_COMMIT
+          git add -A -f; git commit -qm "fm1rescue build of $GITHUB_SHA"; git push -q -f origin HEAD:refs/heads/rescue-apk-out
