@@ -1,0 +1,333 @@
+In file included from firmware/src/felucca.c:149:
+firmware/src/core.h:35:53: warning: '/*' within block comment [-Wcomment]
+                                               /*   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+                                                    ^
+firmware/src/core.h:91:29: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                            ^
+firmware/src/core.h:91:34: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                        ^
+firmware/src/core.h:91:39: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                    ^
+firmware/src/core.h:91:44: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                ^
+firmware/src/core.h:91:49: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                            ^
+firmware/src/core.h:91:54: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                        ^
+firmware/src/core.h:91:59: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                    ^
+firmware/src/core.h:91:64: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                ^
+firmware/src/core.h:91:69: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                            ^
+firmware/src/core.h:91:74: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                        ^
+firmware/src/core.h:91:80: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                     ^
+firmware/src/core.h:91:86: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                  ^
+firmware/src/core.h:91:92: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                               ^
+firmware/src/core.h:91:98: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                            ^
+firmware/src/core.h:91:104: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                         ^
+firmware/src/core.h:91:110: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                                      ^
+firmware/src/core.h:91:116: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                                                   ^
+firmware/src/core.h:91:122: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                                                                ^
+firmware/src/core.h:91:128: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                                                                             ^
+firmware/src/core.h:91:134: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                                                                                          ^
+firmware/src/core.h:91:140: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                                                                                                       ^
+firmware/src/core.h:91:148: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FORM "CUSTOM<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>" "FUSE<U+0000>"
+                                                                                                                                                                                                                                                                                                      ^
+firmware/src/core.h:93:24: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                       ^
+firmware/src/core.h:93:29: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                   ^
+firmware/src/core.h:93:34: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                               ^
+firmware/src/core.h:93:39: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                           ^
+firmware/src/core.h:93:44: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                       ^
+firmware/src/core.h:93:49: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                   ^
+firmware/src/core.h:93:54: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                               ^
+firmware/src/core.h:93:59: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                           ^
+firmware/src/core.h:93:64: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                       ^
+firmware/src/core.h:93:69: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                   ^
+firmware/src/core.h:93:75: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                ^
+firmware/src/core.h:93:81: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                             ^
+firmware/src/core.h:93:87: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                          ^
+firmware/src/core.h:93:93: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                       ^
+firmware/src/core.h:93:99: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                                    ^
+firmware/src/core.h:93:105: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                                                 ^
+firmware/src/core.h:93:111: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                                                              ^
+firmware/src/core.h:93:117: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                                                                           ^
+firmware/src/core.h:93:123: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                                                                                        ^
+firmware/src/core.h:93:129: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                                                                                                     ^
+firmware/src/core.h:93:135: warning: null character(s) preserved in string literal [-Wnull-character]
+#define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
+                                                                                                                                                                                                                                                                                  ^
+In file included from firmware/src/felucca.c:153:
+firmware/src/params.c:276:16: warning: subobject initialization overrides initialization of other fields within its enclosing subobject [-Winitializer-overrides]
+    [P_CAOS] = PD("CAOS", F_PCT, 0, 127, 0),      /* (JIANT BYTE) WHEEL's ROTOR's two (127 before, its 100 %): MATH's CAOS and */
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+firmware/src/params.c:187:30: note: expanded from macro 'PD'
+#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
+                             ^~~~~~~~~~~~~~~~~~~~~
+firmware/src/params.c:272:23: note: previous initialization is here
+    FMOP(1), FMOP(3), FMOP(4),
+                      ^~~~~~~
+firmware/src/params.c:269:35: note: expanded from macro 'FMOP'
+                [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
+                                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+firmware/src/params.c:187:30: note: expanded from macro 'PD'
+#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
+                             ^~~~~~~~~~~~~~~~~~~~~
+firmware/src/params.c:277:15: warning: subobject initialization overrides initialization of other fields within its enclosing subobject [-Winitializer-overrides]
+    [P_KEY] = PD("TIME", F_INT, -1, 127, 0),      /* (JIANT BYTE: MATH's TIME -1..2 (MATH_CAOS; v1.1b11: -1 LOCK, core.h);
+              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+firmware/src/params.c:187:30: note: expanded from macro 'PD'
+#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
+                             ^~~~~~~~~~~~~~~~~~~~~
+firmware/src/params.c:272:14: note: previous initialization is here
+    FMOP(1), FMOP(3), FMOP(4),
+             ^~~~~~~
+firmware/src/params.c:271:37: note: expanded from macro 'FMOP'
+                [P_FM##k##_LEVEL] = PD("LEVEL", F_PCT, 0, 127, 127)
+                                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+firmware/src/params.c:187:30: note: expanded from macro 'PD'
+#define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
+                             ^~~~~~~~~~~~~~~~~~~~~
+In file included from firmware/src/felucca.c:157:
+In file included from firmware/src/fx.c:1242:
+firmware/src/pfx.c:184:38: warning: operator '>>' has lower precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]
+        bt = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
+             ~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ~~
+firmware/src/pfx.c:184:38: note: place parentheses around the '+' expression to silence this warning
+        bt = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
+                                     ^
+             (                                                                     )
+In file included from firmware/src/felucca.c:157:
+firmware/src/fx.c:3696:37: warning: operator '>>' has lower precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]
+        b = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
+            ~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ~~
+firmware/src/fx.c:3696:37: note: place parentheses around the '+' expression to silence this warning
+        b = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
+                                    ^
+            (                                                                     )
+In file included from firmware/src/felucca.c:165:
+firmware/src/seq.c:681:9: warning: 'ARPC_API' macro redefined [-Wmacro-redefined]
+#define ARPC_API __attribute__((minsize))          /* (once a step: the core small, its time nothing; v1.5.0: JIANT FM's arp_core.c/.h as they are) */
+        ^
+firmware/src/arp_core.h:17:9: note: previous definition is here
+#define ARPC_API
+        ^
+In file included from firmware/src/felucca.c:165:
+firmware/src/seq.c:2192:90: warning: unused variable 'ti' [-Wunused-variable]
+    uint32_t i, n = 0, k, acted = 0, rep = 0, rq = 0, rb = 0, arp = 0, av = 0, mute = 0, ti = trk_index(t) % NTRK, cnt;
+                                                                                         ^
+In file included from firmware/src/felucca.c:165:
+In file included from firmware/src/seq.c:3680:
+firmware/src/alien_smp.c:1379:69: warning: adding 'uint32_t' (aka 'unsigned int') to a string does not append to the string [-Wstring-plus-int]
+    if (r01) { r.pat = "10"; r.lp = 2; } else { r.pat = "123456789" + lv - 1u; r.lp = 1; r.rp = 6; }
+                                                        ~~~~~~~~~~~~^~~~
+firmware/src/alien_smp.c:1379:69: note: use array indexing to silence this warning
+    if (r01) { r.pat = "10"; r.lp = 2; } else { r.pat = "123456789" + lv - 1u; r.lp = 1; r.rp = 6; }
+                                                                    ^
+                                                        &           [   ]
+In file included from firmware/src/felucca.c:170:
+firmware/src/ui.c:2297:19: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (pg->graph == GR_PATS)
+        ~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui.c:2322:42: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    return !ui.home && cur_page()->graph == GR_PATS ? 2u : ui.act;
+                       ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui.c:2340:27: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (cur_page()->graph == GR_PATS)
+        ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui.c:2372:27: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (cur_page()->graph == GR_PATS)
+        ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
+In file included from firmware/src/felucca.c:173:
+firmware/src/ui_graph.c:765:60: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
+    return pg == &PAGES[ui.page] && lens_on() && pg->graph != GR_PATS && pg->graph != GR_SONG && pg->graph != GR_EUCLID &&
+                                                 ~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui_graph.c:1083:19: warning: comparison of constant 257 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (pg->graph == GR_CHANCE) h ^= ui.cursor * 40503u + step_chance(&t->step[ui.cursor]);
+        ~~~~~~~~~ ^  ~~~~~~~~~
+firmware/src/ui_graph.c:1182:68: warning: comparison of constant 257 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (pg->graph == GR_STEPS || pg->graph == GR_ROLL || pg->graph == GR_CHANCE || pg->graph == GR_SHAPE || roll_view(pg) ||
+                                                         ~~~~~~~~~ ^  ~~~~~~~~~
+firmware/src/ui_graph.c:1185:85: warning: comparison of constant 257 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+                                                                          pg->graph == GR_CHANCE;
+                                                                          ~~~~~~~~~ ^  ~~~~~~~~~
+firmware/src/ui_graph.c:1843:18: warning: overflow converting case value to switch condition type (256 to 0) [-Wswitch]
+            case GR_PATS:
+                 ^
+firmware/src/params.c:859:17: note: expanded from macro 'GR_PATS'
+#define GR_PATS (FELUCCA_PHRASES ? GR_PATS_ : 0x100u)
+                ^
+In file included from firmware/src/felucca.c:173:
+firmware/src/ui_graph.c:1835:18: warning: overflow converting case value to switch condition type (257 to 1) [-Wswitch]
+            case GR_CHANCE:
+                 ^
+firmware/src/params.c:860:19: note: expanded from macro 'GR_CHANCE'
+#define GR_CHANCE (FELUCCA_PHRASES ? GR_CHANCE_ : 0x101u)
+                  ^
+In file included from firmware/src/felucca.c:174:
+firmware/src/ui_draw.c:841:44: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
+    str_cpy(b, ui.act && cur_page()->graph != GR_PATS ? "OCT- CANCEL" : "OCT- BACK", 16);
+                         ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui_draw.c:1593:27: warning: comparison of constant 262 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (cur_page()->graph == GR_GCOMP || cur_page()->graph == GR_COMP) {
+        ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~
+firmware/src/ui_draw.c:1607:27: warning: comparison of constant 257 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (cur_page()->graph == GR_CHANCE) {              /* STEP CHANCE RATCH: the cursor step's, of all of it */
+        ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~
+firmware/src/ui_draw.c:1704:27: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (cur_page()->graph == GR_PATS) {                  /* PAT, then LOAD (a GO button) */
+        ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
+In file included from firmware/src/felucca.c:176:
+firmware/src/ui_input.c:1792:19: warning: comparison of constant 257 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (pg->graph == GR_CHANCE) {
+        ~~~~~~~~~ ^  ~~~~~~~~~
+firmware/src/ui_input.c:1950:23: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
+        if (pg->graph != GR_PATS)                         /* OCT+ does it (act_do) */
+            ~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui_input.c:1968:19: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (pg->graph == GR_PATS) {                          /* KNOB 1 the pattern */
+        ~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui_input.c:2134:27: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+    if (cur_page()->graph == GR_PATS) {
+        ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
+In file included from firmware/src/felucca.c:176:
+In file included from firmware/src/ui_input.c:2764:
+firmware/src/gen.c:301:73: warning: unused variable 'fam' [-Wunused-variable]
+    uint32_t j, n = gs.pn ? gs.pn : 1u, st = gs.cst ? gs.cst : 16u, at, fam = HXF(gs.hx), keep = gq;
+                                                                        ^
+In file included from firmware/src/felucca.c:176:
+firmware/src/ui_input.c:3571:31: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+        if (cur_page()->graph == GR_PATS && !ui.home)   /* the SEQ page it was opened on */
+            ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui_input.c:3659:96: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+            ((pg->graph == GR_USER || pg->graph == GR_MOD || pg->graph == GR_MSEQ || pg->graph == GR_PATS || BAR_PAGE(pg)) &&
+                                                                                     ~~~~~~~~~ ^  ~~~~~~~
+firmware/src/ui_input.c:3662:23: warning: comparison of constant 267 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
+            pg->graph == GR_LIVE || pg->graph == GR_PUNCH) {   /* (not an empty column) */
+            ~~~~~~~~~ ^  ~~~~~~~
+In file included from firmware/src/felucca.c:176:
+In file included from firmware/src/ui_input.c:3778:
+firmware/src/ui_dx.c:477:64: warning: operator '>>' has lower precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]
+            dw_sd[k] = (uint8_t)((anim_fr * 8u + k) * 1664525u + 1013904223u >> 24);
+                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~ ~~
+firmware/src/ui_dx.c:477:64: note: place parentheses around the '+' expression to silence this warning
+            dw_sd[k] = (uint8_t)((anim_fr * 8u + k) * 1664525u + 1013904223u >> 24);
+                                                               ^
+                                 (                                          )
+In file included from firmware/src/felucca.c:177:
+firmware/src/ui_layer.c:104:56: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
+    return !ui.home && pg->fam == FAM_SEQ && pg->graph != GR_PATS && pg->graph != GR_SONG;   /* (0.8.3: every level
+                                             ~~~~~~~~~ ^  ~~~~~~~
+75 warnings generated.
+size: 1726 main-loop functions built for size (274 not in this build; 791 reached from an interrupt kept -Os)
+loader: image 8896 B at 0x1c0a800, bss end 0x1c0f7c4
+loader: ota.bin 7604 B
+face S: ChakraPetch-Medium.ttf 12px h16 base12  66 glyphs x 1  data 1493 B + table 330 B + kern 360 B (120 pairs) = 2185 B   digit adv 7.00px
+face M: Inter-Black.otf 14px h18 base14  66 glyphs x 1  data 2262 B + table 330 B + kern 596 B (232 pairs) = 3190 B   digit adv 9.00px
+face L: Inter-Black.otf 20px h25 base20  41 glyphs x 1  data 2280 B + table 205 B + kern 294 B (105 pairs) = 2819 B   digit adv 13.00px
+face V: Inter-Black.otf 19px h24 base19  16 glyphs x 1  data 1252 B + table 80 B + kern 2 B (0 pairs) = 1349 B   digit adv 12.00px
+face F: fixed_5x8.bdf 8px h8 base7  96 glyphs x 1  data 937 B + table 480 B + kern 2 B (0 pairs) = 1420 B   digit adv 5.00px
+face B: InterTight[wght].ttf@700 13px h17 base13  66 glyphs x 1  data 1972 B + table 330 B + kern 774 B (321 pairs) = 3078 B   digit adv 9.00px
+fonts total 14041 B  -> /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/ui_fonts.h
+about: 1407 -> 1038 bytes; notices preserved; depth 6
+keycaps: 28 pills, data 2384 B (Huffman; 4792 B as nibbles) + table 224 B; knob arcs 584 B = 3192 B -> /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/ui_keycaps.h
+drum maps: 42 maps, 5 pools, 127 distinct lanes, 1394 B; DICE's bars: 0, 0 distinct lanes, 4 B; bass archetypes 58, 1162 B -> /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/gen_drum_maps.h, /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/dice_bars.h, /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/gen_bass.h
+check_glyphs: 134 files, every literal's character in S and M (extras [133, 183])
+c2 move: 55 of 83 functions (8296 B) to the second segment
+divisions: 34 by a constant turned into multiplies (DIV_FNS)
+strings: 415 shared with a longer one (2015 B)
+layout packing: 14968 B gaps, 0 B padding, 22 UI tables/strings packed
+UI string candidates: 44
+layout: 26 runs of the sound pinned, 600 functions and 214 tables recorded; holes 14968 B, 22 UI tables moved into them, 0 B left as padding
+boot: RAM code and data 68892 B packed to 54191 B (boot_bz, unpacked by fm1_cstart)
+c2: segment 39056 B at 0x93000 (10 of 10 sectors, 1904 B free), crc 682543d4 -> build/smk37-pro/c2.bin (inside flash.bin)
+  ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them into src/core.h's mul64 helpers): wf_map (1 site, a load 2 insns away), fl_post (1 site, a load 1 insn away), wave_fpart (1 site, a load 1 insn away), wf_fft (4 sites, a load 1 insn away), wf_pow (2 sites, a load 1 insn away), wf_spec (5 sites, a load 1 insn away), fvm_blk_op (2 sites, a load 1 insn away), wave_part (1 site, a load 2 insns away) ...
+  ok    no soft-double routine linked
+  ok    type-punned RAM arrays 4-aligned: dc_hash comb_buf drum_kit proj_scratch fx_gt
+  ok    RAM objects of a multiple of 4 bytes, pool and .eu_keep objects: 4-aligned, or narrow and reviewed (NARROW_OK)
+  ok    misaligned word accesses with a constant base (tools/misalign_scan.py): 0
+  ok    .ram_text: 1065 insns, no calls
+  ok    image 583556 B of the 584336 B slot (780 B free); RAM .data+.bss 89540 B of 98304; pool 263120 B, spare 12256 B
+  ok    LOWBUF 32468 B of 32768 B (linker-enforced)
+  ok    RAM code 66532 B of 68672; 190 calls into the image, the farthest smk_kb_block with 48962 B of reach to spare (the image's end: -114996 B)
+  ok    audio: 391 functions reached, no formula compiled in it
+  ok    c2: C2_GATES entries that no longer call into the segment: ['wt_power_on']
+  ok    c2: 116 functions (38822 B) in the second segment, none reached by an interrupt, core 1 or RAM code (1035 functions reached); 22 gates into it from the slot
+  ok    register access: hal/ only (src/, loader/ clean)
+app      /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-pro/felucca.bin  583556 B
+loader   /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-pro/loader/ota.bin  7604 B
+package  /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-pro/felucca-smk37-pro.fwsc  651720 B, identity SMK-37 Pro_919, board smk37, flash.bin 0x9d000
