@@ -514,7 +514,7 @@ static void fm1_main(void)
         cdc_task();
 #endif
 #if BOARD_SMK37
-        if (smk_ctl_loop())                             /* (SMK-37) the MIDI controller: its own controls and screen */
+        if (smk_ctl_run())                              /* (SMK-37) the MIDI controller: its own controls and screen */
             continue;
 #endif
         felucca_dbg.ui_frames++;

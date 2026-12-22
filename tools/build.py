@@ -1040,6 +1040,8 @@ C2_GATES = {
 C2_GATES_SMK = {
     "gen_pick": "gen.c: BTAPP_FN on the FM-1 (GEN's pick, its callers behind bt_hw_seg()); the SMK's image",
     "gen_role": "gen.c: BTAPP_FN on the FM-1 (a role's part, gen_pick's and dice_seq's, behind bt_hw_seg()); the SMK's image",
+    "smk_ctl_run": "smk_ctl.c: (v1.9.6) the MIDI controller's controls and screen (smk_ctl_loop) after bt_hw_seg(), else it leaves",
+    "draw_graph": "ui_graph.c: (v1.9.6) graph_signature on the SMK after bt_hw_seg(), else 0 (the picture redrawn as forced)",
 }
 
 

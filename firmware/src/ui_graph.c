@@ -975,7 +975,11 @@ static void toast_pill(void)
 }
 static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
 static uint32_t tracks_sig(void);                    /* (V10.7.34) ui_lzhome.c: HOME > TRACKS */
+#if BOARD_SMK37
+C2_FN static uint32_t graph_signature(void)          /* (SMK-37, v1.9.6, flash) in the second segment: draw_graph asks */
+#else
 static __attribute__((noinline)) uint32_t graph_signature(void)
+#endif
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
@@ -1722,7 +1726,11 @@ static void draw_graph(void)
         draw_tracks();
         return;
     }
+#if BOARD_SMK37
+    sig = (bt_hw_seg() ? graph_signature() : 0u) ^ hold_banner_key() * 2654435761u;   /* (its segment's check first) */
+#else
     sig = graph_signature() ^ hold_banner_key() * 2654435761u;
+#endif
     if (!ui.force && sig == ui.graph_sig)
         return;
     {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn

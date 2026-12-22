@@ -267,7 +267,7 @@ static void smk_ctl_leave(void)
     scrn.idle = fm1_ms;
     ui.force = 1;
 }
-static void smk_ctl_input(void)
+C2_FN static void smk_ctl_input(void)
 {
     uint32_t rel, pr = fm1_input_edges(&rel), k, i;
     int32_t s;
@@ -352,7 +352,7 @@ static void smk_ctl_input(void)
         smk_ctl.fseen = 1;
     }
 }
-static void smk_ctl_leds(void)
+C2_FN static void smk_ctl_leds(void)
 {
     uint32_t i, blink = (fm1_ms / 250u) & 1u;
     for (i = 0; i < SMK_NLED; i++)
@@ -373,13 +373,13 @@ static void smk_ctl_leds(void)
 
 /* -------------------------------------------------------------- the screen --- */
 #define SCT_CW 60                                       /* a card's width: four a row */
-static void smk_ctl_name(char *b, uint32_t n)           /* a note's name, C3 = 48 (as the keybed's first key) */
+C2_FN static void smk_ctl_name(char *b, uint32_t n)           /* a note's name, C3 = 48 (as the keybed's first key) */
 {
     static const char N[] = "C\0C#\0D\0D#\0E\0F\0F#\0G\0G#\0A\0A#\0B";
     str_cpy(b, str_nth(N, n % 12u), 4);
     fmt_int(b + str_len(b), (int32_t)(n / 12u) - 1);
 }
-static void smk_ctl_setval(char *b, uint32_t k)
+C2_FN static void smk_ctl_setval(char *b, uint32_t k)
 {
     static const char T[] = "ABS\0REL\0" "+MMC\0CC\0START\0" "OFF\0SOFT\0NORM\0HARD\0" "OFF\0POLY\0CHAN\0" "TOP\0LOW";
     static const uint8_t AT[SCT_NSET] = {0, 0, 0, 2, 5, 0, 9, 12};
@@ -391,7 +391,7 @@ static void smk_ctl_setval(char *b, uint32_t k)
     else
         str_cpy(b, str_nth(T, AT[k] + v), 8);
 }
-static void smk_ctl_card(uint32_t i, uint32_t x, uint32_t y, uint32_t h, const char *nm, const char *v, uint32_t at, uint16_t c)
+C2_FN static void smk_ctl_card(uint32_t i, uint32_t x, uint32_t y, uint32_t h, const char *nm, const char *v, uint32_t at, uint16_t c)
 {
     uint32_t hot = i < 8u && fm1_ms - smk_ctl.kt[i] < 600u;
     cv_begin(SCT_CW - 4u, h, T_BG);
@@ -404,7 +404,7 @@ static void smk_ctl_card(uint32_t i, uint32_t x, uint32_t y, uint32_t h, const c
     }
     cv_blit(x + 2u, y);
 }
-static uint32_t smk_ctl_sig(uint32_t i, uint32_t v)     /* 1: region i's picture is another one now (v: what it shows) */
+C2_FN static uint32_t smk_ctl_sig(uint32_t i, uint32_t v)     /* 1: region i's picture is another one now (v: what it shows) */
 {
     if (smk_ctl.drawn[i] == v + 1u)
         return 0;
@@ -412,7 +412,7 @@ static uint32_t smk_ctl_sig(uint32_t i, uint32_t v)     /* 1: region i's picture
     return 1;
 }
 /* region i of the screen, drawn if what it shows changed: one a pass, so the knobs are read between them */
-static int smk_ctl_draw(uint32_t i)
+C2_FN static int smk_ctl_draw(uint32_t i)
 {
     static const char SETN[] = "KEYS CH\0PADS CH\0KNOBS\0PLAY REC\0VELOCITY\0PAD 1\0PRESS\0PADS 1-8";
     char b[24];
@@ -564,7 +564,7 @@ static int smk_ctl_draw(uint32_t i)
     return 0;
 }
 /* the main loop, instead of the synth's screens: 1 while the mode is on (main.c) */
-static __attribute__((noinline)) int smk_ctl_loop(void)
+C2_FN static int smk_ctl_loop(void)
 {
     static uint32_t at;
     uint32_t n;
@@ -591,6 +591,19 @@ static __attribute__((noinline)) int smk_ctl_loop(void)
         }
     }
     return 1;
+}
+/* (v1.9.6, flash) the main loop's way in: the controller's controls and screen are in the second code segment
+ * (C2_FN above), run only once bt_hw_seg() said it is this build's (tools/build.py C2_GATES_SMK); a segment not this
+ * build's leaves the mode (the synth's screen says FLASH PART MISSING) */
+static __attribute__((noinline)) int smk_ctl_run(void)
+{
+    if (!smk_ctl_on)
+        return 0;
+    if (!bt_hw_seg()) {
+        smk_ctl_leave();
+        return 0;
+    }
+    return smk_ctl_loop();
 }
 /* the power-on (main.c, after the splash): in it at once; KNOB BANK held swaps what the build starts as */
 static void smk_ctl_boot(void)
