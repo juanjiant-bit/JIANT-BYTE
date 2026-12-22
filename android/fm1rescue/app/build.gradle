@@ -8,8 +8,8 @@ android {
         applicationId "fm.jiant.usbrescue"   // its own app, beside JIANT FM's RP2040 FM-1 Rescue (fm.jiant.rescue)
         minSdk 24
         targetSdk 34
-        versionCode 20
-        versionName "2.0"
+        versionCode 21
+        versionName "2.1"
     }
     signingConfigs {
         debug {                        // this app's own key (debug-style, password public on purpose)

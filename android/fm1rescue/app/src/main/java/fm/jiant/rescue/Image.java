@@ -28,10 +28,10 @@ public final class Image {
 
     /** The packages inside the APK: {asset, name, package sha256}. Both taken from the public installers. */
     public static final String[][] EMBEDDED = {
-        {"JIANT-B1T3-v1.2.1-b0cf443.fwsc", "JIANT BYTE v1.2.1 (b0cf443)",
-         "1f5b379644d94ec7e6200035bda40bc5271aacf2132c1d9ffc049adaf4c7aa24"},
-        {"felucca-V10.8.82.fwsc", "JIANT FM V10.8.82",
-         "f28b7334f75173140fd748e64cbf34c0a74f8377f46d2cb4fb769248475c1f89"},
+        {"JIANT-B1T3-v1.9.6-1e14d91.fwsc", "JIANT BYTE v1.9.6 (1e14d91)",
+         "8bd005f9dfed14fa269ea99ae50e565dfa8f5957972a40a5cb2d707f2cf9c903"},
+        {"felucca-V10.9.55.fwsc", "JIANT FM V10.9.55",
+         "03e8101eb2632aa8ab0c9de7f05259d3b65220a18611830d0e769cbf2755e709"},
     };
 
     /** Firmware-area hashes the diagnosis can name. */
@@ -40,6 +40,8 @@ public final class Image {
         {"bffba8a55b919106f7c9d9afa283892eeea3fbf7f39ce74748386532144a428b", "JIANT BYTE v1.4 (9424aaa)"},
         {"367993f1734a519a863473088a922845dd4c0a5fc504e1e6bec4bca46b4d90ee", "JIANT BYTE v1.4.1"},
         {"ea8ab624059a4f4e89edbd054614e9aee6b4c8a37deef2be55e249692a5b55c5", "JIANT FM V10.8.82"},
+        {"aaa089aca48353689cc17bfddd58bd3516faa54aa8ba099c18a8bfa2c71bc409", "JIANT BYTE v1.9.6"},
+        {"1ec5ee4ffb941382bf106ae336cb8446dc52c1380a7a74af3601d6206363ce96", "JIANT FM V10.9.55"},
         {"6edf3c37fb5bbbc33607c89375ee024d5477c17914d72221c8c68e58a8255686", "M-VAVE V15 oficial"},
     };
     /** Firmware areas this app refuses to write: JIANT BYTE v1.4 / v1.4.1 (reports of crashes at boot and at install,

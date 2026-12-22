@@ -331,11 +331,11 @@ public class SimTest {
         v16Head = v15Head.clone();
         for (int i = 0x200; i < 0x210; i++) v16Head[i] ^= 0x5A;
         check(Image.parseHead(v16Head).ok, "the V16 stand-in head parses");
-        check(byteImg.regionSha256.equals("47dba29901e04bb18e3f158cb1271f2cbb77e251b9c77690af7dbabe7ef1d316"), "BYTE v1.2.1 region sha256");
-        check(fmImg.regionSha256.equals("ea8ab624059a4f4e89edbd054614e9aee6b4c8a37deef2be55e249692a5b55c5"), "FM V10.8.82 region sha256");
+        check(byteImg.regionSha256.equals("aaa089aca48353689cc17bfddd58bd3516faa54aa8ba099c18a8bfa2c71bc409"), "BYTE v1.9.6 region sha256");
+        check(fmImg.regionSha256.equals("1ec5ee4ffb941382bf106ae336cb8446dc52c1380a7a74af3601d6206363ce96"), "FM V10.9.55 region sha256");
         check(byteImg.chipKey == 0x980F && fmImg.chipKey == 0x980F, "both packages for chip key 980F");
-        check(byteImg.bt != null && !byteImg.hasC2, "BYTE v1.2.1: bt.bin, no c2.bin");
-        check(fmImg.bt != null && fmImg.hasC2, "FM V10.8.82: bt.bin and c2.bin");
+        check(byteImg.bt != null && byteImg.hasC2, "BYTE v1.9.6: bt.bin and c2.bin");
+        check(fmImg.bt != null && fmImg.hasC2, "FM V10.9.55: bt.bin and c2.bin");
         for (Image im : both())
             for (int a = 0x40000; a < 0x50000; a += 4096) {
                 boolean blank = true;
@@ -511,7 +511,7 @@ public class SimTest {
             check(areaIs(f, fmImg) && outsideSame(f, before), "repaired");
             FakeFm1 fm2 = new FakeFm1(f, loader);
             Rescue r2 = session(fm2);
-            check(r2.diagnose(both(), P).lines.stream().anyMatch(s -> s.contains("JIANT FM V10.8.82 (clave 980F ✓, 143/143")), "diagnosis: 143/143 for FM");
+            check(r2.diagnose(both(), P).lines.stream().anyMatch(s -> s.contains("JIANT FM V10.9.55 (clave 980F ✓, 143/143")), "diagnosis: 143/143 for FM");
             r2.repair(fmImg, false, P);
             check(fm2.erases.isEmpty() && fm2.programs == 0, "an already-right unit is not written at all");
         }
@@ -588,17 +588,17 @@ public class SimTest {
         {
             MockNet net = new MockNet();
             String bs = Catalog.BYTE_SITE + "firmware/", fs = Catalog.FM_SITE + "firmware/";
-            net.files.put(bs + "versions.json", ("[{\"version\": \"BYTE v1.2.1-b0cf443\", \"file\": \"JIANT-B1T3-v1.2.1-b0cf443.fwsc\", \"sha256\": \""
-                    + Image.EMBEDDED[0][2] + "\", \"commit\": \"b0cf443\"},"
+            net.files.put(bs + "versions.json", ("[{\"version\": \"BYTE v1.9.6-1e14d91\", \"file\": \"JIANT-B1T3-v1.9.6-1e14d91.fwsc\", \"sha256\": \""
+                    + Image.EMBEDDED[0][2] + "\", \"commit\": \"1e14d91\"},"
                     + "{\"version\": \"BYTE bad\", \"file\": \"bad.fwsc\", \"sha256\": \"" + "0".repeat(64) + "\"},"
                     + "{\"version\": \"BYTE nosha\", \"file\": \"nosha.fwsc\"},"
                     + "{\"version\": \"BYTE beta\", \"file\": \"beta.fwsc\", \"sha256\": \"" + "1".repeat(64) + "\", \"status\": \"beta\"},"
                     + "{\"version\": \"evil\", \"file\": \"../../x.fwsc\", \"sha256\": \"" + "2".repeat(64) + "\"}]").getBytes());
-            net.files.put(bs + "JIANT-B1T3-v1.2.1-b0cf443.fwsc", bytePkg);
+            net.files.put(bs + "JIANT-B1T3-v1.9.6-1e14d91.fwsc", bytePkg);
             net.files.put(bs + "bad.fwsc", bytePkg);
-            net.files.put(fs + "versions.json", ("[{\"version\": \"V10.8.82\", \"file\": \"felucca-V10.8.82.fwsc\", \"product\": \"FM-1_909\"},"
+            net.files.put(fs + "versions.json", ("[{\"version\": \"V10.9.55\", \"file\": \"felucca-V10.9.55.fwsc\", \"product\": \"FM-1_909\"},"
                     + "{\"version\": \"V10.8.81\", \"file\": \"felucca-V10.8.81.fwsc\", \"product\": \"FM-1_909\"}]").getBytes());
-            net.files.put(fs + "felucca-V10.8.82.fwsc", fmPkg);
+            net.files.put(fs + "felucca-V10.9.55.fwsc", fmPkg);
             byte[] torn = fmPkg.clone();
             torn[300000] ^= 0x40;
             net.files.put(fs + "felucca-V10.8.81.fwsc", torn);

@@ -1,4 +1,4 @@
-# FM-1 USB Rescue 2.0 (Android)
+# FM-1 USB Rescue 2.1 (Android)
 
 Its own app (`fm.jiant.usbrescue`, signed with `usbrescue.keystore`): it installs beside JIANT FM's RP2040
 "FM-1 Rescue" (`fm.jiant.rescue`), not over it.
@@ -9,7 +9,7 @@ RP2040 rescue, `rescue/firmware/src/jieli_uboot.c`). GPL-3.0; JieLi's loader fro
 
 - **1. Diagnóstico** (read only): chip key, flash ID, the boot head (damaged: refused, needs the RP2040/PC
   route; not M-VAVE's V15 head, e.g. V16: allowed but flagged *not verified*), the firmware area.
-- **Firmware**: JIANT BYTE v1.2.1 and JIANT FM V10.8.82 inside the APK, or a download from the public installers'
+- **Firmware**: JIANT BYTE v1.9.6 and JIANT FM V10.9.55 inside the APK, or a download from the public installers'
   `firmware/versions.json` (BYTE: published sha256 required; FM: no hash published, CRCs only). Only packages whose
   head's chip key is the unit's are offered. BYTE v1.4 / v1.4.1 are refused.
 - **2. Reparar**: only 0x4000..0x92FFF, only differing 4 KiB sectors, each erased, written and read back; a 4 KiB
