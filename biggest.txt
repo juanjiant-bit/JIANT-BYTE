@@ -22,7 +22,6 @@
 3092 ui_draw_body .text
 2672 mix_block .hot_text
 2548 gen_pick .text
-2412 sw_prep .text
 2376 draw_column .text
 2322 trk_note_on .text
 2312 project_restore_runtime .text
@@ -124,7 +123,6 @@
 884 rev_room .hot_text
 868 chord_build_mode .text
 850 eu_drums .text
-848 sw_heard .text
 846 dxp_fire .text
 842 voice_soft .hot_text
 840 track_comb .text
@@ -148,3 +146,5 @@
 764 sh_glitch .text
 760 menu_put .text
 752 dist_eq .text
+752 clay_desc .text
+736 system_init .text

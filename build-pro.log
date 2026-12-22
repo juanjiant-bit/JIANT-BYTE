@@ -1,4 +1,4 @@
-In file included from firmware/src/felucca.c:145:
+In file included from firmware/src/felucca.c:149:
 firmware/src/core.h:35:53: warning: '/*' within block comment [-Wcomment]
                                                /*   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                     ^
@@ -131,7 +131,7 @@ firmware/src/core.h:93:129: warning: null character(s) preserved in string liter
 firmware/src/core.h:93:135: warning: null character(s) preserved in string literal [-Wnull-character]
 #define PE_FUNC_FB "OFF<U+0000>" "1<U+0000>" "2<U+0000>" "3<U+0000>" "4<U+0000>" "5<U+0000>" "6<U+0000>" "7<U+0000>" "8<U+0000>" "9<U+0000>" "10<U+0000>" "11<U+0000>" "12<U+0000>" "13<U+0000>" "14<U+0000>" "15<U+0000>" "16<U+0000>" "17<U+0000>" "18<U+0000>" "19<U+0000>" "20<U+0000>"
                                                                                                                                                                                                                                                                                   ^
-In file included from firmware/src/felucca.c:149:
+In file included from firmware/src/felucca.c:153:
 firmware/src/params.c:276:16: warning: subobject initialization overrides initialization of other fields within its enclosing subobject [-Winitializer-overrides]
     [P_CAOS] = PD("CAOS", F_PCT, 0, 127, 0),      /* (JIANT BYTE) WHEEL's ROTOR's two (127 before, its 100 %): MATH's CAOS and */
                ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -162,7 +162,7 @@ firmware/src/params.c:271:37: note: expanded from macro 'FMOP'
 firmware/src/params.c:187:30: note: expanded from macro 'PD'
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
                              ^~~~~~~~~~~~~~~~~~~~~
-In file included from firmware/src/felucca.c:153:
+In file included from firmware/src/felucca.c:157:
 In file included from firmware/src/fx.c:1242:
 firmware/src/pfx.c:184:38: warning: operator '>>' has lower precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]
         bt = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
@@ -171,7 +171,7 @@ firmware/src/pfx.c:184:38: note: place parentheses around the '+' expression to 
         bt = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
                                      ^
              (                                                                     )
-In file included from firmware/src/felucca.c:153:
+In file included from firmware/src/felucca.c:157:
 firmware/src/fx.c:3696:37: warning: operator '>>' has lower precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]
         b = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
             ~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ~~
@@ -179,18 +179,18 @@ firmware/src/fx.c:3696:37: note: place parentheses around the '+' expression to 
         b = ((uint32_t)clk_n << 16) + ((uint32_t)clk_pos << 16) / (s16 ? s16 : 1u) >> 2;
                                     ^
             (                                                                     )
-In file included from firmware/src/felucca.c:161:
+In file included from firmware/src/felucca.c:165:
 firmware/src/seq.c:681:9: warning: 'ARPC_API' macro redefined [-Wmacro-redefined]
 #define ARPC_API __attribute__((minsize))          /* (once a step: the core small, its time nothing; v1.5.0: JIANT FM's arp_core.c/.h as they are) */
         ^
 firmware/src/arp_core.h:17:9: note: previous definition is here
 #define ARPC_API
         ^
-In file included from firmware/src/felucca.c:161:
+In file included from firmware/src/felucca.c:165:
 firmware/src/seq.c:2192:90: warning: unused variable 'ti' [-Wunused-variable]
     uint32_t i, n = 0, k, acted = 0, rep = 0, rq = 0, rb = 0, arp = 0, av = 0, mute = 0, ti = trk_index(t) % NTRK, cnt;
                                                                                          ^
-In file included from firmware/src/felucca.c:161:
+In file included from firmware/src/felucca.c:165:
 In file included from firmware/src/seq.c:3680:
 firmware/src/alien_smp.c:1379:69: warning: adding 'uint32_t' (aka 'unsigned int') to a string does not append to the string [-Wstring-plus-int]
     if (r01) { r.pat = "10"; r.lp = 2; } else { r.pat = "123456789" + lv - 1u; r.lp = 1; r.rp = 6; }
@@ -199,7 +199,7 @@ firmware/src/alien_smp.c:1379:69: note: use array indexing to silence this warni
     if (r01) { r.pat = "10"; r.lp = 2; } else { r.pat = "123456789" + lv - 1u; r.lp = 1; r.rp = 6; }
                                                                     ^
                                                         &           [   ]
-In file included from firmware/src/felucca.c:166:
+In file included from firmware/src/felucca.c:170:
 firmware/src/ui.c:2297:19: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
     if (pg->graph == GR_PATS)
         ~~~~~~~~~ ^  ~~~~~~~
@@ -212,7 +212,7 @@ firmware/src/ui.c:2340:27: warning: comparison of constant 256 with expression o
 firmware/src/ui.c:2372:27: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
     if (cur_page()->graph == GR_PATS)
         ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
-In file included from firmware/src/felucca.c:169:
+In file included from firmware/src/felucca.c:173:
 firmware/src/ui_graph.c:765:60: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
     return pg == &PAGES[ui.page] && lens_on() && pg->graph != GR_PATS && pg->graph != GR_SONG && pg->graph != GR_EUCLID &&
                                                  ~~~~~~~~~ ^  ~~~~~~~
@@ -231,14 +231,14 @@ firmware/src/ui_graph.c:1835:18: warning: overflow converting case value to swit
 firmware/src/params.c:859:17: note: expanded from macro 'GR_PATS'
 #define GR_PATS (FELUCCA_PHRASES ? GR_PATS_ : 0x100u)
                 ^
-In file included from firmware/src/felucca.c:169:
+In file included from firmware/src/felucca.c:173:
 firmware/src/ui_graph.c:1827:18: warning: overflow converting case value to switch condition type (257 to 1) [-Wswitch]
             case GR_CHANCE:
                  ^
 firmware/src/params.c:860:19: note: expanded from macro 'GR_CHANCE'
 #define GR_CHANCE (FELUCCA_PHRASES ? GR_CHANCE_ : 0x101u)
                   ^
-In file included from firmware/src/felucca.c:170:
+In file included from firmware/src/felucca.c:174:
 firmware/src/ui_draw.c:841:44: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
     str_cpy(b, ui.act && cur_page()->graph != GR_PATS ? "OCT- CANCEL" : "OCT- BACK", 16);
                          ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
@@ -251,7 +251,7 @@ firmware/src/ui_draw.c:1607:27: warning: comparison of constant 257 with express
 firmware/src/ui_draw.c:1704:27: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
     if (cur_page()->graph == GR_PATS) {                  /* PAT, then LOAD (a GO button) */
         ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
-In file included from firmware/src/felucca.c:172:
+In file included from firmware/src/felucca.c:176:
 firmware/src/ui_input.c:1792:19: warning: comparison of constant 257 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
     if (pg->graph == GR_CHANCE) {
         ~~~~~~~~~ ^  ~~~~~~~~~
@@ -264,12 +264,12 @@ firmware/src/ui_input.c:1968:19: warning: comparison of constant 256 with expres
 firmware/src/ui_input.c:2134:27: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
     if (cur_page()->graph == GR_PATS) {
         ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
-In file included from firmware/src/felucca.c:172:
+In file included from firmware/src/felucca.c:176:
 In file included from firmware/src/ui_input.c:2764:
 firmware/src/gen.c:301:73: warning: unused variable 'fam' [-Wunused-variable]
     uint32_t j, n = gs.pn ? gs.pn : 1u, st = gs.cst ? gs.cst : 16u, at, fam = HXF(gs.hx), keep = gq;
                                                                         ^
-In file included from firmware/src/felucca.c:172:
+In file included from firmware/src/felucca.c:176:
 firmware/src/ui_input.c:3571:31: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
         if (cur_page()->graph == GR_PATS && !ui.home)   /* the SEQ page it was opened on */
             ~~~~~~~~~~~~~~~~~ ^  ~~~~~~~
@@ -279,7 +279,7 @@ firmware/src/ui_input.c:3659:96: warning: comparison of constant 256 with expres
 firmware/src/ui_input.c:3662:23: warning: comparison of constant 267 with expression of type 'const uint8_t' (aka 'const unsigned char') is always false [-Wtautological-constant-out-of-range-compare]
             pg->graph == GR_LIVE || pg->graph == GR_PUNCH) {   /* (not an empty column) */
             ~~~~~~~~~ ^  ~~~~~~~
-In file included from firmware/src/felucca.c:172:
+In file included from firmware/src/felucca.c:176:
 In file included from firmware/src/ui_input.c:3778:
 firmware/src/ui_dx.c:477:64: warning: operator '>>' has lower precedence than '+'; '+' will be evaluated first [-Wshift-op-parentheses]
             dw_sd[k] = (uint8_t)((anim_fr * 8u + k) * 1664525u + 1013904223u >> 24);
@@ -288,12 +288,12 @@ firmware/src/ui_dx.c:477:64: note: place parentheses around the '+' expression t
             dw_sd[k] = (uint8_t)((anim_fr * 8u + k) * 1664525u + 1013904223u >> 24);
                                                                ^
                                  (                                          )
-In file included from firmware/src/felucca.c:173:
+In file included from firmware/src/felucca.c:177:
 firmware/src/ui_layer.c:104:56: warning: comparison of constant 256 with expression of type 'const uint8_t' (aka 'const unsigned char') is always true [-Wtautological-constant-out-of-range-compare]
     return !ui.home && pg->fam == FAM_SEQ && pg->graph != GR_PATS && pg->graph != GR_SONG;   /* (0.8.3: every level
                                              ~~~~~~~~~ ^  ~~~~~~~
 75 warnings generated.
-size: 1729 main-loop functions built for size (260 not in this build; 806 reached from an interrupt kept -Os)
+size: 1727 main-loop functions built for size (274 not in this build; 791 reached from an interrupt kept -Os)
 loader: image 8896 B at 0x1c0a800, bss end 0x1c0f7c4
 loader: ota.bin 7604 B
 face S: ChakraPetch-Medium.ttf 12px h16 base12  66 glyphs x 1  data 1493 B + table 330 B + kern 360 B (120 pairs) = 2185 B   digit adv 7.00px
@@ -307,33 +307,31 @@ about: 1407 -> 1038 bytes; notices preserved; depth 6
 keycaps: 28 pills, data 2384 B (Huffman; 4792 B as nibbles) + table 224 B; knob arcs 584 B = 3192 B -> /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/ui_keycaps.h
 drum maps: 42 maps, 5 pools, 127 distinct lanes, 1394 B; DICE's bars: 0, 0 distinct lanes, 4 B; bass archetypes 58, 1162 B -> /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/gen_drum_maps.h, /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/dice_bars.h, /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/gen/gen_bass.h
 check_glyphs: 134 files, every literal's character in S and M (extras [133, 183])
-c2 move: 57 of 85 functions (8650 B) to the second segment
+c2 move: 55 of 83 functions (8296 B) to the second segment
 divisions: 34 by a constant turned into multiplies (DIV_FNS)
 strings: 415 shared with a longer one (2015 B)
-layout: recorded 1558 code sections, 26 runs of the sound pinned
+layout: recorded 1549 code sections, 25 runs of the sound pinned
 divisions: 34 by a constant turned into multiplies (DIV_FNS)
 strings: 415 shared with a longer one (2015 B)
 divisions: 34 by a constant turned into multiplies (DIV_FNS)
 strings: 415 shared with a longer one (2015 B)
-layout packing: 14968 B gaps, 1 B padding, 27 UI tables/strings packed
+layout packing: 14968 B gaps, 0 B padding, 25 UI tables/strings packed
 UI string candidates: 44
-layout: 26 runs of the sound pinned, 611 functions and 217 tables recorded; holes 14968 B, 27 UI tables moved into them, 1 B left as padding
-boot: RAM code and data 68996 B packed to 54296 B (boot_bz, unpacked by fm1_cstart)
-c2: segment 31056 B at 0x93000 (8 of 10 sectors, 9904 B free), crc c9866a7f -> build/smk37-pro/c2.bin (inside flash.bin)
+layout: 25 runs of the sound pinned, 599 functions and 214 tables recorded; holes 14968 B, 25 UI tables moved into them, 0 B left as padding
+boot: RAM code and data 68892 B packed to 54189 B (boot_bz, unpacked by fm1_cstart)
+c2: segment 30168 B at 0x93000 (8 of 10 sectors, 10792 B free), crc 4ccb2d03 -> build/smk37-pro/c2.bin (inside flash.bin)
   ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them into src/core.h's mul64 helpers): wf_map (1 site, a load 2 insns away), fl_post (1 site, a load 1 insn away), wave_fpart (1 site, a load 1 insn away), wf_fft (4 sites, a load 1 insn away), wf_pow (2 sites, a load 1 insn away), wf_spec (5 sites, a load 1 insn away), fvm_blk_op (2 sites, a load 1 insn away), wave_part (1 site, a load 2 insns away) ...
   ok    no soft-double routine linked
   ok    type-punned RAM arrays 4-aligned: dc_hash comb_buf drum_kit proj_scratch fx_gt
   ok    RAM objects of a multiple of 4 bytes, pool and .eu_keep objects: 4-aligned, or narrow and reviewed (NARROW_OK)
   ok    misaligned word accesses with a constant base (tools/misalign_scan.py): 0
   ok    .ram_text: 1065 insns, no calls
-  ok    image 597684 B of the 584336 B slot (-13348 B free); RAM .data+.bss 89540 B of 98304; pool 263944 B, spare 11424 B
+  ok    image 592520 B of the 584336 B slot (-8184 B free); RAM .data+.bss 89540 B of 98304; pool 263120 B, spare 12256 B
   ok    LOWBUF 32468 B of 32768 B (linker-enforced)
-  ok    RAM code 66628 B of 68672; 190 calls into the image, the farthest smk_kb_block with 37628 B of reach to spare (the image's end: -129020 B)
+  ok    RAM code 66532 B of 68672; 190 calls into the image, the farthest smk_kb_block with 42752 B of reach to spare (the image's end: -123960 B)
   ok    audio: 391 functions reached, no formula compiled in it
   ok    c2: C2_GATES entries that no longer call into the segment: ['wt_power_on']
-  ok    c2: 106 functions (30822 B) in the second segment, none reached by an interrupt, core 1 or RAM code (1040 functions reached); 18 gates into it from the slot
+  ok    c2: 104 functions (29936 B) in the second segment, none reached by an interrupt, core 1 or RAM code (1034 functions reached); 18 gates into it from the slot
   ok    register access: hal/ only (src/, loader/ clean)
-  FAIL  image 597684 B exceeds the app slot
-  FAIL  RAM code headroom 2044 B < 2048 B
-  FAIL  c2: calls into the second segment from functions not checked for bt_hw_seg() (tools/build.py C2_GATES): draw_graph -> hm_name; mod_dst_name -> mod_dst_ok; mod_dst_offer -> mod_dst_ok
+  FAIL  image 592520 B exceeds the app slot
 build: checks failed
