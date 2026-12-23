@@ -110,7 +110,7 @@ static const char USBLVL_N[] = "MASTER\0FIXED\0-6 dB\0-12 dB\0-18 dB\0-24 dB";  
  * console; (0.8.0) STEMS+IN, the stems with the host's audio output too (10 channels in: the stems, then the host's
  * audio as the last track mixed it and as it came; the phone app records a voice through the FM-1 and moves it by
  * the latency). ui.c usb_out */
-static const char *const USBOUT_N[6] = {FELUCCA_CDC ? "CONSOLE" : "AUDIO", "STEREO", "STEMS", "IN+OUT", "STEMS+IN", "HOST"};   /* (no console
+static const char *const USBOUT_N[6] = {FELUCCA_CDC ? "CONSOLE" : "AUDIO", "STEREO", "STEMS", "IN+OUT", "STEMS+IN", BOARD_SMK37 ? "MIDI" : "HOST"};   /* (no console
                                                        * built: the first as STEREO) */
 static uint8_t usb_host_want;                          /* (V10.41) USB > HOST (usb_host.c), applied when the menu closes; never saved */
 static const char HOLD_N[] = "0.3 s\0" "0.4 s\0" "0.5 s\0" "0.6 s";   /* (str_nth: a text each, no pointer each) */   /* (the editor's names; the menu draws its own) */
@@ -176,6 +176,9 @@ static void usb_serial_apply(void)
     usb_duplex_switch(usb_out == 2u || usb_out == 3u); /* (0.7.5) MENU > USB IN+OUT: the audio output too */
 #endif                                                 /* ((0.8.0) STEMS+IN: both, the 10-channel device) */
     fx_stems = (uint8_t)(usb_out == 1u ? 1u : usb_out == 3u ? 2u : 0u);   /* (the parts write their stems from the next block) */
+#if BOARD_SMK37
+    usb_midionly_switch(usb_out == 4u);                /* (V10.9.56) USB > MIDI: USB-MIDI alone, no audio */
+#endif
 }
 static const menu_flag_t *menu_flag(uint32_t row)
 {
@@ -191,7 +194,7 @@ static uint32_t menu_n(uint32_t row)
 {
     const vel_row_t *vr = vel_row(row);
     return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT || row == MI_LCD ? 3u :
-           row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + FELUCCA_USB_HOST : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF || row == MI_SAVER ? 5u : 2u;
+           row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + (FELUCCA_USB_HOST || BOARD_SMK37) : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF || row == MI_SAVER ? 5u : 2u;
 }
 static uint32_t menu_get(uint32_t row)
 {
@@ -209,7 +212,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_PRSCR: return (ui_help_off >> 1) & 1u;
     case MI_LOWCUT: return settings.lowcut % 3u;
     case MI_USB: return (ui_prefs & PREF_USB_FIXED) ? 1u + usb_lvl % 5u : 0u;
-    case MI_SERIAL: return usb_host_want ? 5u : usb_out == 3u ? 4u : usb_out == 2u ? 3u : usb_out ? 2u : (ui_prefs & PREF_SERIAL_OFF) ? 1u : 0u;
+    case MI_SERIAL: return usb_host_want || (BOARD_SMK37 && usb_out == 4u) ? 5u : usb_out == 3u ? 4u : usb_out == 2u ? 3u : usb_out ? 2u : (ui_prefs & PREF_SERIAL_OFF) ? 1u : 0u;
     case MI_HOLD: return settings_hold % 4u;
     case MI_SCROFF: return scr_get();
 #if FELUCCA_VIS
@@ -306,9 +309,17 @@ static void menu_put(uint32_t row, uint32_t v)
         fx_usb_gain = USB_GAIN[usb_lvl];
         break;
     case MI_SERIAL:                                /* (0.7.1) applied when the menu closes (usb_serial_apply) */
+#if BOARD_SMK37
+        if (v == 5u) {                                 /* (V10.9.56) MIDI: USB-MIDI alone (no host port on the SMK) */
+            ui_prefs = (uint8_t)(ui_prefs | PREF_SERIAL_OFF);
+            usb_out = 4u;
+            break;
+        }
+#else
         usb_host_want = v == 5u;                       /* (V10.41) HOST: the device's own setting kept as it was */
         if (v == 5u)
             break;
+#endif
         ui_prefs = (uint8_t)(v ? ui_prefs | PREF_SERIAL_OFF : ui_prefs & ~PREF_SERIAL_OFF);
         usb_out = (uint8_t)(v == 2u ? 1u : v == 3u ? 2u : v == 4u ? 3u : 0u);   /* (0.7.5: 2 IN+OUT; 0.8.0: 3 STEMS+IN) */
         break;

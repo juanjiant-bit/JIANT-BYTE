@@ -101,5 +101,6 @@ if [ -n "$ELFS" ]; then
         python3 tests/pool_align_test.py $ELFS
 fi
 
+${CC:-cc} -O1 -Wall -Wno-unused-function -o "$OUT/smk_usb_midi_test" tests/smk_usb_midi_test.c 2>/dev/null && "$OUT/smk_usb_midi_test" || fail=1   # (v1.9.7) USB > MIDI
 [ $fail = 0 ] && echo "SMK-37 tests passed" || echo "SMK-37 TESTS FAILED"
 exit $fail

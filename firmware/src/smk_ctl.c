@@ -608,6 +608,10 @@ static __attribute__((noinline)) int smk_ctl_run(void)
 /* the power-on (main.c, after the splash): in it at once; KNOB BANK held swaps what the build starts as */
 static void smk_ctl_boot(void)
 {
+    if ((fm1_in.buttons >> SMK_BTN_FADER_BANK) & 1u) {   /* (V10.9.56) FADER BANK held at power-on: USB-MIDI alone */
+        usb_out = 4u;                                  /* (MENU > SYSTEM > USB > MIDI; RAM only, as every setting here) */
+        usb_serial_apply();
+    }
     if ((FELUCCA_SMK_CTL != 0) != (int)((fm1_in.buttons >> SMK_BTN_KNOB_BANK) & 1u)) {
         smk_ctl.gest = 2;
         smk_ctl_enter();

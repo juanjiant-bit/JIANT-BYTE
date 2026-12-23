@@ -559,10 +559,29 @@ static const uint8_t STR_PROD[] = {24, 3, 'F', 0, 'M', 0, '-', 0, '1', 0, ' ', 0
 static const uint8_t STR_PROD[] = {10, 3, 'F', 0, 'M', 0, '-', 0, '1', 0};
 #endif
 
+#if BOARD_SMK37
+/* (V10.9.56, SMK-37) MENU > SYSTEM > USB > MIDI, or FADER BANK held at power-on: USB-MIDI alone, no audio function
+ * (an owner's iPad took the keyboard as its audio output by the order things were plugged in, and offers no choice).
+ * The audio control interface stays (USB-MIDI 1.0 sits under it: interface 0, its header listing the MIDI one, 1);
+ * bcdDevice + 0x30, so a host never reuses what it learnt about the device with audio */
+#define D_AC_MIDI(a) 9, 4, (a), 0, 0, 1, 1, 0, 0, 9, 0x24, 1, 0x00, 0x01, 9, 0, 1, (a) + 1,
+#define CFG_LEN_MIDI (9 + 18 + 74)
+static const uint8_t DEV_DESC_MIDI[18] = {D_DEV_LO(0x0110, 0, 0, 0, BCD_LO(0) + 0x30)};
+static const uint8_t CFG_DESC_MIDI[] = {D_CFG(CFG_LEN_MIDI, 2), D_AC_MIDI(0) D_MIDI(1)};
+typedef char cfg_midi_len_ok[sizeof CFG_DESC_MIDI == CFG_LEN_MIDI ? 1 : -1];
+static volatile uint8_t usb_midionly;                      /* the device presents USB-MIDI alone */
+#define USB_MIDIONLY usb_midionly
+#else
+#define USB_MIDIONLY 0
+#endif
+
 static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
 {
     switch (wvalue >> 8) {
     case 1:
+#if BOARD_SMK37
+        if (USB_MIDIONLY) { *d = DEV_DESC_MIDI; *l = 18; return 1; }
+#endif
 #if FELUCCA_UAC
         if (USB_STEMS && USB_DUPLEX) { *d = DEV_DESC_STIN; *l = 18; return 1; }
         if (USB_STEMS) { *d = DEV_DESC_PLAIN8; *l = 18; return 1; }
@@ -572,6 +591,9 @@ static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
         *l = 18;
         return 1;
     case 2:
+#if BOARD_SMK37
+        if (USB_MIDIONLY) { *d = CFG_DESC_MIDI; *l = (uint16_t)sizeof CFG_DESC_MIDI; return 1; }
+#endif
 #if FELUCCA_UAC
         if (USB_STEMS && USB_DUPLEX) { *d = CFG_DESC_STIN; *l = (uint16_t)sizeof CFG_DESC_STIN; return 1; }
         if (USB_STEMS) { *d = CFG_DESC_PLAIN8; *l = (uint16_t)sizeof CFG_DESC_PLAIN8; return 1; }
@@ -2043,6 +2065,18 @@ static __attribute__((unused)) void usb_stems_switch(uint32_t on)
     uac.go = 0;                                         /* the ring restarts in the new frame size */
     usb_stems = (uint8_t)on;
 }
+#if BOARD_SMK37
+/* (V10.9.56) MENU > SYSTEM > USB > MIDI: re-enumerates with USB-MIDI alone (on) or with the audio as well, as usb_stems_switch */
+static void usb_midionly_switch(uint32_t on)
+{
+    on = on != 0;
+    if (on == usb_midionly)
+        return;
+    usb_replug();
+    uac.go = 0;
+    usb_midionly = (uint8_t)on;
+}
+#endif
 /* (0.7.5) MENU > USB IN+OUT: re-enumerates with the audio output as well (on) or without it, as usb_stems_switch */
 static __attribute__((unused)) void usb_duplex_switch(uint32_t on)
 {
