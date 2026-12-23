@@ -293,9 +293,9 @@ firmware/src/ui_layer.c:104:56: warning: comparison of constant 256 with express
     return !ui.home && pg->fam == FAM_SEQ && pg->graph != GR_PATS && pg->graph != GR_SONG;   /* (0.8.3: every level
                                              ~~~~~~~~~ ^  ~~~~~~~
 75 warnings generated.
-size: 1726 main-loop functions built for size (274 not in this build; 791 reached from an interrupt kept -Os)
-loader: image 8896 B at 0x1c0a800, bss end 0x1c0f7c4
-loader: ota.bin 7604 B
+size: 1727 main-loop functions built for size (274 not in this build; 791 reached from an interrupt kept -Os)
+loader: image 9048 B at 0x1c0a800, bss end 0x1c0f864
+loader: ota.bin 7631 B
 face S: ChakraPetch-Medium.ttf 12px h16 base12  66 glyphs x 1  data 1493 B + table 330 B + kern 360 B (120 pairs) = 2185 B   digit adv 7.00px
 face M: Inter-Black.otf 14px h18 base14  66 glyphs x 1  data 2262 B + table 330 B + kern 596 B (232 pairs) = 3190 B   digit adv 9.00px
 face L: Inter-Black.otf 20px h25 base20  41 glyphs x 1  data 2280 B + table 205 B + kern 294 B (105 pairs) = 2819 B   digit adv 13.00px
@@ -309,25 +309,25 @@ drum maps: 42 maps, 5 pools, 127 distinct lanes, 1394 B; DICE's bars: 0, 0 disti
 check_glyphs: 134 files, every literal's character in S and M (extras [133, 183])
 c2 move: 55 of 83 functions (8296 B) to the second segment
 divisions: 34 by a constant turned into multiplies (DIV_FNS)
-strings: 415 shared with a longer one (2015 B)
-layout packing: 14968 B gaps, 0 B padding, 22 UI tables/strings packed
+strings: 414 shared with a longer one (2010 B)
+layout packing: 14968 B gaps, 2 B padding, 25 UI tables/strings packed
 UI string candidates: 44
-layout: 26 runs of the sound pinned, 600 functions and 214 tables recorded; holes 14968 B, 22 UI tables moved into them, 0 B left as padding
-boot: RAM code and data 68892 B packed to 54191 B (boot_bz, unpacked by fm1_cstart)
-c2: segment 39056 B at 0x93000 (10 of 10 sectors, 1904 B free), crc a7b5ad49 -> build/smk37-elite/c2.bin (inside flash.bin)
+layout: 26 runs of the sound pinned, 600 functions and 216 tables recorded; holes 14968 B, 25 UI tables moved into them, 2 B left as padding
+boot: RAM code and data 68892 B packed to 54193 B (boot_bz, unpacked by fm1_cstart)
+c2: segment 39056 B at 0x93000 (10 of 10 sectors, 1904 B free), crc 2386bbc9 -> build/smk37-elite/c2.bin (inside flash.bin)
   ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them into src/core.h's mul64 helpers): wf_map (1 site, a load 2 insns away), fl_post (1 site, a load 1 insn away), wave_fpart (1 site, a load 1 insn away), wf_fft (4 sites, a load 1 insn away), wf_pow (2 sites, a load 1 insn away), wf_spec (5 sites, a load 1 insn away), fvm_blk_op (2 sites, a load 1 insn away), wave_part (1 site, a load 2 insns away) ...
   ok    no soft-double routine linked
   ok    type-punned RAM arrays 4-aligned: dc_hash comb_buf drum_kit proj_scratch fx_gt
   ok    RAM objects of a multiple of 4 bytes, pool and .eu_keep objects: 4-aligned, or narrow and reviewed (NARROW_OK)
   ok    misaligned word accesses with a constant base (tools/misalign_scan.py): 0
   ok    .ram_text: 1065 insns, no calls
-  ok    image 583556 B of the 584336 B slot (780 B free); RAM .data+.bss 89540 B of 98304; pool 263120 B, spare 12256 B
+  ok    image 583788 B of the 584336 B slot (548 B free); RAM .data+.bss 89540 B of 98304; pool 263120 B, spare 12256 B
   ok    LOWBUF 32468 B of 32768 B (linker-enforced)
-  ok    RAM code 66532 B of 68672; 190 calls into the image, the farthest smk_kb_block with 48962 B of reach to spare (the image's end: -114996 B)
+  ok    RAM code 66532 B of 68672; 190 calls into the image, the farthest smk_kb_block with 48852 B of reach to spare (the image's end: -115224 B)
   ok    audio: 391 functions reached, no formula compiled in it
   ok    c2: C2_GATES entries that no longer call into the segment: ['wt_power_on']
-  ok    c2: 116 functions (38822 B) in the second segment, none reached by an interrupt, core 1 or RAM code (1035 functions reached); 22 gates into it from the slot
+  ok    c2: 116 functions (38822 B) in the second segment, none reached by an interrupt, core 1 or RAM code (1030 functions reached); 22 gates into it from the slot
   ok    register access: hal/ only (src/, loader/ clean)
-app      /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-elite/felucca.bin  583556 B
-loader   /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-elite/loader/ota.bin  7604 B
-package  /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-elite/felucca-smk37-elite.fwsc  651720 B, identity SMK-37 Elite_919, board smk37, flash.bin 0x9d000
+app      /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-elite/felucca.bin  583788 B
+loader   /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-elite/loader/ota.bin  7631 B
+package  /home/runner/work/JIANT-BYTE/JIANT-BYTE/build/smk37-elite/felucca-smk37-elite.fwsc  651747 B, identity SMK-37 Elite_919, board smk37, flash.bin 0x9d000

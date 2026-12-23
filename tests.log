@@ -152,12 +152,12 @@ smk pkg: flash.bin and ota.bin only: no Bluetooth segment (bt.bin, 200) nor c2.b
 smk pkg: app.bin, cfg_tool.bin first                                                          ok
 smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR), nothing else    ok
 smk pkg: the table ends by 0x4120, app.bin at +0x120, its slot 0x8ea90                        ok
-smk pkg: app.bin is this build's app (583556 B of the 584336 B slot)                          ok
+smk pkg: app.bin is this build's app (583788 B of the 584336 B slot)                          ok
 smk pkg: the encrypted region ends at 0x92ffe, inside the FM-1's app area too (< 0x93000)     ok
 smk pkg: the second code segment at 0x93000, enciphered as the app area (39056 B of 40960), its CRC, the rest 0xFF ok
 smk pkg: head present (never written by JIANT's loader)                                       ok
 smk pkg: no 4K-256 slot of flash.bin reads as an update record                                ok
-smk pkg: package 651720 B                                                                     ok
+smk pkg: package 651747 B                                                                     ok
 smk package test passed
 == SMK-37 elite package: identity SMK-37 Elite_919 (BYTE's), flash.bin 0x9D000, the stock v016 region table
 smk pkg: identity 'SMK-37 Elite_919' (want 'SMK-37 Elite_919')                                ok
@@ -167,12 +167,12 @@ smk pkg: flash.bin and ota.bin only: no Bluetooth segment (bt.bin, 200) nor c2.b
 smk pkg: app.bin, cfg_tool.bin first                                                          ok
 smk pkg: region table == stock v016 (VM, PRCT, BTIF, USRTRIM, USRFLASH, USR), nothing else    ok
 smk pkg: the table ends by 0x4120, app.bin at +0x120, its slot 0x8ea90                        ok
-smk pkg: app.bin is this build's app (583556 B of the 584336 B slot)                          ok
+smk pkg: app.bin is this build's app (583788 B of the 584336 B slot)                          ok
 smk pkg: the encrypted region ends at 0x92ffe, inside the FM-1's app area too (< 0x93000)     ok
 smk pkg: the second code segment at 0x93000, enciphered as the app area (39056 B of 40960), its CRC, the rest 0xFF ok
 smk pkg: head present (never written by JIANT's loader)                                       ok
 smk pkg: no 4K-256 slot of flash.bin reads as an update record                                ok
-smk pkg: package 651720 B                                                                     ok
+smk pkg: package 651747 B                                                                     ok
 smk package test passed
 == linked images: ui.c anim_st (in dc_hash) and the type-punned arrays on a 4-byte boundary
 pool align: build/smk37-elite/felucca.elf: dc_hash at 0x01c5ed7c on 4 (ui.c anim_st at dc_hash + DC_USE (uint32_t off, tk, nkey, px..)) ok
@@ -185,4 +185,15 @@ pool align: build/smk37-pro/felucca.elf: comb_buf at 0x01c241a0 on 4 (voice.c co
 pool align: build/smk37-pro/felucca.elf: drum_kit at 0x01c2a350 on 4 (eng_drum.c drum_kit: the kit's words) ok
 pool align: build/smk37-pro/felucca.elf: proj_scratch at 0x01c58f98 on 4 (project.c proj_scratch: a project_t read and written as words) ok
 pool align: build/smk37-pro/felucca.elf: fx_gt at 0x01c02f98 on 4 (fx.c fx_gt: the gate's words) ok
+off: the audio + MIDI device (an audio streaming interface)                    ok
+on: the device descriptor                                                      ok
+on: a bcdDevice of its own (plain, stems, in+out, stems+in, console differ)    ok
+on: the configuration descriptor                                               ok
+on: interfaces 0 and 1, each once                                              ok
+on: interface 0 audio control, its header 1.00 listing interface 1 alone       ok
+on: interface 1 MIDI streaming, two endpoints                                  ok
+on: no audio streaming interface                                               ok
+on: EP1 OUT and EP1 IN once each, no other endpoint (no EP4)                   ok
+off again: the audio + MIDI device                                             ok
+smk usb midi: all passed
 SMK-37 tests passed
